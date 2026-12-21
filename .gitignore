@@ -1,0 +1,32 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+export.cfg
+export_presets.cfg
+
+# Imported translations (automatically generated from CSV files)
+*.translation
+
+# Mono / C# builds (in case C# / GDExtension is added later)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Builds / Exports
+/build/
+/dist/
+/exports/
+*.exe
+*.pck
+*.dmg
+*.AppImage
+*.zip
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+*~
