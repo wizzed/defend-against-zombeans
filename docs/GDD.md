@@ -1,0 +1,244 @@
+# Game Design Document — One Million Zombies
+
+**Version:** 1.0 (Full Pre-Production Blueprint)  
+**Engine:** Godot 4.x (GDScript)  
+**Genre:** 3D First-Person Survival / Base-Building Automation / Speedrun Roguelike  
+**Players:** 1–4 Player Online Co-op (Solo fully balanced)  
+**Platform:** PC (Mouse & Keyboard primary; Steam Deck friendly later)  
+**Visual Style:** Stylized Low-Poly 3D — bright, readable, non-realistic (2 simple round floating hands in FPS)
+
+---
+
+## 1. High Concept & Design Pillars
+
+> **Pitch:** You and your friends protect a tiny village surrounded by endless zombies. Crank the **Siren** to call bigger waves and mix in tougher, richer zombie frequencies. Hunt for currency and crafting mats, expand your fortress outward ring by ring, automate a war machine of Towers, Barracks, Drones, and Artillery — hit **1,000,000 kills** ASAP, and slay **The Colossus** before it flattens your Town Hall.
+
+### Five Non-Negotiable Pillars
+
+1. **The Siren Is Everything (Diegetic Control):**  
+   One iconic physical machine replaces three dry menus. Its **volume knob** controls spawn rate AND toggles **Relax Mode (`0%`)**. Its **level** expands max volume and pull radius. Its **frequency channels** mix zombie tiers (`100/0 → 90/10 → 80/20…`).
+2. **Pure Skill, Zero Meta-Progression:**  
+   No permanent `+5% damage` unlocks outside a run. Every run begins from the exact same starter state so speedrun times (`1:08:42`, `0:52:19` co-op) are permanently fair and replayable.
+3. **Physical Base Expansion (Not Just Numbers):**  
+   Power is *visible on the landscape*. You start with a lone Town Hall inside a `28m` chalk line and physically push out to `230m` across Rings 1–4, turning empty fields into layered walls, humming turret grids, marching Barracks squads, and buzzing drone highways.
+4. **Exponential Ramp to 1,000,000:**  
+   You don't grind 1M kills one pistol shot at a time. The first 30 minutes build the engine; the last 25–40 minutes unleash a glorious automated meat-grinder crossing **500–1,500+ kills/sec**.
+5. **Effortless Readability & Stylized Charm:**  
+   First-person **2 floating round sphere hands** eliminate skeletal hand rigging overhead and give instant indie charm. Crisp silhouettes, high-contrast zombie tier colors, loud audio cues, and zero visual mud.
+
+---
+
+## 2. Core Gameplay Loop
+
+```mermaid
+flowchart TD
+    A["Spawn at Town Hall (Siren 0% = Relax Mode)"] --> B["Plan & Build (Walls, Towers, Barracks, Scavengers)"]
+    B --> C["Crank Siren Volume & Mix Horn Frequencies"]
+    C --> D["Fight Hordes in FPS + Auto-Defenses Fire"]
+    D --> E["Collect Coins ($) & Mats (SCR / COR / HRT)"]
+    E --> F["Craft Better Guns & Gear at Armory"]
+    E --> G["Expand Outward with Forward Relays (Rings 1-4)"]
+    G --> H{"Upgrade Siren Lv / Tier Mix?"}
+    H -->|Push Greedier| C
+    H -->|Need Safe Rebuild| I["Dial Siren to 0% (Relax Mode)"]
+    I --> B
+    D --> J{"Kills == 1,000,000?"}
+    J -->|No| D
+    J -->|Yes| K["SIREN OVERLOAD → The Colossus Spawns"]
+    K --> L{"Kill Boss Before Town Hall HP = 0?"}
+    L -->|Yes| M["VICTORY — Record Split Time & Run Stats"]
+    L -->|No| N["DEFEAT — Instant Fresh Run"]
+```
+
+### Micro Loop (Every 15–60 seconds)
+Shoot threats / patrol breaches → scoop coins & mats (or let Scavenger Drones haul them) → drop a Wall/Turret or top off ammo → glance at the kill/sec counter and Siren pulse.
+
+### Meso Loop (Every 5–15 minutes)
+Unlock a higher Siren frequency (`T1 → T2 → T3…`) → shift mix `+10%` (`90/10 → 80/20`) → push out to the next Ring with a **Forward Relay** → craft the next weapon tier → upgrade the **Master Siren** for higher max volume.
+
+### Macro Loop (60–120 minutes Solo / 45–75 minutes Co-op)
+Transition from **manual FPS survivor** → **fortress engineer** → **high-volume automation commander** → **Colossus boss last stand**.
+
+---
+
+## 3. The Siren System & Relax Mode
+
+The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). It is both a **3D landmark** and an **interactive console** (press `E` standing beside it, or press `Tab`/`F` from inside any owned Relay ring for remote tactical access).
+
+### 3.1 Volume Dial (`0%` → Current Max Cap)
+- **`0%` — Relax Mode (Automatic Ceasefire):**
+  - All regular zombies stop attacking, cease advancing, and wander passively outside the current Build Border.
+  - All Watchtowers, Turrets, Artillery, and Barracks soldiers **hold fire** (zero passive farming while safe).
+  - Sky shifts to bright, sunny, peaceful daylight; harsh siren drones fade out to calm breeze & birdsong.
+  - Players have unlimited time to neatly rebuild walls, plan kill-boxes, upgrade automation, craft gear, and coordinate in co-op.
+  - **Speedrun Rule:** The **run timer KEEPS TICKING** during Relax Mode. Casual squads can relax as long as they want; speedrunners build *live* under fire to shave minutes off their PB.
+- **`10% – MAX%` — Active Apocalypse:**
+  - Spawn rate, max active horde cap, and ambient wind/lighting intensity scale smoothly with total effective volume.
+  - **Overdrive Toggle (Lv.2+):** Temporarily boosts volume `+50%` for `45s` (`180s` cooldown) with `+35%` Coin drop bonus — huge for confident squads pushing a record pace.
+
+### 3.2 Anti-Cheese Safety Rules
+1. **5-Second Spin-Down:** Dropping Siren from active to `0%` triggers a 5-second echoing reverb wind-down. Zombies already sprinting inside the inner ring remain aggressive for those 5 seconds before calming down.
+2. **Breach Jam Lock:** The Master Siren **cannot be dropped to `0%`** while any hostile enemy is within `12m` of the Town Hall (or actively damaging the Town Hall). Clear the breach first, *then* calm the village.
+3. **Permanent Finale Lock:** At `1,000,000` kills, the Master Siren spikes past redline, explodes its speaker housing in sparks, and locks permanently dead while **The Colossus** marches.
+
+### 3.3 Acoustic Frequency Mixer (Zombie Tier Control)
+Instead of abstract difficulty sliders, players unlock **5 distinct siren horn channels** and allocate a **100% spawn mix** in **10% increments** (sum always equals `100%`):
+
+| Channel | Sound Signature | Zombie Tier | Visual Hue | Unlock Feel |
+| --- | --- | --- | --- | --- |
+| Ch.1 | Low Hand-Crank Hum | **T1 Shambler** | Lime Green | Unlocked at start (`100%`) |
+| Ch.2 | Air-Raid Wail | **T2 Runner / Sprayer** | Amber Yellow | First greed step (`90% T1 / 10% T2`) |
+| Ch.3 | Deep Coastal Foghorn | **T3 Bloater / Acid** | Toxic Purple | Forces walls + spacing (`COR` unlock) |
+| Ch.4 | Industrial Steel Klaxon | **T4 Armored Heavy** | Steel Blue | Forces AP / Tesla / Barracks tech |
+| Ch.5 | Sub-Bass Doom Pulse | **T5 Apex Juggernaut** | Crimson Black | Drops `HRT` + massive `$` spikes |
+
+Players can even **lower** a higher channel back down if they over-committed—meaning greedy mistakes hurt your wave *right now* rather than permanently bricking a 70-minute save.
+
+### 3.4 Satellite Relay Sirens (Mid/Late Game)
+Built in outer Rings 2–4 to **steer horde pressure**. Rather than zombies spawning evenly from 360°, a Relay Siren drags a weighted percentage of spawns directly toward its fortified kill-box corridor.
+
+---
+
+## 4. World Structure & Base Expansion (Rings 0–4)
+
+The world is a stylized radial valley centered on the **Town Hall `(0, 0, 0)`**, ~`500m × 500m` playable area surrounded by impassable mountain cliffs.
+
+| Ring | Radius from Center | Biome & Landmarks | Salvage Nodes & Natural Cover | Enemy Pressure |
+| --- | --- | --- | --- | --- |
+| **Ring 0** | `0 – 28m` | Starter Village Plaza (flat cobble + turf) | None — safe building core | Starter spawn edge begins outside `45m` |
+| **Ring 1** | `28 – 60m` | Sunlit Meadow & Fence Ruins | Small **Scrap piles** (`+15 SCR`) | Basic T1–T2 angles |
+| **Ring 2** | `60 – 105m` | Pine Perimeter & Abandoned Roads | Natural tree/rock chokepoints, **Scrap crates** | T2–T3 flanks & fast runner lanes |
+| **Ring 3** | `105 – 160m` | Industrial Scrapyard & Bridges | High-ground ramps, **Mutant Core fissures** | High density hordes, Siege Brutes |
+| **Ring 4** | `160 – 230m` | Dead Zone Scorched Crater | **Titan Heart altars** & mega-swarm spawns | Max wave density + **Colossus spawn edge** |
+
+### How Expansion Works
+1. You can **only build structures inside your connected Build Border** (shown as a glowing ground ring + on the minimap).
+2. Exception: **Forward Relays** (and Satellite Sirens) can be placed up to `24m` *past* the current border edge!
+3. Building a **Forward Relay** immediately:
+   - Expands the Build Border by a `+26m` bubble around that Relay (uniting organically into a sprawling fortress footprint).
+   - Creates a **fast-travel pad** (`Hold E` → pick any Relay or Town Hall, `0.8s` zip) so returning to base never becomes a tedious jogging chore.
+   - Acts as a **Scavenger Drone drop-off depot** so outer-ring loot travels short distances.
+4. **Overrun Rule:** Outer Relays can be destroyed! If zombies knock out a Relay, its fast-travel pad dies and no *new* buildings can be placed there until rebuilt (existing turrets still fight until destroyed!).
+
+---
+
+## 5. Economy & Resource Design (4 Clean Resources)
+
+Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village bank (or via Scavenger Drones).
+
+| Resource | Symbol | Source | Primary Uses |
+| --- | --- | --- | --- |
+| **Coins** | `$` | **Every zombie** (`100%` drop rate) | All buildings, walls, repairs, Siren volume/level upgrades, tier channel unlocks, basic guns |
+| **Scrap** | `SCR` | T1+ lucky drops, T2 zombies, Ring 1–2 salvage piles | Mid-tier guns, Heavy Turrets, Barracks, Logistics/Drones, Reinforced Walls |
+| **Mutant Core** | `COR` | T3–T4 zombies, Siren Overdrive waves, Ring 3 fissures | Energy/Heavy weapons, Tesla/Artillery, Auto-Builder drones, Barracks Lv.3+ |
+| **Titan Heart** | `HRT` | T5 Apex zombies, Mini-Bosses, Ring 4 altars | Endgame weapons, Orbital Beacon, Mega-Siren Lv.5–6, Super-Walls, Exo-Mobility |
+
+### Co-op Bank Policy
+- **Default: 100% Shared Village Pool.** Zero fighting over last-hits, zero awkward coin trading, fastest possible building synergy.
+- Optional lobby toggle: `80% Shared / 20% Personal` (personal slice usable strictly at the Armory for guns/gear).
+
+---
+
+## 6. First-Person View & Controls (2 Round Floating Hands)
+
+- **Viewmodel:** Two smooth, un-rigged **floating 3D sphere hands** shaded by scene lighting.
+  - Idle breathing sway + walk bob + jump dip.
+  - Weapon grip recoil, shotgun rack pop, minigun shake, railgun charge glow.
+  - Building mode swaps right hand to a rotating translucent **3D hologram cube** of the selected structure, clapping both hands together on placement (`slam` juice!).
+  - Relax Mode lets hands rest lower with subtle warm idle sway.
+  - In **Co-op**, other players appear as charming **floating capsule body + round head + helmet/bandana + 2 round floating hands** holding their actual weapon!
+
+### Keybindings (PC Default)
+
+| Key | Action |
+| --- | --- |
+| `W A S D` | Move |
+| `Shift` | Sprint (consumes light stamina, recharges fast) |
+| `Space` | Jump (can hop over own Tier 1 walls!) |
+| `Left Click` | Shoot / Primary fire / Place building |
+| `Right Click` | Aim-down / Alt-fire (e.g., Grenade / Artillery Flare) / Cancel build |
+| `R` | Reload (or Repair-tap when holding Wrench) |
+| `E` | Interact (Master Siren, Armory, Relay Fast-Travel, Revive teammate) |
+| `F` / `Tab` | Open **Tactical Siren Console** (remote view inside Build Border) |
+| `1 – 4` | Weapon slots (Primary, Secondary, Heavy, Tactical/Flare) |
+| `B` | Toggle **Build Mode** (opens radial/hotbar categories + overhead tilt camera toggle) |
+| `V` | Quick **Overhead Build Cam** (rises 28m above player briefly while placing walls/turrets cleanly!) |
+| `Q` | Ping location / warn teammates (`Defend Here!`, `Push Relay!`, `Boss!`) |
+| `G` | Quick drop Marker / Throw tactical gadget |
+
+---
+
+## 7. Co-op Design (1–4 Players)
+
+Why co-op is genuinely **faster and funnier**:
+- **Fixed Goal:** Always **1,000,000 zombies** regardless of player count (`1P = 1M`, `4P = 1M`). More players = faster real-time clear!
+- **Emergent Roles (No Locked Classes):**
+  - *The Architect* — builds concentric kill-boxes, wires Auto-Builders, tunes the Siren mixer.
+  - *The Hunter* — sprints into Rings 3–4 harvesting `COR`/`HRT` and clearing mini-bosses.
+  - *The Frontline Pusher* — leads Barracks squads outward planting Forward Relays.
+  - *The Siren Gremlin* — cranks volume + Overdrive right when everyone's back is turned.
+- **Fair Scaling:**
+  - Regular zombie HP: `1.0x` (1P), `1.15x` (2P), `1.30x` (3P), `1.45x` (4P).
+  - Colossus HP: `1.0x` (1P), `1.6x` (2P), `2.2x` (3P), `2.8x` (4P).
+  - Currency per kill: `1.0x` (shared bank already speeds up building naturally!).
+- **Downed & Revive:** Players at `0 HP` drop to one knee (`25s` bleed-out); teammates hold `E` (`2.5s`) to revive. Full bleed-out respawns at Town Hall after `10s` (with a small `$` recovery penalty? **No — keep momentum! Just 10s respawn timer, zero lost gear**).
+
+---
+
+## 8. Visual Direction & Readability
+
+- **Color Grading Shifts Dynamically:**
+  - **Relax Mode (`0%`):** Crisp azure sky, soft green turf, golden sunlight, zero fog haze.
+  - **Low–Mid Siren (`10–150%`):** Warm amber dusk, subtle volumetric dust, glowing yellow border ring.
+  - **High–Max Siren (`150–700%`):** Deep sunset orange/slate storm sky, dramatic red Siren beacon sweep, heavy pulsing shockwave rings.
+  - **The Colossus (`1,000,000`):** Dark crimson sky, occasional lightning flashes, ground-shaking dust plumes.
+- **Outline / Silhouette Separation:** Zombies have clean dark torsos + bright tier-colored heads + glowing eyes so players spot a `T3 Bloater` inside a sea of `T1 Shamblers` in 0.1 seconds.
+- **Floating Damage & Breach Alerts:** Thin directional red screen arc when the Town Hall or an outer Relay takes damage; crisp diegetic world icon pointing straight to the breach.
+
+---
+
+## 9. Audio Design
+
+Audio is a **gameplay pillar** because of the Siren!
+- **Fatigue-Proof Siren Architecture:** Never blast a continuous shrill whine for 90 minutes!
+  - Instead, each frequency plays a **rhythmic, musical horn pulse** (spaced `0.9s–3.0s`) blended over a warm, low-pass-filtered atmospheric bed.
+  - Dedicated **Siren Comfort Slider** (`20–100%`) in Audio Settings ducks harshness while keeping diegetic rhythm & pitch cues unmistakable.
+- **Co-op Spatial Horror:** Hearing the **Deep Foghorn (T3)** suddenly echo across the valley from your Town Hall while you're alone in Ring 3 is peak comedy & tension.
+- **Feedback Hits:** Crisp meaty headshot ticks, metallic armor ricochets (`T4`), juicy coin chime ladders (pitch-capped so 500 coins/sec sounds like a shimmering rain instead of clipping!), thunderous Colossus footsteps.
+
+---
+
+## 10. UI / HUD Layout (Minimal, Zero Clutter)
+
+- **Top-Left:** Kill counter (`412,880 / 1,000,000`) + progress bar + live `kills/sec` readout.
+- **Top-Center (Boss only):** Massive **THE COLOSSUS** HP bar + distance-to-Town-Hall (`m`).
+- **Top-Right:** Run timer (`MM:SS.ms`), Town Hall HP bar, **Siren Status Pill** (`RELAX 0%` green / `SIREN 240%` pulsing red), **Overdrive** indicator.
+- **Bottom-Left:** Compact Resource bar (`$`, `SCR`, `COR`, `HRT`) + Player HP/Armor + Stamina sliver.
+- **Bottom-Center:** Active Weapon / Build Hotbar (`1–4` or build slots) + Ammo/Heat gauge.
+- **Bottom-Right:** Circular/Square **Minimap Radar** showing Rings, Build Border, Relays, Siren wave pulses, Barracks squads, breaches, and red enemy arcs.
+- **Siren Console (`F`/`Tab`):** Volume slider + `0% Relax` / `Max` / `Overdrive` buttons + Siren Tower Upgrade button + Live **Spawn Mix Bar** with `+10% / -10%` channel sliders.
+
+---
+
+## 11. Run Completion, Leaderboards & Zero Meta-Progression
+
+When **The Colossus** dies before destroying the Town Hall:
+- **End-of-Run Summary Card:**
+  - Official Clear Time (`01:14:22.4`)
+  - Time Spent in **Relax Mode** (`06:12`) — encourages live-build speedrun flexes!
+  - Peak Kills/Sec (`1,420/s`) & Peak Siren Volume (`640%`)
+  - Buildings Constructed & Total `$` Earned
+  - Per-Player Co-op Fun Stats (*Top Slayer*, *Master Architect*, *Loot Goblin*, *Siren Gremlin* — player who raised volume the most!)
+- **Local / Steam Splits:** Tracks PB per player count (`Solo`, `2P`, `3P`, `4P`) + Seed code (`#SEED`) for fair head-to-head races.
+- **Strict Integrity:** **Zero permanent stat unlocks, zero battle pass, zero pay-to-win.** Optional cosmetic **hand colors / town banners** unlocked strictly by milestones (e.g., *Clear Under 60 Min*, *Zero Relax Mode Clear*).
+
+---
+
+## 12. Out-of-Scope (Intentionally Excluded for MVP)
+
+To guarantee we actually ship a killer game:
+- No realistic human anatomy, gore dismemberment, or complex story campaign.
+- No hunger, thirst, temperature, or sleep survival meters.
+- No tedious conveyor-belt item sorting or 40-slot Minecraft inventory.
+- No base power-grid wire spaghetti (power/supply flows cleanly via **Build Border connectivity** + optional **Generator Boosters**).
+- No permanent meta-progression stat trees.
