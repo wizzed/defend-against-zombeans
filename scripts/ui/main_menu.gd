@@ -395,10 +395,9 @@ static func _ago(when: int) -> String:
 
 func _draw_stage() -> void:
 	var ci := stage.get_canvas_item(); var hum := Vector2(sin(_t * 41.0), cos(_t * 37.0)) * 0.6
-	# A plaque hangs off the big word, which has a head for its O.
-	UI.tilt(ci, Transform2D(-0.045, Vector2(_logo, _logo), 0.0, Vector2(96, 112)))
-	var line := "DEFEND AGAINST"; var pw := UI.width(line, 68, UI.black) + 76.0
-	UI.plate(ci, Rect2(6, -6, pw, 98), UI.RED, {"r": 26, "lip": 12.0, "ink": 9.0, "inset": UI.CREAM, "inset_w": 4.0, "wonk": 4.0, "seed": 1}); UI.title(ci, Vector2(6 + pw * 0.5, 38), line, 68, UI.CREAM, 1)
+	# Two lines of the same lettering. The big word has a head for its O.
+	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 112)))
+	UI.title(ci, Vector2(14, 44), "DEFEND AGAINST", 86, UI.CREAM, 0, 12.0, 9)
 	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 122) + hum))
 	var x := UI.title(ci, Vector2(8, 184), "Z", 166, UI.GOLD, 0, 15.0, 17) + 8.0; var ow := 128.0
 	UI.title(ci, Vector2(x + ow + 2, 184), "MBEANS", 166, UI.GOLD, 0, 15.0, 17)
