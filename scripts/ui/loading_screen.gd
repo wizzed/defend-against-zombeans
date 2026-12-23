@@ -133,7 +133,7 @@ static func _begin(kind: StringName) -> void:
 	_guess = clampf(float(_notes.get_value("seconds", kind, {&"start": 4.0, &"world": 2.0}.get(kind, 1.0))), 0.3, 60.0)
 	_tip = TIPS[int(Time.get_unix_time_from_system() * 7.0) % TIPS.size()]
 	if not _pics.is_empty(): return
-	for n: String in ["ui/logo", "ui/glyphs/bean_t", "ui/glyphs/bean", "ui/glyphs/zed_t", "ui/glyphs/zed"]:
+	for n: String in ["ui/logo", "ui/glyphs/flee_t", "ui/glyphs/flee", "ui/glyphs/chase_t", "ui/glyphs/chase"]:
 		var p := "res://assets/%s.png" % n; var t: Texture2D = load(p) if ResourceLoader.exists(p) else null; var im := t.get_image() if t else null
 		if im and not im.is_compressed(): im.generate_mipmaps(); t = ImageTexture.create_from_image(im)
 		_pics.append(t)
@@ -164,8 +164,8 @@ static func _paint(alpha := 1.0) -> void:
 	var bar := Rect2(460, 748, 1000, 30); var at := bar.position.x + 15.0 + (bar.size.x - 30.0) * _pct
 	_pill(bar.grow(8), INK); _pill(bar, PLUM_2); _pill(Rect2(bar.position, Vector2(at - bar.position.x + 15.0, 30)), GOLD_2); _pill(Rect2(bar.position, Vector2(at - bar.position.x + 15.0, 22)), GOLD)
 	# Three of them, always about to get there.
-	for i in 3: _hop(base, 3, Vector2(at - 128.0 - i * 84.0 + sin(t * 1.9 + i) * 9.0, 706), 92.0, ZED, t * 7.0 + i * 1.1, 13.0)
-	_hop(base, 1, Vector2(at + 4.0, 704), 96.0, BEAN, t * 10.0, 20.0)
+	for i in 3: _hop(base, 3, Vector2(at - 140.0 - i * 104.0 + sin(t * 1.9 + i) * 9.0, 702), 104.0, ZED, t * 7.0 + i * 1.1, 13.0)
+	_hop(base, 1, Vector2(at + 4.0, 698), 112.0, BEAN, t * 10.0, 20.0)
 	rs.canvas_item_add_set_transform(_ci, base)
 	if _font:
 		var w := _font.get_string_size(_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x; _font.draw_string(_ci, Vector2(960 - w * 0.5, 866), _tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CREAM)

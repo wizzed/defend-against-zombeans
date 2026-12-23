@@ -20,7 +20,7 @@ PAL = {
  "flame": (ORANGE, RED, GOLD), "flake": (ICE, BLUE, "#ffffff"), "pop": (ORANGE, RED), "shell": (GOLD, RED), "spikes": (STEEL, WOOD2), "thorns": (RED, RED2, PINK, GREEN), "seed": (GOLD, GREEN2, "#ffe79a", GREEN), "leaf": (GREEN, GREEN2, "#c8f09a"),
  "blob": (GREEN, GREEN2), "sock": (RED, RED2, GOLD), "shock": (GOLD, GOLD2, None, ICE), "sale": (GREEN, GREEN2), "spring": (STEEL, RED, None, RED), "cactus": (GREEN, WOOD), "sun": (GOLD, ORANGE, "#fff0b0"),
 }
-TINT = ["bean", "bean_down", "zed", "flag", "star"]
+TINT = ["bean", "bean_down", "zed", "chase", "flee", "flag", "star"]
 SAME = {"cat1": "house", "cat2": "horn"}
 MATS = {}
 def mat(c, rough=0.42, metal=0.0, emit=0.0):
@@ -168,6 +168,18 @@ def bean(add):
     for x, z in ((-0.2, 0.34), (0.22, 0.36)): add(INK, lambda m: m.ball(0.12, T(x, -0.53, z, s=(1, 0.5, 1.15)), seg=20, rings=12), rough=0.12); add("#ffffff", lambda m: m.ball(0.04, T(x - 0.03, -0.60, z + 0.06, s=(1, 0.5, 1)), seg=12, rings=8), emit=0.6)
     add(INK, lambda m: m.tube([(0.02 + 0.17 * math.cos(a), -0.6 - 0.02 * math.sin(-a), 0.16 + 0.15 * math.sin(a)) for a in (math.radians(200 + i * 14) for i in range(11))], 0.042, sides=10))
     for x in (-0.4, 0.42): add(PINK, lambda m: m.ball(0.1, T(x, -0.42, 0.16, s=(1, 0.35, 0.7)), seg=16, rings=10))
+# The two of the loading screen: both run to the right, one after the other's skin.
+def chase(add):
+    body(add, True); eye(add, -0.21, 0.4, 0.2, (0.0, -0.01)); eye(add, 0.22, 0.42, 0.18, (0.0, -0.01))
+    puff([(-0.27, -0.1), (0.29, -0.13), (0.31, 0.12), (0.18, 0.36), (-0.06, 0.39), (-0.25, 0.2)], INK, 0.60, 0.06, 0.03)
+    for x, z in ((-0.12, 0.04), (0.14, 0.06), (0.04, -0.3)): add(CREAM, lambda m: m.box(0.1, 0.08, 0.12, T(x, -0.69, z), bevel=0.02))
+    for x, z in ((-0.5, -0.36), (0.5, 0.1)): pipe([(x * 0.9, -0.2, z - 0.1), (x, -0.55, z), (x * 0.9, -0.84, z + 0.06)], 0.13, "#d6d6d6", tint=True, rough=0.35); add("#d6d6d6", lambda m: m.ball(0.19, T(x * 0.9, -0.9, z + 0.06), seg=20, rings=12), tint=True, rough=0.35)
+def flee(add):
+    body(add, True); eye(add, -0.22, 0.4, 0.23, (-0.09, 0.0)); eye(add, 0.22, 0.42, 0.23, (-0.09, 0.0))
+    for x, a in ((-0.26, -26), (0.26, 26)): add(INK, lambda m: m.box(0.26, 0.07, 0.065, T(x, -0.46, 0.75, ry=a), bevel=0.025))
+    for x, z, q in ((-0.86, 0.98, 0.1), (-1.0, 0.1, 0.085)): add(ICE, lambda m: m.ball(q, T(x, -0.3, z, s=(0.8, 0.8, 1.25)), seg=18, rings=12), rough=0.1)
+    puff([(-0.17, 0.02), (0.0, -0.05), (0.18, 0.01), (0.22, 0.2), (0.12, 0.38), (-0.1, 0.38), (-0.2, 0.2)], INK, 0.60, 0.06, 0.04); puff([(-0.1, 0.26), (0.02, 0.2), (0.12, 0.26), (0.08, 0.34), (-0.06, 0.34)], RED, 0.66, 0.03, 0.02)
+    for x in (-0.6, 0.6): pipe([(x * 0.88, -0.1, 0.0), (x * 1.18, -0.14, 0.24), (x * 1.22, -0.2, 0.52)], 0.12, "#d6d6d6", tint=True, rough=0.35); add("#d6d6d6", lambda m: m.ball(0.18, T(x * 1.22, -0.2, 0.6), seg=20, rings=12), tint=True, rough=0.35)
 def bean_down(add):
     body(add, True)
     for x in (-0.22, 0.22):
@@ -293,7 +305,7 @@ def cat5(add):
     X = T(0.2, -0.2, 0.16, ry=78, rz=-24)
     add(STEEL2, lambda m: m.cyl(0.17, 0.72, X, seg=24, bevel=0.03), metal=0.25); add(RED, lambda m: m.cyl(0.24, 0.2, X @ T(0, 0, 0.62), seg=24, bevel=0.05)); add(CREAM, lambda m: m.torus(0.5, 0.06, T(-0.12, 0, 0.12), seg=32, sides=10))
 HAND = {"usd": coin, "scr": gear(STEEL, STEEL2, INK), "gear": gear(ORANGE, "#b4541a", CREAM), "cor": gem, "hrt": heart(True), "heart": heart(False), "horn": horn(), "horn_off": horn(STEEL, STEEL2), "house": house, "clock": clock, "lock": lock, "crown": crown,
- "bag": bag, "hammer": hammer, "play": play, "zed": zed, "bean": bean, "bean_down": bean_down, "star": star, "flag": flag, "skull": skull, "horns": horns, "leaf": leaf, "seed": seed, "warn": warn, "bolt": bolt, "shield": shield, "frag": frag, "sun": sun, "magnet": magnet, "boots": boots, "cat5": cat5, "gloves": gloves, "flake": flake, "gamepad": gamepad, "screen": screen, "keyboard": keyboard, "shock": shock, "orbital": orbital, "blob": blob, "sock": sock}
+ "bag": bag, "hammer": hammer, "play": play, "zed": zed, "bean": bean, "bean_down": bean_down, "chase": chase, "flee": flee, "star": star, "flag": flag, "skull": skull, "horns": horns, "leaf": leaf, "seed": seed, "warn": warn, "bolt": bolt, "shield": shield, "frag": frag, "sun": sun, "magnet": magnet, "boots": boots, "cat5": cat5, "gloves": gloves, "flake": flake, "gamepad": gamepad, "screen": screen, "keyboard": keyboard, "shock": shock, "orbital": orbital, "blob": blob, "sock": sock}
 
 def flat(n):
     p = list(PAL[n]) + [None] * 4; a, b = p[0], p[1]; role = {"a": a, "b": b, "c": p[2] or "#ffffff", "w": p[3] or CREAM, "k": INK}
@@ -313,7 +325,7 @@ def scene():
 def shoot(name):
     bpy.context.scene.render.filepath = os.path.join(OUT, name + ".png"); bpy.ops.render.render(write_still=True)
 # How far each is turned: thick models show a side, flat pins only a hint of one.
-TURN = {"house": (12, -24), "horn": (4, -14), "horn_off": (4, -14), "bag": (8, -12), "lock": (8, -20), "cat5": (12, 0), "crown": (6, 0), "gloves": (0, 0), "flake": (0, 0), "keyboard": (14, -8), "screen": (4, -16), "play": (6, -18), "hammer": (6, -10), "frag": (6, -10)}
+TURN = {"chase": (5, 52), "flee": (5, 30), "house": (12, -24), "horn": (4, -14), "horn_off": (4, -14), "bag": (8, -12), "lock": (8, -20), "cat5": (12, 0), "crown": (6, 0), "gloves": (0, 0), "flake": (0, 0), "keyboard": (14, -8), "screen": (4, -16), "play": (6, -18), "hammer": (6, -10), "frag": (6, -10)}
 names = [n for n in list(G) + [h for h in HAND if h not in G] if (n in HAND or n in PAL) and (not ONLY or n in ONLY)]
 for n in names[PART[0]::PART[1]]:
     reset(); MATS.clear(); scene(); before = set(bpy.data.objects)
