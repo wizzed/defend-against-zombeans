@@ -105,7 +105,7 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 - **Walk:** about 2 m/s, never more than 3.4, 35% slower from 25 m before the first building on. Nothing pushes it back.
 - **How it is beaten:** the hide is thick. Players' raw damage has a limit per player, and weak points multiply what is left: aiming pays x4 to x6 against shooting the hide.
 - **Openings:** while it kneels or reels everything hurts it x2.5. That happens when a knee breaks (5.5 s, and 4% of its health at once), when its heart stops (4.5 s and 4%, again and again), and when a burst hits the Crown during any windup (3.5 s, not more often than every 20 s). Ordinary hits never make it flinch.
-- **Ready or not:** when it stands up it looks at the guns and the Dawn Engine of the village (`BossManager.arms`) and compares with par for this goal (`PAR`). From 95% of par on it fights as above. Below, down to 70%, the guns do up to x0.3 only, daylight does no more than they do, its fists hit the houses up to 2.5 times as hard, the engine no longer shelters the hall, and boulders go for the Town Hall from up to 155 m, every 10 to 30 s. A shot at the Crown stops one.
+- **Ready or not:** when it stands up it looks at the guns, the Dawn Engine and the best gun in anybody's hands (`BossManager.arms`) and compares with par for this goal (`PAR`). From 95% of par on it fights as above. Below, down to 81%, the guns do ever less, x0.3 at worst, daylight does no more than they do, its fists hit the houses up to 2.5 times as hard, and boulders go for the Town Hall from up to 155 m: the first after 50 s, then one every 15 to 30 s, each 10 to 20% of the hall, through domes and daylight. A shot at the Crown stops one. What falls during the fight does not count against the village.
 - **What it wants:** the Dawn Engine first. Within 80 m it throws three boulders in a row at it, every 60 s at most. The crew relights it and it is left alone for 45 s. Then turrets, then the hall.
 
 | Health | Phase | Weak points |
@@ -120,8 +120,8 @@ Its attacks on players, one at a time, never one of the last two again if anothe
 | Swat | disc 5 m, 1.5 s | walk out, 55% | the same |
 | Slam | disc 7 m, 1.7 s | walk out, 60% | a ring follows: jump |
 | Sweep | slice 19 m, 1.9 s | sideways or back, 55% | a second one, 5 m further, 1.3 s later |
-| Cracks | five lanes, 1.7 s | between them, 50% | four more in the gaps, 1.3 s later |
-| Barrage | seven discs of 4 m, 3.1 s | between them, 50% | six more in the gaps, 1.3 s later |
+| Cracks | five lanes, 1.7 s | between them, 50% | four more in the gaps, painted as the first fall, 1.3 s later |
+| Barrage | seven discs of 4 m, 3.1 s | between them, 50% | six more in the gaps, painted as the first fall, 1.3 s later |
 | Boulder | disc 5.5 m, 2.8 s | walk out, 55% | the same |
 | Shock ring | gold, 1.7 s | jump, 45% | two, 1.3 s apart |
 

@@ -1,7 +1,7 @@
 [
  {"id":"wrench","name":"Repair Wrench","cost":{},"cd":0,"repair":45,"desc":"Repairs buildings, and upgrades them on the spot."},
  {"id":"frag","name":"Frag Grenade","cost":{"usd":25},"cd":8,"dmg":140,"radius":5,"desc":"140 damage in 5m"},
- {"id":"decoy","name":"Decoy Boombox","cost":{"usd":120},"cd":25,"dmg":220,"radius":6,"lure":14,"hp":400,"time":8,"desc":"Draws zombies for 8s or until they chew it up, then explodes. One at a time for the whole crew"},
+ {"id":"decoy","name":"Decoy Boombox","cost":{"usd":120},"cd":25,"dmg":220,"radius":6,"lure":14,"hp":400,"time":8,"desc":"Draws zombeans for 8s or until they chew it up, then explodes. One at a time for the whole crew"},
  {"id":"flare","name":"Artillery Flare","cost":{},"cd":12,"needs":"artillery","desc":"Every Artillery Battery fires on the smoke"},
  {"id":"cryomine","name":"Cryo Mine","cost":{"usd":60},"cd":10,"slow":0.6,"radius":7,"time":6,"desc":"Proximity frost bomb, 60% slow"},
  {"id":"orbital","name":"Orbital Ion Marker","cost":{},"cd":45,"needs":"orbital_beacon","dps":4000,"radius":14,"time":4,"desc":"A four second sweep from the sky"}

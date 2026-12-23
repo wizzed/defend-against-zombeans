@@ -506,12 +506,12 @@ func blow(after: float, marks: Array, f: Callable) -> void: _later.append({"t": 
 func blow_disc(at: Vector3, r: float, after: float, amount: float, share: float) -> void:
 	blow(after, [GroundWarn.disc(get_parent(), at, r, after)], strike.bind(at, r, amount, share))
 ## Gold: this one is jumped over.
-func blow_ring(at: Vector3, max_r: float, seconds: float, after: float, amount: float, share: float) -> void:
-	blow(after, [GroundWarn.disc(get_parent(), at, max_r, after, GroundWarn.GOLD)], ring.bind(at, max_r, seconds, amount, share))
+func blow_ring(at: Vector3, max_r: float, seconds: float, after: float, amount: float, share: float, wait := 0.0) -> void:
+	blow(after, [GroundWarn.disc(get_parent(), at, max_r, after, GroundWarn.GOLD).later(wait)], ring.bind(at, max_r, seconds, amount, share))
 ## A slice in front of it, from where it stands toward a spot.
-func blow_cone(to: Vector3, r: float, half: float, after: float, amount: float, share: float, tint := GroundWarn.RED) -> void:
+func blow_cone(to: Vector3, r: float, half: float, after: float, amount: float, share: float, tint := GroundWarn.RED, wait := 0.0) -> void:
 	var at := global_position; var dir := _flat(to - at); var mid := atan2(dir.z, dir.x); var me := Vector2(at.x, at.z)
-	blow(after, [GroundWarn.cone(get_parent(), at, dir, r, half, after, tint)], func() -> void:
+	blow(after, [GroundWarn.cone(get_parent(), at, dir, r, half, after, tint).later(wait)], func() -> void:
 		var inside := func(q: Vector2) -> bool: return GroundWarn.in_cone(q, me, mid, r, half)
 		maul_if(inside, share); wreck_if(inside, r, amount)
 		if Game.fx:

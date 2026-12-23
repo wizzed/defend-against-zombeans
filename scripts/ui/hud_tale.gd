@@ -49,7 +49,7 @@ func _look() -> Dictionary:
 	if all.is_empty(): return {}
 	for i in all: n[clampi(Game.horde.tier[i], 0, 4)] += 1; sum += Vector3(Game.horde.px[i], 0.0, Game.horde.pz[i])
 	var top := n.find(n.max())
-	return {"what": "%s %s" % [UI.commas(all.size()) if all.size() < 400 else "Hundreds of", "zombies, mostly %s," % MANY[top] if all.size() > 1 else "zombie"], "tip": ["crowd", "crowd", "bloat", "heavy", "heavy"][top], "pos": sum / all.size()}
+	return {"what": "%s %s" % [UI.commas(all.size()) if all.size() < 400 else "Hundreds of", "zombeans, mostly %s," % MANY[top] if all.size() > 1 else "zombean"], "tip": ["crowd", "crowd", "bloat", "heavy", "heavy"][top], "pos": sum / all.size()}
 
 const MANY: Array[String] = ["Shamblers", "Runners", "Bloaters", "Armored Heavies", "Apex Juggernauts"]
 const TIPS := {

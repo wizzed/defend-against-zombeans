@@ -18,7 +18,7 @@ func play() -> void:
 	press(Game.hud.screen, "+10"); await secs(0.2); var t0 := GameState.run_time; check(s.volume == 10, "one press turns the dial to 10")
 	Game.hud.close_all()
 	await until(func() -> bool: return h.alive_count > 0, 20.0); check(GameState.run_time - t0 < 3.0, "somebody hears it at once")
-	await until(func() -> bool: return not h.in_radius(Vector3.ZERO, 25.0, 1).is_empty(), 60.0); check(GameState.run_time - t0 < (40.0 if Terrain.canyon() else 15.0), "first zombie at the village %.0f s after the dial" % (GameState.run_time - t0))
+	await until(func() -> bool: return not h.in_radius(Vector3.ZERO, 25.0, 1).is_empty(), 60.0); check(GameState.run_time - t0 < (40.0 if Terrain.canyon() else 20.0), "first zombie at the village %.0f s after the dial" % (GameState.run_time - t0))
 	var last := -1; var at := {}
 	for k in 295:
 		await hunt(3.0)

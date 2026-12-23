@@ -105,7 +105,7 @@ func _hud_fight() -> void:
 	Game.siren.overdrive = 31.0; Game.siren.overdrive_cd = 160.0; GameState.kps = 742; hud.counter._kps = 742; p.weapons.equip(3, "minigun")
 	await get_tree().create_timer(0.7).timeout
 	p.hp = 40; p.hurt.emit(24.0, p.global_position + Vector3(-9, 0, 3)); p.hurt.emit(12.0, p.global_position + Vector3(4, 0, -9)); hud.reticle._on_breach(Game.build.town_hall); hud.radar._breach[1] = 6.0
-	hud.toast("Flank breached: Wood Wall", UI.RED); hud.toast("Not enough. Needs $480 + 12 scrap", UI.GOLD); hud.banner("400,000", "zombies down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
+	hud.toast("Flank breached: Wood Wall", UI.RED); hud.toast("Not enough. Needs $480 + 12 scrap", UI.GOLD); hud.banner("400,000", "zombeans down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
 	hud.reticle._hits.append({"t": -1.2, "k": true, "h": true, "n": 1, "c": false})
 	hud.vitals._process(0.0); await get_tree().create_timer(0.1).timeout
 func _build() -> void:

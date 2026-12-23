@@ -299,7 +299,7 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 	if hit: return "Blocked by %s" % hit.data.name
 	if d.kind == "amplifier" and not _near_siren(pos, float(d.p("radius", 14.0))): return "Needs a Siren within %dm" % int(d.p("radius", 14.0))
 	if _solid(d) and _on_player(d, pos, rot): return "Someone is standing there"
-	if _on_zombie(d, pos, rot): return "Zombies are standing there"
+	if _on_zombie(d, pos, rot): return "Zombeans are standing there"
 	return short_of(price(id))
 
 ## "" when the bank can pay, else what is missing.

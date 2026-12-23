@@ -59,7 +59,7 @@ func _draw_card() -> void:
 	UI.text(ci, Vector2(RIGHT, 560), "Came in $%s, spent $%s" % [Economy.short(now.get("coins", 0.0)), Economy.short(sum)], 22, UI.CREAM_2)
 	_head(ci, Vector2(RIGHT, 640), "Feed the sun"); var d := Game.dawn
 	if d and d.lit and is_instance_valid(d.b):
-		var c := d.b.data.upgrade_cost(d.b.level); _note(ci, Vector2(RIGHT, 670), "More zombies come, all weapons hit harder")
+		var c := d.b.data.upgrade_cost(d.b.level); _note(ci, Vector2(RIGHT, 670), "More zombeans come, all weapons hit harder")
 		_note(ci, Vector2(RIGHT, 700), "At its top" if c.is_empty() else "Level %d for $%s, bought when the bank holds $%s" % [d.b.level + 1, Economy.short(c.usd), Economy.short(int(c.usd) * Treasury.FEED)], UI.GOLD if t.feed else UI.MUTE)
 	else: _note(ci, Vector2(RIGHT, 670), "Once the Dawn Engine is lit")
 	var hall := b.town_hall if b else null

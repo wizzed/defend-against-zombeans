@@ -48,9 +48,9 @@ func _shelf() -> void:
 	var cn := Terrain.canyon(); var edge := b.front() if cn else -20.0; var wall: Array[Building] = []
 	while not cn and b.border_distance(ground(0, edge)) < 0.0: edge -= 1.0  # Wherever the parts before left it.
 	for k in 5: wall.append(b.place_free("wood_wall", Vector3(-8 + k * 4, 0, edge + 1.0)))
-	# An apron in front of the wall: teeth at its foot, tar further out, and no further than 6 m.
+	# An apron in front of the wall: teeth at its foot, tar further out. The grid may add a metre, and 6 m is the most.
 	var why: Array[String] = []
-	for q: Array in [["spikes", 2.0], ["grinder", 1.0], ["tar_pit", 6.0], ["mega_grinder", 3.0]]: why.append(b.why_not(q[0], b.snap(Vector3(0, 0, edge - q[1]), q[0], 0), 0))
+	for q: Array in [["spikes", 2.0], ["grinder", 1.0], ["tar_pit", 5.0], ["mega_grinder", 3.0]]: why.append(b.why_not(q[0], b.snap(Vector3(0, 0, edge - q[1]), q[0], 0), 0))
 	check(why.all(func(t: String) -> bool: return t == ""), "traps and the Mega Grinder fit in front of the wall at %.1f %s" % [edge, str(why)])
 	check(b.why_not("spikes", b.snap(Vector3(0, 0, edge - 10.0), "spikes", 0), 0) != "", "but not 10 m out")
 	var sp := b.place_free("spikes", Vector3(0, 0, edge - 2.0)); await steps(3)
@@ -81,7 +81,7 @@ func _under_fire() -> void:
 	var w := lay("steel_wall", Vector3(0, 0, -20)); check(is_equal_approx(w.ratio(), 1.0), "a wall in peace stands at once"); await sweep(); rich(); wake()
 	var i := still(0, 0, -26); await steps(4); w = lay("steel_wall", Vector3(0, 0, -20)); check(w != null and absf(w.ratio() - 0.35) < 0.03, "with a zombie 6 m away it starts at %.0f%%" % (w.ratio() * 100.0))
 	await secs(2.0); check(absf(w.ratio() - 0.675) < 0.04, "%.0f%% after two seconds" % (w.ratio() * 100.0)); await secs(2.2); check(w.ratio() > 0.999, "whole after four")
-	for id: String in ["steel_wall", "watchtower", "spikes"]: check(b.why_not(id, b.snap(Vector3(0, 0, -26), id, 0), 0) == "Zombies are standing there", "no %s on top of it" % DB.building(id).name)
+	for id: String in ["steel_wall", "watchtower", "spikes"]: check(b.why_not(id, b.snap(Vector3(0, 0, -26), id, 0), 0) == "Zombeans are standing there", "no %s on top of it" % DB.building(id).name)
 	wake(false); check(b.why_not("watchtower", b.snap(Vector3(0, 0, -26), "watchtower", 0), 0) == "", "a sleeper is pushed aside"); wake()
 	# The hall can be lost to a crowd however many hands mend it.
 	h.clear(); b._mend_room = 0.0; hall().hp = hall().max_hp() * 0.5; var hp := hall().hp

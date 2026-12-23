@@ -64,6 +64,9 @@ func _process(dt: float) -> void:
 	_t += dt; _note_t -= dt; stage.queue_redraw()
 	if _page: _page.queue_redraw()
 	if _dio: _dio.aside = 1.0 if page != "" else 0.0
+	_logo = lerpf(_logo, 0.68 if page != "" else 1.0, 1.0 - exp(-14.0 * dt))
+## The logo steps back beside an open page, or the page would cover half of its name.
+var _logo := 1.0
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause") and page != "" and page != "lobby" and page != "moving": Audio.ui(&"ui_close"); go("")
@@ -337,7 +340,7 @@ func _draw_top() -> void:
 		UI.text(ci, Vector2(1062, y - 10), str(r.get("date", "")), 18, UI.CREAM_2, 2); UI.text(ci, Vector2(1062, y + 12), Records.score_text(r, _by) if _by == &"kinds" else Records.mark(r), 16, UI.GOLD if _by == &"kinds" else UI.MUTE, 2)
 	var far := Records.furthest(GOALS[_goal][0], _map)
 	if _crew_n == 1 and not far.is_empty(): UI.text(ci, Vector2(560, 832), "Furthest without winning: %s in %s" % [UI.commas(far.kills), GameState.clock(far.time, false)], 21, UI.MUTE, 1)
-const BADGES := 30               ## on one page: three columns of ten
+const BADGES := 24               ## on one page: three columns of eight, tall enough for three lines
 var _leaf := 0
 func _leaves() -> int: return maxi(1, ceili(Platform.achievements.size() / float(BADGES)))
 func _draw_badges() -> void:
@@ -345,14 +348,14 @@ func _draw_badges() -> void:
 	for id: String in Platform.achievements:
 		var a := Platform.achievements[id]; var on := Platform.has_achievement(id); got += int(on); k += 1
 		if k / BADGES != _leaf: continue
-		var at := Vector2(48 + (i % 3) * 346, 122 + (i / 3) * 70); i += 1
+		var at := Vector2(48 + (i % 3) * 346, 122 + (i / 3) * 88); i += 1
 		HudBadge.pin_at(ci, id, at + Vector2(30, 31), 54, on)
 		UI.text(ci, at + Vector2(68, 13), a.name, 21, UI.CREAM if on else UI.MUTE, 0, UI.black)
 		UI.para(ci, at + Vector2(68, 24), a.desc, 272, 17, UI.CREAM_2 if on else UI.MUTE)
 	UI.text(ci, Vector2(500, 72), "%d of %d" % [got, Platform.achievements.size()], 26, UI.GOLD, 2, UI.black)
 func _draw_credits() -> void:
 	_board("Credits", UI.BLUE_2, 720); var ci := _page.get_canvas_item()
-	var l := [["Defend against Zombeans", 44, UI.GOLD, UI.black], ["Every model, sound, letter and zombie here was made for this game by its own scripts.", 25, UI.CREAM, null], ["", 20, UI.CREAM, null], ["Built with", 24, UI.MUTE, null], ["Godot Engine and Blender", 34, UI.CREAM, UI.black], ["", 20, UI.CREAM, null], ["Typeface", 24, UI.MUTE, null], ["Tin Bean, drawn in code", 34, UI.CREAM, UI.black], ["", 20, UI.CREAM, null], ["No zombies were harmed. They pop.", 25, UI.MUTE, null]]
+	var l := [["Defend against Zombeans", 44, UI.GOLD, UI.black], ["Every model, sound, letter and zombean here was made for this game by its own scripts.", 25, UI.CREAM, null], ["", 20, UI.CREAM, null], ["Built with", 24, UI.MUTE, null], ["Godot Engine and Blender", 34, UI.CREAM, UI.black], ["", 20, UI.CREAM, null], ["Typeface", 24, UI.MUTE, null], ["Tin Bean, drawn in code", 34, UI.CREAM, UI.black], ["", 20, UI.CREAM, null], ["No zombeans were harmed. They pop.", 25, UI.MUTE, null]]
 	var y := 176.0
 	for r in l: UI.text(ci, Vector2(560, y), r[0], r[1], r[2], 1, r[3]); y += r[1] * 1.55
 	for i in 9: Glyphs.draw(ci, "zed", Vector2(140 + i * 105, 640 - absf(sin(_t * 3.0 + i * 0.7)) * 16.0), 64, UI.tier_color(i % 5), 5, sin(_t * 3.0 + i) * 0.1)
@@ -390,10 +393,10 @@ static func _ago(when: int) -> String:
 func _draw_stage() -> void:
 	var ci := stage.get_canvas_item(); var hum := Vector2(sin(_t * 41.0), cos(_t * 37.0)) * 0.6
 	# A plaque hangs off the big word, which has a head for its O.
-	UI.tilt(ci, Transform2D(-0.045, Vector2(96, 112)))
+	UI.tilt(ci, Transform2D(-0.045, Vector2(_logo, _logo), 0.0, Vector2(96, 112)))
 	var line := "DEFEND AGAINST"; var pw := UI.width(line, 68, UI.black) + 76.0
 	UI.plate(ci, Rect2(6, -6, pw, 98), UI.RED, {"r": 26, "lip": 12.0, "ink": 9.0, "inset": UI.CREAM, "inset_w": 4.0, "wonk": 4.0, "seed": 1}); UI.title(ci, Vector2(6 + pw * 0.5, 38), line, 68, UI.CREAM, 1)
-	UI.tilt(ci, Transform2D(-0.03, Vector2(96, 122) + hum))
+	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 122) + hum))
 	var x := UI.title(ci, Vector2(8, 184), "Z", 166, UI.GOLD, 0, 15.0, 17) + 8.0; var ow := 128.0
 	UI.title(ci, Vector2(x + ow + 2, 184), "MBEANS", 166, UI.GOLD, 0, 15.0, 17)
 	Glyphs.draw(ci, "zed", Vector2(x + ow * 0.5, 178 - absf(sin(_t * 2.4)) * 7.0), 176, UI.tier_color(0), 14, sin(_t * 1.7) * 0.07)

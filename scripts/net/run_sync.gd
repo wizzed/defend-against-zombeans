@@ -8,7 +8,7 @@ const NO_WEAPON := 255
 const F_DOWN := 1; const F_DEAD := 2; const F_BUILD := 4; const F_AIR := 8; const F_SPRINT := 16; const F_RELOAD := 32
 const EMOTES: Array[String] = ["excited", "smug", "surprised", "confused", "angry", "sleepy", "dizzy"]
 const EMOTE_TIME := 2.6
-const PING_LABEL := {"look": "Look here", "danger": "Zombies!", "defend": "Defend here", "push": "Push out here", "relay": "Hold the relay", "boss": "Boss!", "loot": "Loot here", "help": "Help!"}
+const PING_LABEL := {"look": "Look here", "danger": "Zombeans!", "defend": "Defend here", "push": "Push out here", "relay": "Hold the relay", "boss": "Boss!", "loot": "Loot here", "help": "Help!"}
 const MAX_PINGS_EACH := 2
 
 var _f := 0

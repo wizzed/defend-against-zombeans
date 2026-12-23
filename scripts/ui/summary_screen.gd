@@ -45,7 +45,7 @@ func _draw_card() -> void:
 	UI.plate(ci, Rect2(520, 70, 880, 140), UI.RED, {"r": 34, "lip": 13.0, "ink": 9.0, "inset": UI.CREAM, "inset_w": 4.0, "wonk": 5.0, "seed": 34})
 	UI.title(ci, Vector2(960, 134), "VILLAGE SAVED", 84, UI.CREAM, 1)
 	# Time
-	UI.text(ci, Vector2(960, 258), "%s zombies, %s" % [UI.commas(GameState.goal), "solo" if solo else "%d players" % maxi(2, GameState.stats.size())], 30, UI.PLUM_3, 1)
+	UI.text(ci, Vector2(960, 258), "%s zombeans, %s" % [UI.commas(GameState.goal), "solo" if solo else "%d players" % maxi(2, GameState.stats.size())], 30, UI.PLUM_3, 1)
 	UI.title(ci, Vector2(960, 336), GameState.clock(run.time), 124, UI.GOLD, 1, 9.0, 12)
 	# A continued or hands-off run never takes the place of a clean one, however fast.
 	var gap := 0.0 if best.is_empty() else float(best.time) - float(run.time); var said := ""; var good := true

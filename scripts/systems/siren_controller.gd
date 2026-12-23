@@ -151,14 +151,14 @@ func jam_reason() -> String:
 	if dead: return "The Siren is kaput"
 	var r: float = DB.siren.jam_radius
 	if Game.horde:
-		if not Game.horde.in_radius(Vector3.ZERO, r, 1).is_empty(): return "Jammed: zombies at the Town Hall"
+		if not Game.horde.in_radius(Vector3.ZERO, r, 1).is_empty(): return "Jammed: zombeans at the Town Hall"
 		for b in Game.horde.bigs:
 			if b and not b.dead and Vector2(b.global_position.x, b.global_position.z).length() - b.radius < r:
 				return "Jammed: a boss is at the Town Hall"
 	if _hall_hurt < HURT_JAM: return "Jammed: the Town Hall is under attack"
 	if Game.horde and Game.build:
 		for c in _near_base():
-			if Game.horde._count[c] > 0: return "Jammed: zombies in or near the base"
+			if Game.horde._count[c] > 0: return "Jammed: zombeans in or near the base"
 		for b in Game.horde.bigs:
 			if b and not b.dead and Game.build.border_distance(b.global_position) - b.radius < JAM_BORDER: return "Jammed: a boss in or near the base"
 	return ""
@@ -354,7 +354,7 @@ func ev_level(l: int) -> void:
 		Game.fx.shockwave(global_position + Vector3.UP * 0.4, 18.0, Color("#ffc93c"), 1.0)
 	# Said once per step, and only while it holds: see HordeManager.loud_hp().
 	var tough := HordeManager.loud_at(l)
-	if Game.hud and Game.horde and Game.horde.loud_hp() > 1.0 and l > 1 and tough > HordeManager.loud_at(l - 1): Game.hud.toast("Tougher zombies hear it now: %d%% more health and harder fists until First Light" % roundi((tough - 1.0) * 100.0), Color("#e8423a"))
+	if Game.hud and Game.horde and Game.horde.loud_hp() > 1.0 and l > 1 and tough > HordeManager.loud_at(l - 1): Game.hud.toast("Tougher zombeans hear it now: %d%% more health and harder fists until First Light" % roundi((tough - 1.0) * 100.0), Color("#e8423a"))
 	level_changed.emit(l)
 
 func ev_overdrive(on: bool) -> void:

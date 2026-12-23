@@ -69,7 +69,7 @@ func _draw_card() -> void:
 	var what := _what(); UI.text(ci, Vector2(960, 368), what, _squeeze(what, 34, 850, UI.black), UI.CREAM, 1, UI.black)
 	var when := _when(); UI.text(ci, Vector2(960, 408), when, _squeeze(when, 26, 850), UI.CREAM_2, 1)
 	UI.title(ci, Vector2(960, 480), UI.commas(GameState.kills), 88, UI.GOLD, 1)
-	UI.text(ci, Vector2(960, 546), "of %s zombies%s" % [UI.commas(GameState.goal), "" if _far.is_empty() else ". The furthest you ever got" if int(_far.kills) <= GameState.kills else ". Your furthest: %s" % UI.commas(int(_far.kills))], 26, UI.CREAM, 1)
+	UI.text(ci, Vector2(960, 546), "of %s zombeans%s" % [UI.commas(GameState.goal), "" if _far.is_empty() else ". The furthest you ever got" if int(_far.kills) <= GameState.kills else ". Your furthest: %s" % UI.commas(int(_far.kills))], 26, UI.CREAM, 1)
 	UI.bar(ci, Rect2(640, 574, 640, 20), clampf(GameState.kills / float(GameState.goal), 0, 1), UI.GOLD)
 	var toll := Records.toll(Records.current())
 	if not toll.is_empty(): SummaryScreen.tolls(ci, Rect2(560, 608, 800, 84), toll, false)

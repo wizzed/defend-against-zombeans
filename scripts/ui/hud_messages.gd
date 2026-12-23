@@ -108,7 +108,7 @@ func _process(dt: float) -> void:
 	while _next < miles().size() and GameState.kills >= miles()[_next]:
 		_next += 1
 		# A Dawn sweep can pass two at once: only the last one is news.
-		if _next >= miles().size() or GameState.kills < miles()[_next]: banner(UI.commas(miles()[_next - 1]), "zombies down. Next: %s" % UI.commas(next_mile()), UI.GOLD, "skull", 1)
+		if _next >= miles().size() or GameState.kills < miles()[_next]: banner(UI.commas(miles()[_next - 1]), "zombeans down. Next: %s" % UI.commas(next_mile()), UI.GOLD, "skull", 1)
 	for q in _queue: q.age += dt
 	_queue = _queue.filter(func(q: Dictionary) -> bool: return q.pri >= 4 or q.age < STALE)
 	if not _call.is_empty():

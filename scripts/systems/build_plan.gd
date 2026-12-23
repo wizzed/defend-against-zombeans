@@ -330,7 +330,7 @@ func plan_move(aim: Building) -> Dictionary:
 	var going := {}
 	for b in list: going[b.uid] = b
 	for b in list:
-		if sys._on_zombie(b.data, sys._ground(b.position + Vector3(0, 0, out.dz)), b.rot): out.why = "Zombies are standing on the new line"; return out
+		if sys._on_zombie(b.data, sys._ground(b.position + Vector3(0, 0, out.dz)), b.rot): out.why = "Zombeans are standing on the new line"; return out
 	var crew := _crew(top)
 	for b in crew: going[b.uid] = b
 	# Whatever cannot land stays, and may be in the way of the next one: repeat until nothing changes.

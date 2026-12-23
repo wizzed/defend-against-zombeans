@@ -10,6 +10,8 @@ static var _disc_mesh: ArrayMesh
 var mat := ShaderMaterial.new()
 ## Seconds until it hurts; 0 = somebody else moves the fill with set_fill().
 var fuse := 0.0
+## Seconds before it shows at all. A second wave appears when the first has fallen, or nobody could see where it is safe.
+var wait := 0.0
 var _t := 0.0
 var _a := Vector2.ZERO; var _b := Vector2.ZERO; var _w := 1.0; var _half := PI; var _mid := 0.0; var _tint := RED; var _round := false
 
@@ -46,6 +48,9 @@ func covers(p: Vector2, margin := 0.0) -> bool:
 func left() -> float: return fuse - _t
 func to_leave() -> bool: return _tint != GOLD
 
+## Not before this many seconds.
+func later(seconds: float) -> GroundWarn: wait = seconds; visible = seconds <= 0.0; return self
+
 static func _make(up: Node, m: Mesh, circle: bool, from: Vector3, to: Vector3, w: float, seconds: float, tint: Color) -> GroundWarn:
 	var g := GroundWarn.new(); g.mesh = m; g.material_override = g.mat; g.fuse = seconds; g._round = circle; g._w = w; g._tint = tint
 	g.mat.shader = SHADER; g.mat.set_shader_parameter("disc", circle); g.mat.set_shader_parameter("width", w); g.mat.set_shader_parameter("tint", tint)
@@ -66,6 +71,6 @@ func set_power(p: float) -> void: mat.set_shader_parameter("power", p)
 
 func _process(dt: float) -> void:
 	if fuse <= 0.0: return
-	_t += dt; set_fill(minf(_t / fuse, 1.0))
+	_t += dt; visible = _t >= wait; set_fill(clampf((_t - wait) / maxf(fuse - wait, 0.01), 0.0, 1.0))
 	if _t > fuse: set_power(maxf(0.0, 1.0 - (_t - fuse) * 5.0))
 	if _t > fuse + 0.2: queue_free()

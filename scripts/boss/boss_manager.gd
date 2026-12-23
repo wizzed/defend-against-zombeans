@@ -172,7 +172,7 @@ func ev_gate_open() -> void: called = false; GameState.pass_gate()
 func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
 	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
-	var who := who_at(gate); var lone := 1.35 if who == ["hulk"] and GameState.goal < GameState.GOAL else 1.0
+	var who := who_at(gate); var lone := (1.35 if GameState.goal < 100_000 else 1.7) if who == ["hulk"] and GameState.goal < GameState.GOAL else 1.0
 	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1], "purse": 1.0 / who.size()})
 
 ## kind: hulk | broodmother | dreadnought. fists: scale of its damage, as small as its health unless told otherwise. Host only.
@@ -477,7 +477,7 @@ func _net_apply(state: Variant) -> void:
 	for a: Array in state.bigs:
 		ev_spawn(a[0], a[1], a[2], a[3], a[4], a[5], 0.0, a[6])
 		var b := by_uid(a[1]); b.hp = a[7]; b.put_back(a[3], a[6], a[11] if a.size() > 11 else -1.0)
-		if b is Colossus and a[8] > 1: b.enter_phase(a[8]); b.act_t = b.act_len
+		if b is Colossus and a[8] > 1: b.enter_phase(a[8]); b.act_t = b.act_len; b._drop()
 		for p in b.parts:
 			if p.weak and not a[10].has(p.name) and p.name.begins_with("Knee"): p.hp = 0.0; b.set_weak(p.name, false); b.rig[p.name].visible = false
 		if b is Colossus and b.kneeless(): b.bare_heart()

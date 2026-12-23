@@ -55,7 +55,7 @@ func _ready() -> void:
 	_listen.call_deferred()
 	Net.peer_ready.connect(_on_peer_ready); Net.peers_changed.connect(_on_peers)
 	if Net.has_signal("chat"): Net.chat.connect(func(peer: int, t: String) -> void: toast(t if peer == 0 else "%s: %s" % [Net.name_of(peer), t], Color.WHITE, HudMessages.NEWS if peer == 0 else HudMessages.CHAT))
-	if not RunSave.loading: messages.banner.call_deferred("CALL THEM IN", "Kill %s zombies. Keep the Town Hall standing" % UI.commas(GameState.goal), UI.GOLD, "horn")
+	if not RunSave.loading: messages.banner.call_deferred("CALL THEM IN", "Kill %s zombeans. Keep the Town Hall standing" % UI.commas(GameState.goal), UI.GOLD, "horn")
 	if Game.automated() and not Game.flag("bot"): return
 	_mouse()
 
@@ -168,7 +168,7 @@ func _on_phase(p: GameState.Phase) -> void:
 	match p:
 		GameState.Phase.BOSS: if not BossIntro.wanted(): banner("THE COLOSSUS", "It heard you ring", UI.RED, "horns", -1, &"")
 		GameState.Phase.VICTORY:
-			if GameState.goal >= GameState.GOAL and not Records.flag("million"): Records.set_flag("million", true); toast.call_deferred("The five million is open. Its zombies are bigger", UI.GOLD)
+			if GameState.goal >= GameState.GOAL and not Records.flag("million"): Records.set_flag("million", true); toast.call_deferred("The five million is open. Its zombeans are bigger", UI.GOLD)
 			close_all(); _end_t = 4.0; banner("VILLAGE SAVED", GameState.clock(GameState.run_time), UI.GOLD, "crown", -1, &"")
 		GameState.Phase.DEFEAT: tale.fell(); close_all(); _end_t = 2.2
 

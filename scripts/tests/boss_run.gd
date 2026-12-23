@@ -132,7 +132,7 @@ func _ace(c: BigEnemy, dt: float) -> void:
 	var spot0 := Vector2(here.x, here.z); var reds: Array[GroundWarn] = []; var leave := 0.0
 	for g: GroundWarn in get_tree().root.find_children("*", "GroundWarn", true, false):
 		# Nobody reacts at once, and what falls much later can wait.
-		if g.to_leave() and g.left() < 2.2 and (g.fuse <= 0.0 or g._t > 0.3): reds.append(g)
+		if g.to_leave() and g.visible and g.left() < 2.2 and (g.fuse <= 0.0 or g._t > g.wait + 0.3): reds.append(g)
 	if reds.any(func(g: GroundWarn) -> bool: return g.covers(spot0, 0.8)):
 		var out := Vector2.INF
 		for k in 160:

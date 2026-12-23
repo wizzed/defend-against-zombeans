@@ -10,7 +10,7 @@ func _v(n: String, d: Vector3) -> Vector3:
 	return Vector3(p[0], p[1], p[2]) if p.size() == 3 else d
 
 func _ready() -> void:
-	GameState.reset(4)
+	GameState.reset(4); BossIntro.mute = not Game.flag("intro")
 	var w := GameWorld.new(); add_child(w)
 	await get_tree().process_frame
 	if Game.hud: Game.hud.visible = false
@@ -46,7 +46,7 @@ func _ready() -> void:
 		if eye > 0.0:
 			var foot := Vector3(3.0, 0, -dist + eye); foot.y = Game.terrain.height_at(foot.x, foot.z) + 1.7
 			cam.position = foot; cam.look_at(Vector3(0, Game.terrain.height_at(0, -dist) + h * float(Game.arg("tilt", "0.3")), -dist)); cam.fov = float(Game.arg("fov", "80"))
-		for p in range(2, int(Game.arg("phase", "1")) + 1): (big as Colossus).enter_phase(p); big.act_t = big.act_len
+		for p in range(2, int(Game.arg("phase", "1")) + 1): (big as Colossus).enter_phase(p); big.act_t = big.act_len; big._drop()
 		if Game.flag("act"):
 			await get_tree().create_timer(float(Game.arg("act_at", "1.5"))).timeout
 			var a := StringName(Game.arg("act"))

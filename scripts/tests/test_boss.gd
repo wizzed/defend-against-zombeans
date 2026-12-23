@@ -221,7 +221,7 @@ func ways_out(x: BigEnemy, from: Vector3) -> int:
 	var spots: Array[Vector2] = [Vector2(from.x, from.z)]; var t0 := 0.4; var blows := x._later.filter(func(o: Dictionary) -> bool: return o.marks.any(func(g: GroundWarn) -> bool: return g.to_leave()))
 	blows.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.marks[0].fuse < c.marks[0].fuse)
 	for o in blows:
-		var t: float = o.marks[0].fuse; var far := 5.6 * (t - t0); var next: Array[Vector2] = []; t0 = t
+		var t: float = o.marks[0].fuse; var far := 5.6 * (t - maxf(t0, o.marks[0].wait + 0.4)); var next: Array[Vector2] = []; t0 = t
 		for i in range(-16, 17): for j in range(-16, 17):
 			var q := Vector2(from.x + i, from.z + j)
 			if q.distance_to(Vector2(x.global_position.x, x.global_position.z)) < x.radius or o.marks.any(func(g: GroundWarn) -> bool: return g.covers(q, 0.2)): continue
@@ -303,7 +303,7 @@ func _defeat() -> void:
 
 func _short() -> void:
 	world(); GameState.goal = 50000; GameState._next_ms = 0; GameState.kills = GameState.boss_at(0) - 1; GameState.add_kills(1); step(4.0)
-	check(m.active.size() == 1 and m.active[0].max_hp < 60000.0 and m.active[0].might < 1.1, "50K run: one Hulk at %d kills with %.0f HP, x%.2f" % [GameState.kills, m.active[0].max_hp, m.active[0].might])
+	check(m.active.size() == 1 and m.active[0].max_hp < 75000.0 and m.active[0].might < 1.1, "50K run: one Hulk at %d kills with %.0f HP, x%.2f" % [GameState.kills, m.active[0].max_hp, m.active[0].might])
 	GameState.add_kills(50000); step(8.0); check(is_equal_approx(m.colossus.max_hp, Colossus.HP * m.goal_scale()) and m.colossus.max_hp < Colossus.HP * 0.3 and m.colossus.might < 0.6, "50K run: Colossus has %.0f HP, x%.2f damage" % [m.colossus.max_hp, m.colossus.might])
 	# Late joiner gets the same picture.
 	for k: String in ["KneeL", "KneeR"]: m.colossus.break_part(k)

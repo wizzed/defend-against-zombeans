@@ -1,7 +1,7 @@
 # Defend against Zombeans
 
 > **Stylized 3D co-op FPS survival & automation roguelike.**  
-> Command a village, crank the **Siren** to summon bigger hordes and tougher zombie tiers, push your walls outward into the Dead Zone, kill **1,000,000 zombies** as fast as possible — and stop **The Colossus** before it crushes your Town Hall.
+> Command a village, crank the **Siren** to summon bigger hordes and tougher zombean tiers, push your walls outward into the Dead Zone, kill **1,000,000 zombeans** as fast as possible — and stop **The Colossus** before it crushes your Town Hall.
 
 ---
 
@@ -9,25 +9,25 @@
 
 - **First-person with 2 round floating hands** — crisp, stylized low-poly 3D (zero heavy character rigging, instant readability, hilarious in co-op).
 - **The Siren IS the spawner, tier mixer, and Relax Mode switch:**
-  - `Volume = 0%` → **Relax Mode** (total ceasefire, zombies don't attack, soldiers hold fire, calm sky & wind, speedrun clock keeps ticking).
+  - `Volume = 0%` → **Relax Mode** (total ceasefire, zombeans don't attack, soldiers hold fire, calm sky & wind, speedrun clock keeps ticking).
   - `Volume = 10% → MAX` → faster spawns, denser hordes, louder shockwave rings.
-  - **5 Horn Frequency Channels** → unlock and blend zombie tiers (`100/0 → 90/10 → 80/20…`) right on the Siren console.
+  - **5 Horn Frequency Channels** → unlock and blend zombean tiers (`100/0 → 90/10 → 80/20…`) right on the Siren console.
   - **Upgradeable (`Lv.1 → Lv.6`)** → physically grows taller with more megaphone cones, higher volume cap, and farther pull range.
-- **One zombie is one kill** — always. No packs, no multipliers: a million kills is a million bodies, with thousands on the field at once.
-- **They hunt you** — zombies go for the player before the village, tear down whatever you hide behind, and the closer you get to their portal, the more of them come.
+- **One zombean is one kill** — always. No packs, no multipliers: a million kills is a million bodies, with thousands on the field at once.
+- **They hunt you** — zombeans go for the player before the village, tear down whatever you hide behind, and the closer you get to their portal, the more of them come.
 - **Emergency stop** — one key cuts the Siren. Clear your base and the rest fall asleep, until somebody steps outside.
 - **Two maps, your choice at the start:**
-  - **The Canyon** — a rectangular base at the bottom, one enemy fortress at the top. Every zombie comes down one hill. **Evil Towers** guard the gates, so nobody camps the spawn.
+  - **The Canyon** — a rectangular base at the bottom, one enemy fortress at the top. Every zombean comes down one hill. **Evil Towers** guard the gates, so nobody camps the spawn.
   - **Surrounded** — a round village in the middle of a valley, attacked from every side.
 - **Physical base expansion** — place **Forward Relays** to take ground. On The Canyon they push one front line toward the fortress; on Surrounded they add ground on any side. Lose the relay and you lose the ground.
 - **Every gun upgrades** — five levels (**Mk I → Mk V**) with a new perk at Mk III and Mk V.
 - **The Dawn Engine** — a five-stage machine and the turning point of a run. Light it and the hunted become the hunters.
-- **Automation wins, effort wins faster** — get six jobs running (collect, repair, rebuild, upgrade, Siren, Dawn Engine) and the village finishes the count by itself, mini-bosses included. You only ring for The Colossus. Shooting fills the **Hype** meter, which calls more zombies and wins in about half the time.
-- **Exponential automation** — grow from shooting 2-hit Shamblers with a Pistol to Barracks armies, Scavenger drone networks, Tesla kill-boxes, Artillery batteries, and orbital markers melting **500+ zombies/sec**.
+- **Automation wins, effort wins faster** — get six jobs running (collect, repair, rebuild, upgrade, Siren, Dawn Engine) and the village finishes the count by itself, mini-bosses included. You only ring for The Colossus. Shooting fills the **Hype** meter, which calls more zombeans and wins in about half the time.
+- **Exponential automation** — grow from shooting 2-hit Shamblers with a Pistol to Barracks armies, Scavenger drone networks, Tesla kill-boxes, Artillery batteries, and orbital markers melting **500+ zombeans/sec**.
 - **Pure roguelike speedrun** — **zero outside-of-game meta-progression.** Every run starts fair and identical. A winning solo run is tuned for about **50–70 minutes**. Solo runs save, so you can stop and continue.
 - **You call every boss** — at each milestone the count stops until somebody rings the Siren and beats what answers. Ring unprepared and it flattens the village.
 - **1,000,000-kill finale** — ring one last time: the Siren explodes, the sky turns crimson, and **The Colossus** marches slowly at your Town Hall.
-- **Four lengths** — 50,000, 300,000, 1,000,000, and 5,000,000 for those who have won the million, with giant versions of every zombie.
+- **Four lengths** — 50,000, 300,000, 1,000,000, and 5,000,000 for those who have won the million, with giant versions of every zombean.
 
 ---
 
@@ -62,7 +62,7 @@ Rebind anything in Settings. Controllers work in the whole game and its menus; b
 | [`docs/GDD.md`](docs/GDD.md) | Master Game Design Document — pillars, core loop, Siren & Relax Mode rules, Rings 0–4, economy, co-op, audio, visuals, UI/HUD, speedrun integrity |
 | [`docs/WEAPONS.md`](docs/WEAPONS.md) | Complete Weapons, Tools & Personal Gear catalog — 7 weapon categories, 22 weapons, mobility/utility gear, crafting recipes, stat progression |
 | [`docs/BUILDINGS.md`](docs/BUILDINGS.md) | Complete Buildings & Automation catalog — 8 categories, 30+ structures, upgrade trees, Siren upgrades, logistics & auto-repair rules |
-| [`docs/ZOMBIES_AND_BOSS.md`](docs/ZOMBIES_AND_BOSS.md) | T1–T5 Siren frequency zombie roster, special mutations, mini-bosses, exact 1,000,000-kill math curve, and The Colossus boss fight |
+| [`docs/ZOMBIES_AND_BOSS.md`](docs/ZOMBIES_AND_BOSS.md) | T1–T5 Siren frequency zombean roster, special mutations, mini-bosses, exact 1,000,000-kill math curve, and The Colossus boss fight |
 | [`docs/ARCHITECTURE_GODOT4.md`](docs/ARCHITECTURE_GODOT4.md) | Godot 4 technical blueprint — folder structure, scene tree, `MultiMeshInstance3D` horde engine, ENet co-op authority, performance budgets |
 | [`docs/CONTRACTS.md`](docs/CONTRACTS.md) | How the code is actually put together: systems, commands and events, data files, test and bot tools |
 | [`docs/MAPS.md`](docs/MAPS.md) | The two maps and how to write code that works on both |
@@ -89,7 +89,7 @@ The design documents hold the original numbers. **`data/*.json` is what the game
 
 | | |
 | --- | --- |
-| `data/` | Every weapon, building, zombie, Siren level and achievement |
+| `data/` | Every weapon, building, zombean, Siren level and achievement |
 | `scripts/` | Game code, grouped by system |
 | `tools/blender/` | Python that builds every model; re-run a script to regenerate its GLBs |
 | `tools/audio/` | Python that synthesizes the sound and music |

@@ -44,7 +44,7 @@ After the Dawn Engine is lit, kills cannot rise by damage alone: supply is the l
 - Below 60% hall health Hype calls less, below 30% nothing, and with more zombies inside than the Keeper lives with only a third.
 - Every kill Hype brings must be one the base can take: a full meter never endangers a village that would win idle.
 - Co-op: the crew shares one meter and one good player can fill it. Idle friends never lower it.
-- The Colossus: the base alone beats it in about 4-5 minutes and the hall survives; a player on the weak points brings it to 2-3.
+- The Colossus: a base on par (`BossManager.PAR`: guns, Dawn Engine and the best gun of the crew) beats it alone in 5 to 5.5 minutes and the hall survives; a player who dodges and aims brings it to 2-2.5. A base below 95% of par is at its mercy: that is the owner's wish. The mini-bosses take a self-running village 40 to 90 s each gate.
 
 ## Hands-off comfort
 - Losing window focus does not pause the game while the village runs itself (setting `background_play`: never, until the finale, always). By default a solo game holds just before The Colossus until the window is back. The screen does not go to sleep.

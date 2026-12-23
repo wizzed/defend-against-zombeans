@@ -71,7 +71,7 @@ func _game() -> void:
 	_line("Screen shake", _slider("shake", 0.0, 1.5, 0.05, _pct), "0% and both switches off: a still view")
 	_line("Camera sway", _toggle("camera_bob"), "Walking, strafing and landing"); _line("Speed zoom", _toggle("speed_fov"), "The view widens when you run or dash")
 	_line("HUD size", _slider("hud_scale", 0.8, 1.5, 0.05, _pct), "Counters, map and messages")
-	_line("Colorblind zombie colors", _toggle("colorblind"), "Zombies always differ by shape too")
+	_line("Colorblind zombean colors", _toggle("colorblind"), "Zombeans always differ by shape too")
 	_head("Playing")
 	_line("Damage numbers", _toggle("damage_numbers")); _line("Hide network addresses", _toggle("hide_addresses"), "For streams and recordings")
 	_line("Pause while shopping", _toggle("pause_shopping"), "Armory and Siren console, when you play alone")
@@ -125,7 +125,7 @@ func _controller() -> void:
 	var plain := func(v: float) -> String: return "%.2f" % v
 	_line("Turn speed", _slider("pad_sens_x", 0.2, 3.0, 0.05, plain)); _line("Look up and down speed", _slider("pad_sens_y", 0.2, 3.0, 0.05, plain))
 	_line("Invert vertical look", _toggle("pad_invert_y")); _line("Stick deadzone", _slider("pad_deadzone", 0.02, 0.4, 0.01, _pct), "Raise it if the view drifts by itself")
-	_line("Aim assist", TinPicker.make(["Off", "Light", "Strong"], clampi(int(Settings.get_v("aim_assist")), 0, 2), func(i: int) -> void: _put("aim_assist", i)), "Slows near a zombie, never at full stick"); _line("Rumble", _slider("rumble", 0.0, 1.0, 0.1, _pct))
+	_line("Aim assist", TinPicker.make(["Off", "Light", "Strong"], clampi(int(Settings.get_v("aim_assist")), 0, 2), func(i: int) -> void: _put("aim_assist", i)), "Slows near a zombean, never at full stick"); _line("Rumble", _slider("rumble", 0.0, 1.0, 0.1, _pct))
 	_line("Button pictures", TinPicker.make(["Automatic", "Xbox", "PlayStation", "Nintendo"], int(Settings.get_v("pad_icons")), func(i: int) -> void: _put("pad_icons", i); show_tab.call_deferred(2)))
 	UI.place(UI.label("Buttons", 30, UI.GOLD, true), _into, Rect2(12, top - 48, 400, 40))
 	for i in PAD_ACTIONS.size():

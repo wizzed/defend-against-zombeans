@@ -83,7 +83,7 @@ const SMASH_EVERY := 11.0
 ## How ready the village was when it stood up (BossManager.readiness). The guns of one that is not hardly scratch it, daylight
 ## does no more than they do, and the hall has no shelter from it.
 var ready_for := 1.0
-var _siege_t := 25.0
+var _siege_t := 50.0
 var _siege_told := false
 var _swat_t := 4.0
 var _slam_t := 0.0
@@ -245,7 +245,7 @@ func _barrage() -> void:
 	var at: float = ACTS[&"barrage"][1]
 	for w in phase:
 		var spots := rain(act_to, w == 1)
-		var marks := spots.map(func(q: Vector3) -> GroundWarn: return GroundWarn.disc(get_parent(), q, RAIN_R, at + RAIN_AIR + AGAIN * w))
+		var marks := spots.map(func(q: Vector3) -> GroundWarn: return GroundWarn.disc(get_parent(), q, RAIN_R, at + RAIN_AIR + AGAIN * w).later((at + RAIN_AIR) * w))
 		blow(at, marks, func() -> void: for q in spots: _throw(q, RAIN_AIR, RAIN_R, 600.0, 0.5, AGAIN * w))
 
 ## Lanes in a fan toward somebody. The second fan runs between the first.
@@ -254,7 +254,7 @@ func _cracks() -> void:
 	for w in phase:
 		var lanes: Array[Vector3] = []; var marks := []; var after: float = ACTS[&"crack"][1] + AGAIN * w
 		for k in 5 - w: lanes.append(dir.rotated(Vector3.UP, (k - (4 - w) * 0.5) * CRACK_STEP))
-		for l in lanes: marks.append(GroundWarn.lane(get_parent(), from + l * 5.0, from + l * CRACK_FAR, CRACK_HALF, after))
+		for l in lanes: marks.append(GroundWarn.lane(get_parent(), from + l * 5.0, from + l * CRACK_FAR, CRACK_HALF, after).later((after - AGAIN) * w))
 		blow(after, marks, func() -> void:
 			var a := Vector2(from.x, from.z)
 			var inside := func(q: Vector2) -> bool: return lanes.any(func(l: Vector3) -> bool: var d := Vector2(l.x, l.z); return GroundWarn.in_lane(q, a + d * 5.0, a + d * CRACK_FAR, CRACK_HALF))
@@ -354,9 +354,9 @@ func _begin(a: StringName) -> void:
 			var at := global_position + _flat(act_to - global_position) * (radius + 4.0)
 			blow_disc(at, SLAM_R, float(ACTS[a][1]), 1500.0, 0.6)
 			# Enraged the ground passes it on.
-			if phase == 2: blow_ring(global_position, SHOCK_REACH * 0.8, 1.5, float(ACTS[a][1]) + AGAIN, 200.0, 0.4)
+			if phase == 2: blow_ring(global_position, SHOCK_REACH * 0.8, 1.5, float(ACTS[a][1]) + AGAIN, 200.0, 0.4, float(ACTS[a][1]))
 		&"sweep":
-			for w in phase: blow_cone(act_to, SWEEP_R + 5.0 * w, SWEEP_HALF, float(ACTS[a][1]) + AGAIN * w, 900.0, 0.55)
+			for w in phase: blow_cone(act_to, SWEEP_R + 5.0 * w, SWEEP_HALF, float(ACTS[a][1]) + AGAIN * w, 900.0, 0.55, GroundWarn.RED, float(ACTS[a][1]) * w)
 		&"crack": _cracks()
 		&"barrage": _barrage()
 		&"hurl":

@@ -88,7 +88,7 @@ func _process(dt: float) -> void:
 		if Game.dawn and Game.dawn.running():
 			_lit_t += dt
 			# After First Light has had its moment.
-			if _lit_t > 14.0 and _once("shoot"): Game.hud.toast("Keep shooting: more zombies come and you win sooner", UI.GOLD)
+			if _lit_t > 14.0 and _once("shoot"): Game.hud.toast("Keep shooting: more zombeans come and you win sooner", UI.GOLD)
 			if _lit_t > 60.0 and all and not Game.auto.treasury.feed and _once("feed"): Game.hud.toast("Coins to spare? Feed the sun: Treasury, at the Town Hall", UI.GOLD)
 	_open = UI.spring(_open, 1.0 if Game.player and Game.player.build_mode else 0.0, dt, 190, 24)
 	var on := GameState.active() and _show()

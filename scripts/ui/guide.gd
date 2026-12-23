@@ -5,15 +5,15 @@ class_name Guide extends HudPart
 const STEPS := [
 	{"id": "siren", "t": "Open the Siren", "d": "[siren_console] at the tower on your right.", "ring": "[siren_console] at the tower on your left.", "g": "horn"},
 	{"id": "dial", "t": "Turn the dial to 10%", "d": "They come down the canyon. 0% is Relax: they sleep.", "ring": "They come from every side. 0% is Relax: they sleep.", "g": "horn"},
-	{"id": "pop", "t": "Pop 5 zombies", "d": "Go for the head. Every one drops coins.", "g": "zed"},
+	{"id": "pop", "t": "Pop 5 zombeans", "d": "Go for the head. Every one drops coins.", "g": "zed"},
 	{"id": "hall", "t": "Guard the Town Hall", "d": "The big house. If it falls, the run is over.", "g": "house"},
 	{"id": "tower", "t": "Build a Watchtower", "d": "[build_mode] then [5]. Near the north edge of the base.", "pad": "[build_mode] then [tab_prev] [tab_next] to Turrets.", "ring": "[build_mode] then [5]. Close to the Town Hall.", "g": "cat5"},
-	{"id": "loud", "t": "Turn the dial to 30%", "d": "More zombies, more coins. Turn it down any time.", "g": "horn"},
+	{"id": "loud", "t": "Turn the dial to 30%", "d": "More zombeans, more coins. Turn it down any time.", "g": "horn"},
 	{"id": "gun", "t": "Buy your first gun", "d": "The Armory is left of the Town Hall.", "ring": "The Armory is right of the Town Hall.", "g": "bag"},
 	{"id": "mark", "t": "Upgrade a gun", "d": "At the Armory. Every mark (Mk) hits harder.", "g": "up"},
 	{"id": "runner", "t": "Open the second horn", "d": "At the Siren. It calls Runners, and Runners pay triple.", "g": "tier2"},
 	{"id": "wall", "t": "Build 4 walls", "d": "[build_mode] then [4]. In front of your turrets.", "pad": "[build_mode] then [tab_prev] [tab_next] to Walls.", "ring": "[build_mode] then [4]. Around your turrets.", "g": "cat4"},
-	{"id": "relay", "t": "Plant a Forward Relay", "d": "Just outside: the base grows to it. Zombies drop the scrap.", "g": "flag"},
+	{"id": "relay", "t": "Plant a Forward Relay", "d": "Just outside: the base grows to it. Zombeans drop the scrap.", "g": "flag"},
 	{"id": "more", "t": "Own 4 turrets", "d": "Then the Siren can go louder. Watchtowers are cheap.", "g": "cat5"},
 	{"id": "louder", "t": "Upgrade the Siren", "d": "The dial goes higher, and they pay more.", "g": "star"},
 ]
