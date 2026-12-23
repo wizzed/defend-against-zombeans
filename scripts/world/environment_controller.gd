@@ -64,6 +64,9 @@ var _day := 0.0
 var _day_applied := 0.0
 var _p := {}
 
+## Machines without Vulkan or Metal fall back to OpenGL, which draws the same world darker. This evens it out.
+var _old := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var _old_e := 2.0 if _old else 1.0; var _old_x := 1.25 if _old else 1.0
 func _enter_tree() -> void:
 	Game.env = self; Thrift.first_pick(); add_child(Thrift.new())
 	sun = DirectionalLight3D.new(); sun.name = "Sun"; add_child(sun)
@@ -140,7 +143,7 @@ func _process(dt: float) -> void:
 	var f := _lit
 	_sky.set_shader_parameter("clock", _clock); _sky.set_shader_parameter("flash", f)
 	_cloud_mat.set_shader_parameter("flash", _v(_flash_col) * f * 0.8)
-	env.ambient_light_energy = _num("amb_e") + f * 0.45
+	env.ambient_light_energy = (_num("amb_e") + f * 0.45) * _old_e
 	for c in _clouds:
 		c.rotation.y += dt * float(c.get_meta("v")) * (1.0 + stormy * 3.0)
 	var cam := get_viewport().get_camera_3d()
@@ -176,10 +179,10 @@ func _apply() -> void:
 	sun.light_color = (_p.sun as Color).linear_to_srgb(); sun.light_energy = _p.sun_e
 	sun.rotation_degrees = Vector3(_p.sun_rot.x, _p.sun_rot.y, 0)
 	var disc := Basis.from_euler(Vector3(deg_to_rad(_p.disc.x), deg_to_rad(_p.disc.y), 0)).z
-	env.ambient_light_color = (_p.amb as Color).linear_to_srgb(); env.ambient_light_energy = _p.amb_e
+	env.ambient_light_color = (_p.amb as Color).linear_to_srgb(); env.ambient_light_energy = _p.amb_e * _old_e
 	env.fog_light_color = (_p.fog as Color).linear_to_srgb(); env.fog_density = _p.fog_d
 	env.fog_depth_begin = _p.fog_a; env.fog_depth_end = _p.fog_b
-	env.adjustment_contrast = _p.con * 1.03; env.adjustment_saturation = _p.gsat * 1.11; env.tonemap_exposure = _p.exp
+	env.adjustment_contrast = _p.con * 1.03; env.adjustment_saturation = _p.gsat * 1.11; env.tonemap_exposure = _p.exp * _old_x
 	env.glow_intensity = _p.glow
 	for pair: Array in [["top", "top"], ["horizon", "hor"], ["ground", "gnd"], ["sun_col", "disc_col"], ["cloud_lit", "c_lit"], ["cloud_shade", "c_shade"]]:
 		_sky.set_shader_parameter(pair[0], _v(_p[pair[1]]))

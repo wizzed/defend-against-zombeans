@@ -122,7 +122,7 @@ func deal(jobs: PackedInt32Array, far: int) -> void:
 				var w := wrote[k * LEVELS + l]
 				if w > 0: all.append_array(pics[k].slice(l * SPAN, l * SPAN + w))
 			_put(t * LEVELS + l, all)
-			if l < LOW: drawn[l] += all.size() / FLOATS
+			if l < LOW and _mi[t * LEVELS + l].visible: drawn[l] += _mm[t * LEVELS + l].visible_instance_count
 	for l in [LOW, FAR]:
 		drawn[l] = 0
 		for t in 5: if _mi[t * LEVELS + l].visible: drawn[l] += _mm[t * LEVELS + l].visible_instance_count

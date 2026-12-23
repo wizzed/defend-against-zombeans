@@ -29,7 +29,7 @@ varying vec3 ray;
 void vertex() {
 	ray = VERTEX;
 	vec4 p = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX, 1.0);
-	POSITION = vec4(p.xy, 0.0, p.w);  // As far away as depth goes.
+	POSITION = vec4(p.xy, CLIP_SPACE_FAR * p.w, p.w);  // As far away as depth goes.
 }
 void fragment() {
 	vec3 d = normalize(ray);
