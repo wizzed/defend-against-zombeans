@@ -796,9 +796,8 @@ func look_again() -> void:
 		for v in 4: h.wrote[j * 4 + v] = at[v] - v * HordeView.SPAN
 	h.deal(_jobs, _far_due)
 
-func _rebuild_grid(all := false) -> void:
-	# How crowded the ground is changes slowly: every other tick is enough. Who stands where has to be right for every shot.
-	if _beat & 1 and not all: _grid_who(); return
+func _rebuild_grid() -> void:
+	# Every tick, both: a body whose own weight still lies in the cell it has just left is pushed on by itself, and big ones drift out of reach.
 	if alive_count < 1000: _grid_crowd(); _grid_who(); return
 	var job := WorkerThreadPool.add_task(_grid_crowd, true); _grid_who(); WorkerThreadPool.wait_for_task_completion(job)
 
@@ -1117,7 +1116,7 @@ func save_apply(s: Dictionary) -> void:
 		alive_count += 1; tier_counts[t] += 1
 		if variant[i] > 0: special[i] = variant[i]; var_counts[variant[i]] += 1
 	act.fill(0); pose.fill(1.0); _cruise.fill(0); _lod.fill(HordeView.FAR)
-	_rebuild_grid(true)
+	_rebuild_grid()
 
 # ---------------------------------------------------------------- networking
 # Slots are the shared ids. The host records births and deaths here and scripts/net/horde_sync.gd
@@ -1147,10 +1146,10 @@ func net_begin(client: bool) -> void:
 static func net_q(v: float) -> int: return clampi(roundi((v + 250.0) * Q), 0, 4095)
 static func net_uq(v: int) -> float: return v / Q - 250.0
 
-## 8 bytes: slot 13b, tier 3b | x 12b, z 12b | variant 3b | speed | phase.
+## 8 bytes: slot 13b, tier 3b | x 12b, z 12b | variant 3b, grade 2b, stands still for a boss 1b | speed | phase.
 func net_encode_birth(b: PackedByteArray, o: int, i: int) -> void:
 	b.encode_u16(o, i | tier[i] << 13)
-	b.encode_u32(o + 2, net_q(px[i]) | net_q(pz[i]) << 12 | (variant[i] | grade(i) << 3) << 24)
+	b.encode_u32(o + 2, net_q(px[i]) | net_q(pz[i]) << 12 | (variant[i] | grade(i) << 3 | int(halted(i)) << 5) << 24)
 	b[o + 6] = clampi(roundi((spd[i] / _base_speed(i) - 0.8) * 637.5), 0, 255)
 	b[o + 7] = clampi(int(phase[i] * 256.0), 0, 255)
 
@@ -1167,6 +1166,9 @@ func net_apply_birth(b: PackedByteArray, o: int) -> int:
 	spawn(t, net_uq(p & 4095), net_uq(p >> 12 & 4095), mini(k & 7, DB.variants.size() - 1), mini(k >> 3 & 3, 2))
 	_net_apply = false
 	spd[i] = _base_speed(i) * (0.8 + b[o + 6] / 637.5); phase[i] = b[o + 7] / 256.0
+	# Whoever comes in during a boss fight has to be told who came before the boss: those stand still.
+	if k & 32: halt = maxf(halt, 0.0); born[i] = 0.0
+	elif halt >= 0.0: born[i] = maxf(born[i], halt + DT)
 	_net_ex[i] = 0.0; _net_ez[i] = 0.0
 	return i
 
