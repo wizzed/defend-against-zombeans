@@ -51,8 +51,8 @@ func _relax() -> void:
 	cmd(&"siren", &"cmd_set_volume", [0]); check(s.volume == 0, "then it lets go")
 	h.clear(); cmd(&"siren", &"cmd_set_volume", [10]); await secs(0.2)
 	# Overdrive.
-	s.level = 2; cmd(&"siren", &"cmd_overdrive"); check(s.overdrive > 44.0 and Game.bosses.active.size() == 1, "Overdrive calls one mini-boss"); await secs(0.5)
-	cmd(&"siren", &"cmd_set_volume", [0]); check(s.overdrive == 0.0, "silence ends Overdrive"); cmd(&"siren", &"cmd_set_volume", [10]); cmd(&"siren", &"cmd_overdrive"); check(s.overdrive == 0.0 and Game.bosses.active.size() == 1, "and it cannot be called again at once")
+	s.level = 2; cmd(&"siren", &"cmd_overdrive"); check(s.overdrive > 44.0 and Game.bosses.active.is_empty(), "Overdrive, and no boss with it"); await secs(0.5)
+	cmd(&"siren", &"cmd_set_volume", [0]); check(s.overdrive == 0.0, "silence ends Overdrive"); cmd(&"siren", &"cmd_set_volume", [10]); cmd(&"siren", &"cmd_overdrive"); check(s.overdrive == 0.0, "and it cannot be called again at once")
 	await sweep()
 
 func _bosses() -> void:

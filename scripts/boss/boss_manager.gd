@@ -132,13 +132,6 @@ func sun_spared() -> bool: return _spared > 0.0 or (Game.dawn != null and Game.d
 ## What the village earns in PURSE seconds at the moment.
 func income() -> float: return maxf(0.0, _income[-1] - _income[0]) if _income.size() > 1 else 0.0
 
-## Overdrive calls whatever the current stretch of the run would call.
-func overdrive_kind() -> String:
-	var p := _progress()
-	return "hulk" if p < 0.15 else "broodmother" if p < 0.45 else "dreadnought"
-## An early Overdrive brings a runt: less health, softer fists, a smaller purse.
-func overdrive_scale() -> float: return clampf(0.4 + 0.1 * (Game.siren.level if Game.siren else 1) + _progress(), 0.5, 1.0)
-
 # ---------------------------------------------------------------- mini-bosses
 
 ## Who waits behind gate k.

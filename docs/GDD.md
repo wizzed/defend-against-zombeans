@@ -86,7 +86,7 @@ The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). I
   - **Speedrun Rule:** The **run timer KEEPS TICKING** during Relax Mode. Casual squads can relax as long as they want; speedrunners build *live* under fire to shave minutes off their PB.
 - **`10% – MAX%` — Active Apocalypse:**
   - Spawn rate, max active horde cap, and ambient wind/lighting intensity scale smoothly with total effective volume.
-  - **Overdrive Toggle (Lv.2+):** Temporarily boosts volume `+50%` for `45s` (`180s` cooldown) with `+35%` Coin drop bonus — huge for confident squads pushing a record pace.
+  - **Overdrive Toggle (Lv.2+):** Temporarily boosts volume `+50%` for `45s` (`180s` cooldown) with `+35%` Coin drop bonus — huge for confident squads pushing a record pace. It brings zombeans only: a boss would freeze the horde and turn the rush into silence.
 
 ### 3.2 Anti-Cheese Safety Rules
 1. **5-Second Spin-Down:** Dropping Siren from active to `0%` triggers a 5-second echoing reverb wind-down. Zombies already sprinting inside the inner ring remain aggressive for those 5 seconds before calming down.

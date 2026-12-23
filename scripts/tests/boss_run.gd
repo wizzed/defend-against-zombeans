@@ -87,7 +87,7 @@ func _minis() -> void:
 		var gone: int = r.gone; var usd: float = Economy.total_earned.usd; var acts := {}; var last := {}; var low := b.town_hall.ratio(); var hp0 := p.hp; var hurt := 0.0; var downs := 0; var was := false; var was_kills := GameState.kills
 		if Game.flag("at_kills"): GameState.kills = int(Game.arg("at_kills"))
 		if what.is_valid_int(): GameState._next_ms = int(what) + 1; Game.bosses.milestone(int(what))
-		else: Game.bosses.spawn_miniboss(what, Vector3.INF, Game.bosses.overdrive_scale())
+		else: Game.bosses.spawn_miniboss(what, Vector3.INF)
 		await secs(0.2)
 		var t0 := GameState.run_time; var seen: Array[BigEnemy] = []; var died := {}; var hits := {}; var first := {}; var info := {}; var income := Game.bosses.income()
 		var raws: Array[String] = []

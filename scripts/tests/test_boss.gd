@@ -140,8 +140,8 @@ func _limits() -> void:
 		check(one > 0.05 and one <= BossManager.HALL_BLOW + 0.001, "%d kills: a charge takes %.0f%% of a level 1 hall" % [kills, one * 100.0])
 		hall.hp = hall.max_hp(); var t := step(120.0, func(): return hall.dead or GameState.phase == GameState.Phase.DEFEAT)
 		check(t > 28.0, "%d kills: alone with the hall it needs %.0f s" % [kills, t])
-	world(); GameState.kills = 2000; Game.siren.level = 2; m.spawn_miniboss("hulk", Vector3(0, 0, -60), m.overdrive_scale()); var r := m.active[0]
-	check(is_equal_approx(r.might, BossManager.mini_might() * m.overdrive_scale()) and is_equal_approx(r.max_hp, 8000.0 * BossManager.mini_growth() * m.overdrive_scale()), "Overdrive's Hulk hits as softly as it is small (%.0f HP, x%.2f)" % [r.max_hp, r.might])
+	world(); GameState.kills = 2000; Game.siren.level = 2; m.spawn_miniboss("hulk", Vector3(0, 0, -60), 0.6); var r := m.active[0]
+	check(is_equal_approx(r.might, BossManager.mini_might() * 0.6) and is_equal_approx(r.max_hp, 8000.0 * BossManager.mini_growth() * 0.6), "a runt of a Hulk hits as softly as it is small (%.0f HP, x%.2f)" % [r.max_hp, r.might])
 
 func _finale() -> void:
 	world(); h.clear(); b.town_hall.hp = 1e6

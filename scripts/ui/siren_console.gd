@@ -350,6 +350,5 @@ func _draw_bottom(ci: RID, s: SirenController) -> void:
 		var ww := UI.rich(RID(), Vector2.ZERO, _why, 28, Color.TRANSPARENT) + 120; UI.plate(ci, Rect2(960 - ww * 0.5, 974, ww, 66), UI.CREAM, {"r": 18, "lip": 8.0, "seed": 4, "inset": UI.RED, "inset_gap": 6.0, "shine": false})
 		Glyphs.draw(ci, "warn", Vector2(1002 - ww * 0.5, 1003), 40, UI.RED, 4, sin(_why_t * 30.0) * 0.2 * clampf(_why_t - 2.0, 0, 1)); UI.rich(ci, Vector2(984, 1004), _why, 28, UI.INK, 1)
 	elif Game.hud == null or not Game.hud.steps.over():
-		var od := "Overdrive" if Game.bosses == null else {"hulk": "Overdrive: calls a Siege Hulk", "broodmother": "Overdrive: calls a Broodmother", "dreadnought": "Overdrive: calls a Dreadnought"}.get(Game.bosses.overdrive_kind(), "Overdrive") as String
-		if s.level < int(DB.siren.overdrive.min_level): od = "Overdrive"
+		var od := "Overdrive: %d%% more zombeans" % int(DB.siren.overdrive.boost)
 		UI.rich(ci, Vector2(960, 1004), "[D-pad left] [D-pad right] or spin [RS]: turn the dial    [X] %s    [Y] Upgrade    Hold [siren_console]: emergency stop    [B] Close" % od if Pad.active else "Turn the dial, or [\u2190] [\u2192]    [O] %s    [U] Upgrade    [siren_cut] Emergency stop    [Esc] Close" % od, 24, UI.CREAM, 1, 5)

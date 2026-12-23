@@ -98,7 +98,7 @@ func _overdrive() -> void:
 	s.level = 1; s.cmd_set_volume(100); s.cmd_overdrive(); check(s.overdrive == 0.0, "no Overdrive at level 1")
 	s.level = 2; s.cmd_overdrive()
 	check(s.overdrive == 45.0 and s.effective() == 150.0 and is_equal_approx(s.usd_mult(), 1.35 * _pay()), "+50 volume, +35% coins")
-	check(Game.bosses.active.size() == 1 and Game.bosses.active[0].kind == "hulk", "it calls a Hulk")
+	check(Game.bosses.active.is_empty() and Game.bosses._calls.is_empty(), "and no boss: those come by the bell"); Game.bosses.spawn_miniboss("hulk")
 	s.overdrive_cd = 170; s.overdrive = 0.5; step(1.0); check(s.overdrive == 0.5, "it waits until the Hulk is dealt with")
 	for x in Game.bosses.active.duplicate(): Game.bosses.ev_die(x.uid); Game.bosses._bury(x)
 	step(0.7); check(s.overdrive == 0.0 and s.effective() == 100.0, "runs out")
