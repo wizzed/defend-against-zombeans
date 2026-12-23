@@ -46,8 +46,8 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5 | **Pump Shotgun** | T1 | `8 × 7` (`56`) | `1.3/s` | `6 / 1.7s` | `22m` | Strong knockback pushes horde back from gates | `$220` |
-| 6 | **Double-Barrel Coach** | T2 | `11 × 10` (`110`) | `2.4/s` | `2 / 1.2s` | `18m` | Alt-fire blasts **both barrels at once** (`220`!) | `$550` + `10 SCR` |
-| 7 | **Auto-Flak Shotgun** | T3 | `14 × 8` (`112`) | `3.2/s` | `16 / 2.0s` | `25m` | Explosive shrapnel pellets hit adjacent mobs | `$1,850` + `20 SCR` + `5 COR` |
+| 6 | **Double-Barrel Coach** | T2 | `28 × 10` (`280`) | `2.4/s` | `2 / 0.8s` | `28m` | Alt-fire blasts **both barrels at once** (`560`!) | `$550` + `10 SCR` |
+| 7 | **Auto-Flak Shotgun** | T3 | `18 × 8` (`144`) | `3.2/s` | `16 / 2.0s` | `34m` | Explosive shrapnel pellets hit adjacent mobs | `$1,850` + `20 SCR` + `5 COR` |
 
 ### Category C — SMGs
 
@@ -55,7 +55,7 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 8 | **Scrap SMG** | T1 | `11` | `11/s` | `32 / 1.3s` | `34m` | `+10%` move speed while held; huge mobility | `$320` + `5 SCR` |
 | 9 | **Vector Shredder** | T2 | `16` | `16/s` | `40 / 1.4s` | `36m` | Melts `T2 Runners` & close flanks | `$950` + `14 SCR` |
-| 10 | **Akimbo Plasma SMGs** | T4 | `28` | `18/s` | `64 / 1.6s` | `42m` | Dual-wielded by both round hands; mild chain arc | `$3,800` + `24 SCR` + `12 COR` |
+| 10 | **Akimbo Plasma SMGs** | T4 | `78` | `18/s` | `80 / 1.6s` | `42m` | Dual-wielded by both round hands; mild chain arc | `$3,800` + `24 SCR` + `12 COR` |
 
 ### Category D — Rifles & Precision
 
@@ -78,18 +78,61 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 18 | **Grenade Launcher** | T2 | `130` (`5.5m` AoE) | `1.8/s` | `6 / 2.2s` | `58m` | Lobs bouncy shells over your own Walls! | `$1,250` + `18 SCR` + `3 COR` |
-| 19 | **Rotary Minigun** | T3 | `38` | `18/s` | `200 / 3.0s` | `62m` | Spin-up `0.35s`; ultimate breach-plugger | `$2,900` + `30 SCR` + `10 COR` |
-| 20 | **Quad Rocket Pod** | T4 | `320` (`8m` AoE) | `1.2/s` | `4 / 2.6s` | `110m` | Alt-fire fires all 4 salvo rockets at once | `$5,200` + `32 SCR` + `16 COR` + `2 HRT` |
+| 18 | **Grenade Launcher** | T2 | `115` (`4.4m` AoE) | `1.8/s` | `6 / 2.2s` | `58m` | Lobs bouncy shells over your own Walls! | `$1,250` + `18 SCR` + `3 COR` |
+| 19 | **Rotary Minigun** | T3 | `56` | `18/s` | `200 / 3.0s` | `62m` | Spin-up `0.35s`; ultimate breach-plugger | `$2,900` + `30 SCR` + `10 COR` |
+| 20 | **Quad Rocket Pod** | T4 | `320` (`6m` AoE) | `1.2/s` | `4 / 2.6s` | `110m` | Alt-fire fires all 4 salvo rockets at once | `$5,200` + `32 SCR` + `16 COR` + `2 HRT` |
 
 ### Category G — Energy & Endgame Super-Weapons
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 21 | **Arc Tesla Cannon** | T4 | `95` (chains `6` targets) | `4.0/s` | Heat bar (`no reload`) | `46m` | Auto-jumps across tight swarms — huge `kills/s` | `$4,900` + `25 SCR` + `18 COR` + `2 HRT` |
-| 22 | **Singularity Railgun** | T5 | `680` (`pierce ALL`) | `1.6/s` | `8 / 1.9s` | `220m` | Vaporizes an entire lane + premier **Colossus killer** | `$9,500` + `40 SCR` + `28 COR` + `5 HRT` |
+| 22 | **Singularity Railgun** | T5 | `680` (`pierce ALL`) | `1.45/s` | `8 / 1.9s` | `220m` | Vaporizes an entire lane + premier **Colossus killer** | `$9,500` + `40 SCR` + `28 COR` + `5 HRT` |
 
 *(Plus **Special Slot 4 Calldown Weapons** below!)*
+
+---
+
+## 3b. Upgrades (Mk I to Mk V)
+
+Bought at the Armory for the gun you own, per player, lost at the end of the run. `data/weapons.json` holds the numbers.
+
+| | Mk I | Mk II | Mk III | Mk IV | Mk V |
+| --- | --- | --- | --- | --- | --- |
+| Damage | x1 | x1.5 | x2.2 | x3.2 | x4.8 |
+| Fire rate | x1 | x1 | x1.1 | x1.15 | x1.25 |
+| Magazine | x1 | x1.25 | x1.5 | x1.75 | x2 |
+| Reload time | x1 | x0.9 | x0.8 | x0.7 | x0.6 |
+| Price, times the gun's own | - | x0.6 | x1.5 | x4 | x10 |
+
+Scrap joins at Mk III, cores at Mk IV, a heart at Mk V for the better guns. The free pistol is priced as if it cost $250. Tier 4 and 5 guns have a fixed Mk V price of $9M or more and 6 to 8 hearts, so they peak after Siren L6.
+
+Gold bands and lit trim appear at Mk III; a muzzle crown, wings and a spinning ring at Mk V. Flash and tracers take the gun's color.
+
+| Gun | Mk III | Mk V |
+| --- | --- | --- |
+| Rusty Pistol | **Trick Shot**: Hits bounce to two more zombies. | **Lucky Seventh**: Every seventh shot explodes. |
+| Twin Revolvers | **Dead Eye**: Hits pop the next zombie too. Headshots reload two rounds. | **Twin Thunder**: Every sixth shot calls lightning through eight zombies. |
+| Heavy Magnum | **Hollow Core**: Goes through four more zombies. | **Hand Cannon**: Every bullet ends in a blast. |
+| Burst Autopistol | **Five Alive**: Bursts of five, all in one breath. | **Popcorn**: Kills pop and hurt everyone near. |
+| Pump Shotgun | **Slug Storm**: Every pellet goes through two more zombies. | **Dragon Breath**: Pellets burn. Every third shell explodes. |
+| Double-Barrel Coach | **Thunderclap**: Goes through four more zombies and stuns all in front. | **Room Clearer**: A kill reloads both barrels. |
+| Auto-Flak Shotgun | **Big Shrapnel**: Goes through two more zombies. Shrapnel flies farther. | **Flak Storm**: Every fourth shell is a barrage. |
+| Scrap SMG | **Scrap Ricochet**: Every bullet bounces once. | **Feeding Frenzy**: Kills feed four rounds back and speed up the gun. |
+| Vector Shredder | **Needle Rounds**: Bullets go through two more zombies. | **Shredder**: Kills burst into shards. |
+| Akimbo Plasma SMGs | **Forked Arcs**: Shots arc to five neighbors. | **Overcharge**: Every eighth shot is a ball of plasma. |
+| Assault Carbine | **Steel Core**: Goes through two more zombies and half their armor. | **Sixth Sense**: Every sixth round is a grenade. |
+| Marksman Rifle | **Headhunter**: Headshots burst the crowd around them. | **Domino**: Bullets jump to four more zombies. |
+| Anti-Materiel Sniper | **Sonic Boom**: The bullet knocks over everything beside its path. | **Bunker Buster**: The bullet ends in a huge blast. |
+| Hyper-Pulse DMR | **Live Wire**: Every second shot is an EMP burst. | **Storm Cell**: EMP bursts throw lightning through twelve zombies. |
+| Flamethrower | **Sticky Fire**: The ground keeps burning. | **Wildfire**: Burning kills explode and spread the fire. |
+| Cryo Sprayer | **Deep Freeze**: Frozen solid: they stop moving. | **Shatter**: Frozen kills burst into flying ice. |
+| Corrosive Acid Hose | **Puddles**: Leaves pools that keep on biting. | **Meltdown**: Kills burst and splash acid. |
+| Grenade Launcher | **Cluster Shells**: Every shell throws out four bomblets. | **Napalm**: Leaves a burning field. |
+| Rotary Minigun | **Hot Barrels**: Spins faster the longer it fires. Goes through two more. | **Explosive Belt**: Every fourth round explodes. |
+| Quad Rocket Pod | **Napalm Tips**: Rockets leave a burning field. | **Swarm**: Each rocket bursts into four more. |
+| Arc Tesla Cannon | **Cold Coils**: Runs at half the heat and stuns what it hits. | **Thunderhead**: Every third bolt explodes at each zombie it touches. |
+| Singularity Railgun | **Wide Bore**: The beam is much wider. | **Event Horizon**: Every third shot leaves a black hole that crushes. |
 
 ---
 

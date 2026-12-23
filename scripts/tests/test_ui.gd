@@ -1,0 +1,91 @@
+extends Node
+## Interface logic in a real world: tools/gd.sh <box> --headless res://scripts/tests/test_ui.tscn -- --test
+var fails := 0
+func ok(c: bool, what: String) -> void:
+	print("  ok   " if c else "  FAIL ", what)
+	if not c: fails += 1
+func wait(t: float) -> void: await get_tree().create_timer(t, true, false, true).timeout
+func key(code: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = down; Input.parse_input_event(e)
+		await get_tree().process_frame
+	await get_tree().process_frame
+func click(at: Vector2, down := true, up := true) -> void:
+	for d in ([true] if down else []) + ([false] if up else []):
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = d; e.position = at; e.global_position = at; get_viewport().push_input(e, true)
+		await get_tree().process_frame
+
+func _ready() -> void:
+	get_window().size = Vector2i(1920, 1080)
+	Records._data().runs = {}; Records.set_flag("guide_done", false)
+	ok(UI.commas(1000000) == "1,000,000" and UI.commas(-1234) == "-1,234" and UI.commas(7) == "7", "commas")
+	for id: String in DB.buildings: if BuildBar.stats(DB.buildings[id]).is_empty(): ok(false, "stats for " + id)
+	for n in preload("res://scripts/tests/view_ui_kit.gd").NAMES:
+		for p in Glyphs._build(n): if Geometry2D.triangulate_polygon(p[0]).is_empty(): ok(false, "glyph %s has a broken polygon" % n)
+	for r in [Rect2(0, 0, 0, 10), Rect2(0, 0, 0.001, 0.001), Rect2(3, 3, 18, 18), Rect2(0, 0, 400, 1)]:
+		var t := UI.tin(r, 99.0, 1.0); ok(t.is_empty() or not Geometry2D.triangulate_polygon(t).is_empty(), "plate %s is drawable" % r)
+	GameState.reset(5); GameState.goal = GameState.GOAL
+	var w := GameWorld.new(); add_child(w); await wait(0.3)
+	var h := Game.hud; var p := Game.player; var s := Game.siren
+	ok(h != null and not h.any_open(), "HUD is up, nothing open")
+	h.prompt("Hold E to travel"); ok(h.reticle.prompt_text == "Hold [interact] to travel", "prompt finds the key"); h.prompt("E  Armory"); ok(h.reticle.prompt_text == "[interact] Armory", "prompt finds a leading key")
+	h.prompt("")
+	# Siren
+	h.open_siren(); await wait(0.7); ok(h.any_open() and p.ui_open, "siren opens and blocks play"); ok(not get_tree().paused, "siren does not pause")
+	await key(KEY_RIGHT); await key(KEY_RIGHT); ok(s.volume == 20, "arrow keys turn the dial (%d)" % s.volume)
+	var con := h.screen as SirenConsole; var o := con.stage.global_position + SirenConsole.DIAL
+	var a := con._angle(60.0); await click(o + Vector2.from_angle(a) * 262.0); await wait(0.1); ok(s.volume == 60, "click on the scale (%d)" % s.volume)
+	# Drag the knob a quarter turn back
+	con._stage_input(_mb(SirenConsole.DIAL + Vector2(0, -150), true)); con._stage_input(_mm(SirenConsole.DIAL + Vector2.from_angle(-PI * 0.75) * 150.0)); con._stage_input(_mb(Vector2.ZERO, false))
+	await wait(0.1); ok(s.volume > 30 and s.volume < 60, "drag turns the knob back (%d)" % s.volume)
+	Economy.bank.usd = 5000; Economy.bank.scr = 100; con._unlock.pressed.emit(); await wait(0.1); ok(s.unlocked == 2, "unlock button")
+	con._plus[1].pressed.emit(); await wait(0.1); ok(s.mix[1] == 10 and s.mix[0] == 90, "mix +10")
+	con._up.pressed.emit(); await wait(0.1); ok(s.level == 2, "tower upgrade")
+	await key(KEY_ESCAPE); await wait(0.05); ok(not h.any_open() and not p.ui_open, "Esc closes the siren")
+	await wait(1.6); ok(h.guide.step >= 1, "guide moved on (%d)" % h.guide.step)
+	# Armory
+	p.global_position = Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.3, 4)
+	h.open_armory(); await wait(0.2); var ar := h.screen as ArmoryScreen
+	for c in ar._cards: if c.id == "pump": ar._select(c)
+	ar._on_buy(); await wait(0.2); ok("pump" in p.weapons.owned, "armory buys a gun"); ok(ar._sel.equipped(), "and it is in hand")
+	ar._show(1); ar._show(2); await wait(0.1); ok(ar._cards.size() == 12, "gear tab has 12 cards")
+	for c in ar._cards: if c.id == "vest" and c.level == 1: ar._select(c)
+	ar._on_buy(); await wait(0.2); ok(int(p.gear.vest) == 1, "armory buys gear")
+	h.close_all(); await wait(0.05)
+	# Build bar
+	p.set_build_mode(true); await wait(0.05); ok(p.build_id != "", "build mode picks something"); ok(not h.any_open(), "build mode is not a screen")
+	await key(KEY_5); ok(DB.building(p.build_id).cat == 5, "5 picks turrets"); var first := p.build_id; await key(KEY_5); ok(p.build_id != first and DB.building(p.build_id).cat == 5, "5 again walks the row")
+	h.build_bar.select_id("gate"); ok(p.build_id == "gate" and h.build_bar.cat == 4, "select by id"); h.build_bar.step(-1); ok(p.build_id == "wood_wall", "wheel steps back")
+	await key(KEY_ESCAPE); ok(not p.build_mode and not h.any_open(), "Esc leaves build mode first")
+	var had: int = Game.build._counts.get("tesla", 0); Game.build._counts["tesla"] = 0; var p0: int = BuildBar.price("tesla").usd; Game.build._counts["tesla"] = 12; var p1: int = BuildBar.price("tesla").usd
+	ok(p1 > p0 and p1 == int(Game.build.price("tesla").usd), "build bar shows the climbing price (%d, then %d)" % [p0, p1]); Game.build._counts["tesla"] = had
+	ok(UI._amt(3_500_000) == "3.50M" and UI._amt(9_500) == "9,500", "long prices are shortened")
+	h.open_siren(); Game.siren.ev_denied("Jammed"); ok((h.screen as SirenConsole)._why == "Jammed", "console shows why it refused"); h.close_all(); await wait(0.05)
+	h.messages._queue.clear(); Game.bosses.boss_phase.emit(2); Game.bosses.part_broken.emit("KneeL"); await get_tree().process_frame
+	ok((h.messages._queue.any(func(x: Dictionary) -> bool: return x.head == "ARMOR OFF") or h.messages._banner.get("head", "") == "ARMOR OFF") and h.messages._toasts.any(func(x: Dictionary) -> bool: return x.text == "Knee smashed"), "boss phase and broken part are announced")
+	# Pause
+	await key(KEY_ESCAPE); await wait(0.05); ok(h.screen_name == "pause" and get_tree().paused, "Esc pauses solo"); (h.screen as PauseMenu)._show_settings()
+	for t in 4: (h.screen as PauseMenu)._settings.show_tab(t); await wait(0.03)
+	await key(KEY_ESCAPE); await wait(0.05); ok(not get_tree().paused, "and unpauses")
+	# Travel
+	Game.build.place_free("relay", Vector3(0, 0, 40)); h.open_travel(Game.build.town_hall); await wait(0.1); (h.screen as TravelScreen).go(1); await wait(1.4); ok(p.global_position.distance_to(Vector3(0, 0, 40)) < 6.0 and not h.any_open(), "zip to the relay")
+	# Achievement pin and breach feedback
+	Platform.achievement_unlocked.emit("first_blood"); await wait(0.3); ok(h.badge._id == "first_blood" and h.badge.visible, "achievement pin shows")
+	for id: String in Platform.achievements: if Glyphs._build(HudBadge.glyph(id)).is_empty(): ok(false, "no symbol for " + id)
+	var hall := Game.build.town_hall; Game.build.breached.emit(hall); await wait(0.05); ok(h.radar._breach.has(hall.uid) and h.reticle._breach.size() > 0, "breach reaches radar and reticle")
+	# End of run
+	GameState.stats = {1: {"kills": 50.0, "siren": 2.0}} as Dictionary[int, Dictionary]; GameState.run_time = 100.0
+	ok(Records.submit(Records.current()).is_empty(), "first record has no rival"); GameState.run_time = 90.0; ok(is_equal_approx(Records.submit(Records.current()).time, 100.0), "second meets the first"); GameState.run_time = 95.0; Records.submit(Records.current()); ok(is_equal_approx(Records.best(1, GameState.GOAL).time, 90.0), "slower run does not overwrite")
+	GameState.set_phase(GameState.Phase.VICTORY); await wait(4.4); ok(h.screen_name == "summary", "victory card appears")
+	await key(KEY_ESCAPE); ok(h.any_open(), "Esc does not dismiss the result")
+	w.free(); await wait(0.1); ok(Game.hud == null, "HUD unregisters")
+	# Second world, defeat path
+	GameState.reset(6); w = GameWorld.new(); add_child(w); await wait(0.2); GameState.set_phase(GameState.Phase.DEFEAT); await wait(2.6); ok(Game.hud.screen_name == "defeat", "defeat card appears"); w.free()
+	# Menu
+	var m: MainMenu = load("res://scenes/ui/main_menu.tscn").instantiate(); add_child(m); await wait(0.2)
+	for g in ["solo", "coop", "records", "badges", "settings", "credits"]: m.go(g); await wait(0.05); ok(m.page == g, "menu page " + g)
+	m.go("solo"); m._seed_edit.text = "#4821"; ok(m.parse_seed() == 4821, "numeric seed"); m._seed_edit.text = "tuesday"; ok(m.parse_seed() == m.parse_seed() and m.parse_seed() > 0, "word seed"); m._seed_edit.text = ""; ok(m.parse_seed() == 0, "empty seed is random")
+	m.free()
+	print("UI TEST ", "PASSED" if fails == 0 else "FAILED %d" % fails); get_tree().quit(fails)
+func _mb(at: Vector2, down: bool) -> InputEventMouseButton: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at; return e
+func _mm(at: Vector2) -> InputEventMouseMotion: var e := InputEventMouseMotion.new(); e.position = at; return e

@@ -1,0 +1,81 @@
+class_name HudHotbar extends HudPart
+## Four weapon slots with ammo, heat and gadget cooldowns. Folds away in build mode.
+const SLOT := Vector2(136, 92)
+const NAMES := ["Primary", "Secondary", "Heavy", "Gadget"]
+var _lift: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+var _fold := Vector2.ZERO
+var _last_ammo := 0; var _kick := 0.0; var _name_t := 0.0; var _cur := ""
+
+func _process(dt: float) -> void:
+	clock += dt
+	var p := Game.player
+	if p == null or p.weapons == null: return
+	_fold = UI.spring(_fold, 1.0 if p.build_mode else 0.0, dt, 220, 22)
+	visible = _fold.x < 0.97
+	for i in 4: _lift[i] = UI.spring(_lift[i], 1.0 if p.weapons.current == i + 1 else 0.0, dt, 380, 20)
+	var id := p.weapons.current_id(); var a := int(p.weapons.ammo.get(id, 0))
+	if id != _cur: _cur = id; _name_t = 2.6; _last_ammo = a
+	if a < _last_ammo: _kick = 1.0
+	_last_ammo = a; _kick = maxf(0, _kick - dt * 9.0); _name_t = maxf(0, _name_t - dt)
+	paint(dt, 60.0 if _kick > 0.0 or absf(_fold.y) > 0.02 or p.weapons.reloading > 0.0 or _lift.any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 10.0)
+
+func _draw() -> void:
+	var p := Game.player
+	if p == null or p.weapons == null: return
+	var ci := get_canvas_item(); var w := p.weapons; var gap := 12.0; var x0 := (size.x - SLOT.x * 4 - gap * 3) * 0.5; var y0 := size.y - SLOT.y - 6 + _fold.x * 260.0
+	for i in 4:
+		var id: String = w.slots[i + 1]; var l := _lift[i].x; var on := w.current == i + 1
+		var r := Rect2(x0 + i * (SLOT.x + gap), y0 - l * 12.0, SLOT.x, SLOT.y).grow(l * 4.0)
+		var face := UI.CREAM if on else UI.PLUM
+		if id == "": face = Color(UI.PLUM, 1)
+		UI.plate(ci, r, face, {"r": 18, "wonk": 2.0, "seed": 30 + i, "inset": UI.GOLD if on else UI.PLUM_3, "inset_gap": 6.0, "inset_w": 3.0 if on else 2.0, "shine": false, "lip": 8.0})
+		var mid := r.get_center() - Vector2(0, 4)
+		if id == "":
+			UI.text(ci, mid + Vector2(8, 0), "Empty", 20, UI.PLUM_3.lightened(0.2), 1)
+		else:
+			UI.icon(ci, id, Rect2(r.position + Vector2(12, 8), r.size - Vector2(24, 26)))
+		UI.keycap(ci, r.position + Vector2(18, 10), Settings.key_text("slot_%d" % (i + 1)), 28 if not Pad.active else 38, 1)
+		if id == "": continue
+		if i < 3 and w.level(id) > 1:
+			# Upgrade tag, inside the top right corner where the ammo rail cannot cover it: a gold plate, in the gun's own color once it is maxed.
+			var lv := w.level(id); var t := Rect2(r.end.x - 50, r.position.y + 7, 44, 25)
+			UI.plate(ci, t, DB.weapon(id).glow if lv == WeaponData.MAX_MK else UI.GOLD, {"r": 9, "lip": 4.0, "ink": 3.5, "wonk": 1.0, "seed": 60 + i, "shine": false, "shadow": false})
+			UI.text(ci, t.get_center() - Vector2(0, 2), WeaponData.roman(lv), 19, UI.INK, 1, UI.black)
+		var cd := w.gadget_cd(id) if i == 3 else 0.0
+		if cd > 0.0:
+			var f := clampf(cd / maxf(0.1, float(DB.gadgets[id].cd)), 0, 1)
+			UI.rr(ci, Rect2(r.position + Vector2(5, 5), Vector2(r.size.x - 10, (r.size.y - 18) * f)), 12, Color(UI.INK, 0.72))
+			UI.text(ci, mid, str(ceili(cd)), 40, UI.CREAM, 1, UI.black, 6)
+		elif i < 3 and not on:
+			var d := DB.weapon(id)
+			if d and d.mag > 0:
+				var f: float = w.ammo.get(id, 0) / float(maxi(1, w.mag_size(id)))
+				UI.bar(ci, Rect2(r.position + Vector2(20, r.size.y - 25), Vector2(r.size.x - 40, 7)), f, UI.GOLD if f > 0.25 else UI.RED)
+	if Pad.active: UI.keycap(ci, Vector2(x0 - 16, y0 + 40), Settings.key_text("next_item"), 38, 2)
+	# Ammo line for the gun in hand
+	var d := w.current_data(); var y := y0 - 46; var x1 := x0 + SLOT.x * 4 + gap * 3
+	var nm: String = (d.name if d.mk == 1 else "%s  %s" % [d.name, WeaponData.mark(d.mk)]) if d else DB.gadgets.get(w.current_id(), {}).get("name", "")
+	UI.text(ci, Vector2(x0 + 2, y), nm, 26, Color(UI.CREAM, clampf(_name_t * 2.0, 0.0, 1.0)), 0, UI.black, 5, Color(UI.INK, clampf(_name_t * 2.0, 0.0, 1.0)))
+	if d == null: return
+	var rail := Rect2(x0 + 4, y0 - 24, x1 - x0 - 8, 9)
+	if d.mag == 0:
+		var hc := UI.RED if w.overheated and int(clock * 8) % 2 == 0 else (Color("ff7a1f") if w.heat > 0.6 else UI.GOLD)
+		UI.bar(ci, rail, w.heat, hc)
+		UI.text(ci, Vector2(x1, y - 2), "OVERHEATED" if w.overheated else "HEAT %d%%" % int(w.heat * 100), 30, hc, 2, UI.black, 6)
+		return
+	var mag := w.mag_size(d.id); var a := int(w.ammo.get(d.id, 0)); var low := a <= mag * 0.25
+	var res := w.reserve_of(d.id); var rt := "\u221e" if res < 0 else UI.commas(res)
+	var rw := UI.text(ci, Vector2(x1, y + 4), "/ " + rt, 26, UI.CREAM, 2, UI.black, 5)
+	if w.reloading > 0.0:
+		var f := 1.0 - w.reloading / maxf(0.01, w.reload_total)
+		UI.bar(ci, rail, f, UI.CREAM)
+		UI.text(ci, Vector2(x1 - rw - 10, y - 2), "RELOADING", 30, UI.CREAM, 2, UI.black, 6)
+		return
+	UI.text(ci, Vector2(x1 - rw - 10, y - 4), str(a), int(48 + _kick * 8), UI.RED.lightened(0.15) if low else UI.CREAM, 2, UI.black, 7)
+	if mag <= 40:
+		# One pip per round: you can count them.
+		var pw := rail.size.x / mag
+		UI.rr(ci, rail.grow(4), 8, UI.INK)
+		for k in mag:
+			UI.rr(ci, Rect2(rail.position.x + k * pw + 1.5, rail.position.y, pw - 3.0, rail.size.y), 3, (UI.RED if low else UI.GOLD) if k < a else UI.PLUM_3)
+	else: UI.bar(ci, rail, a / float(mag), UI.RED if low else UI.GOLD)

@@ -1,0 +1,507 @@
+extends Node
+## Host-authoritative networking. Solo play is a host with no peers.
+##
+## The two verbs every system uses:
+##   Net.send_cmd(&"build", &"cmd_place", [...])   anyone -> runs on the host
+##   Net.broadcast(&"build", &"ev_place", [...])   host -> runs on every machine, host included
+## Handlers must start with cmd_ or ev_.
+##
+## Session flow: host_game / join_game -> lobby (roster) -> start_session -> every machine loads
+## its world -> each client says "ready" and gets one snapshot -> live. A late joiner walks the
+## same path, it just starts later.
+signal peers_changed
+signal session_failed(reason: String)
+signal session_started
+## Lobby options changed (see `lobby`).
+signal lobby_changed
+## The run is over for this machine because of the network: "" when the host went back to the lobby.
+signal session_ended(reason: String)
+## A client finished loading and has the full state (host: that peer is now playing).
+signal peer_ready(peer: int)
+signal pinged(peer: int, kind: String, pos: Vector3)
+signal chat(peer: int, text: String)
+
+const PORT := 27515
+const MAX_PLAYERS := 4
+## Bump when any wire format changes. Different game versions never mix either.
+const PROTOCOL := 3
+const KEY_PATH := "user://install.key"
+const JOIN_TIMEOUT := 10.0
+const SNAPSHOT_ORDER: Array[StringName] = [&"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype"]
+## Systems that already had a snapshot pair under their own names.
+const SNAPSHOT_ALT := {&"siren": [&"snapshot", &"ev_snapshot"], &"terrain": [&"nodes_state", &"ev_nodes_state"]}
+const CMD_RATE := 240.0
+
+## Peer that sent the command being handled. 1 is the host.
+var cmd_sender := 1
+## peer id -> {name, color, ready, slot, in_run}. slot is 1..4 and stays put for the session.
+var roster: Dictionary[int, Dictionary] = {}
+var online := false
+## Host's lobby choices, mirrored to everyone. seed 0 means "roll one at start".
+var lobby := {"goal": 1_000_000, "strict": false, "seed": 0, "map": &"canyon"}
+## {seed, goal, strict} while a run is on, else empty.
+var session := {}
+## Client: the snapshot arrived, events may be applied. Always true on the host.
+var synced := true
+## Why the last session failed, for the menu to show. "" when it did not.
+var last_error := ""
+var horde_sync: HordeSync
+var run_sync: RunSync
+
+var _join_t := -1.0
+var _join_addr := ""
+var _hello_t := {}       ## peer -> seconds left to introduce itself
+var _waiting := {}       ## peers that are loaded before the host is
+var _sent_ready := false
+var _old_world := 0
+var _hosting_world := false
+var _cmd_bank := {}
+## Host only: peer -> the key of its installation. Kept out of the roster, so that no other player ever gets to see it.
+var _keys: Dictionary[int, String] = {}
+## Says "the same installation as before" to a host, and nothing else about us.
+var install_key := ""
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Clients only ever talk to the host.
+	(multiplayer as SceneMultiplayer).server_relay = false
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(func() -> void: _fail("Could not reach %s." % _join_addr))
+	multiplayer.server_disconnected.connect(func() -> void: _fail("Lost the connection to the host."))  # A host who quits says goodbye first.
+	horde_sync = HordeSync.new(); horde_sync.name = "HordeSync"; add_child(horde_sync)
+	run_sync = RunSync.new(); run_sync.name = "RunSync"; add_child(run_sync)
+	_from_command_line.call_deferred()
+
+## Skip the menus: --host=2 hosts and starts once two players are in, --join=192.168.1.5 joins.
+func _from_command_line() -> void:
+	if Game.flag("join"): join_game(Game.arg("join"))
+	elif Game.flag("host"):
+		if host_game() != OK: return
+		var need := clampi(int(Game.arg("host", "2")), 1, MAX_PLAYERS)
+		while online and roster.size() < need: await get_tree().process_frame
+		if online: start_session(int(Game.arg("seed", "0")), int(Game.arg("goal", "0")))
+
+func is_online() -> bool: return online
+func is_host() -> bool: return not online or multiplayer.is_server()
+func my_id() -> int: return multiplayer.get_unique_id() if online else 1
+func player_count() -> int: return maxi(1, roster.size()) if online else 1
+
+# ---------------------------------------------------------------- verbs
+
+func send_cmd(system: StringName, method: StringName, args: Array = []) -> void:
+	if is_host(): _run_cmd(system, method, args, 1)
+	elif synced: _rpc_cmd.rpc_id(1, system, method, args)
+
+func broadcast(system: StringName, method: StringName, args: Array = []) -> void:
+	if not is_host(): return
+	_run_ev(system, method, args)
+	broadcast_others(system, method, args)
+
+func broadcast_others(system: StringName, method: StringName, args: Array = []) -> void:
+	if online and is_host() and not multiplayer.get_peers().is_empty(): _rpc_ev.rpc(system, method, args)
+
+func send_to(peer: int, system: StringName, method: StringName, args: Array = []) -> void:
+	if peer == my_id(): _run_ev(system, method, args)
+	elif is_host() and roster.has(peer): _rpc_ev.rpc_id(peer, system, method, args)
+
+@rpc("any_peer", "call_remote", "reliable", 1)
+func _rpc_cmd(system: StringName, method: StringName, args: Array) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if not is_host() or not roster.has(peer) or not roster[peer].in_run: return
+	# A flood guard, far above anything a real player produces.
+	var now := Time.get_ticks_msec() * 0.001
+	var bank: Array = _cmd_bank.get_or_add(peer, [CMD_RATE, now])
+	bank[0] = minf(CMD_RATE, bank[0] + (now - bank[1]) * CMD_RATE); bank[1] = now
+	if bank[0] < 1.0: return
+	bank[0] -= 1.0
+	_run_cmd(system, method, args, peer)
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _rpc_ev(system: StringName, method: StringName, args: Array) -> void:
+	# Everything before the snapshot is already part of it.
+	if synced: _run_ev(system, method, args)
+
+func _run_cmd(system: StringName, method: StringName, args: Array, peer: int) -> void:
+	var o := Game.sys(system)
+	if o == null or not String(method).begins_with("cmd_") or not o.has_method(method): return
+	var before := cmd_sender
+	cmd_sender = peer
+	o.callv(method, args)
+	cmd_sender = before
+
+func _run_ev(system: StringName, method: StringName, args: Array) -> void:
+	var o := Game.sys(system)
+	if o == null or not String(method).begins_with("ev_") or not o.has_method(method): return
+	o.callv(method, args)
+
+# ---------------------------------------------------------------- hosting and joining
+
+static func version() -> String: return str(ProjectSettings.get_setting("application/config/version", "0"))
+
+## Different balance files would drift apart silently, so they count as a different version.
+static func data_hash() -> int:
+	var h := 0
+	for f: String in ["weapons", "buildings", "zombies", "gadgets", "gear", "siren"]: h = (h * 31 + FileAccess.get_file_as_string("res://data/%s.json" % f).replace("\r", "").hash()) & 0x7FFFFFFF
+	return h
+
+func port() -> int: return int(Game.arg("port", str(PORT)))
+
+func host_game() -> Error:
+	leave()
+	var p := ENetMultiplayerPeer.new()
+	# One seat more than we need, so a fifth player hears "full" instead of silence.
+	var e := p.create_server(port(), MAX_PLAYERS)
+	if e != OK:
+		_fail("Port %d is busy. Is another game running?" % port())
+		return e
+	return host_with(p)
+
+## Host on any ready MultiplayerPeer (Steam uses this).
+func host_with(p: MultiplayerPeer) -> Error:
+	multiplayer.multiplayer_peer = p
+	online = true; synced = true; last_error = ""
+	roster = {1: _me(1)}
+	peers_changed.emit()
+	return OK
+
+## address is an IP or name, with an optional ":port".
+func join_game(address: String) -> Error:
+	leave()
+	address = address.strip_edges()
+	var host := address; var prt := port()
+	if address.count(":") == 1:
+		host = address.get_slice(":", 0); prt = int(address.get_slice(":", 1))
+	if host == "": host = "127.0.0.1"
+	_join_addr = host
+	var p := ENetMultiplayerPeer.new()
+	var e := p.create_client(host, prt)
+	if e != OK:
+		_fail("\"%s\" is not a valid address." % address)
+		return e
+	return join_with(p, host)
+
+func join_with(p: MultiplayerPeer, label := "the host") -> Error:
+	_join_addr = label
+	multiplayer.multiplayer_peer = p
+	online = true; synced = false; last_error = ""
+	_join_t = JOIN_TIMEOUT
+	return OK
+
+## Leave quietly. The caller shows the menu.
+func leave() -> void:
+	var live := multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED
+	if online and live:
+		if multiplayer.is_server(): _rpc_bye.rpc("The host closed the game.")
+		if multiplayer.multiplayer_peer is ENetMultiplayerPeer: _flush_enet()
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	online = false; synced = true; session = {}; _hosting_world = false; _sent_ready = false
+	_join_t = -1.0; _hello_t.clear(); _waiting.clear(); _cmd_bank.clear(); _keys.clear()
+	horde_sync.stop(); run_sync.stop()
+	var had := not roster.is_empty()
+	roster.clear()
+	if had: peers_changed.emit()
+
+func _flush_enet() -> void:
+	var c := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).host
+	if c: c.flush()
+
+## The network ended this session. Tells the menu why and takes the player there.
+func _fail(reason: String) -> void:
+	var in_run := not session.is_empty()
+	leave()
+	last_error = reason
+	session_failed.emit(reason)
+	if in_run: _to_menu(reason)
+
+func _to_menu(reason: String) -> void:
+	session_ended.emit(reason)
+	var m := get_tree().current_scene
+	# Deferred: we may be inside a packet handler that still uses the world.
+	if m and m.has_method("show_menu") and session_ended.get_connections().is_empty(): m.show_menu.call_deferred()
+
+func _me(slot: int) -> Dictionary:
+	return {"name": clean_name(str(Settings.get_v("player_name"))), "color": int(Settings.get_v("hand_color")), "ready": false, "slot": slot, "in_run": false}
+
+static func clean_name(n: String) -> String:
+	n = n.strip_edges().strip_escapes().left(20)
+	return n if n != "" else "Bean"
+
+func name_of(peer: int) -> String:
+	return roster[peer].name if roster.has(peer) else clean_name(str(Settings.get_v("player_name")))
+func slot_of(peer: int) -> int: return roster[peer].slot if roster.has(peer) else 1
+func peer_in_slot(slot: int) -> int:
+	for p in roster:
+		if roster[p].slot == slot: return p
+	return 0
+func in_run(peer: int) -> bool: return roster.has(peer) and roster[peer].in_run
+
+func _process(dt: float) -> void:
+	if not online: return
+	if _join_t > 0.0:
+		_join_t -= dt
+		if _join_t <= 0.0: _fail("No answer from %s. Check the address, and that UDP port %d is open on the host." % [_join_addr, port()]); return
+	for p: int in _hello_t.keys():
+		_hello_t[p] -= dt
+		if _hello_t[p] <= 0.0: _hello_t.erase(p); _drop(p)
+	if session.is_empty(): return
+	# Loading may take many frames, so look for a finished new world instead of assuming one.
+	var loaded := Game.world != null and Game.world.get_instance_id() != _old_world and Game.world.is_node_ready() and Game.horde != null and GameState.phase != GameState.Phase.MENU
+	if not loaded: return
+	if is_host():
+		if not _hosting_world:
+			_hosting_world = true
+			roster[1].in_run = true
+			horde_sync.begin(false); _push_roster()
+		for p: int in _waiting.keys(): _waiting.erase(p); _send_snapshot(p)
+	elif not _sent_ready:
+		_sent_ready = true
+		horde_sync.begin(true)
+		_rpc_ready.rpc_id(1)
+
+func _on_peer_connected(peer: int) -> void:
+	_be_patient(peer)
+	if is_host(): _hello_t[peer] = 8.0
+
+func _my_key() -> String:
+	if install_key == "" and FileAccess.file_exists(KEY_PATH): install_key = FileAccess.get_file_as_string(KEY_PATH).strip_edges()
+	if install_key.length() != 32:
+		install_key = Crypto.new().generate_random_bytes(16).hex_encode()
+		var f := FileAccess.open(KEY_PATH, FileAccess.WRITE)
+		if f: f.store_string(install_key)
+	return install_key
+
+## Back after a crash, before the old connection has timed out: the old one makes room, or the name and the kit would be taken.
+## Two copies on one machine share a key. Both are players as long as both keep talking.
+func _clear_seat(key: String) -> void:
+	for old: int in _keys.keys():
+		if _keys.get(old, "") != key or not in_run(old): continue
+		var t0 := Time.get_ticks_msec()
+		# If we were the ones who stood still, their packets are waiting right behind this one: give them a moment.
+		while in_run(old) and run_sync.heard_at(old) <= t0 and (Time.get_ticks_msec() - run_sync.heard_at(old) < 2000 or Time.get_ticks_msec() - t0 < 300): await get_tree().process_frame
+		if in_run(old) and run_sync.heard_at(old) <= t0: (multiplayer as SceneMultiplayer).disconnect_peer(old); _on_peer_disconnected(old)
+
+## World loading can block a machine for seconds. That is not a lost connection. Once a player is in the run,
+## silence is: nobody wants to defend a body that stands there for half a minute.
+func _be_patient(peer: int, loading := true) -> void:
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e and e.get_peer(peer): e.get_peer(peer).set_timeout(0, 15000 if loading else 8000, 25000 if loading else 12000)
+
+func _on_connected() -> void:
+	_be_patient(1)
+	var me := _me(0)
+	_rpc_hello.rpc_id(1, PROTOCOL, version(), data_hash(), me.name, me.color, _my_key())
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_hello(protocol: int, ver: String, data: int, player: String, color: int, key: String) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if not is_host() or roster.has(peer) or _keys.has(peer): return
+	_hello_t.erase(peer)
+	if ver != version() or protocol != PROTOCOL:
+		kick(peer, "Different versions: the host has %s, you have %s." % [version(), ver.left(16)]); return
+	if data != data_hash():
+		kick(peer, "Your game data differs from the host's. Reinstall or remove mods."); return
+	if key.length() == 32: await _clear_seat(key)
+	if not online or not is_host() or not peer in multiplayer.get_peers() or _keys.has(peer): return  # Things change while we wait.
+	_keys[peer] = key.left(32)
+	if roster.size() >= MAX_PLAYERS:
+		kick(peer, "That game is full."); return
+	var slot := 1
+	while peer_in_slot(slot) != 0: slot += 1
+	var n := clean_name(player); var base := n; var k := 2
+	while roster.values().any(func(r: Dictionary) -> bool: return r.name == n): n = "%s %d" % [base, k]; k += 1
+	roster[peer] = {"name": n, "color": color, "ready": false, "slot": slot, "in_run": false}
+	_rpc_welcome.rpc_id(peer, roster, lobby, session)
+	_push_roster()
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_welcome(r: Dictionary, l: Dictionary, s: Dictionary) -> void:
+	_join_t = -1.0
+	_set_roster(r); lobby = l; lobby_changed.emit()
+	if not s.is_empty(): _begin(s)
+
+func kick(peer: int, reason := "The host removed you.") -> void:
+	if not is_host() or peer == 1: return
+	_rpc_bye.rpc_id(peer, reason)
+	_drop.call_deferred(peer)
+
+func _drop(peer: int) -> void:
+	# "Later" lets the farewell message out first. Not every transport has it.
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e and e.get_peer(peer): e.get_peer(peer).peer_disconnect_later()
+	elif online and peer in multiplayer.get_peers(): multiplayer.multiplayer_peer.disconnect_peer(peer)
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_bye(reason: String) -> void: _fail(reason)
+
+func _on_peer_disconnected(peer: int) -> void:
+	_hello_t.erase(peer); _waiting.erase(peer); _cmd_bank.erase(peer); _keys.erase(peer)
+	if not is_host() or not roster.has(peer): return
+	var gone: String = roster[peer].name if roster[peer].in_run else ""
+	roster.erase(peer)
+	horde_sync.forget(peer); run_sync.forget(peer)
+	_push_roster()
+	if gone != "": broadcast(&"net", &"ev_chat", [0, "%s left" % gone])
+
+func _push_roster() -> void:
+	if not multiplayer.get_peers().is_empty(): _rpc_roster.rpc(roster)
+	peers_changed.emit()
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_roster(r: Dictionary) -> void: _set_roster(r)
+
+func _set_roster(r: Dictionary) -> void:
+	roster.clear()
+	for k: int in r: roster[k] = r[k]
+	peers_changed.emit()
+
+# ---------------------------------------------------------------- lobby
+
+func set_ready(on: bool) -> void:
+	if not online: return
+	if is_host(): _apply_ready(1, on)
+	else: _rpc_set_ready.rpc_id(1, on)
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_set_ready(on: bool) -> void: _apply_ready(multiplayer.get_remote_sender_id(), on)
+func _apply_ready(peer: int, on: bool) -> void:
+	if is_host() and roster.has(peer): roster[peer].ready = on; _push_roster()
+## Everyone except the host has pressed Ready.
+func all_ready() -> bool:
+	for p in roster:
+		if p != 1 and not roster[p].ready: return false
+	return true
+
+## Name or color changed in Settings while in a lobby.
+func update_me() -> void:
+	if not online: return
+	var me := _me(0)
+	if is_host(): _apply_me(1, me.name, me.color)
+	else: _rpc_me.rpc_id(1, me.name, me.color)
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_me(n: String, color: int) -> void: _apply_me(multiplayer.get_remote_sender_id(), n, color)
+func _apply_me(peer: int, n: String, color: int) -> void:
+	if is_host() and roster.has(peer): roster[peer].name = clean_name(n); roster[peer].color = color; _push_roster()
+
+## map: empty keeps the one chosen before.
+func set_lobby(goal: int, strict: bool, run_seed := 0, map := &"") -> void:
+	if not is_host(): return
+	lobby = {"goal": goal, "strict": strict, "seed": run_seed, "map": map if map != &"" else StringName(lobby.get("map", &"canyon"))}
+	if online and not multiplayer.get_peers().is_empty(): _rpc_lobby.rpc(lobby)
+	lobby_changed.emit()
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_lobby(l: Dictionary) -> void: lobby = l; lobby_changed.emit()
+
+## Host: start (or restart) the run on every machine. Also fine offline.
+func start_session(run_seed := 0, goal := 0, strict := false, map := &"") -> void:
+	if not is_host(): return
+	var s := {"seed": run_seed if run_seed != 0 else randi_range(1, 0x7FFFFFFE), "goal": goal if goal > 0 else GameState.GOAL, "strict": strict, "map": map if map != &"" else GameState.map}
+	for p in roster: roster[p].in_run = false; roster[p].ready = false
+	_waiting.clear()
+	if online and not multiplayer.get_peers().is_empty(): _rpc_roster.rpc(roster); _rpc_start.rpc(s)
+	_begin(s)
+
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_start(s: Dictionary) -> void: _begin(s)
+
+func _begin(s: Dictionary) -> void:
+	session = s
+	_old_world = Game.world.get_instance_id() if Game.world else 0
+	_hosting_world = false; _sent_ready = false
+	synced = is_host()
+	if online: for p in multiplayer.get_peers(): _be_patient(p)
+	horde_sync.stop(); run_sync.stop()
+	GameState.goal = s.goal; GameState.strict_bodies = s.strict; GameState.map = StringName(s.get("map", &"canyon"))
+	session_started.emit()
+	# With nobody wired up, drive the main scene directly.
+	var m := get_tree().current_scene
+	if session_started.get_connections().is_empty() and m and m.has_method("start_run"): m.start_run(s.seed)
+
+## Host: everyone back to the lobby after a run.
+func end_session() -> void:
+	if not is_host() or session.is_empty(): return
+	if online and not multiplayer.get_peers().is_empty(): _rpc_end.rpc()
+	_end_run()
+	for p in roster: roster[p].in_run = false; roster[p].ready = false
+	if online: _push_roster()
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_end() -> void: _end_run()
+func _end_run() -> void:
+	session = {}; synced = is_host()
+	horde_sync.stop(); run_sync.stop()
+	_to_menu("")
+
+# ---------------------------------------------------------------- snapshot
+
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_ready() -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if not is_host() or not roster.has(peer) or session.is_empty(): return
+	if _hosting_world: _send_snapshot(peer)
+	else: _waiting[peer] = true
+
+## The run as plain values: what a late joiner gets, and the core of a save (see run_save.gd).
+func snapshot() -> Dictionary:
+	var systems := {}
+	for k in SNAPSHOT_ORDER:
+		var o := _snap_system(k)
+		if o == null: continue
+		if o.has_method("net_state"): systems[k] = o.net_state()
+		elif SNAPSHOT_ALT.has(k) and o.has_method(SNAPSHOT_ALT[k][0]): systems[k] = o.call(SNAPSHOT_ALT[k][0])
+	return {"state": run_sync.full_state(), "bank": Economy.bank, "total": Economy.total_earned, "sys": systems}
+
+func _send_snapshot(peer: int) -> void:
+	var raw := var_to_bytes(snapshot())
+	# Same channel as events, so "before" and "after" mean the same thing on both sides.
+	_rpc_snapshot.rpc_id(peer, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD))
+	horde_sync.add_peer(peer)
+	roster[peer].in_run = true
+	_be_patient(peer, false)
+	_push_roster()
+	run_sync.welcome(peer)
+	peer_ready.emit(peer)
+
+func _snap_system(k: StringName) -> Object:
+	return Game.terrain if k == &"terrain" else Game.env if k == &"env" else Game.sys(k)
+
+@rpc("authority", "call_remote", "reliable", 1)
+func _rpc_snapshot(size: int, packed: PackedByteArray) -> void:
+	if Game.world == null or size <= 0 or size > 64_000_000: return
+	var data = bytes_to_var(packed.decompress(size, FileAccess.COMPRESSION_ZSTD))
+	if not data is Dictionary: _fail("The host sent a broken save state."); return
+	apply_snapshot(data)
+	synced = true
+	_be_patient(1, false)
+	peer_ready.emit(my_id())
+
+func apply_snapshot(data: Dictionary) -> void:
+	for k in SNAPSHOT_ORDER:
+		var o := _snap_system(k)
+		if o == null or not data.sys.has(k): continue
+		if o.has_method("net_apply"): o.net_apply(data.sys[k])
+		elif SNAPSHOT_ALT.has(k) and o.has_method(SNAPSHOT_ALT[k][1]): o.call(SNAPSHOT_ALT[k][1], data.sys[k])
+	# After the systems: their setters may touch the phase or the bank.
+	Economy.ev_sync(data.bank, data.total)
+	run_sync.apply_full(data.state)
+	if Game.horde: Game.horde.nav.poll(true)
+
+# ---------------------------------------------------------------- handlers on &"net"
+# Thin doors: the work is in run_sync.gd.
+
+func cmd_ping(kind: String, pos: Vector3) -> void: run_sync.on_ping(cmd_sender, kind, pos)
+func ev_ping(peer: int, kind: String, pos: Vector3) -> void: run_sync.show_ping(peer, kind, pos)
+func cmd_emote(n: int) -> void: run_sync.on_emote(cmd_sender, n)
+func ev_emote(peer: int, n: int) -> void: run_sync.show_emote(peer, n)
+func cmd_revive(peer: int) -> void: run_sync.on_revive(cmd_sender, peer)
+func ev_revived(peer: int, by: int) -> void: run_sync.show_revived(peer, by)
+func ev_hurt(amount: float, full := false) -> void:
+	if Game.player: Game.player.take_damage(amount, &"hit" if full else &"crowd")
+func ev_heal(amount: float) -> void:
+	if Game.player: Game.player.heal(amount)
+func ev_teleport(pos: Vector3) -> void:
+	if Game.player: Game.player.teleport(pos)
+func cmd_chat(text: String) -> void:
+	text = text.strip_edges().left(140)
+	if text != "": broadcast(&"net", &"ev_chat", [cmd_sender, text])
+func ev_chat(peer: int, text: String) -> void: chat.emit(peer, text)

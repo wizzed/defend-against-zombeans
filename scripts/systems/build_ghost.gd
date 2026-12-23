@@ -1,0 +1,189 @@
+class_name BuildGhost extends Node3D
+## Placement preview: hologram of the real model plus range and border rings, a whole row of them while a run is
+## drawn, pale ones where something was lost, and the ground a turret would cover outside the base.
+const SHADER := preload("res://assets/shaders/ghost.gdshader")
+const RING := preload("res://assets/shaders/border.gdshader")
+const RANGE_COLOR := Color("#ffb04a")
+const AURA_COLOR := Color("#7fd8ff")
+const BORDER_COLOR := Color("#9be86a")
+var sys: BuildSystem
+var _mat := ShaderMaterial.new()
+var _models: Dictionary[String, Node3D] = {}
+var _model: Node3D
+var _id := ""
+var _at := Vector3.INF
+var _rings: Array[MeshInstance3D] = []
+var _pop := 0.0
+## How far this one would reach past the base, in words. "" when it does not shoot.
+var cover_text := ""
+var _cover := MeshInstance3D.new()
+## Row and memorial holograms: id -> spare models, and those in use.
+var _spare: Dictionary[String, Array] = {}
+var _row: Array[Node3D] = []
+var _memo: Array[Node3D] = []
+var _memo_key := ""
+var _tints: Array[ShaderMaterial] = []
+var _pale: ShaderMaterial
+var _root := Node3D.new()
+
+func _ready() -> void:
+	_mat.shader = SHADER
+	for i in 2:
+		var m := MeshInstance3D.new(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sm := ShaderMaterial.new(); sm.shader = RING
+		sm.set_shader_parameter("custom_tint", true); sm.set_shader_parameter("dash", 0.6); sm.set_shader_parameter("energy", 1.0); sm.set_shader_parameter("cover", 0.85)
+		m.material_override = sm; m.top_level = true; add_child(m); _rings.append(m)
+	visible = false
+	_root.top_level = true; add_child(_root)
+	# Good, blocked, no money left: the last one is amber, because more coins would fix it.
+	for k in 3: _tints.append(_tint(1.0 if k == 0 else 0.0, 1.0, Color("#ff4033") if k < 2 else Color("#ffa53a")))
+	_pale = _tint(1.0, 0.34, Color.WHITE); _pale.set_shader_parameter("good", Color("#9fd8ff"))
+	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cm.albedo_color = Color(RANGE_COLOR, 0.3); cm.cull_mode = BaseMaterial3D.CULL_DISABLED; cm.vertex_color_use_as_albedo = true
+	_cover.material_override = cm; _cover.top_level = true; _cover.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_cover)
+
+func _tint(ok: float, fade: float, bad: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = SHADER
+	m.set_shader_parameter("ok", ok); m.set_shader_parameter("fade", fade); m.set_shader_parameter("bad", bad)
+	return m
+
+func clear() -> void:
+	if not visible: return
+	visible = false; _id = ""; _at = Vector3.INF
+	for r in _rings: r.visible = false
+	_cover.visible = false; cover_text = ""
+	_recall(_row); _recall(_memo); _memo_key = ""
+
+# ---------------------------------------------------------------- rows
+
+func _take(id: String, mat: Material, list: Array[Node3D]) -> Node3D:
+	if not _spare.has(id): _spare[id] = []
+	var n: Node3D = _spare[id].pop_back()
+	if n == null:
+		var d := DB.building(id)
+		n = ModelLib.building(id, 1, Vector3(d.size.x, d.h, d.size.y)); n.set_meta(&"id", id); _root.add_child(n)
+		for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_paint(n, mat)
+	n.visible = true; list.append(n)
+	return n
+
+func _paint(n: Node3D, mat: Material) -> void:
+	if n.has_meta(&"mat") and n.get_meta(&"mat") == mat: return
+	n.set_meta(&"mat", mat)
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): m.material_override = mat
+
+func _recall(list: Array[Node3D]) -> void:
+	for n in list: n.visible = false; _spare[n.get_meta(&"id")].append(n)
+	list.clear()
+
+static func _stand(n: Node3D, id: String, at: Vector3, rot: int, lift: float) -> void:
+	# A hair larger than the real thing, so the hologram wins where it replaces a wall.
+	n.transform = Transform3D(Basis(Vector3.UP, rot * PI * 0.25).scaled_local(Vector3(BuildVisuals.stretch(DB.building(id), rot), 1, 1) * 1.02), at + Vector3.UP * lift)
+
+## Hologram of a planned row, see BuildPlan.run().
+func show_run(run: Dictionary) -> void:
+	if _model: _model.visible = false
+	_id = ""; _at = Vector3.INF; _cover.visible = false; cover_text = ""
+	for r in _rings: r.visible = false
+	visible = true
+	if not _row.is_empty() and _row[0].get_meta(&"id") != run.id: _recall(_row)
+	while _row.size() > run.rows.size(): var n: Node3D = _row.pop_back(); n.visible = false; _spare[run.id].append(n)
+	for i in run.rows.size():
+		var r: Dictionary = run.rows[i]
+		var n := _row[i] if i < _row.size() else _take(run.id, _tints[r.state], _row)
+		_paint(n, _tints[r.state]); _stand(n, run.id, r.at, r.rot, 0.04)
+
+## Pale shapes where buildings fell: what "fix" would bring back.
+func show_lost(rows: Array) -> void:
+	var key := str(rows.map(func(r: Array) -> Vector3: return r[2]))
+	if key == _memo_key: return
+	_memo_key = key; _recall(_memo)
+	for r: Array in rows: _stand(_take(r[1], _pale, _memo), r[1], r[2], r[3], 0.02)
+
+# ---------------------------------------------------------------- one building
+
+func show_at(id: String, pos: Vector3, rot: int, ok: bool) -> void:
+	var fresh := id != _id
+	if fresh:
+		if _model: _model.visible = false
+		if not _models.has(id): _models[id] = _build(DB.building(id))
+		_model = _models[id]; _model.visible = true; _id = id
+	_recall(_row)
+	_mat.set_shader_parameter("ok", 1.0 if ok else 0.0)
+	visible = true
+	_model.scale.x = BuildVisuals.stretch(DB.building(id), rot)
+	rotation.y = rot * PI * 0.25
+	if fresh or not pos.is_equal_approx(_at):
+		if not fresh and _at != Vector3.INF: _pop = 1.0
+		_at = pos; position = pos
+		_draw_rings(DB.building(id), pos); _draw_cover(DB.building(id), pos)
+
+## The part of the range that lies outside the base and on open ground: the killing field this turret adds.
+func _draw_cover(d: BuildingData, pos: Vector3) -> void:
+	_cover.visible = false; cover_text = ""
+	if not d.raw.has("turret"): return
+	var far := float(d.raw.turret.range); var near := float(d.raw.turret.get("min_range", 0.0))
+	var past := sys.border_distance(pos + sys.outward(pos) * far)
+	cover_text = "Reaches %d m past %s" % [roundi(past), "the front line" if Terrain.canyon() else "the border"] if past >= 1.0 else "Does not reach past %s" % ("the front line" if Terrain.canyon() else "the border")
+	const RAYS := 72; const RINGS_N := 7
+	var v := PackedVector3Array(); var c := PackedColorArray(); var idx := PackedInt32Array(); var was := false
+	var step := maxf(1.5, far / 40.0)
+	for a in RAYS + 1:
+		var dir := Vector3(cos(TAU * a / RAYS), 0, sin(TAU * a / RAYS)); var r0 := -1.0; var r1 := -1.0; var r := near
+		while r <= far:
+			var q := pos + dir * r
+			if not Terrain.inside(q.x, q.z): break
+			if sys.border_distance(q) > 0.0:
+				if r0 < 0.0: r0 = r
+				r1 = r
+			r += step
+		var on := r0 >= 0.0 and r1 > r0
+		if on:
+			if r1 + step > far: r1 = far
+			for k in RINGS_N + 1:
+				var q := pos + dir * lerpf(r0, r1, float(k) / RINGS_N)
+				q.y = (Game.terrain.height_at(q.x, q.z) if Game.terrain else 0.0) + 0.4
+				v.append(q); c.append(Color(1, 1, 1, lerpf(0.55, 1.0, float(k) / RINGS_N)))
+			if was:
+				var o := v.size() - (RINGS_N + 1) * 2
+				for k in RINGS_N: idx.append_array([o + k, o + k + 1, o + RINGS_N + 1 + k, o + k + 1, o + RINGS_N + 2 + k, o + RINGS_N + 1 + k])
+		was = on
+	if idx.is_empty(): return
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_cover.mesh = m; _cover.global_transform = Transform3D.IDENTITY; _cover.visible = true
+
+func _build(d: BuildingData) -> Node3D:
+	var n := ModelLib.building(d.id, 1, Vector3(d.size.x, d.h, d.size.y))
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	return n
+
+## [radius, color] for everything about this building that reaches beyond its walls.
+static func reach_of(d: BuildingData, level := 1) -> Array:
+	var out := []
+	if d.raw.has("border"): out.append([float(d.p("border")), BORDER_COLOR])
+	if d.raw.has("turret"):
+		out.append([float(d.raw.turret.range), RANGE_COLOR])
+		if d.raw.turret.has("min_range"): out.append([float(d.raw.turret.min_range), Color("#ff5a4a")])
+	elif d.raw.has("radii") or d.raw.has("radius"): out.append([float(d.lv("radii", level, d.p("radius"))), AURA_COLOR])
+	elif d.raw.has("launch"): out.append([float(d.p("launch")), AURA_COLOR])
+	return out
+
+func _draw_rings(d: BuildingData, pos: Vector3) -> void:
+	var list := reach_of(d)
+	for i in _rings.size():
+		_rings[i].visible = i < list.size()
+		if i >= list.size(): continue
+		var s := BuildBorder.Strip.new()
+		s.arc(Vector2(pos.x, pos.z), list[i][0], 0.0, TAU, 0.7, 1.1)
+		_rings[i].mesh = s.commit()
+		_rings[i].global_transform = Transform3D.IDENTITY
+		(_rings[i].material_override as ShaderMaterial).set_shader_parameter("tint", list[i][1])
+
+func _process(dt: float) -> void:
+	if not visible or _model == null: return
+	_pop = maxf(0.0, _pop - dt * 7.0)
+	_model.scale.y = 1.0 + _pop * 0.06
+	_model.position.y = 0.04 + _pop * 0.10

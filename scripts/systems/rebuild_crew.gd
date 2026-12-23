@@ -1,0 +1,102 @@
+class_name RebuildCrew extends RefCounted
+## Puts back what the horde tore down, from BuildPlan's list of losses. Host only, ticked by Automation.
+## Needs a Repair Bay at level 2 or more. A village that had one keeps a skeleton crew at the hall, which puts back relays
+## and the machines that do the jobs, so losing the last bay is a setback and not the end of it.
+const EVERY := 2.0
+## Coins it never touches.
+const RESERVE := 1000
+## Meters to the nearest zombie.
+const CLEAR := 10.0
+## Losses from longer before the crew started are history.
+const OLD := 300.0
+const KEY: Array[String] = ["repair", "keeper", "upgrader", "scavenger", "magnet"]
+## Auto-Upgraders wait this long at most for the crew. After that they only leave it its money.
+const PATIENCE := 30.0
+
+var auto: Automation
+## BuildSystem.clock when the first good bay stood, -1 before.
+var since := -1.0
+## What the next few pieces on the list cost together. Auto-Upgraders leave that much alone.
+var owed := {}
+var _busy := 0.0
+var _t := 0.0
+## Spots within reach of the Evil Towers -> how often something fell there.
+var _falls := {}
+
+## True while Auto-Upgraders should stand back.
+func first() -> bool: return _busy > 0.0 and _busy < PATIENCE
+
+func fell(b: Building) -> void:
+	if Terrain.canyon() and b.position.z < Terrain.FRONT_MAX - 3.0: _falls[_spot(b.position)] = int(_falls.get(_spot(b.position), 0)) + 1
+static func _spot(p: Vector3) -> Vector2i: return Vector2i(roundi(p.x), roundi(p.z))
+
+func tick(dt: float) -> void:
+	_t -= dt
+	if _t > 0.0: return
+	_t = EVERY; owed = {}
+	var sys := Game.build; var bays: Array[Building] = []; var hands := 0
+	for b in sys.of_kind("repair"):
+		if b.level >= 2 and not b.dead: bays.append(b); hands += b.level - 1
+	if since < 0.0:
+		if bays.is_empty(): return
+		since = sys.clock
+	var left := clampi(hands, 1, 4); var waiting := 0; var saving := false
+	for l in _list(bays):
+		var id: String = l.id; var at: Vector3 = l.pos; var rot: int = l.rot
+		var price := sys.price(id); var why := sys.why_not(id, at, rot)
+		if why != "" and why != BuildSystem.short_of(price): continue
+		waiting += 1
+		if waiting <= 6: BuildPlan.add(owed, price)
+		if left <= 0 or saving or not _quiet_at(at): continue
+		if not _can_pay(price):
+			# The ground and the machines come first: save up for them instead of buying walls.
+			saving = _rank(id) <= 1
+			continue
+		var level := 1; var cost := price.duplicate()
+		while level < int(l.level):
+			var more := cost.duplicate(); BuildPlan.add(more, DB.building(id).upgrade_cost(level))
+			if not _can_pay(more): break
+			cost = more; level += 1
+		if not Economy.spend(cost): continue
+		left -= 1; waiting -= 1
+		# Not fresh and from peer 0: nobody gets the credit, and nobody can take it back for a refund.
+		Net.broadcast(&"build", &"ev_batch", [0, [[sys._next_uid, id, at, rot, level, int(price.get("usd", 0)), -1.0]], PackedInt32Array(), false])
+		var from := sys.town_hall.top() if sys.town_hall else at + Vector3.UP * 8.0
+		for b in bays:
+			if b.top().distance_to(at) < from.distance_to(at): from = b.top()
+		Net.broadcast(&"auto", &"ev_rebuilt", [from, at])
+	_busy = _busy + EVERY if waiting > 0 else 0.0
+
+func _can_pay(cost: Dictionary) -> bool:
+	return Economy.can_afford(cost) and int(Economy.bank.usd) - int(cost.get("usd", 0)) >= (RESERVE if int(cost.get("usd", 0)) > 0 else 0)
+
+## What it may put back, most urgent first. The village that runs itself is looked after everywhere, others within reach of a bay.
+func _list(bays: Array[Building]) -> Array[Dictionary]:
+	var sys := Game.build; var rows := []; var out: Array[Dictionary] = []; var all := auto.running()
+	for l in sys.plan.lost:
+		var id: String = l.id; var at: Vector3 = l.pos; var d := DB.building(id); var rank := _rank(id)
+		if d == null or d.kind in ["dawn", "core", "siren"] or float(l.t) < since - OLD or int(_falls.get(_spot(at), 0)) >= 2: continue
+		if rank > 1:
+			if bays.is_empty(): continue
+			if not all and not bays.any(func(b: Building) -> bool: return BuildPassives._flat(b.position, at) <= float(b.data.p("radius", 42.0))): continue
+			# A wall line the front has left behind is not missed.
+			if Terrain.canyon() and BuildSystem.is_wall(d) and at.z > sys.front() + 26.0: continue
+		rows.append([rank * 1000.0 + Vector2(at.x, at.z).length(), l])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for r: Array in rows: out.append(r[1])
+	return out
+
+## Relays first and the ones nearest the hall before the others: the rest is only legal on ground they hold.
+static func _rank(id: String) -> int:
+	var k := DB.building(id).kind
+	return 0 if k == "relay" else 1 if k in KEY else 2 if k in ["wall", "gate"] else 3 if k == "turret" else 4
+
+func _quiet_at(at: Vector3) -> bool:
+	var h := Game.horde
+	if h == null: return true
+	if not h.in_radius(at, CLEAR, 1).is_empty(): return false
+	for g in h.bigs:
+		if g and not g.dead and BuildPassives._flat(g.global_position, at) < CLEAR + g.radius + 8.0: return false
+	return true
+
+const SAVED: Array[String] = ["since", "owed", "_busy", "_t", "_falls"]

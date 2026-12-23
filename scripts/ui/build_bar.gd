@@ -1,0 +1,155 @@
+class_name BuildBar extends HudPart
+## Build hotbar: category tabs on number keys, wheel through the cards, big card with stats per level.
+const CARD := Vector2(101, 114)
+const HOT := {"range": "Range", "dps": "Damage/s", "rate": "Shots/s"}
+var cat := 5
+var _lists := {}
+var _pick := {}
+var _s := Vector2.ZERO
+var _lift := {}
+var _moved := Vector2.ZERO
+
+func _ready() -> void:
+	for id: String in DB.buildings:
+		var b := DB.buildings[id]
+		if b.preplaced: continue
+		if not _lists.has(b.cat): _lists[b.cat] = []
+		_lists[b.cat].append(id)
+	for c in _lists: _pick[c] = 0
+
+## Starter buildings are given, not sold. One that was destroyed is on offer until it stands again.
+func _offer_lost() -> void:
+	if Game.build == null: return
+	for id: String in ["armory"]:
+		var list: Array = _lists[DB.building(id).cat]; var gone := Game.build.lost_starter(DB.building(id))
+		if gone and not id in list: list.append(id)
+		elif not gone and id in list:
+			list.erase(id); _pick[DB.building(id).cat] = mini(_pick[DB.building(id).cat], list.size() - 1)
+			if Game.player.build_id == id: Game.player.select_building(current())
+
+## Where the tray begins on screen. The purse beside it keeps clear of this.
+func tray_left() -> float: return global_position.x + size.x * 0.5 + 52.0 - 498.0
+
+func current() -> String: return _lists[cat][_pick[cat]]
+func select_cat(c: int) -> void:
+	if not _lists.has(c): return
+	# The same number again walks along the row.
+	if c == cat and Game.player and Game.player.build_id == current(): _pick[c] = (_pick[c] + 1) % _lists[c].size()
+	cat = c; _apply()
+func step_cat(d: int) -> void:
+	cat = posmod(cat - 1 + d, 8) + 1
+	while not _lists.has(cat): cat = posmod(cat - 1 + d, 8) + 1
+	_apply()
+func step(d: int) -> void: _pick[cat] = posmod(_pick[cat] + d, _lists[cat].size()); _moved.y += d * 90.0; _apply()
+func select_id(id: String) -> void:
+	for c in _lists:
+		var i: int = _lists[c].find(id)
+		if i >= 0: cat = c; _pick[c] = i; _apply(); return
+func _follow(id: String) -> void:
+	for c in _lists:
+		var i: int = _lists[c].find(id)
+		if i >= 0: cat = c; _pick[c] = i; return
+func _apply() -> void:
+	Audio.ui(&"ui_slider")
+	if Game.player: Game.player.select_building(current())
+func opened() -> void:
+	if Game.player and Game.player.build_id != "": select_id(Game.player.build_id)
+	else: _apply()
+
+## Number row and wheel while in build mode. Returns true when the event was ours.
+func handle(e: InputEvent) -> bool:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		if e.is_action_pressed("build_next"): step(1)
+		elif e.is_action_pressed("build_prev"): step(-1)
+		elif e.is_action_pressed("tab_next"): step_cat(1)
+		elif e.is_action_pressed("tab_prev"): step_cat(-1)
+		else: return false
+		return true
+	if e is InputEventKey and e.pressed and not e.echo:
+		var n: int = e.physical_keycode - KEY_0
+		if n >= 1 and n <= 8: select_cat(n); return true
+	for a in [["next_item", 1], ["prev_item", -1]]:
+		if e.is_action_pressed(a[0]): step(a[1]); return true
+	return false
+
+func _process(dt: float) -> void:
+	clock += dt
+	var on := Game.player != null and Game.player.build_mode
+	_s = UI.spring(_s, 1.0 if on else 0.0, dt, 220, 21); _moved = UI.spring(_moved, 0.0, dt, 300, 22)
+	visible = _s.x > 0.02
+	if not visible: return
+	if on: _offer_lost()
+	# Something else may pick a building too: the card follows the ghost.
+	if on and Game.player.build_id != "" and Game.player.build_id != current(): _follow(Game.player.build_id)
+	for id in _lists[cat]: _lift[id] = UI.spring(_lift.get(id, Vector2.ZERO), 1.0 if id == current() else 0.0, dt, 380, 20)
+	paint(dt, 60.0 if absf(_s.y) + absf(_moved.y) > 0.05 or _lift.values().any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 8.0)
+
+func _draw() -> void:
+	var ci := get_canvas_item(); var y := size.y + (1.0 - _s.x) * 420.0; var cx := size.x * 0.5 + 52.0
+	var list: Array = _lists[cat]; var gap := 7.0
+	# Tabs
+	var tw := 122.0; var tx := cx - tw * 4.0
+	for c in range(1, 9):
+		var on := c == cat; var r := Rect2(tx + (c - 1) * tw + 3, y - 224 - (8 if on else 0), tw - 6, 66)
+		UI.plate(ci, r, UI.RED if on else UI.PLUM_2, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 50 + c, "shine": false, "shadow": false})
+		if not Pad.active: UI.keycap(ci, r.position + Vector2(17, 9), str(c), 26, 1)
+		Glyphs.draw(ci, "cat%d" % c, r.position + Vector2(r.size.x * 0.5, 23), 34, UI.GOLD if on else UI.MUTE, 3)
+		UI.text(ci, r.position + Vector2(r.size.x * 0.5, 47), DB.CATEGORIES[c], 18, UI.CREAM if on else UI.MUTE, 1, UI.black)
+	if Pad.active: UI.keycap(ci, Vector2(tx - 6, y - 238), Settings.key_text("tab_prev"), 40, 2); UI.keycap(ci, Vector2(tx + tw * 8.0 + 6, y - 238), Settings.key_text("tab_next"), 40)
+	# Tray
+	UI.plate(ci, Rect2(cx - 498, y - 154, 996, 144), UI.PLUM, {"r": 26, "inset": UI.PLUM_3, "wonk": 2.5, "seed": 44, "shine": false})
+	var x0 := cx - (list.size() * (CARD.x + gap) - gap) * 0.5
+	for i in list.size():
+		var id: String = list[i]; var c := price(id); var l: float = _lift.get(id, Vector2.ZERO).x; var ok := Economy.can_afford(c)
+		var r := Rect2(x0 + i * (CARD.x + gap), y - 144 - l * 14.0, CARD.x, CARD.y).grow(l * 5.0)
+		UI.plate(ci, r, UI.CREAM if l > 0.5 else UI.PLUM_2, {"r": 14, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 90 + i, "inset": UI.GOLD if l > 0.5 else Color.TRANSPARENT, "inset_gap": 5.0, "inset_w": 3.5, "shine": false, "shadow": false})
+		UI.icon(ci, id, Rect2(r.position + Vector2(10, 6), Vector2(r.size.x - 20, r.size.y - 44)), Color.WHITE if ok else Color(0.62, 0.52, 0.58, 0.85))
+		var usd := int(c.get("usd", 0)); var short := int(Economy.bank.usd) < usd
+		var fg := UI.INK if l > 0.5 else UI.CREAM
+		UI.cost(ci, Vector2(r.get_center().x, r.end.y - 23), {"usd": usd}, 21, fg, 1)
+		if not ok and not short: Glyphs.draw(ci, "lock", r.position + Vector2(r.size.x - 18, 18), 26, UI.GOLD, 3)
+	if Pad.active: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev"), 46, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next"), 46)
+	_card(ci, Vector2(cx, y - 246), current())
+
+## What one more of these costs now. Coin prices climb with every copy owned.
+static func price(id: String) -> Dictionary: return Game.build.price(id) if Game.build else DB.building(id).cost
+
+## The big card above the tray.
+func _card(ci: RID, at: Vector2, id: String) -> void:
+	var d := DB.building(id); var w := 830.0; var h := 172.0; var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h)
+	UI.plate(ci, r, UI.CREAM, {"r": 24, "inset": UI.RED, "wonk": 3.0, "seed": 61, "screws": false, "shine": false})
+	UI.rr(ci, Rect2(r.position + Vector2(18, 18), Vector2(132, 128)), 16, UI.CREAM_2)
+	UI.icon(ci, id, Rect2(r.position + Vector2(22, 20), Vector2(124, 122)))
+	var x := r.position.x + 168; var y := r.position.y
+	UI.text(ci, Vector2(x, y + 36), d.name, 32, UI.INK, 0, UI.black)
+	UI.cost(ci, Vector2(r.end.x - 26, y + 36), price(id), 24, UI.INK, 2)
+	UI.para(ci, Vector2(x, y + 56), d.p("desc", ""), 350, 20, UI.PLUM_3)
+	# Level table: only what this building actually has.
+	var rows := stats(d); var tx := r.end.x - 214
+	for k in mini(4, rows.size()):
+		var ry := y + 70 + k * 23
+		UI.text(ci, Vector2(tx - 6, ry), rows[k][0], 18, UI.PLUM_3, 2)
+		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
+	UI.rich(ci, Vector2(x, y + 140), ("[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else "") + ("[rotate_build] Turn   [sell] Sell   [build_cam] Overhead" if not Pad.active else "[rotate_build] Turn   Hold [sell] Sell   [build_cam] Overhead   [dash] Done"), 19, UI.PLUM_3)
+
+## [[label, [value per level]]...]. Shared with the inspect card.
+static func stats(d: BuildingData) -> Array:
+	var out: Array = []; var t: Dictionary = d.p("turret", {})
+	var put := func(label: String, v: Variant, f := "%s") -> void:
+		var a: Array = v if v is Array else [v]
+		out.append([label, a.map(func(x: Variant) -> String: return f % (UI.commas(int(x)) if float(x) == floorf(float(x)) else str(x)))])
+	if not t.is_empty(): put.call("Damage/s", t.dps); put.call("Range", t.range, "%sm")
+	if d.p("dps", null) is Array and float(d.raw.dps[0]) > 0: put.call("Damage/s", d.raw.dps)
+	if d.raw.has("slows"): put.call("Slow", d.raw.slows.map(func(v: float) -> int: return roundi(v * 100)), "%s%%")
+	if d.raw.has("squad"): put.call("Soldiers", d.raw.squad)
+	if d.raw.has("drones"): put.call("Drones", d.raw.drones)
+	if d.raw.has("heal"): put.call("Repair/s", d.raw.heal)
+	if d.raw.has("boost"): put.call("Fire rate", d.raw.boost.map(func(v: float) -> int: return roundi(v * 100)), "+%s%%")
+	if d.raw.has("shield"): put.call("Shield", d.raw.shield)
+	if d.raw.has("mat_bonus"): put.call("Drops", d.raw.mat_bonus.map(func(v: float) -> int: return roundi(v * 100)), "+%s%%")
+	if d.raw.has("density"): put.call("Lure", d.raw.density.map(func(v: float) -> int: return roundi(v * 100)), "%s%%")
+	if d.raw.has("radii"): put.call("Radius", d.raw.radii, "%sm")
+	elif d.raw.has("radius") and t.is_empty(): put.call("Radius", d.raw.radius, "%sm")
+	if d.raw.has("border"): put.call("Border", d.p("border"), "+%sm")
+	put.call("HP", d.hp)
+	return out

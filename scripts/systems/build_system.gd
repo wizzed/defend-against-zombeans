@@ -1,0 +1,802 @@
+class_name BuildSystem extends Node3D
+## Owns every building, the Build Border and placement rules.
+## The host decides (cmd_, damage, heal); everything visible happens in ev_ handlers.
+signal built(b: Building)
+signal removed(b: Building, destroyed: bool)
+signal upgraded(b: Building)
+signal border_changed
+signal breached(b: Building)
+
+const BN := 64
+const BCELL := 8.0
+## Largest half diagonal of any footprint. Bucket queries widen by this.
+const REACH := 5.8
+const REFUND := 0.8
+const UNDO_TIME := 15.0
+const SYNC := 0.2
+const BREACH_GAP := 5.0
+## However big the crowd at the Town Hall, it needs about this many seconds to bring a healthy one down.
+## Long enough to see it happen, turn the dial and fight back. Bosses are not held to it.
+const HALL_LASTS := 75.0
+## Once the Dawn Engine is lit its light stands between the Town Hall and The Colossus: together with everything that
+## follows it, it needs about this many seconds of hammering for a full hall. SUN_DEPTH seconds of that may come in one blow.
+const SUN_LASTS := 360.0
+const SUN_DEPTH := 8.0
+## A wrench does this much of its work on a Town Hall that is being hit right now.
+const HALL_PATCH := 0.35
+const LAYER_BUILDING := 2
+const LAYER_GATE := 8
+
+var buildings: Dictionary[int, Building] = {}
+var town_hall: Building
+var visuals: BuildVisuals
+var border: BuildBorder
+var ghost: BuildGhost
+var passives: BuildPassives
+## Runs, group orders, moving the line, rebuilding and undo.
+var plan: BuildPlan
+## Seconds this system has simulated.
+var clock := 0.0
+
+var _next_uid := 1
+var _grid: Array = []
+var _kinds := {}
+var _counts := {}
+## The yard: x, y are the west and north edges (world x, z).
+## Round valley: {center: Vector2, radius: float, uid: int}. The union of these is the border. _yard is then their bounding box.
+var _bubbles: Array[Dictionary] = []
+var _yard := Rect2(-Terrain.YARD_W, Terrain.FRONT, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - Terrain.FRONT)
+var _bodies: Dictionary[String, BoxShape3D] = {}
+## Nav bookkeeping. Neighbours may share a cell, so each cell remembers all its owners.
+var _occ: Dictionary[int, PackedInt32Array] = {}
+var _hush: Dictionary[int, float] = {}
+var _put: Dictionary[int, float] = {}
+var _dirty := {}
+var _sync_t := 0.0
+var _debt := 0.0
+var _breach_at := {}
+## Damage the crowd may still do to the Town Hall in this moment. One second deep.
+var _hall_room := 1e9
+## The same for the last fight in the light of the engine.
+var _sun_room := 1e9
+var _quiet := false
+
+func _enter_tree() -> void:
+	Game.build = self
+	if _grid.is_empty(): _grid.resize(BN * BN)
+
+func _ready() -> void:
+	passives = BuildPassives.new(); passives.name = "Passives"; passives.sys = self; add_child(passives)
+	visuals = BuildVisuals.new(); visuals.name = "Visuals"; visuals.sys = self; add_child(visuals)
+	border = BuildBorder.new(); border.name = "Border"; border.sys = self; add_child(border)
+	plan = BuildPlan.new(); plan.name = "Plan"; plan.sys = self; add_child(plan)
+	ghost = BuildGhost.new(); ghost.name = "Ghost"; ghost.sys = self; add_child(ghost)
+
+func _exit_tree() -> void:
+	if Game.build == self: Game.build = null
+
+## Every machine runs this, so the three starters always hold uids 1, 2 and 3.
+func setup() -> void:
+	_quiet = true
+	for s: Array in [["town_hall", Vector3.ZERO], ["siren", Vector3(11, 0, -8)], ["armory", Vector3(-11, 0, -6)]]:
+		_create(_next_uid, s[0], _ground(s[1]), 0, 1)
+	_quiet = false
+	_after_change()
+	if Game.siren:
+		Game.siren.level_changed.connect(func(l: int) -> void:
+			for b in of_kind("siren"): _set_level(b, l))
+
+# ---------------------------------------------------------------- queries
+
+## Live list, do not modify it.
+func of_kind(kind: String) -> Array[Building]:
+	if not _kinds.has(kind): _kinds[kind] = [] as Array[Building]
+	return _kinds[kind]
+func count(id: String) -> int: return _counts.get(id, 0)
+
+## Closest building by center. filter(b: Building) -> bool.
+func nearest(pos: Vector3, max_r: float, filter := Callable()) -> Building:
+	var best: Building = null; var bd := max_r * max_r
+	var cx := _bc(pos.x); var cz := _bc(pos.z); var use := filter.is_valid()
+	for r in range(0, int(ceilf(max_r / BCELL)) + 2):
+		if best and (r - 1) * BCELL > sqrt(bd): break
+		for z in range(maxi(0, cz - r), mini(BN - 1, cz + r) + 1):
+			var edge := absi(z - cz) == r
+			for x in (range(cx - r, cx + r + 1) if edge or r == 0 else [cx - r, cx + r]):
+				if x < 0 or x >= BN: continue
+				var cell = _grid[z * BN + x]
+				if cell == null: continue
+				for b: Building in cell:
+					var dx := b.position.x - pos.x; var dz := b.position.z - pos.z; var d := dx * dx + dz * dz
+					if d < bd and (not use or filter.call(b)): bd = d; best = b
+	return best
+
+## Buildings whose center is within r. kind "" means any.
+func in_radius(pos: Vector3, r: float, kind := "") -> Array[Building]:
+	var out: Array[Building] = []; var r2 := r * r
+	for z in range(_bc(pos.z - r), _bc(pos.z + r) + 1):
+		for x in range(_bc(pos.x - r), _bc(pos.x + r) + 1):
+			var cell = _grid[z * BN + x]
+			if cell == null: continue
+			for b: Building in cell:
+				var dx := b.position.x - pos.x; var dz := b.position.z - pos.z
+				if dx * dx + dz * dz <= r2 and (kind == "" or b.data.kind == kind): out.append(b)
+	return out
+
+## The building standing on this spot, walkable ones included.
+func building_at(pos: Vector3, margin := 0.0) -> Building:
+	for b in in_radius(pos, REACH + margin):
+		if b.edge_distance(pos) <= margin: return b
+	return null
+
+## First building along a view ray, for the wrench, selling and prompts. Works on floor traps too.
+func pick(from: Vector3, dir: Vector3, reach: float) -> Building:
+	var best: Building = null; var bd := reach
+	for b in in_radius(from + dir * reach * 0.5, reach * 0.5 + REACH):
+		var to_local := b.global_transform.affine_inverse()
+		var h := maxf(b.height(), 0.5)
+		var box := AABB(Vector3(-b.data.size.x * 0.5, -0.3, -b.data.size.y * 0.5), Vector3(b.data.size.x, h + 0.3, b.data.size.y))
+		var o := to_local * from; var d := to_local.basis * dir
+		var t := 0.0
+		if not box.has_point(o):
+			var hit = box.intersects_ray(o, d)
+			if hit == null: continue
+			t = o.distance_to(hit)
+		if t < bd: bd = t; best = b
+	return best
+
+static func _bc(v: float) -> int: return clampi(int((v + 256.0) * 0.125), 0, BN - 1)
+
+func inside_border(pos: Vector3) -> bool: return border_distance(pos) <= 0.0
+## Meters outside the border, negative inside.
+func border_distance(pos: Vector3) -> float:
+	if not Terrain.canyon():
+		var best := INF
+		for u in _bubbles: best = minf(best, Vector2(pos.x, pos.z).distance_to(u.center) - u.radius)
+		return best
+	var c := _yard.get_center(); var h := _yard.size * 0.5
+	var d := Vector2(absf(pos.x - c.x) - h.x, absf(pos.z - c.y) - h.y)
+	return d.max(Vector2.ZERO).length() + minf(maxf(d.x, d.y), 0.0)
+
+## The village's rectangle, and where its north edge stands now.
+func yard() -> Rect2: return _yard
+func bubbles() -> Array[Dictionary]: return _bubbles
+## Flat unit vector toward the enemy from here: north in the canyon, away from the hall in the round valley.
+func outward(pos: Vector3) -> Vector3:
+	if Terrain.canyon() or pos.x * pos.x + pos.z * pos.z < 0.01: return Vector3.FORWARD
+	return Vector3(pos.x, 0, pos.z).normalized()
+func front() -> float: return _yard.position.y
+
+func rate_bonus(pos: Vector3) -> float: return passives.rate_bonus(pos)
+func mat_bonus(pos: Vector3) -> float: return passives.mat_bonus(pos)
+func usd_bonus(pos: Vector3) -> float: return passives.usd_bonus(pos)
+## Amplifiers next to any Siren: {vol, usd} as fractions to add.
+func amp_bonus() -> Dictionary: return passives.amp_bonus()
+## Satellite Sirens: [{uid, pos, density}].
+func lures() -> Array[Dictionary]: return passives.lures()
+
+# ---------------------------------------------------------------- placement
+
+static func is_wall(d: BuildingData) -> bool: return d.kind == "wall" or d.kind == "gate"
+
+## 2 m grid, tuned so footprint edges land on nav cell edges. Straight walls therefore chain and
+## make flush corners by themselves. Diagonal walls span a 3x3 m step instead, and hook onto the
+## end of a nearby wall; straight walls hook back onto a diagonal the same way.
+func snap(pos: Vector3, id: String, rot: int) -> Vector3:
+	var d := DB.building(id)
+	if d == null: return pos
+	rot = posmod(rot, 8)
+	var out: Vector3
+	if is_wall(d):
+		if rot & 1: out = Vector3(floorf(pos.x) + 0.5, 0, floorf(pos.z) + 0.5)
+		else: out = _grid_snap(pos, d, rot)
+		var h := _hook(pos, rot)
+		if h != Vector3.INF: out = h
+	else: out = _grid_snap(pos, d, rot)
+	return _ground(out)
+
+func _ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, Game.terrain.height_at(p.x, p.z) if Game.terrain else 0.0, p.z)
+
+static func _grid_snap(pos: Vector3, d: BuildingData, rot: int) -> Vector3:
+	# Odd-sized footprints round up to the next even size.
+	var w := int(ceilf(d.size.x * 0.5)); var l := int(ceilf(d.size.y * 0.5))
+	if rot % 4 == 2: var t := w; w = l; l = t
+	var ox := float(w & 1); var oz := float(l & 1)
+	return Vector3(roundf((pos.x - ox) * 0.5) * 2.0 + ox, 0, roundf((pos.z - oz) * 0.5) * 2.0 + oz)
+
+## Diagonal, or straight but hooked off the grid by a diagonal neighbour.
+static func _angled(at: Vector3, d: BuildingData, rot: int) -> bool:
+	if rot & 1: return true
+	var g := _grid_snap(at, d, rot)
+	return absf(g.x - at.x) + absf(g.z - at.z) > 0.05
+
+## Half span of a wall along its length.
+static func wall_arm(rot: int) -> Vector3:
+	match posmod(rot, 4):
+		0: return Vector3(2, 0, 0)
+		1: return Vector3(1.5, 0, -1.5)
+		2: return Vector3(0, 0, 2)
+	return Vector3(1.5, 0, 1.5)
+
+func _hook(pos: Vector3, rot: int) -> Vector3:
+	var best := Vector3.INF; var bd := 1.7
+	var arm := wall_arm(rot)
+	for b in in_radius(pos, 6.5):
+		if not is_wall(b.data): continue
+		var at := Vector3(b.position.x, 0, b.position.z)
+		if not (rot & 1) and not _angled(at, b.data, b.rot): continue
+		var ba := wall_arm(b.rot)
+		for e: Vector3 in [at + ba, at - ba]:
+			for c: Vector3 in [e + arm, e - arm]:
+				var dist := Vector2(c.x - pos.x, c.z - pos.z).length()
+				if dist < bd and c.distance_to(at) > 0.5: bd = dist; best = c
+	return best
+
+## What the next one costs. Coins climb with every copy you own, so mixed defenses beat spam;
+## walls and gates stay flat because geometry is the fun part.
+const FLAT_COPIES := 4
+const GROWTH := {"turret": 1.07, "barracks": 1.12, "relay": 1.12, "hazard": 1.04, "orbital": 1.6, "shield": 1.5, "wall": 1.0, "gate": 1.0, "rally": 1.0, "ammo": 1.05}
+## more: how many further copies are already planned.
+func price(id: String, more := 0) -> Dictionary:
+	var d := DB.building(id); var out := d.cost.duplicate()
+	var g: float = GROWTH.get(d.kind, 1.15)
+	var listed := 0 if g >= 1.4 else FLAT_COPIES - 1  # Super-structures climb from the second one.
+	if out.has("usd") and g > 1.0: out.usd = int(snappedf(float(out.usd) * pow(g, maxi(0, count(id) + more - listed)), 5.0 if out.usd < 10000 else 100.0))
+	return out
+
+## A starter building that was destroyed may be put back. The hall and the Siren never fall without ending the run.
+func lost_starter(d: BuildingData) -> bool: return d.preplaced and not d.kind in ["core", "siren"] and count(d.id) == 0
+
+## "" when legal, else a short reason for the player.
+func why_not(id: String, pos: Vector3, rot: int) -> String:
+	var d := DB.building(id)
+	if d == null: return "Unknown building"
+	if d.preplaced and not lost_starter(d): return "You already have one"
+	if GameState.phase == GameState.Phase.DEFEAT or GameState.phase == GameState.Phase.VICTORY: return "The run is over"
+	if not Terrain.inside(pos.x, pos.z, 1.5 if Terrain.canyon() else 13.0): return "Too close to the cliffs"
+	if Terrain.canyon() and pos.z < Terrain.FRONT_MAX - 12.0: return "The Evil Towers would flatten it"
+	if d.kind == "dawn" and DawnEngine.why_not(pos) != "": return DawnEngine.why_not(pos)
+	var out := border_distance(pos); var allow := float(d.p("outside", 0.0))
+	if out > allow: return "Outside the Build Border" if allow <= 0.0 else "Too far from the Build Border"
+	var hit := _overlap(d, pos, rot)
+	if hit: return "Blocked by %s" % hit.data.name
+	if d.kind == "amplifier" and not _near_siren(pos, float(d.p("radius", 14.0))): return "Needs a Siren within %dm" % int(d.p("radius", 14.0))
+	if _solid(d) and _on_player(d, pos, rot): return "Someone is standing there"
+	return short_of(price(id))
+
+## "" when the bank can pay, else what is missing.
+static func short_of(cost: Dictionary) -> String:
+	for k in Economy.KEYS:
+		var miss := int(cost.get(k, 0)) - int(Economy.bank.get(k, 0))
+		if miss > 0: return "Need $%s more" % Economy.short(miss) if k == "usd" else "Need %d more %s" % [miss, Economy.SYMBOL[k]]
+	return ""
+
+func _near_siren(pos: Vector3, r: float) -> bool:
+	for k: String in ["siren", "lure"]:
+		for b in of_kind(k):
+			if Vector2(b.position.x - pos.x, b.position.z - pos.z).length() <= r: return true
+	return false
+
+func _on_player(d: BuildingData, pos: Vector3, rot: int) -> bool:
+	var cs := cos(rot * PI * 0.25); var sn := sin(rot * PI * 0.25)
+	for k in Game.players:
+		var p := Game.players[k]
+		if not is_instance_valid(p) or not p.is_inside_tree(): continue
+		var g := p.global_position
+		if g.y > pos.y + d.h or g.y < pos.y - 3.0: continue
+		var dx := g.x - pos.x; var dz := g.z - pos.z
+		if absf(dx * cs - dz * sn) < d.size.x * 0.5 + 0.4 and absf(dx * sn + dz * cs) < d.size.y * 0.5 + 0.4: return true
+	return false
+
+## skip: uids that do not count, because they are about to move too.
+func _overlap(d: BuildingData, pos: Vector3, rot: int, skip := {}) -> Building:
+	var wall := is_wall(d); var angled := wall and _angled(pos, d, rot)
+	for b in in_radius(pos, d.size.length() * 0.5 + REACH):
+		if skip.has(b.uid): continue
+		var slack := 0.1
+		if wall and is_wall(b.data) and (angled or _angled(b.position, b.data, b.rot)):
+			# Walls meeting at an angle bite into each other at the joint. That is what seals it.
+			if (rot - b.rot) % 4 != 0:
+				if Vector2(b.position.x - pos.x, b.position.z - pos.z).length() > 2.2: continue
+			else: slack = 0.3
+		if boxes_touch(pos, d.size, rot * PI * 0.25, b.position, b.data.size, b.yaw(), slack): return b
+	return null
+
+## Separating axis test for two rotated footprints. slack is how deep they may overlap.
+static func boxes_touch(pa: Vector3, sa: Vector2, ya: float, pb: Vector3, sb: Vector2, yb: float, slack: float) -> bool:
+	var dx := pb.x - pa.x; var dz := pb.z - pa.z
+	var ax := Vector2(cos(ya), -sin(ya)); var az := Vector2(sin(ya), cos(ya))
+	var bx := Vector2(cos(yb), -sin(yb)); var bz := Vector2(sin(yb), cos(yb))
+	for n: Vector2 in [ax, az, bx, bz]:
+		var ra := absf(n.dot(ax)) * sa.x * 0.5 + absf(n.dot(az)) * sa.y * 0.5
+		var rb := absf(n.dot(bx)) * sb.x * 0.5 + absf(n.dot(bz)) * sb.y * 0.5
+		if absf(dx * n.x + dz * n.y) >= ra + rb - slack: return false
+	return true
+
+## Hologram of a building about to be placed. Snaps by itself. Returns why_not().
+func update_ghost(id: String, pos: Vector3, rot: int, on: bool) -> String:
+	if not on or DB.building(id) == null:
+		ghost.clear()
+		return ""
+	var at := snap(pos, id, rot); var why := why_not(id, at, rot)
+	ghost.show_at(id, at, posmod(rot, 8), why == "")
+	return why
+
+# ---------------------------------------------------------------- commands (host)
+
+func cmd_place(id: String, pos: Vector3, rot: int) -> void:
+	if not Net.is_host() or not pos.is_finite(): return
+	rot = posmod(rot, 8)
+	var at := snap(pos, id, rot); var why := why_not(id, at, rot)
+	if why != "": _deny(why); return
+	var cost := price(id); var uid := _next_uid
+	if not Economy.spend(cost): return
+	Net.broadcast(&"build", &"ev_placed", [uid, id, at, rot, Net.cmd_sender])
+	plan.remember_one(uid, cost)
+
+## Orders for more than one building. BuildPlan holds the rules; the host plans each again before paying.
+func cmd_place_run(id: String, from: Vector3, rot: int, dir: int, n: int) -> void: plan.place_run(id, from, rot, dir, n)
+func cmd_upgrade_many(uids: PackedInt32Array) -> void: plan.upgrade_many(uids)
+func cmd_fix(near: Vector3, radius: float) -> void: plan.fix(near, radius)
+## uid of a wall in the line to move, or 0 for the most forward one.
+func cmd_move_line(uid: int) -> void: plan.move_line(uid)
+func cmd_undo() -> void: plan.undo()
+
+func cmd_upgrade(uid: int) -> void:
+	if not Net.is_host(): return
+	var b: Building = buildings.get(uid)
+	if b == null or b.dead: return
+	if b.data.kind == "siren":
+		if Game.siren: Game.siren.cmd_upgrade()
+		return
+	var why := why_not_upgrade(b)
+	if why != "": _deny(why); return
+	if Economy.spend(b.data.upgrade_cost(b.level)): Net.broadcast(&"build", &"ev_upgraded", [uid, b.level + 1, Net.cmd_sender])
+
+## "" when this can be upgraded right now.
+func why_not_upgrade(b: Building) -> String:
+	if b.level >= b.data.top_level(): return "Already at the top level"
+	if b.data.kind == "dawn" and DawnEngine.why_not_raise(b) != "": return DawnEngine.why_not_raise(b)
+	return short_of(b.data.upgrade_cost(b.level))
+
+func cmd_sell(uid: int) -> void:
+	if not Net.is_host(): return
+	var b: Building = buildings.get(uid)
+	if b == null or b.dead: return
+	if b.data.preplaced: _deny("You cannot sell the %s" % b.data.name); return
+	if b.data.kind == "dawn" and b.level >= DawnEngine.LIT: _deny("Nobody sells the sun"); return
+	Economy.earn_all(sell_value(b))
+	Net.broadcast(&"build", &"ev_removed", [uid, false])
+
+func cmd_repair(uid: int, amount: float) -> void:
+	if not Net.is_host() or not is_finite(amount): return
+	# A client has to stand next to it. The wrench reaches 5.5 m, the rest is lag.
+	if Net.cmd_sender != 1:
+		var b: Building = buildings.get(uid); var who: Node3D = Game.players.get(Net.cmd_sender)
+		if b == null or who == null or b.edge_distance(who.global_position) > 9.0: return
+	heal(uid, clampf(amount, 0.0, 2000.0))
+
+func _deny(why: String) -> void: Net.send_to(Net.cmd_sender, &"build", &"ev_denied", [why])
+
+## 80% back, less what is broken, or everything within 15 s of placing while the Siren is off.
+## worn: false leaves the damage out, for walls that move and stay as damaged as they are.
+func sell_value(b: Building, worn := true) -> Dictionary:
+	if b.data.preplaced: return {}
+	var relaxed := Game.siren == null or Game.siren.relaxed
+	var full := relaxed and GameState.run_time - b.placed_at <= UNDO_TIME
+	var out := b.invested()
+	if not full:
+		for k in out: out[k] = int(out[k] * REFUND * (b.ratio() if worn else 1.0))
+	return out
+
+# ---------------------------------------------------------------- damage and repair (host)
+
+## source: zombie | acid | blast | boss
+func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
+	if amount <= 0.0 or not Net.is_host(): return
+	var b: Building = buildings.get(uid)
+	if b == null or b.dead or b.data.kind == "siren": return
+	# The Colossus is down: stragglers and falling debris cannot take the win away.
+	if b.data.kind == "core" and Game.bosses and Game.bosses.finale in [BossManager.Finale.OVERLOAD, BossManager.Finale.SILENCE, BossManager.Finale.DONE]: return
+	if source == &"acid": amount *= 1.0 - float(b.data.p("acid_resist", 0.0))
+	if not b.shields.is_empty():
+		amount = passives.absorb(b, amount)
+		if amount <= 0.0: return
+	if Game.dawn and source != &"boss":
+		# A crowd on a dark engine would keep it dark for ever.
+		if b.data.kind == "dawn" and Game.dawn.lit and Game.dawn.dim: return
+		amount *= Game.dawn.guard()
+	# Scripted ends and tests hit far harder than anything that walks, and go through.
+	if b == town_hall and GameState.phase == GameState.Phase.BOSS and amount < 1e5 and Game.dawn and Game.dawn.lit:
+		amount = minf(amount, _sun_room); _sun_room -= amount
+		if amount <= 0.0: b.last_hurt = clock; return
+	elif b == town_hall and source != &"boss" and amount < b.max_hp() * 0.5:
+		amount = minf(amount, _hall_room); _hall_room -= amount
+		if amount <= 0.0: b.last_hurt = clock; return
+	b.hp -= amount; b.last_hurt = clock
+	_dirty[uid] = true
+	visuals.hurt(b, amount)
+	var k := b.data.kind
+	if (k == "core" or k == "relay") and clock - _breach_at.get(uid, -100.0) >= BREACH_GAP:
+		_breach_at[uid] = clock
+		Net.broadcast(&"build", &"ev_breach", [uid])
+	if b.hp > 0.0: return
+	b.hp = 0.0
+	if b.data.kind == "dawn" and Game.dawn and Game.dawn.hold(b): return
+	if b == town_hall:
+		b.dead = true
+		Net.broadcast(&"build", &"ev_defeat")
+	else: Net.broadcast(&"build", &"ev_removed", [uid, true])
+
+func damage_area(pos: Vector3, radius: float, amount: float, source: StringName = &"blast") -> void:
+	if not Net.is_host(): return
+	for b in in_radius(pos, radius + REACH):
+		var d := b.edge_distance(pos)
+		if d <= radius: damage(b.uid, amount * (1.0 - 0.5 * d / maxf(radius, 0.01)), source)
+
+## Repairs cost 10% of what the building cost per full bar. The Town Hall is free.
+func heal(uid: int, amount: float) -> void:
+	if not Net.is_host() or amount <= 0.0: return
+	var b: Building = buildings.get(uid)
+	if b == null or b.dead or b.hp >= b.max_hp(): return
+	# A better Town Hall also means better tools for everything around it.
+	if town_hall and town_hall.level > 1 and b.position.distance_to(town_hall.position) < hall_radius(): amount *= 1.0 + 0.2 * (town_hall.level - 1)
+	if b == town_hall and clock - b.last_hurt < 3.0: amount *= HALL_PATCH
+	amount = minf(amount, b.max_hp() - b.hp)
+	if b.data.kind != "core":
+		_debt += float(b.invested().get("usd", 0)) * 0.1 * amount / b.max_hp()
+		if _debt >= 1.0:
+			var whole := int(_debt)
+			if not Economy.spend({"usd": whole}): _debt = 1.0; return
+			_debt -= whole
+	b.hp += amount
+	_dirty[uid] = true
+
+func hall_radius() -> float: return 28.0 + float(town_hall.data.lv("aura", town_hall.level, 0.0)) if town_hall else 28.0
+
+func _physics_process(dt: float) -> void:
+	clock += dt; _sync_t += dt
+	if town_hall:
+		_hall_room = minf(_hall_room + town_hall.max_hp() / HALL_LASTS * dt, town_hall.max_hp() / HALL_LASTS)
+		_sun_room = minf(_sun_room + town_hall.max_hp() / SUN_LASTS * dt, town_hall.max_hp() / SUN_LASTS * SUN_DEPTH)
+	if _sync_t < SYNC: return
+	_sync_t = 0.0
+	if _dirty.is_empty(): return
+	if Net.is_online() and Net.is_host():
+		var out := PackedFloat32Array()
+		for uid: int in _dirty:
+			if buildings.has(uid): out.append(uid); out.append(buildings[uid].hp)
+		if not out.is_empty(): Net.broadcast_others(&"build", &"ev_hp", [out])
+	_dirty.clear()
+
+# ---------------------------------------------------------------- events (every machine)
+
+func ev_placed(uid: int, id: String, pos: Vector3, rot: int, peer: int) -> void:
+	var usd := int(price(id).get("usd", 0))
+	var b := _create(uid, id, pos, rot, peer)
+	if b == null: return
+	b.paid_usd = usd
+	GameState.buildings_built += 1; GameState.stat(peer, "built")
+	_after_change()
+	built.emit(b)
+
+func ev_upgraded(uid: int, level: int, _peer: int) -> void:
+	var b: Building = buildings.get(uid)
+	if b == null: return
+	_set_level(b, level)
+	_after_change()
+
+## rows: [uid, id, pos, rot, level, paid usd, hp or -1]. gone: walls these take the place of. fresh: false when taking back.
+func ev_batch(peer: int, rows: Array, gone: PackedInt32Array, fresh: bool) -> void: plan.on_batch(peer, rows, gone, fresh)
+func ev_upgraded_many(uids: PackedInt32Array, levels: PackedInt32Array, _peer: int) -> void: plan.on_upgraded(uids, levels)
+func ev_fixed(uids: PackedInt32Array) -> void: plan.on_fixed(uids)
+func ev_moved(uids: PackedInt32Array, dz: float) -> void: plan.on_moved(uids, dz)
+func ev_undo(n: int, cost: Dictionary, what: String, left: float) -> void: plan.on_undo(n, cost, what, left)
+func ev_lost(list: Array) -> void: plan.on_lost(list)
+
+func ev_removed(uid: int, destroyed: bool) -> void:
+	var b: Building = buildings.get(uid)
+	if b == null: return
+	_forget(b)
+	_after_change()
+	removed.emit(b, destroyed)
+	visuals.farewell(b, destroyed)
+
+func ev_hp(list: PackedFloat32Array) -> void:
+	for i in range(0, list.size(), 2):
+		var b: Building = buildings.get(int(list[i]))
+		if b == null: continue
+		var lost := b.hp - list[i + 1]
+		b.hp = list[i + 1]
+		if lost > 0.0: b.last_hurt = clock; visuals.hurt(b, lost)
+
+func ev_shield(uid: int, value: float, down: bool) -> void:
+	var b: Building = buildings.get(uid)
+	if b: passives.sync_shield(b, value, down)
+
+func ev_breach(uid: int) -> void:
+	var b: Building = buildings.get(uid)
+	if b == null: return
+	Audio.play_at(&"breach", b.center())
+	breached.emit(b)
+
+func ev_denied(why: String) -> void:
+	Audio.ui(&"ui_deny")
+	if Game.hud: Game.hud.toast(why, Color("#e8423a"))
+
+func ev_defeat() -> void:
+	if town_hall and not town_hall.dead: town_hall.dead = true; town_hall.hp = 0.0; visuals.ruin(town_hall)
+	GameState.set_phase(GameState.Phase.DEFEAT)
+
+func net_state() -> Variant:
+	var out := []
+	for uid in buildings:
+		var b := buildings[uid]
+		out.append([uid, b.data.id, b.position, b.rot, b.level, b.hp, b.owner_peer, b.placed_at, b.shield_hp, b.shield_down, b.paid_usd])
+	return out
+
+func net_apply(state: Variant) -> void:
+	_quiet = true
+	var keep := {}
+	for r: Array in state: keep[r[0]] = r[1]
+	for uid: int in buildings.keys():
+		if keep.get(uid, "") != buildings[uid].data.id:
+			var old := buildings[uid]; _forget(old); removed.emit(old, false); old.queue_free()
+	for r: Array in state:
+		var b: Building = buildings.get(r[0]); var fresh := b == null
+		if fresh: b = _create(r[0], r[1], r[2], r[3], r[6])
+		if b == null: continue
+		if b.level != r[4]: _set_level(b, r[4])
+		b.hp = r[5]; b.placed_at = r[7]
+		if r.size() > 10: b.paid_usd = r[10]
+		if b.data.kind == "shield": passives.sync_shield(b, r[8], r[9])
+		if fresh: built.emit(b)
+	_quiet = false
+	_after_change()
+
+## Saves: what only a host knows. Prices follow from the number of copies, refunds from what was paid.
+func save_state() -> Dictionary:
+	var each := {}
+	for uid in buildings: each[uid] = [buildings[uid].paid_usd, buildings[uid].last_hurt]
+	return {"own": RunSave.pick(self, ["clock", "_next_uid", "_debt", "_hall_room", "_sun_room"]), "passives": RunSave.pick(passives, ["_t_medic", "_t_up", "_t_interest", "_t_smelt", "_kills"]), "each": each, "lost": plan.lost_rows()}
+func save_apply(s: Dictionary) -> void:
+	RunSave.put(self, s.own); RunSave.put(passives, s.passives)
+	for uid: int in s.each:
+		if buildings.has(uid): buildings[uid].paid_usd = s.each[uid][0]; buildings[uid].last_hurt = s.each[uid][1]
+	plan.on_lost(s.get("lost", []))
+
+# ---------------------------------------------------------------- bookkeeping
+
+## Host helper for tests, maps and scripted set pieces: no cost, no rules.
+func place_free(id: String, pos: Vector3, rot := 0, level := 1) -> Building:
+	var uid := _next_uid
+	Net.broadcast(&"build", &"ev_placed", [uid, id, snap(pos, id, rot), posmod(rot, 8), 1])
+	if level > 1: Net.broadcast(&"build", &"ev_upgraded", [uid, level, 1])
+	return buildings.get(uid)
+
+func _create(uid: int, id: String, pos: Vector3, rot: int, peer: int) -> Building:
+	var d := DB.building(id)
+	if d == null or buildings.has(uid): return null
+	_next_uid = maxi(_next_uid, uid + 1)
+	var b := Building.new()
+	b.name = "%s_%d" % [id, uid]
+	b.uid = uid; b.data = d; b.rot = rot; b.owner_peer = peer; b.placed_at = GameState.run_time
+	b.hp = d.max_hp(1); b.position = pos; b.rotation.y = rot * PI * 0.25
+	b.cells = FlowField.rect_cells(pos, d.size, b.yaw())
+	buildings[uid] = b
+	of_kind(d.kind).append(b)
+	_counts[id] = count(id) + 1
+	var g := _bc(pos.z) * BN + _bc(pos.x)
+	if _grid[g] == null: _grid[g] = []
+	_grid[g].append(b)
+	if d.kind == "core": town_hall = b
+	add_child(b)
+	_make_body(b)
+	visuals.dress(b, not _quiet)
+	passives.added(b)
+	_nav_add(b)
+	return b
+
+func _forget(b: Building) -> void:
+	_nav_remove(b)
+	b.dead = true
+	buildings.erase(b.uid); _dirty.erase(b.uid); _breach_at.erase(b.uid)
+	of_kind(b.data.kind).erase(b)
+	_counts[b.data.id] = count(b.data.id) - 1
+	var cell: Array = _grid[_bc(b.position.z) * BN + _bc(b.position.x)]
+	cell.erase(b)
+	if b == town_hall: town_hall = null
+	if b.body: b.body.queue_free(); b.body = null
+	passives.gone(b)
+
+## Takes a building off the grid and the nav map, and puts it back somewhere else. It stays the same building.
+func _lift(b: Building) -> void:
+	_nav_remove(b)
+	(_grid[_bc(b.position.z) * BN + _bc(b.position.x)] as Array).erase(b)
+	removed.emit(b, false)
+func _land(b: Building, at: Vector3) -> void:
+	b.position = at
+	b.cells = FlowField.rect_cells(at, b.data.size, b.yaw())
+	var g := _bc(at.z) * BN + _bc(at.x)
+	if _grid[g] == null: _grid[g] = []
+	_grid[g].append(b)
+	_nav_add(b)
+	built.emit(b)
+
+func _set_level(b: Building, level: int) -> void:
+	var r := b.ratio()
+	_nav_remove(b)
+	b.level = level
+	b.hp = b.max_hp() * r
+	_dirty[b.uid] = true
+	_nav_add(b)
+	_make_body(b)
+	visuals.dress(b, not _quiet, true)
+	passives.leveled(b)
+	upgraded.emit(b)
+
+## Recomputes everything that depends on the layout. Cheap enough to run on every change.
+func _after_change() -> void:
+	if _quiet: return
+	passives.refresh()
+	_update_border()
+
+## Walkable kinds have no body, except the Mega Grinder: its tunnel is open, its two sides are solid.
+## Nearest ground to at where a person can stand: respawns, portals and fast travel end at fixed points,
+## and players build on those.
+func open_spot(at: Vector3) -> Vector3:
+	for r in 24:
+		for k in maxi(1, r * 6):
+			var a := TAU * k / maxf(1.0, r * 6.0); var q := at + Vector3(cos(a), 0, sin(a)) * r
+			if Terrain.inside(q.x, q.z, 1.0) and _room_at(q, r > 0): return _ground(q)
+	return _ground(at)
+
+func _room_at(q: Vector3, strict: bool) -> bool:
+	# The nav grid knows trees and rocks, but it is coarse, so the wanted spot itself is not held to it.
+	if strict and Game.horde and Game.horde.nav and Game.horde.nav.block[FlowField.cell_of(q.x, q.z)] != 0: return false
+	for b in in_radius(q, REACH + 0.6):
+		if (_solid(b.data) or b.data.kind == "gate") and b.edge_distance(q) < 0.6: return false
+	return true
+
+static func _solid(d: BuildingData) -> bool: return not d.walkable or d.id == "mega_grinder"
+
+func _make_body(b: Building) -> void:
+	if not _solid(b.data): return
+	var sides: Array[float] = [0.0]
+	var size := Vector3(b.data.size.x, b.height() + 0.6, b.data.size.y)
+	if b.data.id == "mega_grinder": sides = [-3.0, 3.0]; size.x = 2.0
+	elif is_wall(b.data): size.z = minf(size.z, 1.6)
+	var key := "%s_%d" % [b.data.id, b.level]
+	if not _bodies.has(key):
+		var s := BoxShape3D.new(); s.size = size
+		_bodies[key] = s
+	if b.body == null:
+		b.body = StaticBody3D.new()
+		b.body.collision_layer = LAYER_GATE if b.data.kind == "gate" else LAYER_BUILDING
+		b.body.collision_mask = 0
+		b.body.set_meta(&"uid", b.uid)
+		for x in sides: b.body.add_child(CollisionShape3D.new())
+		b.add_child(b.body)
+	for i in sides.size():
+		var c: CollisionShape3D = b.body.get_child(i)
+		c.shape = _bodies[key]; c.position = Vector3(sides[i], b.height() * 0.5 - 0.3, 0)
+
+func _nav() -> FlowField: return Game.horde.nav if Game.horde else null
+
+func _nav_add(b: Building) -> void:
+	var nav := _nav()
+	if nav == null: return
+	var hall := Vector2(b.position.x, b.position.z).length() / FlowField.CELL
+	match b.data.kind:
+		"core": nav.set_source(b.uid, b.cells, 0.0)
+		# Nearer than about 60 m a flat 30 would never win against the Town Hall, so close relays
+		# use a share of their distance instead.
+		"relay": nav.set_source(b.uid, b.cells, clampf(hall * 0.7, 10.0, 30.0))
+		"lure": nav.set_source(b.uid, b.cells, hall * [0.4, 0.3, 0.2][clampi(b.level - 1, 0, 2)])
+		"hazard":
+			nav.add_hazard(b.cells, float(b.data.lv("dps", b.level)), _slow_of(b))
+	if b.data.raw.has("hush"): _add_hush(b, 1.0)
+	if b.blocks():
+		for c in b.cells:
+			var o: PackedInt32Array = _occ.get(c, PackedInt32Array())
+			o.append(b.uid); _occ[c] = o
+		_sync_cells(b.cells)
+
+func _nav_remove(b: Building) -> void:
+	var nav := _nav()
+	if nav == null: return
+	if b.data.kind in ["core", "relay", "lure"]: nav.remove_source(b.uid)
+	if b.data.kind == "hazard": nav.add_hazard(b.cells, -float(b.data.lv("dps", b.level)), -_slow_of(b))
+	if b.data.raw.has("hush"): _add_hush(b, -1.0)
+	if b.blocks():
+		for c in b.cells:
+			var o: PackedInt32Array = _occ.get(c, PackedInt32Array())
+			var i := o.find(b.uid)
+			if i >= 0: o.remove_at(i)
+			if o.is_empty(): _occ.erase(c)
+			else: _occ[c] = o
+		_sync_cells(b.cells)
+
+static func _slow_of(b: Building) -> float: return float(b.data.lv("slows", b.level, b.data.p("slow", 0.0)))
+
+## "hush" is the whole detour, in cells, that crossing the quiet zone should feel like.
+func _add_hush(b: Building, sgn: float) -> void:
+	const R := 7.0
+	var per: float = float(b.data.p("hush")) / R * [1.0, 1.5, 2.0][clampi(b.level - 1, 0, 2)] * sgn
+	var zone := FlowField.disc(b.position, R)
+	for c in zone:
+		var v: float = _hush.get(c, 0.0) + per
+		if v < 0.01: _hush.erase(c)
+		else: _hush[c] = v
+	_sync_cells(zone)
+
+## Hush zones add only their own share, so rocks and trees inside them keep their cost.
+func _sync_cells(list: PackedInt32Array) -> void:
+	var nav := _nav()
+	for c in list:
+		var who := 0; var chew := 0.0; var leap := 0
+		for u: int in _occ.get(c, PackedInt32Array()):
+			var b := buildings[u]
+			if b.chew() > chew: chew = b.chew(); who = u; leap = 1 if b.leapable() else 0
+		var want: float = chew + _hush.get(c, 0.0)
+		# Building here removed the scenery for good, so its cost goes too.
+		if who != 0 or nav.block[c] != 0: nav.extra[c] = want
+		else: nav.extra[c] = maxf(0.0, nav.extra[c] + want - _put.get(c, 0.0))
+		if want > 0.0: _put[c] = want
+		else: _put.erase(c)
+		nav.block[c] = who; nav.leap[c] = leap
+	nav.dirty = true
+
+## The hall holds the first line. Each relay standing on it, or just ahead, carries it further north.
+func _update_border() -> void:
+	if not Terrain.canyon(): _update_bubbles(); return
+	var line := Terrain.FRONT - (hall_radius() - 28.0)
+	var rest: Array[Building] = of_kind("relay").duplicate()
+	rest.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z > b.position.z)
+	for b in rest:
+		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5
+		if b.connected: line = minf(line, b.position.z - float(b.data.p("border", 14.0)))
+	line = maxf(line, Terrain.FRONT_MAX)
+	var box := Rect2(-Terrain.YARD_W, line, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - line)
+	if box == _yard and _yard_done: return
+	_yard = box; _yard_done = true
+	if Game.horde: Game.horde.rush_z = line - 34.0
+	var nav := _nav()
+	if nav:
+		nav.border.fill(0)
+		for z in range(int((line + FlowField.HALF) * 0.5), int((Terrain.YARD_BACK + FlowField.HALF) * 0.5)):
+			for x in range(int((FlowField.HALF - Terrain.YARD_W) * 0.5), int((FlowField.HALF + Terrain.YARD_W) * 0.5) + 1): nav.border[z * FlowField.N + x] = 1
+	border.rebuild()
+	border_changed.emit()
+var _yard_done := false
+
+## Every relay that touches the hall's circle, or another that does, adds its own.
+func _update_bubbles() -> void:
+	var all: Array[Dictionary] = []
+	if town_hall: all.append({"center": Vector2(town_hall.position.x, town_hall.position.z), "radius": hall_radius(), "uid": town_hall.uid})
+	var rest: Array[Building] = of_kind("relay").duplicate()
+	for b in rest: b.connected = false
+	# Flood out from the Town Hall through touching bubbles.
+	var i := 0
+	while i < all.size():
+		var c: Vector2 = all[i].center; var r: float = all[i].radius
+		for k in range(rest.size() - 1, -1, -1):
+			var b := rest[k]; var br := float(b.data.p("border", 28.0)); var bc := Vector2(b.position.x, b.position.z)
+			if c.distance_to(bc) < r + br:
+				b.connected = true
+				all.append({"center": bc, "radius": br, "uid": b.uid})
+				rest.remove_at(k)
+		i += 1
+	if all == _bubbles: return
+	_bubbles = all
+	_yard = Rect2(Vector2(all[0].center), Vector2.ZERO) if not all.is_empty() else Rect2()
+	for u in all: _yard = _yard.merge(Rect2(u.center - Vector2.ONE * u.radius, Vector2.ONE * u.radius * 2.0))
+	var nav := _nav()
+	if nav:
+		nav.border.fill(0)
+		for u in _bubbles:
+			for c in FlowField.disc(Vector3(u.center.x, 0, u.center.y), u.radius): nav.border[c] = 1
+	border.rebuild()
+	border_changed.emit()
+

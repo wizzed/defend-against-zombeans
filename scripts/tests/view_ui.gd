@@ -1,0 +1,159 @@
+extends Node
+## Captures every screen with believable fake data.
+## --pad shows everything as a controller player sees it.
+##   tools/gd.sh <box> res://scripts/tests/view_ui.tscn --resolution 1920x1080 -- --test --out=C:/.../shots/ui [--only=hud,siren] [--tag=720]
+var world: GameWorld
+var hud: HUD
+var out := ""
+func _ready() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
+	_records(); if Game.flag("pad"): Pad.use(true)
+	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
+		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
+	for s in shots:
+		if only.size() > 0 and not s[0] in only: continue
+		await s[1].call()
+		await get_tree().create_timer(1.3, true, false, true).timeout
+		GameState._hist.clear() # The staged kill count is not a kill rate.
+		if Game.flag("perf"): await _perf(s[0])
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s%s.png" % [out, s[0], Game.arg("tag")]); print("SHOT ", s[0], " fps=", Engine.get_frames_per_second())
+		_clear()
+		await get_tree().process_frame
+	get_tree().quit()
+
+## Frame time with and without the interface.
+func _perf(n: String) -> void:
+	var r := []
+	for on in [true, false, true, false]:
+		if hud: hud.root.visible = on; hud.root.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+		for i in 10: await get_tree().process_frame
+		var t := Time.get_ticks_usec()
+		for i in 60: await get_tree().process_frame
+		r.append((Time.get_ticks_usec() - t) / 60000.0)
+	if hud: hud.root.visible = true; hud.root.process_mode = Node.PROCESS_MODE_INHERIT
+	if hud and Game.flag("parts"):
+		var base: float = minf(r[0], r[2])
+		for c: Control in hud._board.get_children() + ([hud.screen] if hud.screen else []):
+			c.visible = false; c.process_mode = Node.PROCESS_MODE_DISABLED
+			for i in 5: await get_tree().process_frame
+			var t := Time.get_ticks_usec()
+			for i in 80: await get_tree().process_frame
+			print("PERF    without ", c.get_script().get_global_name(), " saves %.2f ms" % (base - (Time.get_ticks_usec() - t) / 80000.0)); c.visible = true; c.process_mode = Node.PROCESS_MODE_INHERIT
+	print("PERF %s with %.2f / %.2f ms, without %.2f / %.2f ms" % [n, r[0], r[2], r[1], r[3]])
+func _records() -> void:
+	Records._data().runs = {}; Records.set_flag("guide_done", false)
+	var sp := []; for i in 6: sp.append({"kills": GameState.MINIBOSS_AT[i], "time": 1500.0 + i * 520})
+	Records._d.runs["1p_1000000"] = {"time": 4712.4, "relax": 372.0, "kps": 1284.0, "volume": 640.0, "built": 214, "usd": 1843220, "seed": 48213, "splits": sp}
+	Records._d.runs["1p_10000"] = {"time": 312.8, "relax": 41.0, "kps": 61.0, "volume": 120.0, "built": 18, "usd": 12220, "seed": 7, "splits": []}
+	Records._d.runs["2p_1000000"] = {"time": 3511.2, "relax": 122.0, "kps": 1502.0, "volume": 700.0, "built": 340, "usd": 2843220, "seed": 991, "splits": []}
+
+var _m: MainMenu
+func _menu(page: String) -> void:
+	if page == "lobby": Net.online = false; Net.roster = {1: {"name": "Pim", "color": 1, "ready": true}, 7: {"name": "Gravy", "color": 3, "ready": true}, 9: {"name": "Professor Toast", "color": 6, "ready": false}} as Dictionary[int, Dictionary]
+	_m = load("res://scenes/ui/main_menu.tscn").instantiate(); add_child(_m)
+	await get_tree().create_timer(0.8).timeout
+	_m.go("settings" if page in ["controls", "controller"] else page)
+	if page == "controller":
+		_m._page.get_child(0).show_tab(2); await get_tree().process_frame
+		for i in int(Game.arg("down", "0")): await get_tree().process_frame; Pad.nav.step(Vector2i.DOWN)
+	if page == "controls": _m._page.get_child(0).show_tab(1)
+	if page == "coop": _m.note("No answer from 192.168.1.20. Check the address.")
+
+func _keyboard() -> void:
+	await _menu("coop"); await get_tree().create_timer(0.6).timeout; _m._addr.text = "192.168.1.2"; Pad.nav.focus(_m._addr); Pad.nav.press()
+func _build_over() -> void:
+	await _build(); Game.player._set_overhead(true); await get_tree().create_timer(0.5).timeout
+func _clear() -> void:
+	if Pad.nav.keys: Pad.nav.keys.free(); Pad.nav.keys = null
+	if _m: _m.free(); _m = null; Net.roster.clear()
+	if world: world.free(); world = null
+	Net.online = false; Net.roster.clear()
+	get_tree().paused = false
+
+func _start() -> void:
+	GameState.reset(7); GameState.goal = GameState.GOAL
+	world = GameWorld.new(); add_child(world); hud = Game.hud
+	GameState._next_ms = 99
+	await get_tree().create_timer(0.3).timeout
+
+func _hud_start() -> void:
+	await _start(); hud.prompt("E  Siren console")
+	await get_tree().create_timer(1.4).timeout
+
+func _mid() -> void:
+	await _start()
+	GameState.kills = 412880; hud.counter.shown = 412880; hud.counter._last_kills = 412880; hud.messages._next = 99; hud.messages._queue.clear(); hud.messages._banner = {}
+	GameState.run_time = 3127.4; GameState.relax_time = 372; GameState.peak_kps = 611; GameState.peak_volume = 288; GameState.buildings_built = 143
+	Economy.bank = {"usd": 48213, "scr": 212, "cor": 64, "hrt": 7}; Economy.total_earned.usd = 843220
+	for k in Economy.KEYS: hud.vitals._shown[k] = Economy.bank[k]
+	var s := Game.siren; s.level = 3; s.unlocked = 4; s.volume = 240; s.relaxed = false; s.mix = PackedInt32Array([40, 30, 20, 10, 0]); s.overdrive_cd = 62.0
+	var p := Game.player; p.gear = {"vest": 2, "boots": 2, "magnet": 1, "gloves": 1}; p.max_hp = 220; p.hp = 164
+	for id in ["carbine", "magnum", "minigun", "pump"]: p.weapons.give(id)
+	p.weapons.give_gadget("frag"); p.weapons.equip(1, "carbine"); p.weapons.ammo["carbine"] = 21
+	for i in 14:
+		var a := i * TAU / 14; Game.build.place_free("watchtower" if i % 3 else "gatling", Vector3(cos(a) * 21, 0, sin(a) * 21), 0, 1 + i % 3) if Game.build.has_method("place_free") else null
+	if Game.build.has_method("place_free"): Game.build.place_free("relay", Vector3(0, 0, 40)); Game.build.place_free("relay", Vector3(48, 0, 22)); Game.build.place_free("citadel", Vector3(-46, 0, 38)); Game.build.place_free("barracks", Vector3(-14, 0, 14))
+	for i in 700:
+		var a := randf() * TAU; var r := randf_range(34, 90); Game.horde.spawn([0, 0, 0, 1, 1, 2, 3][randi() % 7], cos(a) * r, sin(a) * r)
+	hud.guide.step = 6
+	await get_tree().create_timer(0.8).timeout
+	p.hp = 164
+func _hud_mid() -> void: await _mid()
+func _hud_fight() -> void:
+	await _mid(); var p := Game.player; hud.guide.skip()
+	Game.siren.overdrive = 31.0; Game.siren.overdrive_cd = 160.0; GameState.kps = 742; hud.counter._kps = 742; p.weapons.equip(3, "minigun")
+	await get_tree().create_timer(0.7).timeout
+	p.hp = 40; p.hurt.emit(24.0, p.global_position + Vector3(-9, 0, 3)); p.hurt.emit(12.0, p.global_position + Vector3(4, 0, -9)); hud.reticle._on_breach(Game.build.town_hall); hud.radar._breach[1] = 6.0
+	hud.toast("Flank breached: Wood Wall", UI.RED); hud.toast("Not enough. Needs $480 + 12 SCR", UI.GOLD); hud.banner("400,000", "zombies down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
+	hud.reticle._hits.append({"t": -1.2, "k": true, "h": true})
+	hud.vitals._process(0.0); await get_tree().create_timer(0.1).timeout
+func _build() -> void:
+	await _mid(); hud.guide.skip(); Game.player.bot_look(0.6, -0.25); Game.player.set_build_mode(true); hud.build_bar.select_id("tesla")
+func _inspect() -> void:
+	await _mid(); hud.guide.skip(); Game.player.weapons.equip(4, "wrench"); var b := Game.build.town_hall; b.hp = b.max_hp() * 0.55
+	hud.inspect._b = b; hud.inspect.set_meta("on", true); hud.inspect._t = 99.0; hud.prompt("E  Upgrade Town Hall")
+func _siren_start() -> void: await _start(); hud.open_siren()
+func _siren() -> void: await _mid(); Game.siren.overdrive_cd = 0.0; hud.open_siren()
+func _siren_jam() -> void:
+	await _mid(); Game.siren.level = 6; Game.siren.unlocked = 5; Game.siren.volume = 640; Game.siren.mix = PackedInt32Array([10, 20, 20, 30, 20]); Game.siren.overdrive = 40.0; Game.siren.overdrive_cd = 170.0
+	Game.horde.spawn(0, 5, 5); Game.horde.spawn(0, -6, 3); hud.open_siren()
+func _armory(t: int) -> void: await _mid(); hud.open_armory(); (hud.screen as ArmoryScreen)._show(t)
+func _travel() -> void: await _mid(); hud.open_travel(Game.build.town_hall)
+func _boss() -> void:
+	await _mid(); hud.guide.skip(); GameState.kills = 1000000; GameState.phase = GameState.Phase.BOSS
+	var b := BigEnemy.new(); b.max_hp = 900000; b.hp = 560000; world.add_child(b); b.global_position = Vector3(0, 0, -96); Game.bosses.colossus = b; Game.horde.add_big(b)
+	var c := BigEnemy.new(); c.max_hp = 40000; c.hp = 22000; world.add_child(c); c.global_position = Vector3(60, 0, -40); Game.horde.add_big(c)
+	hud.banner("THE COLOSSUS", "One million woke it up", UI.RED, "horns")
+func _down() -> void: await _mid(); hud.guide.skip(); Game.player.call("_go_down")
+func _team() -> void:
+	await _mid(); hud.guide.skip()
+	Net.roster = {1: {"name": "Pim", "color": 1, "in_run": false}, 7: {"name": "Gravy", "color": 3, "in_run": false}, 9: {"name": "Professor Toast", "color": 6, "in_run": false}} as Dictionary[int, Dictionary]
+	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0, "headshots": 9120.0}, 7: {"kills": 45100.0, "looted": 40.0}, 9: {"kills": 8000.0, "looted": 9100.0, "built": 20.0, "revives": 4.0}} as Dictionary[int, Dictionary]
+	Net.online = true; hud.scores.set_meta("hold", true); hud.team.visible = true
+func _badge() -> void:
+	await _mid(); hud.guide.skip(); Platform.achievement_unlocked.emit("no_relax"); await get_tree().create_timer(1.2).timeout
+func _badges() -> void:
+	Platform.local.unlocked = {}
+	for id in ["first_blood", "kills_1k", "kills_10k", "solo_win", "close_call"]: Platform.local.unlocked[id] = true
+	_menu("badges")
+## Late-run prices, seven figures long.
+func _build_rich() -> void:
+	await _build()
+	for id: String in DB.buildings: Game.build._counts[id] = 45
+	Economy.bank.usd = 48_213_000; hud.vitals._shown.usd = 48_213_000.0
+func _siren_rich() -> void:
+	await _mid(); Game.siren.level = 5; Game.siren.unlocked = 4; hud.open_siren(); await get_tree().create_timer(0.8).timeout; Game.siren.ev_denied("Not enough. Needs $3,500,000")
+func _pause() -> void: await _mid(); hud.open_pause()
+func _pause_settings() -> void: await _mid(); hud.open_pause(); (hud.screen as PauseMenu)._show_settings()
+func _summary() -> void:
+	await _mid(); GameState.run_time = 4451.7; GameState.kills = 1000000; GameState.peak_kps = 1420; GameState.peak_volume = 640
+	for i in 6: GameState.splits.append({"kills": GameState.MINIBOSS_AT[i], "time": 1440.0 + i * 495})
+	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0, "looted": 900.0}} as Dictionary[int, Dictionary]
+	hud._open(SummaryScreen.new(), "summary"); await get_tree().create_timer(0.8).timeout
+func _summary_coop() -> void:
+	await _mid(); GameState.run_time = 3601.7; GameState.kills = 1000000
+	Net.roster = {1: {"name": "Pim", "color": 1, "in_run": false}, 7: {"name": "Gravy", "color": 3, "in_run": false}, 9: {"name": "Professor Toast", "color": 6, "in_run": false}} as Dictionary[int, Dictionary]
+	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0}, 7: {"kills": 45100.0, "looted": 40.0, "name": "Gravy"}, 9: {"kills": 8000.0, "looted": 9100.0, "built": 20.0, "name": "Professor Toast"}} as Dictionary[int, Dictionary]
+	hud._open(SummaryScreen.new(), "summary"); await get_tree().create_timer(0.8).timeout
+func _defeat() -> void: await _mid(); hud._open(DefeatScreen.new(), "defeat")

@@ -120,6 +120,7 @@ This is what turns a good FPS tower defense into a **true automation game**:
 | **Scavenger Drone Hub** | `$200 + 4 SCR` | Spawns **`2 → 4 → 6`** zippy yellow flying drones that automatically sweep dead hordes and haul **`$` + `SCR` + `COR` + `HRT`** straight back to the Town Hall or nearest Forward Relay! |
 | **Auto-Repair Drone Bay** | `$560 + 12 SCR + 2 COR` | Spawns flying repair bots that automatically patch damaged Walls, Turrets, and Relays within `42m` using a small trickle of village `$`. |
 | **Auto-Upgrader Relay** | `$1,800 + 24 SCR + 8 COR` | Lets you **queue/auto-upgrade** damaged or `Lv.1` walls/turrets inside its radius whenever village `$` passes a reserve threshold (so your inner rings take care of themselves while you push Ring 4!). |
+| **Siren Keeper** | `$60,000 + 60 SCR + 25 COR` | Holds the dial you chose. Turns it down in steps (never below 10) while the base is in trouble and back up when it is clear, also after a drop to 0 nobody chose. A volume that fails twice rests one step lower for a few minutes. Your own hand on the dial always wins, and a chosen 0 stays. See `docs/AUTOMATION.md`. |
 | **Overclock Beacon** | `$1,100 + 20 SCR + 6 COR` | Emits a glowing hum granting **`+30% → +50%` fire rate** to all Turrets & Barracks within `18m`! |
 | **Magnet Collector Pylon** | `$320 + 6 SCR` | Instant vacuum dome (`20m` radius) — pulls every drop directly into storage without drone travel time (ideal right behind high-volume kill-boxes!). |
 

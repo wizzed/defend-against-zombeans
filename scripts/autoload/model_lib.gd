@@ -1,0 +1,66 @@
+extends Node
+## Loads GLB models and gives them the shared game materials.
+## A missing model becomes a labelled placeholder box, so systems never wait for art.
+const VCOL := preload("res://assets/shaders/vcol.gdshader")
+var _scenes := {}
+var _mats := {}
+
+## Path under assets/meshes without extension, e.g. "buildings/watchtower_l1".
+func has_model(path: String) -> bool: return ResourceLoader.exists("res://assets/meshes/%s.glb" % path)
+
+func make(path: String, placeholder := Vector3.ONE, tint := Color(0.7, 0.6, 0.5)) -> Node3D:
+	if not _scenes.has(path):
+		_scenes[path] = load("res://assets/meshes/%s.glb" % path) if has_model(path) else null
+	if _scenes[path]:
+		var n: Node3D = _scenes[path].instantiate()
+		_swap(n)
+		return n
+	var root := Node3D.new()
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new()
+	bm.size = placeholder; mi.mesh = bm; mi.position.y = placeholder.y * 0.5
+	var m := StandardMaterial3D.new(); m.albedo_color = tint; mi.material_override = m
+	root.add_child(mi)
+	return root
+
+## Highest art level that exists for a building: watchtower_l3, else _l2, else _l1.
+func building(id: String, level: int, size: Vector3) -> Node3D:
+	for l in range(level, 0, -1):
+		if has_model("buildings/%s_l%d" % [id, l]): return make("buildings/%s_l%d" % [id, l])
+	return make("buildings/%s_l1" % id, size)
+
+## First mesh inside a GLB, for MultiMesh use.
+func mesh(path: String) -> Mesh:
+	var n := make(path)
+	var found := n.find_children("*", "MeshInstance3D", true, false)
+	var m: Mesh = found[0].mesh if found.size() > 0 else null
+	n.free()
+	# MultiMesh has no per-surface override, so the mesh itself carries the shared materials.
+	if m:
+		for s in m.get_surface_count():
+			var src := m.surface_get_material(s)
+			if src and src.resource_name.begins_with("M_"): m.surface_set_material(s, material(src.resource_name))
+	return m
+
+## Shared material by Blender material name: M_vcol, M_glow, M_metal, M_glass.
+func material(mat_name: String) -> Material:
+	var key := mat_name.get_slice(".", 0)
+	if _mats.has(key): return _mats[key]
+	var m := ShaderMaterial.new(); m.shader = VCOL
+	match key:
+		"M_glow": m.set_shader_parameter("emission_strength", 2.2)
+		"M_metal":
+			m.set_shader_parameter("roughness", 0.38); m.set_shader_parameter("metallic", 0.65)
+		"M_glass":
+			var g := StandardMaterial3D.new()
+			g.vertex_color_use_as_albedo = true; g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			g.albedo_color = Color(1, 1, 1, 0.45); g.roughness = 0.1
+			_mats[key] = g
+			return g
+	_mats[key] = m
+	return m
+
+func _swap(n: Node) -> void:
+	for c: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for s in c.mesh.get_surface_count():
+			var src := c.mesh.surface_get_material(s)
+			if src and src.resource_name.begins_with("M_"): c.set_surface_override_material(s, material(src.resource_name))

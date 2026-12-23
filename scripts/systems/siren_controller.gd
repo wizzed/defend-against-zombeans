@@ -1,0 +1,512 @@
+class_name SirenController extends Node3D
+## The Master Siren: volume, Relax Mode, tier mix, tower level, Overdrive and its loud death.
+## Commands run on the host and validate; every state change happens in an ev_ handler.
+signal volume_changed(v: int)
+signal relax_changed(relaxed: bool)
+signal mix_changed
+signal level_changed(level: int)
+signal overdrive_changed(on: bool)
+signal unlocked_changed(count: int)
+## A command from this machine's player was refused. Text is player-facing.
+signal denied(reason: String)
+## One horn blast. Strength 0..1. Audio and environment can follow the rhythm.
+signal pulsed(strength: float)
+## Finale: the redline starts, then the housing blows.
+signal overloading
+signal overloaded
+
+const STEP := 10
+const REDLINE_TIME := 1.7
+const HURT_JAM := 2.0
+## Zombies this close outside the border, or anywhere inside it, jam the dial. Give or take half a grid cell.
+const JAM_BORDER := 10.0
+## Seconds per beat of the siren song (90 BPM).
+const BEAT := 60.0 / 90.0
+## Needle angles at silence and at 700, matching the painted arc on the console.
+const NEEDLE_MIN := 2.18
+const NEEDLE_MAX := -2.18
+
+var volume := 0
+var level := 1
+## Percent per tier, always sums to 100.
+var mix := PackedInt32Array([100, 0, 0, 0, 0])
+var unlocked := 1
+var relaxed := true
+## Seconds left of the reverb wind-down after dropping to 0.
+var spin_down := 0.0
+var overdrive := 0.0
+var overdrive_cd := 0.0
+var dead := false
+
+## The tower model being animated. Found on the "siren" building; test scenes may set it.
+var rig: Node3D
+var _spins: Array[Node3D] = []
+var _glows: Array[Node3D] = []
+## Console pieces in the art: dial needle, volume lever, the green "calm" lamp.
+var _needle: Node3D
+var _lever: Node3D
+var _lever_x := 0.0
+var _calm: Node3D
+var _gauge := 0.0
+## Tip of the mast (sound rings start here) and the red lamp, in local space.
+var _head := Vector3(0, 9, 0)
+var _lamp := Vector3(0, 9, 0)
+var _spot: SpotLight3D
+var _omni: OmniLight3D
+var _beam: MeshInstance3D
+var _pulse_t := 1.0
+var _beat_step := -1
+var _kick := 0.0
+var _spin_speed := 0.0
+var _t := 0.0
+var _redline := 0.0
+var _amp_vol := 0.0
+var _amp_usd := 0.0
+var _slow_t := 0.0
+var _hall_hp := -1.0
+var _hall_hurt := 99.0
+var _jam_cells := PackedInt32Array()  ## horde grid cells inside JAM_BORDER, empty until asked for
+var _debris: Array[Dictionary] = []
+
+func _enter_tree() -> void: Game.siren = self
+func _exit_tree() -> void:
+	if Game.siren == self: Game.siren = null
+
+func _ready() -> void:
+	var p: Array = DB.siren.position
+	position = Vector3(p[0], Game.terrain.height_at(p[0], p[2]) if Game.terrain else 0.0, p[2])
+	_spot = SpotLight3D.new(); _spot.spot_range = 85.0; _spot.spot_angle = 24.0; _spot.spot_attenuation = 0.6
+	_spot.light_color = Color(1.0, 0.25, 0.15); _spot.light_energy = 0.0; _spot.visible = false
+	add_child(_spot)
+	_omni = OmniLight3D.new(); _omni.omni_range = 22.0; _omni.light_color = Color(1.0, 0.3, 0.2); _omni.light_energy = 0.0
+	add_child(_omni)
+	_beam = MeshInstance3D.new()
+	var cone := CylinderMesh.new(); cone.top_radius = 0.35; cone.bottom_radius = 9.0; cone.height = 46.0
+	cone.radial_segments = 20; cone.rings = 1; cone.cap_top = false; cone.cap_bottom = false
+	_beam.mesh = cone; _beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var sh := Shader.new(); sh.code = BEAM_SHADER
+	var m := ShaderMaterial.new(); m.shader = sh; _beam.material_override = m
+	# The cone hangs from the lamp along the light's -Z.
+	_beam.rotation.x = PI * 0.5; _beam.position.z = -23.0
+	_spot.add_child(_beam)
+
+const BEAM_SHADER := "shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color = vec4(1.0, 0.28, 0.16, 1.0);
+uniform float power = 0.0;
+void fragment() {
+	float rim = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.6);
+	float along = clamp(1.0 - UV.y * 2.0, 0.0, 1.0);
+	ALBEDO = tint.rgb * power * rim * along * along;
+}"
+
+# ---------------------------------------------------------------- readings
+
+func cap() -> int: return DB.siren.levels[level - 1].cap
+## Meters from the Town Hall that this tower can call from.
+func pull() -> float: return DB.siren.levels[level - 1].pull
+## Volume after Overdrive and Amplifiers. This drives spawning.
+func effective() -> float:
+	# While it redlines the needle, the HUD and the sky follow it past the end of the scale.
+	if _redline > 0.0: return lerpf(700.0, 1000.0, 1.0 - _redline / REDLINE_TIME)
+	if volume <= 0 or dead: return 0.0
+	return (volume + (float(DB.siren.overdrive.boost) if overdrive > 0.0 else 0.0)) * (1.0 + _amp_vol)
+## Coin multiplier for kills right now.
+func usd_mult() -> float:
+	if dead: return 1.0
+	return (1.0 + (float(DB.siren.overdrive.usd_bonus) if overdrive > 0.0 else 0.0) + _amp_usd) * (1.0 if Terrain.canyon() else float(RingDirector.PAY[clampi(level, 0, 6)]))
+## Cost of the next tower level, {} at the top.
+func upgrade_cost() -> Dictionary: return DB.siren.levels[level].cost if level < DB.siren.levels.size() else {}
+## Cost of the next frequency channel, {} when all are open.
+func unlock_cost() -> Dictionary: return DB.tiers[unlocked].unlock if unlocked < DB.tiers.size() else {}
+
+## "" when Relax is allowed, else why it is jammed.
+func jam_reason() -> String:
+	if dead: return "The Siren is dead"
+	var r: float = DB.siren.jam_radius
+	if Game.horde:
+		if not Game.horde.in_radius(Vector3.ZERO, r, 1).is_empty(): return "Jammed: zombies at the Town Hall"
+		for b in Game.horde.bigs:
+			if b and not b.dead and Vector2(b.global_position.x, b.global_position.z).length() - b.radius < r:
+				return "Jammed: a monster is at the Town Hall"
+	if _hall_hurt < HURT_JAM: return "Jammed: the Town Hall is under attack"
+	if Game.horde and Game.build:
+		for c in _near_base():
+			if Game.horde._count[c] > 0: return "Jammed: zombies in or near your base"
+		for b in Game.horde.bigs:
+			if b and not b.dead and Game.build.border_distance(b.global_position) - b.radius < JAM_BORDER: return "Jammed: a monster in or near your base"
+	return ""
+
+## The HUD asks many times a second, so the cells are picked once and again when the border moves.
+func _near_base() -> PackedInt32Array:
+	if not _jam_cells.is_empty(): return _jam_cells
+	if not Game.build.border_changed.is_connected(_jam_cells_stale): Game.build.border_changed.connect(_jam_cells_stale)
+	var n := HordeManager.HN; var size := HordeManager.HCELL
+	for c in n * n:
+		var at := Vector3((c % n) * size - HordeManager.HALF + size * 0.5, 0, (c / n) * size - HordeManager.HALF + size * 0.5)
+		if Game.build.border_distance(at) < JAM_BORDER: _jam_cells.append(c)
+	return _jam_cells
+func _jam_cells_stale() -> void: _jam_cells.clear()
+
+## Tests and the build side can report Town Hall damage directly; hp is watched as well.
+func note_hall_damage() -> void: _hall_hurt = 0.0
+
+# ---------------------------------------------------------------- commands (host)
+
+func _deny(why: String) -> void: Net.send_to(Net.cmd_sender, &"siren", &"ev_denied", [why])
+func _open() -> bool: return Net.is_host() and not dead and GameState.phase == GameState.Phase.PLAYING
+
+func cmd_set_volume(v: int) -> void:
+	if not _open(): return
+	v = clampi(int(roundf(v / float(STEP))) * STEP, 0, cap())
+	if v == volume:
+		if Game.auto: Game.auto.dial_by_hand(v)
+		return
+	if v == 0:
+		var why := jam_reason()
+		if why != "": _deny(why); return
+	GameState.stat(Net.cmd_sender, "siren")
+	if Game.auto: Game.auto.dial_by_hand(v)
+	Net.broadcast(&"siren", &"ev_volume", [v])
+
+## Raise or lower a tier. The largest other open tier pays or receives, so the sum stays 100.
+func cmd_shift_mix(tier: int, delta: int) -> void:
+	if not _open() or tier < 0 or tier >= unlocked or unlocked < 2 or delta == 0: return
+	var m := shifted(mix, tier, delta, unlocked)
+	if m == mix: return
+	GameState.stat(Net.cmd_sender, "siren")
+	Net.broadcast(&"siren", &"ev_mix", [m])
+	if Game.auto: Game.auto.mix_by_hand()
+
+static func shifted(from: PackedInt32Array, tier: int, delta: int, open: int) -> PackedInt32Array:
+	var m := from.duplicate()
+	var steps := absi(delta) / STEP; var up := delta > 0
+	for k in steps:
+		if (up and m[tier] >= 100) or (not up and m[tier] <= 0): break
+		var other := -1
+		for i in open:
+			if i != tier and (other < 0 or m[i] > m[other]): other = i
+		if other < 0 or (up and m[other] <= 0): break
+		var d := STEP if up else -STEP
+		m[tier] += d; m[other] -= d
+	return _normalized(m, open)
+
+## Guard against bad input: whole steps, nothing below 0, sum exactly 100.
+static func _normalized(m: PackedInt32Array, open: int) -> PackedInt32Array:
+	var sum := 0
+	for i in m.size():
+		m[i] = clampi(int(roundf(m[i] / float(STEP))) * STEP, 0, 100) if i < open else 0
+		sum += m[i]
+	while sum != 100:
+		var big := 0
+		for i in open:
+			if m[i] > m[big]: big = i
+		var d := clampi(100 - sum, -STEP, STEP)
+		m[big] += d; sum += d
+	return m
+
+func cmd_unlock() -> void:
+	if not _open(): return
+	if unlocked >= DB.tiers.size(): _deny("Every channel is open"); return
+	if not Economy.spend(unlock_cost()): _deny("Need %s" % Economy.cost_text(unlock_cost())); return
+	Net.broadcast(&"siren", &"ev_unlocked", [unlocked + 1])
+
+func cmd_upgrade() -> void:
+	if not _open(): return
+	if level >= DB.siren.levels.size(): _deny("The Siren is at full power"); return
+	if not Economy.spend(upgrade_cost()): _deny("Need %s" % Economy.cost_text(upgrade_cost())); return
+	Net.broadcast(&"siren", &"ev_level", [level + 1])
+
+func cmd_overdrive() -> void:
+	if not _open(): return
+	var o: Dictionary = DB.siren.overdrive
+	if level < int(o.min_level): _deny("Overdrive needs a level %d Siren" % int(o.min_level)); return
+	if volume <= 0: _deny("Turn the Siren on first"); return
+	if overdrive > 0.0: return
+	if overdrive_cd > 0.0: _deny("Overdrive ready in %d s" % ceili(overdrive_cd)); return
+	GameState.stat(Net.cmd_sender, "siren")
+	Net.broadcast(&"siren", &"ev_overdrive", [true])
+	if Game.bosses: Game.bosses.spawn_miniboss(Game.bosses.overdrive_kind(), Vector3.INF, Game.bosses.overdrive_scale())
+
+## Finale: blow up and stay dead. Host only; safe to call twice.
+func overload() -> void:
+	if dead or not Net.is_host(): return
+	Net.broadcast(&"siren", &"ev_overload")
+
+# ---------------------------------------------------------------- events (everyone)
+
+func ev_denied(why: String) -> void:
+	denied.emit(why)
+	if why.begins_with("Jammed"): Audio.play_at(&"siren_jammed", global_position + Vector3.UP * 1.5)
+	else: Audio.ui(&"ui_deny")
+	if Game.hud: Game.hud.toast(why, Color("#e8423a"))
+
+func ev_volume(v: int) -> void:
+	var was := volume
+	volume = v
+	if v == 0:
+		if overdrive > 0.0: ev_overdrive(false)
+		spin_down = DB.siren.spin_down
+	else:
+		spin_down = 0.0
+		_set_relaxed(false)
+		if was == 0: _pulse_t = 0.0
+	volume_changed.emit(v)
+
+func ev_relaxed(on: bool) -> void:
+	spin_down = 0.0
+	_set_relaxed(on)
+
+func _set_relaxed(on: bool) -> void:
+	if Game.horde: Game.horde.relaxed = on
+	if on == relaxed: return
+	relaxed = on
+	relax_changed.emit(on)
+
+func ev_mix(m: PackedInt32Array) -> void:
+	mix = m.duplicate(); mix_changed.emit()
+	Audio.play_at(&"siren_shift", _top())
+
+func ev_unlocked(n: int) -> void:
+	unlocked = n
+	unlocked_changed.emit(n); mix_changed.emit()
+
+func ev_level(l: int) -> void:
+	level = l
+	_swap_model()
+	if Game.fx:
+		Game.fx.build_puff(global_position, Vector2(5, 5))
+		Game.fx.shockwave(global_position + Vector3.UP * 0.4, 18.0, Color("#ffc93c"), 1.0)
+	level_changed.emit(l)
+
+func ev_overdrive(on: bool) -> void:
+	if on:
+		overdrive = DB.siren.overdrive.duration; overdrive_cd = DB.siren.overdrive.cooldown
+		GameState.overdrives += 1
+		if Game.fx: Game.fx.shockwave(_top(), 70.0, Color("#ff5a1f"), 1.6); Game.fx.shake(0.5, global_position)
+		Audio.play_at(&"overdrive_on", _top(), 4.0)
+	else: overdrive = 0.0; Audio.play_at(&"overdrive_off", _top())
+	overdrive_changed.emit(on)
+
+func ev_overload() -> void:
+	if dead: return
+	dead = true; overdrive = 0.0; spin_down = 0.0
+	_redline = REDLINE_TIME
+	_set_relaxed(false)
+	# One recording carries the whine and the bang, so REDLINE_TIME matches it.
+	Audio.siren_overload()
+	overloading.emit()
+
+## Everything a late joiner needs.
+func net_state() -> Dictionary:
+	return {"v": volume, "l": level, "m": mix, "u": unlocked, "r": relaxed, "s": spin_down, "o": overdrive, "c": overdrive_cd, "d": dead}
+func net_apply(d: Dictionary) -> void:
+	volume = d.v; level = d.l; mix = d.m; unlocked = d.u; spin_down = d.s; overdrive = d.o; overdrive_cd = d.c
+	_set_relaxed(d.r); _swap_model()
+	if d.d: dead = true; _wreck(false)
+	volume_changed.emit(volume); level_changed.emit(level); mix_changed.emit()
+## Saves. Loading is no way around the jam after a blow to the hall.
+func save_state() -> Dictionary: return RunSave.pick(self, ["_hall_hurt"])
+func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
+
+# ---------------------------------------------------------------- ticking
+
+func _physics_process(dt: float) -> void:
+	if Game.horde and Game.horde.relaxed != relaxed: Game.horde.relaxed = relaxed
+	if not GameState.active(): return
+	_hall_hurt += dt
+	if Game.build and is_instance_valid(Game.build.town_hall):
+		var hp := Game.build.town_hall.hp
+		if _hall_hp >= 0.0 and hp < _hall_hp - 0.01: _hall_hurt = 0.0
+		_hall_hp = hp
+	overdrive_cd = maxf(0.0, overdrive_cd - dt)
+	if overdrive > 0.0:
+		overdrive = maxf(0.0, overdrive - dt)
+		if overdrive == 0.0 and Net.is_host():
+			overdrive = 0.0001; Net.broadcast(&"siren", &"ev_overdrive", [false])
+	if spin_down > 0.0:
+		spin_down = maxf(0.0, spin_down - dt)
+		if spin_down == 0.0 and Net.is_host(): Net.broadcast(&"siren", &"ev_relaxed", [true])
+	_slow_t -= dt
+	if _slow_t <= 0.0: _slow_t = 0.4; _read_amps()
+	if not dead: GameState.peak_volume = maxf(GameState.peak_volume, effective())
+
+func _read_amps() -> void:
+	_amp_vol = 0.0; _amp_usd = 0.0
+	if Game.build == null or not Game.build.has_method(&"amp_bonus"): return
+	var a: Variant = Game.build.call(&"amp_bonus")
+	var d := DB.building("amplifier")
+	if a is Dictionary: _amp_vol = a.get("vol", 0.0); _amp_usd = a.get("usd", a.get("usd_bonus", 0.0))
+	elif a is Vector2: _amp_vol = a.x; _amp_usd = a.y
+	elif a is float or a is int:
+		_amp_vol = a; _amp_usd = float(a) / float(d.p("vol", 0.2)) * float(d.p("usd_bonus", 0.15))
+
+# ---------------------------------------------------------------- the tower
+
+func _building() -> Building:
+	if Game.build == null: return null
+	for b: Building in Game.build.buildings.values():
+		if b.data and b.data.id == "siren": return b
+	return null
+
+## BuildSystem redresses its "siren" building on level_changed; only a test rig is ours to swap.
+func _swap_model() -> void:
+	if rig and is_instance_valid(rig) and rig.get_parent() == self: use_own_model()
+
+## Test scenes have no build system: show the tower ourselves.
+func use_own_model() -> void:
+	if rig and is_instance_valid(rig): rig.queue_free()
+	var d := DB.building("siren")
+	rig = ModelLib.building("siren", level, Vector3(d.size.x, d.h, d.size.y))
+	add_child(rig); _bind()
+
+func _bind() -> void:
+	_spins.clear(); _glows.clear()
+	for n: Node3D in rig.find_children("Spin*", "Node3D", true, false): _spins.append(n)
+	for n: Node3D in rig.find_children("Glow*", "Node3D", true, false): _glows.append(n)
+	_needle = rig.find_child("Needle", true, false) as Node3D
+	_lever = rig.find_child("Lever", true, false) as Node3D
+	if _lever: _lever_x = _lever.rotation.x
+	_calm = rig.find_child("Calm", true, false) as Node3D
+	var top := rig.find_child("Top", true, false) as Node3D
+	# The mast stands behind the console, so take both height and offset from the art.
+	_head = to_local(top.global_position) if top and top.is_inside_tree() else Vector3(0, 9, 0)
+	_lamp = to_local(_glows[0].global_position) if not _glows.is_empty() and _glows[0].is_inside_tree() else _head
+
+func _top() -> Vector3: return to_global(_head)
+
+func _find_rig() -> void:
+	var b := _building()
+	if b and b.model: b.custom_anim = true; rig = b.model; _bind()
+
+func _process(dt: float) -> void:
+	_t += dt
+	if rig == null or not is_instance_valid(rig):
+		_spins.clear(); _glows.clear(); rig = null
+		if Engine.get_process_frames() % 20 == 0: _find_rig()
+	else:
+		var b := _building() if Engine.get_process_frames() % 30 == 0 else null
+		if b and b.model and b.model != rig: _find_rig()
+	_fly_debris(dt)
+	if _redline > 0.0: _redline_tick(dt); return
+	if dead:
+		_lights(0.0, dt)
+		if Game.fx and randf() < dt * 1.4: Game.fx.impact(_top() + Vector3(randf_range(-1, 1), randf_range(-2, 0), randf_range(-1, 1)), Color(1, 0.8, 0.3), 6)
+		return
+	var e := effective(); var k := clampf(e / 700.0, 0.0, 1.0)
+	if e > 0.0:
+		if _on_beat(e, dt): _pulse(e, k)
+	_kick = move_toward(_kick, 0.0, dt * 1.8)
+	var want := 0.0 if e <= 0.0 else lerpf(0.7, 7.5, sqrt(k)) * (1.35 if overdrive > 0.0 else 1.0)
+	_spin_speed = lerpf(_spin_speed, want, 1.0 - exp(-dt * 0.9))
+	for i in _spins.size(): _spins[i].rotate_object_local(Vector3.UP, _spin_speed * dt * (1.0 if i % 2 == 0 else -1.35))
+	for g in _glows:
+		g.visible = not relaxed
+		# The Doom Array's lamp is a giant eye: it breathes, it does not bounce.
+		g.scale = Vector3.ONE * (1.0 + _kick * (0.05 if level >= 6 else lerpf(0.12, 0.4, k)))
+	# A tower that is shouting this loudly should not stand still.
+	if rig:
+		rig.scale = Vector3(1.0 - _kick * 0.02, 1.0 + _kick * 0.035 * (0.4 + k), 1.0 - _kick * 0.02)
+	_lights(k, dt)
+	_console(clampf(volume / 700.0, 0.0, 1.0), dt)
+
+func _console(want: float, dt: float) -> void:
+	if rig == null: return
+	_gauge = lerpf(_gauge, want, 1.0 - exp(-dt * 5.0))
+	# A nervous needle: it shivers more the closer it gets to red.
+	if _needle: _needle.rotation.y = lerpf(NEEDLE_MIN, NEEDLE_MAX, _gauge) + sin(_t * 31.0) * 0.05 * _gauge
+	if _lever: _lever.rotation.x = _lever_x - _gauge * 0.9
+	if _calm: _calm.visible = relaxed and not dead
+
+## Rings ride the siren song: every 4th beat when quiet, then every 2nd, then every beat.
+## Without sound (muted, headless, still loading) a timer of the same length stands in.
+func _on_beat(e: float, dt: float) -> bool:
+	var every := pulse_beats(e); var beat := Audio.siren_beat()
+	_pulse_t -= dt
+	if beat < 0.0: return _pulse_t <= 0.0
+	var step := int(beat) / every  # Whole beats on purpose.
+	if step == _beat_step: return false
+	_beat_step = step
+	return true
+
+## One horn blast: slow lazy rings at 10, an overlapping storm at 700.
+func _pulse(e: float, k: float) -> void:
+	_pulse_t = pulse_beats(e) * BEAT
+	_kick = 1.0
+	pulsed.emit(k)
+	var c := Color("#8fd14f").lerp(Color("#ffb62e"), clampf(e / 120.0, 0, 1)).lerp(Color("#e8423a"), clampf((e - 120.0) / 230.0, 0, 1))
+	if Game.fx:
+		Game.fx.shockwave(_top(), lerpf(10.0, 46.0, sqrt(k)), c, lerpf(1.6, 1.0, k))
+		if level >= 4 and e >= 240.0: Game.fx.shockwave(global_position + Vector3.UP * 0.35, lerpf(24.0, 80.0, k), c, 1.5)
+		if e >= 450.0: Game.fx.shake(0.05 + 0.1 * k, global_position)
+	Audio.play_at(&"siren_pulse", _top(), lerpf(-14.0, 0.0, sqrt(k)), lerpf(0.85, 1.15, k))
+
+static func pulse_beats(e: float) -> int: return 4 if e < 60.0 else 2 if e < 350.0 else 1
+
+func _lights(k: float, dt: float) -> void:
+	var on := k > 0.0
+	var p := (0.25 + 0.75 * sqrt(k)) if on else 0.0
+	_spot.position = _lamp
+	_spot.rotation = Vector3(-0.22 - 0.05 * sin(_t * 0.7), _spot.rotation.y - dt * lerpf(0.5, 3.2, k), 0.0)
+	_spot.light_energy = lerpf(_spot.light_energy, p * 26.0, 1.0 - exp(-dt * 3.0))
+	_spot.visible = _spot.light_energy > 0.05
+	(_beam.material_override as ShaderMaterial).set_shader_parameter("power", _spot.light_energy / 26.0 * (0.22 + 0.25 * _kick))
+	_omni.position = _lamp
+	_omni.light_energy = p * (0.6 + _kick * 5.0)
+	_omni.visible = on
+
+# ---------------------------------------------------------------- finale
+
+func _redline_tick(dt: float) -> void:
+	_redline -= dt
+	var u := 1.0 - _redline / REDLINE_TIME
+	_kick = 1.0 if fmod(_t, 0.12) < 0.06 else 0.2
+	for i in _spins.size(): _spins[i].rotate_object_local(Vector3.UP, lerpf(8.0, 40.0, u * u) * dt * (1.0 if i % 2 == 0 else -1.0))
+	if rig: rig.rotation.z = sin(_t * 47.0) * 0.045 * u; rig.rotation.x = sin(_t * 39.0) * 0.045 * u
+	_lights(1.0, dt * 3.0); _console(1.08, dt)
+	_pulse_t -= dt
+	if _pulse_t <= 0.0 and Game.fx:
+		_pulse_t = lerpf(0.4, 0.09, u)
+		Game.fx.shockwave(_top(), lerpf(30.0, 90.0, u), Color(1.0, 0.25 + 0.5 * u, 0.15 + 0.6 * u), 0.8)
+		Game.fx.impact(_top() + Vector3(randf_range(-1.5, 1.5), randf_range(-3, 1), randf_range(-1.5, 1.5)), Color(1, 0.85, 0.4), 14)
+		Game.fx.shake(0.15 + 0.35 * u, global_position)
+	if _redline <= 0.0: _blow()
+
+func _blow() -> void:
+	volume = 0; volume_changed.emit(0)
+	if Game.fx:
+		Game.fx.explosion(_top(), 13.0, &"fire"); Game.fx.explosion(_top() + Vector3(1.5, -3, 1), 8.0, &"shell")
+		Game.fx.shockwave(_top(), 160.0, Color(1.0, 0.85, 0.6), 1.8)
+		Game.fx.shockwave(global_position + Vector3.UP * 0.4, 110.0, Color(1.0, 0.4, 0.2), 1.6)
+		Game.fx.shake(1.6)
+	_wreck(true)
+	overloaded.emit()
+
+## Horns fly off, the mast is left leaning and smoking.
+func _wreck(fly: bool) -> void:
+	_redline = 0.0
+	if rig and is_instance_valid(rig):
+		rig.scale = Vector3.ONE; rig.rotation = Vector3(0.05, rig.rotation.y, -0.17)
+		for n in _spins + _glows: n.visible = false
+		if _calm: _calm.visible = false
+	if not fly: return
+	for k in 9:
+		var mi := MeshInstance3D.new(); var c := CylinderMesh.new()
+		c.top_radius = 0.28; c.bottom_radius = 1.15; c.height = 2.1; c.radial_segments = 12; c.rings = 1
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("#e8423a") if k % 3 else Color("#4a5160"); m.roughness = 0.6
+		mi.mesh = c; mi.material_override = m; mi.scale = Vector3.ONE * randf_range(0.6, 1.2)
+		add_child(mi); mi.position = _head
+		var a := TAU * k / 9.0 + randf() * 0.5
+		_debris.append({"n": mi, "v": Vector3(cos(a), 0, sin(a)) * randf_range(7, 17) + Vector3.UP * randf_range(9, 20), "w": Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)), "rest": false})
+
+func _fly_debris(dt: float) -> void:
+	for d in _debris:
+		if d.rest: continue
+		var n: Node3D = d.n
+		d.v.y -= 20.0 * dt
+		n.position += d.v * dt; n.rotation += d.w * dt
+		var g := (Game.terrain.height_at(n.global_position.x, n.global_position.z) if Game.terrain else 0.0) + 0.5
+		if n.global_position.y < g:
+			n.global_position.y = g
+			d.v = Vector3(d.v.x * 0.5, -d.v.y * 0.35, d.v.z * 0.5); d.w *= 0.5
+			if absf(d.v.y) < 1.2: d.rest = true

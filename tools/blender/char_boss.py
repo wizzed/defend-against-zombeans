@@ -1,0 +1,317 @@
+"""Mini-bosses and The Colossus. Separate pivoted objects, animated by code.
+Hierarchy (all bosses): Body (origin at the hips) > Head, ArmL/R > ForeL/R, Chest, Heart, RibL/R, Horn ...;
+LegL/R (origin at the hip) > KneeL/R, ShinL/R. Head > Eyes, Crown."""
+import sys, os; sys.path.insert(0, os.path.dirname(__file__))
+from char_kit import *
+
+def surf(prof, a, z, sy=1.0, out=0.0):
+    """Point on a lathe surface. a in degrees, 90 = front (+Y)."""
+    r = prof_r(prof, z) + out; q = math.radians(a); return Vector((r * math.cos(q), r * math.sin(q) * sy, z))
+def aim(p, d, up=(0, 0, 1), s=1.0):
+    """Matrix putting local +Z along d at p."""
+    return Matrix.Translation(p) @ Vector(d).to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Scale(s, 4)
+def stone(base, dark, moss=None, amount=0.0, lo=0.0, hi=10.0, warm=None, moss2="leaf_dark"):
+    """Slab colors: value jitter, darker low down, moss where it would settle."""
+    def fn(p, n, rnd):
+        c = mix(dark, base, step01(lo, hi, p.z) * .75 + rnd.uniform(0, .25)); c = dim(c, rnd.uniform(.82, 1.16))
+        if warm and rnd.random() < .16: c = mix(c, warm, .5)
+        if moss and rnd.random() < amount * (.35 + 1.5 * max(0, n.z)) * (.4 + .9 * step01(lo, hi, p.z)): c = dim(moss if rnd.random() < .65 else moss2, rnd.uniform(.75, 1.1))
+        return c
+    return fn
+def densify(prof, n):
+    z0, z1 = prof[0][1], prof[-1][1]; return [(0, z0)] + [(prof_r(prof, z0 + (z1 - z0) * i / n), z0 + (z1 - z0) * i / n) for i in range(1, n)] + [(0, z1)]
+def flip_prof(pr): return [(r, -z) for r, z in reversed(pr)]
+
+def limb(name, prof, color, seams, parent, loc, rows, cols, depth, gap, seed, rot=(0, 0, 0), extra=None, sy=1.0, seg=8):
+    """Stone-clad limb hanging down from its pivot. prof runs bottom (negative z) to top."""
+    m = CMesh(name); m.shell([(a * .9, b) for a, b in prof[::2] if prof[::2][-1] == prof[-1]] or [(a * .9, b) for a, b in prof], seg=seg, sy=sy, color=seams, mat="M_glow"); m.tiles(prof, rows=rows, cols=cols, depth=depth, gap=gap, seed=seed, color=color, sy=sy)
+    if extra: extra(m)
+    return m.finish(parent, loc, rot)
+
+def iron_limb(name, prof, parent, loc, rot=(0, 0, 0), extra=None, seg=9, seed=0, bands=()):
+    """Riveted plate limb: faceted lathe, each plate a slightly different steel."""
+    m = CMesh(name); rnd = random.Random(seed); lo, hi = prof[0][1], prof[-1][1]
+    for f in m.lathe(prof, seg=seg, smooth=False):
+        c = dim(mix("#2f3444", "#6d7689", step01(lo, hi, f.calc_center_median().z)), rnd.uniform(.82, 1.18))
+        for l in f.loops: l[m.col] = c
+    for z, h, c in bands: a = prof_r(prof, z); m.lathe([(a, z - h), (a + .14, z - h * .6), (a + .14, z + h * .6), (a, z + h)], seg=seg, color=c, smooth=False)
+    if extra: extra(m)
+    return m.finish(parent, loc, rot)
+
+def pine(m, p, h, seed=0):
+    r = random.Random(seed); M = T(*p, rx=r.uniform(-8, 8), ry=r.uniform(-8, 8)); m.cyl(h * .06, h * .3, M, seg=5, color="wood_dark")
+    for i, (z, w) in enumerate(((.2, .3), (.45, .23), (.68, .15))): m.lathe([(0, h * z), (h * w, h * z), (0, h * (z + .38))], M, seg=6, color=dim("leaf_dark", .8 + .16 * i), smooth=False)
+
+def siren_horn(m, M, l=1.0, r=1.0, color="red", broken=False, seg=9, rim="brass", glow=None):
+    """Megaphone bell along +Z."""
+    e = .68 if broken else 1.0
+    m.lathe([(.0, 0), (.24 * r, 0), (.26 * r, l * .3), (.42 * r, l * .62), (.42 * r + (.33 * r) * (e - .62) / .38, l * e)] + ([] if broken else [(r, l * 1.12), (r * .9, l * 1.1)]) + [(.38 * r, l * .6), (0, l * .55)], M, seg=seg, color=color, smooth=False)
+    m.lathe([(.27 * r, l * .26), (.34 * r, l * .3), (.28 * r, l * .36)], M, seg=seg, color=rim, smooth=False)
+    if glow: m.ball(.3 * r, M @ T(0, 0, l * .62, s=(1, 1, .4)), seg=8, rings=4, color=glow, mat="M_glow")
+
+# ---------------------------------------------------------------- The Colossus, 32 m
+def colossus():
+    reset(); HIP = 10.6; SY = .86; ST, SD = "#a39a9e", "#4e4854"; MOSS = "leaf"
+    bp = [(0, -2.3), (3.6, -2.1), (6.3, -.6), (7.7, 1.9), (8.2, 4.6), (8.0, 7.5), (7.5, 10.2), (6.7, 12.6), (5.5, 14.6), (3.6, 16.0), (0, 16.6)]
+    CX, CZ, CW, CH = 0, 7.6, 3.5, 3.9
+    ell = lambda p, k=1.0: math.hypot((p.x - CX) / (CW * k), (p.z - CZ) / (CH * k)) if p.y > 0 else 9
+    b = CMesh("Body"); fs = b.shell(densify(bp, 16), seg=30, sy=SY, color="black", mat="M_glow")
+    for v in {v for f in fs for v in f.verts}:
+        e = ell(v.co); v.co.y -= 3.6 * (1 - step01(.72, 1.0, e))
+    def seam(p):
+        e = ell(p)
+        if e < 1.02 and p.y < 6.2: return mix("#3a0610", "#c01830", (1 - step01(.2, 1.0, e)) * .8)
+        return mix("#ff4a1c", "#120b10", step01(.95, 1.9, e) ** .6) if e < 1.9 else lin("#120b10")
+    b.tint(fs, seam)
+    col = stone(ST, SD, MOSS, .5, -2, 13, warm="#8a6a5c")
+    b.tiles(bp, rows=8, cols=[7, 11, 13, 14, 14, 12, 10, 7], depth=.62, gap=.24, seed=4, color=col, sy=SY, skip=lambda p: ell(p, 1.13) < 1)
+    for i in range(13):  # stone lip around the chest
+        a = 2 * math.pi * i / 13; x, z = CW * 1.09 * math.cos(a), CZ + CH * 1.09 * math.sin(a); y = math.sqrt(max(0, prof_r(bp, z) ** 2 - x * x)) * SY
+        b.rock(.95, T(x, y + .1, z, ry=-math.degrees(a), s=(.8, .9, 1.15)), seed=i, sub=1, rough=.4, color=dim(ST, .8), moss=.35 if z > CZ + 2 else 0)
+    # A whole landscape lives on his shoulders.
+    for x, y, z, h, s in ((-5.0, -1.0, 14.6, 3.6, 1), (-6.4, .8, 12.9, 2.6, 2), (-3.9, -3.2, 14.6, 2.9, 3), (6.2, -2.2, 12.6, 2.8, 4), (2.4, -4.6, 14.2, 3.3, 5)): pine(b, (x, y, z), h, s)
+    C = T(5.5, .6, 14.1, rz=14, ry=9)  # a chapel nobody evacuated
+    b.box(1.9, 2.4, 1.7, C, color="plaster"); b.poly([(-1.25, 0), (1.25, 0), (0, 1.3)], 2.8, C @ T(0, -1.4, 1.65), color="roof"); b.box(.8, .8, 3.0, C @ T(0, .9, 0), color="plaster"); b.lathe([(.75, 0), (0, 1.5)], C @ T(0, .9, 3.0, rz=45), seg=4, color="roof_dark", smooth=False)
+    for x, z in ((-.6, .7), (.6, .7), (0, 2.1)): b.box(.34, .08, .5, C @ T(x, 1.2 if x else 1.31, z), color="yellow", mat="M_glow")
+    for a, z, l in ((200, 11.6, 4.2), (330, 10.4, 5.0), (150, 12.4, 3.2), (20, 12, 3.4), (262, 11.5, 5.6)):  # hanging vines
+        b.tube([surf(bp, a + 3 * math.sin(i * 2), z - l * i / 4, SY, .75) for i in range(5)], .22, r_end=.1, sides=4, color="leaf_dark")
+    for x, y, z, rx, ry in ((-2.4, -6.2, 9.5, 48, -18), (1.6, -6.6, 6.5, 62, 14)):  # telephone poles stuck in his back
+        P = T(x, y, z, rx=rx, ry=ry); b.cyl(.2, 6, P, seg=5, color="wood_dark"); b.box(2.6, .22, .24, P @ T(0, 0, 5.1), color="wood"); b.box(1.9, .22, .24, P @ T(0, 0, 4.2), color="wood")
+    body = b.finish(loc=(0, 0, HIP))
+
+    # Heart and the rib doors.
+    empty("Chest", body, (0, prof_r(bp, CZ) * SY, CZ))
+    h = CMesh("Heart"); fs = h.rock(1.8, T(), seed=3, sub=3, rough=.05, color="#d01835", vary=.3, mat="M_glow")
+    for v in {v for f in fs for v in f.verts}:  # squash the ball into a storybook heart
+        x, y, z = v.co / 1.8; v.co = Vector((x * 1.12, y * (.72 + .12 * z), z * .95 + .62 * abs(x) ** .8 * (1 if z > -.2 else .75) - .3)) * 1.8
+    for x, z, a in ((-.35, 1.0, -22), (.45, 1.1, 18)): h.tube([(x, 0, z - .4), (x * 1.3, -.1, z + .5), (x * 1.9, -.6, z + 1.2)], .42, r_end=.3, sides=6, color="#7a1020", mat="M_glow")
+    h.finish(body, (0, 3.35, CZ - .1))
+    for n, s in (("RibL", -1), ("RibR", 1)):
+        m = CMesh(n); hy = math.sqrt(prof_r(bp, CZ) ** 2 - 3.7 ** 2) * SY; dy = prof_r(bp, CZ) * SY - hy
+        for i, z in enumerate((2.75, 1.35, -.05, -1.45, -2.75)):
+            w = 3.62 * math.sqrt(max(.1, 1 - (z / 4.6) ** 2)); st = 3.62 - w
+            pts = [(-s * (st * .8 + (w + st * .2) * t), .35 + (dy + .75) * math.sin(t * math.pi / 2), z + .35 - .75 * t * t) for t in (0, .22, .45, .68, .88, 1)]
+            m.tube(pts, .56, r_end=.34, sides=6, color=mix("#d9cbb4", ST, .12 * i), smooth=False)
+        m.tube([(-s * .1, .1, 3.5), (0, .35, 1.6), (0, .35, -1.6), (-s * .1, .1, -3.3)], .55, sides=6, color=dim(ST, .7), smooth=False)
+        for z in (2.2, -2.2): m.cyl(.72, .7, T(0, .3, z - .35), seg=7, color="metal_dark")
+        m.finish(body, (s * 3.7, hy, CZ))
+
+    # Head: the bean dome, a bit too small for him, with bushy moss brows.
+    hp = [(0, -1.6), (4.2, -1.4), (4.75, .2), (4.7, 1.8), (4.4, 3.3), (3.8, 4.7), (2.8, 5.8), (1.5, 6.45), (0, 6.65)]
+    hd = CMesh("Head"); hd.shell(densify(hp, 7), seg=14, color="#140c10", mat="M_glow", sy=.95)
+    eyes = ((1.75, 2.55), (-1.75, 2.55)); mz = .2
+    def face_skip(p): return p.y > 0 and (any(math.hypot((p.x - x) / 1.45, (p.z - z) / 1.25) < 1 for x, z in eyes) or (abs(p.x) < 2.6 and abs(p.z - mz) < .55))
+    hd.tiles(hp, rows=6, cols=[8, 11, 11, 10, 8, 5], depth=.5, gap=.2, seed=11, color=stone(dim(ST, 1.08), SD, MOSS, .55, -4, 5), sy=.95, skip=face_skip)
+    f = Ink(hd, hp, sy=.95, out=.42)
+    for x, z in eyes: f.blob(x, z, 1.32, 1.18, "#0c0709", seg=10, dome=-.35)
+    f.band(-2.55, 2.55, lambda x: mz + .5 - .09 * x * x + .12 * math.sin(x * 5), lambda x: mz - .55 - .13 * x * x, 8, "#1c0708", lift=.05)
+    for i, x in enumerate((-1.9, -1.1, -.2, .7, 1.6)):  # tombstone teeth, one missing
+        if i == 3: continue
+        q = f.at(x, mz, .5); hd.box(.66, .4, .82 if i % 2 else .66, T(q.x, q.y, mz - .62 - .1 * x * x, ry=(i - 2) * -5), color="#d9cbb4", taper=.75)
+    for s in (-1, 1):
+        a, c = f.at(s * .45, 3.35, .7), f.at(s * 3.2, 4.2, .6); mid = (a + c) / 2 + Vector((0, .45, .05)); hd.tube([a, mid, c], .62, r_end=.42, sides=6, color=dim(ST, .8), smooth=False)
+        for k in range(4): t = k / 3; p = a.lerp(c, t) + Vector((0, .35, .35)); hd.rock(.62 - .08 * k, T(*p, s=(1.1, .8, .8)), seed=20 + k, sub=1, rough=.5, color="leaf", vary=.2)
+    hd.rock(.62, T(0, f.at(0, 1.55).y + .1, 1.55, s=(.9, .9, 1.1)), seed=9, sub=1, color=ST)
+    for x, z, l in ((-2.6, -.6, 1.9), (-1.2, -.9, 2.6), (.2, -.95, 3.1), (1.5, -.9, 2.3), (2.7, -.6, 1.7)):  # moss beard
+        p = f.at(x, max(z, -1.2), .4); hd.lathe([(0, -l), (.38, -l * .45), (.52, 0), (0, .3)], T(p.x, p.y, z), seg=5, color=dim("leaf_dark" if x * 3 % 2 < 1 else "leaf", .95), smooth=False)
+    head = hd.finish(body, (0, .5, 14.9)); head.scale = (1.12,) * 3
+    e = CMesh("Eyes"); fe = Ink(e, hp, sy=.95, out=.5)
+    for x, z in eyes:
+        fe.blob(x, z - .12, .92, .84, "#ff9a1f", cut=.22, tilt=22 if x > 0 else -22, seg=12, dome=.25, mat="M_glow"); fe.blob(x * .93, z - .22, .4, .42, "#fff0b0", seg=8, lift=.24, dome=.08, mat="M_glow")
+    e.finish(head)
+    c = CMesh("Crown"); c.lathe([(3.55, -.45), (4.0, -.35), (4.05, .35), (3.5, .5), (3.2, .3)], T(s=(1, .95, 1)), seg=14, color="metal_dark", smooth=False)
+    for i in range(8):
+        a = 90 + 45 * i + (6 if i % 2 else -4); q = math.radians(a); big = i % 2 == 0; br = i in (3, 6); d = Vector((math.cos(q) * .62, math.sin(q) * .6, .8 if big else .62))
+        siren_horn(c, aim((3.55 * math.cos(q), 3.4 * math.sin(q), .1), d), 4.6 if big else 3.1, 1.5 if big else 1.0, "roof" if big else "roof_dark", br, seg=8, glow=None if br else "#ff3a1c")
+        c.cyl(.2, .3, T(3.95 * math.cos(q + .39), 3.8 * math.sin(q + .39), -.1), seg=5, color="brass")
+    c.finish(head, (0, 0, 4.75), (-4, 5, 0))
+
+    # Arms: long, heavy, knuckles near the ground.
+    for n, s in (("L", -1), ("R", 1)):
+        up = [(0, -7.2), (1.7, -7.0), (2.1, -5.4), (2.35, -3.0), (2.7, -.6), (2.5, 1.0), (1.4, 2.1), (0, 2.4)]
+        a = limb("Arm" + n, up, stone(ST, SD, MOSS, .45, -11, 0), "#140c10", body, (s * 8.0, 0, 11.8), 4, [6, 7, 7, 6], .5, .2, 30 + s, (0, -s * 9, 0),
+            lambda m: [m.rock(1.15, T(s * 1.3, y, 1.3 + z, s=(1.2, 1, .9)), seed=int(y * 3) + 50, sub=1, rough=.4, color=ST, moss=.6) for y, z in ((-1.4, 0), (1.3, .1), (0, 1.0))])
+        fo = [(0, -8.4), (1.9, -8.2), (3.0, -6.9), (3.1, -5.5), (2.5, -4.2), (2.0, -3.0), (2.15, -1.2), (1.6, .4), (0, .8)]
+        def fist(m):
+            for k in range(4): m.rock(1.05, T(-1.7 * s + s * 1.1 * k, 2.1 - .25 * abs(k - 1.5), -7.3, s=(.95, 1, 1.15)), seed=60 + k, sub=1, rough=.3, color=dim(ST, .9))
+            m.rock(1.0, T(-s * 2.6, 1.2, -5.9, s=(.9, 1.1, 1.3)), seed=66, sub=1, rough=.3, color=dim(ST, .85))
+            m.torus(2.2, .28, T(0, 0, -1.9, rx=6), seg=10, sides=4, color="metal_dark", smooth=False)
+            m.tube([(s * 2.1, .4, -2.0), (s * 2.7, .6, -3.6), (s * 2.5, .5, -5.0)], .2, sides=4, color="metal_dark")
+        g = limb("Fore" + n, fo, stone(ST, SD, MOSS, .25, -12, 2), "#140c10", a, (0, 0, -6.6), 3, [7, 7, 6], .5, .2, 40 + s, (12, s * 7, 0), fist); empty("Fist" + n, g, (0, 0, -8.2))
+    # Legs: thigh, amber knee, shin with a wide bean foot.
+    for n, s in (("L", -1), ("R", 1)):
+        th = [(0, -5.2), (2.0, -5.0), (2.6, -3.6), (3.1, -1.6), (3.0, .4), (2.0, 1.8), (0, 2.2)]
+        l = limb("Leg" + n, th, stone(ST, SD, MOSS, .2, -9, 3), "#140c10", None, (s * 4.0, 0, HIP - .4), 3, [7, 8, 7], .5, .2, 70 + s)
+        k = CMesh("Knee" + n); k.rock(2.35, T(s=(1.05, 1.0, .98)), seed=5, sub=2, rough=.12, color="#ff9a1c", vary=.25, mat="M_glow")
+        for i in range(5): q = math.radians(72 * i + 18); k.rock(.75, T(2.1 * math.cos(q), 1.25, 2.0 * math.sin(q), s=(1, .8, 1)), seed=i, sub=1, rough=.4, color=dim(SD, 1.3))
+        k.finish(l, (0, 1.35, -4.75))
+        sh = [(0, -5.1), (2.9, -5.0), (3.2, -4.0), (2.8, -2.6), (2.5, -1.2), (1.9, .3), (0, .8)]
+        def toes(m):
+            fs = m.ball(1, T(0, 1.5, -4.05, s=(3.2, 3.9, 1.35)), seg=12, rings=6, color=dim(SD, 1.2), smooth=False)
+            for x in (-1.9, 0, 1.9): m.rock(1.15, T(x, 4.5 - .18 * x * x, -4.2, s=(.95, 1, .85)), seed=int(x) + 80, sub=1, rough=.3, color=ST, moss=.3)
+        limb("Shin" + n, sh, stone(ST, SD, MOSS, .3, -9, 2), "#140c10", l, (0, 0, -5.0), 3, [8, 8, 7], .5, .2, 80 + s, extra=toes)
+    empty("Top", body, (0, 0, 23)); counts(); export("boss/colossus")
+
+# ---------------------------------------------------------------- Dreadnought, 12 m: the iron rehearsal for him
+def dreadnought():
+    reset(); HIP = 3.9; IR, ID = "#6d7689", "#272b38"; A = "#ff8a1c"
+    bp = [(0, -.8), (1.5, -.7), (2.5, -.1), (3.0, 1.0), (3.1, 2.3), (2.95, 3.7), (2.5, 4.9), (1.7, 5.6), (0, 5.9)]
+    b = CMesh("Body"); b.shell([(a * .97, z) for a, z in bp], seg=14, sy=.88, color="#1a0d0c", mat="M_glow")
+    b.lathe([(0, -.95), (1.75, -.85), (2.75, -.1), (3.2, .7)], T(s=(1, .9, 1)), seg=14, color="metal_dark", smooth=False, shade=.35)
+    b.tiles(bp, z0=.9, rows=4, cols=[9, 10, 9, 7], depth=.2, gap=.07, inset=.12, jitter=.06, seed=2, sy=.88, color=stone(IR, ID, "#a0563a", .22, -1, 4, warm="roof_dark", moss2="#7c4632"))
+    b.lathe([(3.05, .55), (3.4, .65), (3.4, 1.25), (3.05, 1.35)], T(s=(1, .9, 1)), seg=16, color="leather", smooth=False); b.poly([(-.62, -.35), (.62, -.35), (.72, .4), (0, .8), (-.72, .4)], .3, T(0, 2.95, .95), color="brass")
+    fb = Ink(b, bp, sy=.88, out=.3)
+    for z in (2.35, 2.9, 3.45): fb.ribbon([(-.95, z), (0, z - .06), (.95, z)], .15, A, mat="M_glow"); fb.ribbon([(-1.15, z + .27), (0, z + .21), (1.15, z + .27)], .13, ID, lift=.12)
+    for x, h in ((-1.3, 2.6), (-.35, 3.2), (.6, 2.4)): b.lathe([(.34, 0), (.3, h * .8), (.42, h * .84), (.42, h), (.28, h), (.24, h * .7)], T(x, -2.2, 4.1, rx=14), seg=8, color="metal_dark", smooth=False); b.lathe([(.35, h * .3), (.4, h * .36), (.34, h * .42)], T(x, -2.2, 4.1, rx=14), seg=8, color="yellow")
+    body = b.finish(loc=(0, 0, HIP)); empty("Chest", body, (0, 2.8, 2.9))
+    # War-horn: absurdly large, slung over the right shoulder, bell forward.
+    h = CMesh("Horn"); M = T(rx=-82)
+    h.tube([M @ Vector(p) for p in ((0, -1.5, -3.3), (0, -.75, -2.6), (0, -.1, -1.4), (0, 0, 0))], .3, r_end=.55, sides=9, color="brass", smooth=False)
+    h.lathe([(.5, -.2), (.62, 1.0), (.95, 2.0), (1.75, 2.8), (1.95, 2.85), (1.95, 3.0), (1.65, 2.98), (.8, 2.1), (0, 1.8)], M, seg=14, color="red", smooth=False)
+    h.lathe([(1.72, 2.72), (2.05, 2.82), (2.05, 3.05), (1.7, 3.02)], M, seg=14, color="brass", smooth=False); h.ball(.72, M @ T(0, 0, 2.05, s=(1, 1, .35)), seg=10, rings=5, color=A, mat="M_glow")
+    for z in (-.1, .95): h.lathe([(.6, z), (.8, z + .1), (.6, z + .3)], M, seg=10, color="brass", smooth=False)
+    ho = h.finish(body, (3.0, -.2, 6.35), (0, 0, -8)); empty("HornMuzzle", ho, (0, 3.2, .45))
+    hp = [(0, -.7), (1.6, -.6), (1.78, .2), (1.7, 1.0), (1.42, 1.75), (.9, 2.25), (0, 2.45)]
+    hd = CMesh("Head"); hd.shell([(a * .96, z) for a, z in hp], seg=12, color="#1a0d0c", mat="M_glow"); f = Ink(hd, hp, out=.17)
+    for fc in hd.lathe([(1.62, -.6), (1.92, .1), (1.86, .42), (1.5, .42)], seg=12, color="metal_dark", smooth=False) + hd.lathe([(1.86, 1.5), (1.5, 2.05), (.9, 2.45), (0, 2.6)], seg=12, color="steel_dark", smooth=False):
+        k = 1.35 + .35 * math.sin(fc.calc_center_median().x * 9 + fc.calc_center_median().y * 7)
+        for lp in fc.loops: lp[hd.col] = dim("metal_dark", k)
+    f.band(-1.3, 1.3, lambda x: 1.28, lambda x: .42, 7, "#0c0709")
+    hd.lathe([(1.5, 1.25), (1.98, 1.3), (1.98, 1.55), (1.45, 1.75)], seg=14, color="metal_dark", smooth=False)
+    for i in range(6):  # grille teeth
+        x = -.85 + .34 * i; p = f.at(x, .0, .2); hd.box(.24, .2, .62, T(p.x, p.y, -.42), color="metal_light", taper=.7)
+    siren_horn(hd, T(0, -.1, 2.2, rx=8), 1.5, .72, "roof", False, seg=9, glow="#ff3a1c")
+    for s in (-1, 1): hd.tube([(s * 1.5, 0, 1.5), (s * 2.2, .1, 1.8), (s * 2.35, .3, 2.7)], .3, r_end=.05, sides=6, color="cloth")
+    head = hd.finish(body, (0, .5, 5.35)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.22)
+    for s in (-1, 1): fe.blob(s * .62, .84, .4, .34, A, cut=.3, tilt=s * 24, seg=10, dome=.08, mat="M_glow"); fe.blob(s * .58, .78, .16, .15, "#fff0b0", seg=7, lift=.09, dome=.03, mat="M_glow")
+    e.finish(head)
+    for n, s in (("L", -1), ("R", 1)):
+        up = [(0, -2.6), (.65, -2.5), (.8, -1.6), (.95, -.3), (.8, .5), (0, .8)]
+        def pad(m): m.lathe([(1.5, -.35), (1.6, -.15), (1.35, .6), (.7, 1.1), (0, 1.2)], T(s * .2, 0, .15, ry=s * 22), seg=10, color="roof_dark", smooth=False); m.lathe([(1.52, -.42), (1.72, -.3), (1.6, -.1)], T(s * .2, 0, .15, ry=s * 22), seg=10, color="brass", smooth=False); m.lathe([(.3, 0), (0, .95)], T(s * .65, 0, 1.15, ry=s * 22), seg=6, color="metal_light", smooth=False)
+        a = iron_limb("Arm" + n, up, body, (s * 3.15, 0, 4.35), (0, -s * 10, 0), pad, seed=9, bands=((-1.75, .22, "metal_dark"),))
+        fo = [(0, -3.2), (.9, -3.1), (1.25, -2.4), (1.15, -1.6), (.8, -1.0), (.75, 0), (0, .35)]
+        def fist(m):
+            for k in range(4): m.rock(.42, T(s * (-.66 + .44 * k), .85, -2.75, s=(.95, 1, 1.15)), seed=k, sub=1, rough=.15, color="metal")
+            m.rock(.42, T(-s * 1.05, .5, -2.1, s=(.9, 1, 1.3)), seed=8, sub=1, rough=.15, color="metal"); m.lathe([(.86, -.95), (1.05, -.85), (1.05, -.5), (.86, -.4)], seg=10, color="brass", smooth=False)
+        g = iron_limb("Fore" + n, fo, a, (0, 0, -2.3), (14, s * 8, 0), fist, seed=12); empty("Fist" + n, g, (0, 0, -3.1))
+        th = [(0, -1.9), (.75, -1.8), (1.05, -1.0), (1.15, -.2), (.8, .5), (0, .8)]
+        l = iron_limb("Leg" + n, th, None, (s * 1.5, 0, HIP - .1), seed=15, bands=((-.75, .25, "roof_dark"),))
+        k = CMesh("Knee" + n); k.ball(.78, seg=10, rings=7, color=A, mat="M_glow", smooth=False); k.torus(.86, .16, T(0, .25, 0, rx=90), seg=10, sides=4, color="brass", smooth=False); k.finish(l, (0, .2, -1.8))
+        sh = [(0, -2.0), (1.15, -1.95), (1.2, -1.5), (.95, -.8), (.75, .1), (0, .4)]
+        iron_limb("Shin" + n, sh, l, (0, 0, -1.8), seed=18, extra=lambda m: (m.ball(1, T(0, .65, -1.5, s=(1.25, 1.65, .55)), seg=10, rings=6, color=dim(ID, 1.3), smooth=False), m.ball(1, T(0, 1.4, -1.55, s=(1.12, 1.1, .5)), seg=9, rings=5, color="metal", smooth=False)))
+    empty("Top", body, (0, 0, 9)); counts(); export("boss/dreadnought")
+
+# ---------------------------------------------------------------- Siege Hulk, 7 m
+def hulk():
+    reset(); HIP = 1.7; m = CMesh("Body")
+    bp = [(0, -.75), (1.2, -.68), (2.0, -.2), (2.35, .7), (2.45, 1.6), (2.4, 2.6), (2.1, 3.5), (1.5, 4.2), (.8, 4.55), (0, 4.65)]
+    fs = m.lathe(bp, T(s=(1, .92, 1)), seg=20); m.tint(fs, lambda p: mix(dim("steel_dark", .5), mix("steel", "metal", .25), step01(-.3, 2.6, p.z)))
+    # Bolted armor bands, slightly crooked.
+    for z, h, c, rx in ((.35, .55, "metal_dark", 0), (2.75, .5, "metal", 3)):
+        r0, r1 = prof_r(bp, z - h / 2) + .05, prof_r(bp, z + h / 2) + .05
+        m.lathe([(r0, z - h / 2), (r0 + .14, z - h / 2 + .06), (r1 + .14, z + h / 2 - .06), (r1, z + h / 2)], T(rx=rx, s=(1, .92, 1)), seg=20, color=c, smooth=False)
+        for i in range(10): p = surf(bp, 36 * i + 18, z, .92, .2); m.ball(.1, T(rx=rx) @ Matrix.Translation(p), seg=6, rings=4, color="brass")
+    m.box(1.15, .28, .85, T(0, 2.28, -.05), color="brass", bevel=.1); m.box(.55, .12, .4, T(0, 2.45, .17), color="metal_dark", bevel=.05)
+    # Boiler on the back: chugs, glows, puffs.
+    m.cyl(.95, 2.3, T(0, -2.2, .8, rx=-10), seg=12, color="metal_dark", bevel=.15)
+    for z in (1.3, 2.4): m.torus(.97, .09, T(0, -2.15 + .17 * (z - .8), z, rx=-10), seg=12, sides=5, color="brass")
+    for x, h in ((-.5, 1.9), (.45, 2.5)): m.lathe([(.24, 0), (.22, h * .8), (.36, h * .86), (.36, h), (.22, h)], T(x, -1.85, 2.9, rx=9), seg=8, color="metal", smooth=False)
+    m.bend([(.5, 0), (3.2, 26), (4.6, 30)])
+    body = m.finish(loc=(0, 0, HIP)); g = CMesh("Glow")
+    for z in (0, .22, .44): g.box(.8, .1, .12, T(0, 0, z), color="#ff7a1c", mat="M_glow")
+    g.finish(body, (0, -3.12, 1.35), (-10, 0, 0))
+    # Head: a bean wearing the front half of a castle gate.
+    hp = [(0, -.95), (1.2, -.85), (1.6, -.2), (1.58, .5), (1.3, 1.15), (.75, 1.6), (0, 1.75)]
+    h = CMesh("Head"); fs = h.lathe(hp, seg=16); h.tint(fs, lambda p: mix("steel_dark", "steel", step01(-1, .8, p.z)))
+    h.lathe([(1.62, .52), (1.78, .56), (1.5, 1.25), (.9, 1.8), (0, 1.98)], seg=14, color="metal", smooth=False)
+    R = T(0, 1.15, 1.42, rx=-76) @ Matrix.Scale(.86, 4)  # the ram: stubby striped log with an iron snout
+    h.lathe([(0, -.9), (.78, -.9), (.82, .5), (0, .5)], R, seg=12, color="wood", smooth=False)
+    for z, c in ((-.5, "yellow"), (0.0, "black")): h.lathe([(.8, z), (.9, z + .05), (.9, z + .3), (.8, z + .35)], R, seg=12, color=c, smooth=False)
+    h.lathe([(.82, .4), (1.02, .45), (1.08, .8), (.8, 1.25), (.4, 1.5), (0, 1.55)], R, seg=12, color="metal_light", smooth=False)
+    for i in range(6): q = math.radians(60 * i); h.lathe([(.15, 0), (0, .38)], R @ T(.62 * math.cos(q), .62 * math.sin(q), 1.2), seg=5, color="metal_dark", smooth=False)
+    for s in (-1, 1):  # curled ram horns
+        pts = [(s * (1.35 + .5 * t), -.15 + .95 * math.sin(.5 + t * 4.9) * (1 - .35 * t), .75 + .95 * math.cos(.5 + t * 4.9) * (1 - .35 * t)) for t in [i / 11 for i in range(12)]]
+        h.horn(pts, .44, .07, sides=7, color="cloth")
+    f = Ink(h, hp, out=.03)
+    f.stroke([(-.62, -.6), (-.3, -.47), (.0, -.52), (.3, -.47), (.62, -.6)], .06, sides=5)
+    for s in (-1, 1): h.lathe([(.12, 0), (.1, .2), (0, .42)], Matrix.Translation(f.at(s * .5, -.57, -.02)), seg=6, color="white", smooth=False)
+    for s in (-1, 1): f.blob(s * .62, .02, .42, .38, "#150b0e", seg=12)
+    head = h.finish(body, (0, 1.75, 3.55), (-6, 0, 0)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.07)
+    for s in (-1, 1): fe.blob(s * .6, .0, .34, .31, "#ffc02a", cut=.32, tilt=s * 26, seg=11, dome=.05, mat="M_glow"); fe.blob(s * .54, -.06, .09, .1, "ink", seg=7, lift=.07)
+    e.finish(head); empty("RamTip", head, (0, 3.1, 1.2))
+    for n, s in (("L", -1), ("R", 1)):
+        a = CMesh("Arm" + n); pr = [(0, -3.45), (.62, -3.35), (.95, -2.8), (.92, -2.2), (.68, -1.6), (.62, -.8), (.7, -.1), (.5, .4), (0, .6)]
+        a.tint(a.lathe(pr, seg=12), lambda p: mix("metal_dark", "steel", step01(-2.6, -1.2, p.z)))
+        a.lathe([(.7, -2.0), (.9, -1.9), (.85, -1.3), (.68, -1.2)], seg=12, color="metal", smooth=False)
+        for k in range(3): a.ball(.36, T(s * (-.5 + .5 * k), .72, -2.95, s=(.9, 1, 1)), seg=8, rings=6, color="metal")
+        P = T(s * .15, 0, .1, ry=s * 24); a.lathe([(1.15, -.35), (1.22, -.1), (1.0, .55), (.5, .95), (0, 1.0)], P, seg=12, color="metal_light", smooth=False); a.lathe([(1.17, -.4), (1.32, -.25), (1.2, -.02)], P, seg=12, color="yellow", smooth=False)
+        a.finish(body, (s * 2.45, 1.0, 2.75), (10, -s * 12, 0)); empty("Fist" + n, bpy.data.objects["Arm" + n], (0, .3, -3.3))
+        l = CMesh("Leg" + n); l.tint(l.lathe([(0, -1.2), (.7, -1.15), (.78, -.6), (.8, .1), (0, .6)], seg=10), lambda p: dim("steel_dark", .8)); l.ball(1, T(0, .35, -1.22, s=(.85, 1.2, .46)), seg=12, rings=6, color="metal_dark"); l.ball(1, T(0, .85, -1.24, s=(.8, .85, .42)), seg=10, rings=6, color="metal", smooth=False)
+        l.finish(None, (s * 1.15, 0, HIP - .02))
+    empty("Top", body, (0, 0, 6)); export("boss/hulk")
+
+# ---------------------------------------------------------------- Acid Broodmother, 6 m wide. She loves every one of them.
+def broodmother():
+    reset(); HIP = .9; m = CMesh("Body"); Q = mix("purple", "purple_dark", .3)
+    bp = [(0, -.7), (1.6, -.62), (2.5, -.2), (2.95, .6), (2.95, 1.4), (2.6, 2.3), (1.9, 3.0), (1.0, 3.4), (0, 3.5)]
+    fs = m.lathe(bp, T(0, -.5, 0, s=(1, 1.12, 1)), seg=22)
+    m.tint(fs, lambda p: mix(mix("purple_dark", "purple", step01(-.4, 2.4, p.z)), mix("pink", "purple", .3), (1 - step01(.5, 2.1, math.hypot(p.x, (p.z - 1.0) * 1.2))) if p.y > 0 else 0))
+    # Knitted shawl with a fringe.
+    m.lathe([(1.55, 2.3), (1.95, 2.35), (1.75, 2.75), (1.3, 3.05)], T(0, .75, .1, rx=-14, s=(1, .95, 1)), seg=16, color="acid", smooth=False)
+    for i in range(13): a = math.radians(360 * i / 13); m.lathe([(0, -.42), (.2, 0), (0, .12)], T(0, .75, .1, rx=-14) @ T(1.88 * math.cos(a), 1.8 * math.sin(a), 2.36), seg=5, color=dim("acid", .75), smooth=False)
+    f = Ink(m, bp, sy=1.12, out=.03, cy=-.5); f.stroke([(-.14, .5), (0, .4), (.14, .5)], .045, "purple_dark", sides=5)
+    body = m.finish(loc=(0, 0, HIP))
+    # Egg sacs: glowing jelly with someone asleep inside each.
+    s = CMesh("Sacs"); rnd = random.Random(4)
+    for i, (x, y, z, r) in enumerate(((-1.9, -1.7, 2.1, .95), (0, -2.4, 2.75, 1.15), (1.95, -1.6, 2.2, .9), (-1.0, -3.2, 1.3, .9), (1.15, -3.1, 1.35, .95), (-2.6, -.5, 1.0, .62), (2.65, -.4, 1.05, .6), (0, -1.1, 3.45, .7))):
+        s.ball(r, T(x, y, z), seg=10, rings=7, color=mix("acid", "lime", .3), mat="M_glass"); s.lathe([(r * .75, -r * .8), (r * 1.03, -r * .42), (r * .98, -.3 * r)], T(x, y, z), seg=10, color="purple_dark", smooth=False)
+        k = r * .8; d = Vector((x, y * .7 - .4, .15)).normalized(); M = Matrix.Translation((x, y, z - r * .52)) @ T(rz=math.degrees(math.atan2(d.y, d.x)) - 90)
+        bpz = bean(1.7, .62, 0, rings=(0, .1, .3, .55, .8, .94, 1)); Mk = M @ Matrix.Scale(k, 4); s.lathe(bpz, Mk, seg=8, color="#6fc21a", mat="M_glow")
+        fi = Ink(s, bpz, m=Mk, out=.03)
+        for q in (-.2, .2): fi.ribbon(fi.arc(q, 1.2, .12, .08, 5), .035)
+        fi.blob(0, .98, .06, .07, seg=6)
+    so = s.finish(body); empty("Spawn", body, (0, -3.6, .2))
+    # Head: beehive hairdo, bow, long lashes, extra eyes.
+    hp = [(0, -.7), (.9, -.62), (1.22, -.1), (1.25, .5), (1.12, 1.1), (.85, 1.6), (.45, 1.9), (0, 2.0)]
+    h = CMesh("Head"); h.tint(h.lathe(hp, seg=18), lambda p: mix("purple", mix("purple", "white", .18), step01(-.5, 1.5, p.z)))
+    for z, r in ((1.35, 1.12), (1.85, 1.05), (2.32, .86), (2.72, .6)): h.torus(r * .72, r * .42, T(0, -.18 - .06 * z, z, rx=8), seg=12, sides=6, color=mix("lime_dark", "acid", (z - 1.2) / 2.2))
+    h.ball(.42, T(0, -.38, 3.05), seg=10, rings=6, color="acid")
+    for q in (-1, 1): h.lathe([(0, 0), (.36, .5), (.3, .62), (0, .58)], T(.55, .75, 1.95, ry=q * 74 - 14, rx=-10), seg=6, color="red", smooth=False)
+    h.ball(.17, T(.55, .78, 1.95), seg=8, rings=6, color="roof_dark"); f = Ink(h, hp, out=.02)
+    f.band(-.46, .46, lambda x: -.02 + .5 * x * x, lambda x: -.28 + 1.55 * x * x, 8, "ink"); f.stroke([(x, -.02 + .5 * x * x) for x in (-.46, -.25, 0, .25, .46)], .055, "red", sides=5); f.stroke([(x, -.29 + 1.5 * x * x) for x in (-.46, -.25, 0, .25, .46)], .065, "red", sides=5)
+    for x in (-.24, .24): f.fan(x, .0, [(-.075, .0), (0, -.17), (.075, .0)], "white", lift=.03)
+    for x in (-.78, .78): f.blob(x, .12, .16, .1, "pink", seg=9, dome=.005)
+    for q in (-1, 1):
+        for i in range(3): a = f.at(q * (.62 + .1 * i), .98 - .05 * i, .05); h.tube([a, a + Vector((q * (.1 + .07 * i), .12, .19 - .05 * i))], .04, r_end=.012, sides=4, color="ink")
+        h.torus(.1, .035, Matrix.Translation(f.at(q * 1.16, -.05, .02)) @ T(rx=0, ry=90), seg=8, sides=4, color="gold")
+    head = h.finish(body, (0, 1.4, 3.2)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.03)
+    for q in (-1, 1):
+        fe.blob(q * .42, .66, .27, .3, "#c8f03a", seg=14, cut=.16, tilt=q * -8, dome=.06, mat="M_glow"); fe.blob(q * .40, .63, .12, .17, "ink", seg=10, lift=.07, dome=.02); fe.blob(q * .40 + .04, .71, .035, .045, "white", seg=6, lift=.1, dome=.005)
+        for x, z, r in ((.82, 1.06, .1), (.3, 1.2, .085)): fe.blob(q * x, z, r, r, "#c8f03a", seg=8, dome=.04, mat="M_glow"); fe.blob(q * x, z, r * .4, r * .55, "ink", seg=6, lift=.045)
+    e.finish(head); empty("Spit", head, (0, 1.6, -.1))
+    for n, q in (("L", -1), ("R", 1)):
+        a = CMesh("Arm" + n); a.tint(a.lathe([(0, -1.9), (.36, -1.82), (.46, -1.45), (.36, -1.0), (.3, -.4), (.34, 0), (0, .32)], seg=10), lambda p: mix("purple_dark", "purple", step01(-1.8, -.7, p.z)))
+        for k in (-1, 0, 1): a.lathe([(.1, 0), (0, .34)], T(k * .2, .22, -1.78, rx=-150), seg=5, color="acid", smooth=False)
+        a.torus(.34, .08, T(0, 0, -1.0), seg=10, sides=5, color="gold"); a.finish(body, (q * 1.9, 1.35, 2.25), (38, -q * 20, 0))
+        l = CMesh("Leg" + n)
+        for i, (x, y) in enumerate(((0, 1.55), (.75, .1), (.45, -1.6))):
+            l.lathe([(0, -.65), (.42, -.6), (.44, -.1), (0, .3)], T(q * x, y, -.05), seg=8, color="purple_dark"); l.ball(1, T(q * x, y + .22, -.68, rz=-q * 14 * i, s=(.46, .66, .24)), seg=9, rings=5, color=dim("purple_dark", .8))
+        l.finish(None, (q * 1.35, 0, HIP))
+    empty("Top", body, (0, 0, 6)); export("boss/broodmother")
+
+def counts(): print("NOTE", {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH"})
+def sheet_boss(items, out, cell, size=(1600, 900), pitch=6, tall=.42, open_ribs=0):
+    reset(); n = len(items)
+    for i, (g, yaw) in enumerate(items):
+        piv = empty("p%d" % i, loc=((i - (n - 1) / 2) * cell, 0, 0))
+        for o in load_glb(g):
+            if o.parent is None: o.parent = piv
+            if open_ribs and i % 2 and o.name.startswith("Rib"): o.rotation_mode = "XYZ"; o.rotation_euler.z += math.radians(open_ribs * (1 if "RibL" in o.name else -1))
+        piv.rotation_euler = (0, 0, math.radians(180 + yaw))
+    fix_mats(); studio(size, max(n * cell, cell * size[0] / size[1]) * 1.0, (0, 0, cell * tall), pitch, dist=200); bpy.context.scene.render.filepath = out; bpy.ops.render.render(write_still=True)
+
+ALL = dict(hulk=hulk, broodmother=broodmother, dreadnought=dreadnought, colossus=colossus)
+CELL = dict(hulk=9.5, broodmother=8.5, dreadnought=14, colossus=37)
+def main(names=None):
+    for k in (names or ALL): ALL[k](); n = 3; sheet_boss([("boss/" + k, y) for y in (28, -20, 150)], os.path.join(ROOT, "shots", "char_%s.png" % k), CELL[k], (1800, 900 if k in ("hulk", "broodmother") else 760), open_ribs=95 if k == "colossus" else 0)
+if __name__ == "__main__": main([a for a in argv() if a in ALL])

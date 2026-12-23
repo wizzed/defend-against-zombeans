@@ -1,0 +1,105 @@
+class_name BuildBorder extends MeshInstance3D
+## The glowing chalk line: the village rectangle, laid on the terrain. The north edge is the front line.
+const SHADER := preload("res://assets/shaders/border.gdshader")
+const STEP := 0.9
+var sys: BuildSystem
+var mat := ShaderMaterial.new()
+var _energy := 0.4
+var _heat := 0.0
+var _wave := 0.0
+var _t := 0.0
+
+func _ready() -> void:
+	mat.shader = SHADER
+	material_override = mat
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	extra_cull_margin = 4.0
+
+func rebuild() -> void:
+	if not Terrain.canyon(): _rebuild_round(); return
+	var y := sys.yard(); var im := Strip.new(); var a := y.position; var b := y.end
+	im.line(a, Vector2(b.x, a.y), 0.7, 2.4)
+	im.line(Vector2(b.x, a.y), b, 0.3, 0.9); im.line(b, Vector2(a.x, b.y), 0.3, 0.9); im.line(Vector2(a.x, b.y), a, 0.3, 0.9)
+	mesh = im.commit()
+	_wave = 1.0
+
+func _rebuild_round() -> void:
+	var list := sys.bubbles()
+	var im := Strip.new()
+	for i in list.size():
+		var c: Vector2 = list[i].center; var r: float = list[i].radius
+		for span: Vector2 in open_arcs(list, i): im.arc(c, r, span.x, span.y, 0.45, 1.5)
+	mesh = im.commit()
+	_wave = 1.0
+
+## Parts of circle i that no other circle covers, as (from, to) angles.
+static func open_arcs(list: Array[Dictionary], i: int) -> Array[Vector2]:
+	var c: Vector2 = list[i].center; var r: float = list[i].radius
+	var cut: Array[Vector2] = []
+	for j in list.size():
+		if j == i: continue
+		var o: Vector2 = list[j].center; var q: float = list[j].radius; var d := c.distance_to(o)
+		if d >= r + q or d + q <= r: continue
+		# Twins: only the first one draws.
+		if d + r <= q:
+			if d < 0.01 and is_equal_approx(r, q) and i < j: continue
+			return []
+		var half := acos(clampf((r * r + d * d - q * q) / (2.0 * r * d), -1.0, 1.0))
+		var mid := fposmod((o - c).angle(), TAU)
+		var a := fposmod(mid - half, TAU); var b := a + half * 2.0
+		cut.append(Vector2(a, minf(b, TAU)))
+		if b > TAU: cut.append(Vector2(0.0, b - TAU))
+	cut.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+	var out: Array[Vector2] = []; var at := 0.0
+	for s in cut:
+		if s.x > at + 0.001: out.append(Vector2(at, s.x))
+		at = maxf(at, s.y)
+	if at < TAU - 0.001: out.append(Vector2(at, TAU))
+	return out
+
+## Follows the Siren: a faint chalk line in Relax Mode, a hot pulsing one at high volume.
+func _process(dt: float) -> void:
+	_t += dt; _wave = maxf(0.0, _wave - dt * 0.8)
+	var s := Game.siren
+	var calm := s == null or s.relaxed
+	var vol := 0.0 if calm else s.effective()
+	_energy = lerpf(_energy, 0.45 if calm else 0.75 + minf(vol / 700.0, 1.0) * 0.6, minf(1.0, dt * 1.5))
+	_heat = lerpf(_heat, 0.0 if calm else 0.25 + clampf(vol / 400.0, 0.0, 1.0) * 0.75, minf(1.0, dt * 1.5))
+	mat.set_shader_parameter("energy", _energy + _wave)
+	mat.set_shader_parameter("heat", _heat)
+	mat.set_shader_parameter("cover", 0.4 * (1.0 - _heat))
+
+## Collects ribbons that hug the ground: a flat band plus a curtain of light standing on it.
+class Strip:
+	var v := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var idx := PackedInt32Array()
+	func line(from: Vector2, to: Vector2, width: float, tall: float) -> void:
+		var n := maxi(2, int(ceilf(from.distance_to(to) / STEP))); var d := from.direction_to(to); var side := Vector2(-d.y, d.x)
+		for k in n + 1:
+			var p := from.lerp(to, float(k) / n); var along := float(k) / n * from.distance_to(to)
+			var i := v.size()
+			for e: Array in [[-width, 0.05, -1.0, 0.0], [width, 0.05, 1.0, 0.0], [0.0, 0.0, 0.0, 0.0], [0.0, tall, 0.0, 1.0]]:
+				var x: float = p.x + side.x * e[0]; var z: float = p.y + side.y * e[0]
+				v.append(Vector3(x, (Game.terrain.height_at(x, z) if Game.terrain else 0.0) + e[1], z))
+				uv.append(Vector2(along, e[2])); uv2.append(Vector2(e[3], 1.0 if e[1] != 0.05 else 0.0))
+			if k == n: break
+			idx.append_array([i, i + 4, i + 1, i + 1, i + 4, i + 5])
+			if tall > 0.0: idx.append_array([i + 2, i + 6, i + 3, i + 3, i + 6, i + 7])
+	func arc(c: Vector2, r: float, from: float, to: float, width: float, tall: float) -> void:
+		var n := maxi(2, int(ceilf((to - from) * r / STEP)))
+		for k in n + 1:
+			var a := lerpf(from, to, float(k) / n); var d := Vector2(cos(a), sin(a)); var along := a * r
+			var i := v.size()
+			for e: Array in [[r - width, 0.05, -1.0, 0.0], [r + width, 0.05, 1.0, 0.0], [r, 0.0, 0.0, 0.0], [r, tall, 0.0, 1.0]]:
+				var x: float = c.x + d.x * e[0]; var z: float = c.y + d.y * e[0]
+				v.append(Vector3(x, (Game.terrain.height_at(x, z) if Game.terrain else 0.0) + e[1], z))
+				uv.append(Vector2(along, e[2])); uv2.append(Vector2(e[3], 1.0 if e[1] != 0.05 else 0.0))
+			if k == n: break
+			idx.append_array([i, i + 4, i + 1, i + 1, i + 4, i + 5])
+			if tall > 0.0: idx.append_array([i + 2, i + 6, i + 3, i + 3, i + 6, i + 7])
+	func commit() -> ArrayMesh:
+		var m := ArrayMesh.new()
+		if v.is_empty(): return m
+		var a := []; a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_TEX_UV2] = uv2; a[Mesh.ARRAY_INDEX] = idx
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		return m
