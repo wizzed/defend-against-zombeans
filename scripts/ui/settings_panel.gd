@@ -1,6 +1,6 @@
 class_name SettingsPanel extends Control
 ## Every option in Settings.values, on five tabs, plus key rebinding. Used by the main and pause menus.
-const TABS := [["Game", "gear"], ["Controls", "right"], ["Controller", "pad_cross"], ["Sound", "horn"], ["Video", "portal"]]
+const TABS := [["Game", "gear"], ["Controls", "keyboard"], ["Controller", "gamepad"], ["Sound", "horn"], ["Video", "screen"]]
 const ACTIONS := [["move_forward", "Forward"], ["move_back", "Back"], ["move_left", "Left"], ["move_right", "Right"], ["sprint", "Sprint"], ["jump", "Jump"], ["dash", "Dash"], ["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["reload", "Reload"], ["interact", "Interact"],
 	["siren_console", "Siren console"], ["siren_cut", "Emergency stop"], ["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["watch", "Watch the village"], ["rotate_build", "Rotate building"], ["sell", "Sell building"], ["build_upgrade", "Upgrade (hold: line)"], ["build_fix", "Rebuild and repair"], ["build_move", "Move wall line"], ["build_undo", "Take back"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Slot 4"], ["next_item", "Next item"], ["prev_item", "Previous item"],
 	["gadget", "Throw gadget"], ["ping", "Ping"], ["emote", "Emote"], ["recall", "Recall to base (hold)"], ["scoreboard", "Scoreboard"], ["boons", "Boon cards (hold)"], ["pause", "Pause"]]

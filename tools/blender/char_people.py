@@ -91,8 +91,8 @@ def player():
 
 def fp_hand():
     reset(); m = CMesh("Hand")
-    fs = m.ball(.11, T(0, 0, 0, s=(1, 1.08, .9)), seg=20, rings=12)
-    fs += m.ball(.05, T(-.085, .035, .05, ry=-42, rz=20, s=(.85, 1.0, 1.35)), seg=12, rings=8)
+    # A plain ball, no thumb. Fine enough to stay round right in front of the camera.
+    fs = m.ball(.11, T(0, 0, 0), seg=32, rings=20)
     m.tint(fs, lambda p: mix(mix(SKIN, "bean_dark", .55), SKIN, step01(-.1, .05, p.z)))
     m.finish(); export("characters/hand")
 
@@ -249,6 +249,7 @@ def view(items, out, cell, cols, size=(1600, 900), rowh=None, pitch=6, tall=.4):
 
 def main(what=None):
     S = lambda n: os.path.join(ROOT, "shots", n); what = what or ("player", "soldiers", "drones", "emotes")
+    if list(what) == ["hand"]: fp_hand(); return
     if "player" in what: player(); fp_hand()
     if "emotes" in what: [emote(e) for e in EMOTES]
     if "soldiers" in what: [soldier(k) for k in ("rifle", "breacher", "rocketeer")]

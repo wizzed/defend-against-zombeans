@@ -18,8 +18,12 @@ func _track() -> Rect2: return Rect2(24, size.y * 0.5 - 9, size.x - 150, 18)
 func pad_adjust(d: int) -> void: Audio.ui(&"ui_slider"); _user(value + step * d)
 func pad_press() -> void: pass
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _drag = e.pressed; if _drag: _at(e.position.x)
-	elif e is InputEventMouseMotion and _drag: _at(e.position.x)
+	# Not on one line: an elif belongs to the nearest if, and the drag was never seen.
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_drag = e.pressed
+		if _drag: _at(e.position.x)
+		accept_event()
+	elif e is InputEventMouseMotion and _drag: _at(e.position.x); accept_event()
 	elif e.is_action_pressed("ui_left", true): _user(value - step); accept_event()
 	elif e.is_action_pressed("ui_right", true): _user(value + step); accept_event()
 func _at(x: float) -> void: _user(min_v + (x - _track().position.x) / _track().size.x * (max_v - min_v))

@@ -39,7 +39,7 @@ static func finale() -> bool:
 	return GameState.phase == GameState.Phase.BOSS or GameState.goal - GameState.kills <= maxf(GameState.kps * HOLD_S, GameState.goal * HOLD_SHARE)
 ## Alone the world can wait. With friends in the game it cannot, whatever the setting says.
 func _hold() -> void:
-	if not away or held or Net.player_count() > 1 or not GameState.active() or get_tree().paused or not steady() or int(Settings.get_v("background_play")) != UNTIL_FINALE or not finale(): return
+	if not away or held or Net.online or not GameState.active() or get_tree().paused or not steady() or int(Settings.get_v("background_play")) != UNTIL_FINALE or not finale(): return
 	held = true
 	if Game.hud.any_open(): Game.hud.close_all()
 	Game.hud.open_pause(); DisplayServer.window_request_attention()

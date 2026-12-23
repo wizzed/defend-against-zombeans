@@ -79,7 +79,7 @@ class TalentPod extends BaseButton:
 		var ci := get_canvas_item(); var r := Talents.rank(data.id); var full := r >= int(data.ranks); var can := Talents.why_not(data.id) == ""; var c := size * 0.5
 		var col := UI.GOLD if full else UI.GREEN if r > 0 else UI.CREAM if can else UI.PLUM_2
 		UI.plate(ci, Rect2(Vector2.ZERO, size), col, {"r": size.x * 0.5, "lip": 7.0, "ink": 6.0, "wonk": 2.0, "seed": hash(data.id) % 90, "ink_color": UI.GOLD if Pad.focus_on(self) else UI.INK, "shine": r > 0})
-		Glyphs.draw(ci, data.glyph, c - Vector2(0, 5), size.x * 0.54, UI.CREAM if r > 0 else UI.PLUM_3 if can else UI.MUTE.darkened(0.35), 3.0 if r > 0 else 0.0)
+		Glyphs.draw(ci, data.glyph, c - Vector2(0, 5), size.x * 0.54, UI.CREAM if r > 0 or can else UI.MUTE.darkened(0.35), 3.0 if r > 0 else 0.0)
 		# A dot for every rank.
 		var n := int(data.ranks)
 		if n > 1: for i in n: var q := Vector2(c.x + (i - (n - 1) * 0.5) * 13.0, size.y + 3.0); RenderingServer.canvas_item_add_circle(ci, q, 6.5, UI.INK); RenderingServer.canvas_item_add_circle(ci, q, 4.0, UI.GOLD if i < r else UI.PLUM_3)

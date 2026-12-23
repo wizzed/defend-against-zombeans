@@ -43,6 +43,16 @@ func _ready() -> void:
 	con._up.pressed.emit(); await wait(0.1); ok(s.level == 2, "tower upgrade")
 	await key(KEY_ESCAPE); await wait(0.05); ok(not h.any_open() and not p.ui_open, "Esc closes the siren")
 	await wait(1.6); ok(h.guide.step >= 1, "guide moved on (%d)" % h.guide.step)
+	# A slider follows the mouse with the button held, also outside its own row, and stops when it is let go.
+	h.close_all(); h.open_pause(); await wait(0.2); var sp := SettingsPanel.new(); h.screen.add_child(sp); await wait(0.1); sp.show_tab(3); await wait(0.1)
+	var sl: TinSlider = sp._into.get_children().filter(func(c: Node) -> bool: return c is TinSlider)[3]; var kept: float = Settings.get_v("music")
+	var spot := func(f: float, dy := 0.0) -> Vector2: return sl.get_global_transform() * Vector2(sl._track().position.x + sl._track().size.x * f, sl.size.y * 0.5 + dy)
+	await click(spot.call(0.2), true, false); ok(is_equal_approx(sl.value, 0.2), "press on a slider (%.2f)" % sl.value)
+	for f in [0.35, 0.5, 0.7]:
+		var mv := InputEventMouseMotion.new(); mv.position = spot.call(f, 60.0); mv.global_position = mv.position; mv.button_mask = MOUSE_BUTTON_MASK_LEFT; get_viewport().push_input(mv, true); await get_tree().process_frame
+	ok(is_equal_approx(sl.value, 0.7) and is_equal_approx(float(Settings.get_v("music")), 0.7), "it can be dragged (%.2f)" % sl.value)
+	await click(spot.call(0.7), false, true); var mv2 := InputEventMouseMotion.new(); mv2.position = spot.call(0.1); mv2.global_position = mv2.position; get_viewport().push_input(mv2, true); await get_tree().process_frame
+	ok(is_equal_approx(sl.value, 0.7), "and let go"); Settings.set_v("music", kept); sp.queue_free(); h.close_all(); await wait(0.1)
 	# Armory
 	p.global_position = Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.3, 4)
 	h.open_armory(); await wait(0.2); var ar := h.screen as ArmoryScreen

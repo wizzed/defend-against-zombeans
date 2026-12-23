@@ -6,11 +6,27 @@ func snap(name: String) -> void:
 	await get_tree().process_frame; await RenderingServer.frame_post_draw
 	n += 1; get_viewport().get_texture().get_image().save_png("%s_%02d_%s.png" % [Game.arg("out"), n, name])
 
+func _grab() -> Image: await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; return get_viewport().get_texture().get_image()
+static func _differ(a: Image, c: Image) -> float:
+	var n_ := 0; var all := 0
+	for y in range(0, a.get_height(), 6):
+		for x in range(0, a.get_width(), 6): var d := a.get_pixel(x, y) - c.get_pixel(x, y); all += 1; n_ += int(absf(d.r) + absf(d.g) + absf(d.b) > 0.12)
+	return 100.0 * n_ / all
 func play() -> void:
 	if want("first"):
 		await secs(2.0); await snap("title"); main.menu.go("solo"); await secs(1.0); await snap("solo"); press(main.menu, "Crank the Siren"); await secs(1.5); grab(); Game.hud.guide.off = false; await snap("spawn")
 		p.bot_press("siren_console"); await secs(1.0); await snap("console"); press(Game.hud.screen, "+10"); await secs(0.3); Game.hud.close_all(); await hunt(12.0); await snap("fight"); await hunt(8.0); await snap("fight2")
 		p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4.5)); face(b.of_kind("armory")[0].center()); await secs(0.5); await snap("armory_prompt"); p.bot_press("interact"); await secs(1.0); await snap("armory"); Game.hud.close_all()
+	if Game.arg("only") == "held":
+		# Every gun in the hands, and how much of the picture it takes: as it was, and as it is.
+		await fresh(); p.teleport(ground(0, -7.5)); p.bot_look(0, 0.0); Game.hud.visible = false; var rig := p.rig; var now := [rig.trim, rig.back]
+		for id: String in ["pistol", "revolvers", "pump", "scrapsmg", "carbine", "sniper", "flamethrower", "minigun", "rocketpod", "plasmasmgs", "railgun", "arccannon"]:
+			var part := []
+			for set_: Array in [[1.0, Vector3.ZERO], now]:
+				rig.trim = set_[0]; rig.back = set_[1]; rig.show_item(id); await secs(0.6); rig._idle = 0.0; rig._blend_relax = 0.0; await secs(0.1); get_tree().paused = true; var a := await _grab(); rig.visible = false; var bare := await _grab(); rig.visible = true; get_tree().paused = false; part.append(_differ(a, bare))
+				a.save_png("%s_%s_%s.png" % [Game.arg("out"), id, "now" if set_ == now else "was"])
+			note("%s covers %.1f%% -> %.1f%%" % [id, part[0], part[1]])
+		Game.hud.visible = true
 	if want("guide"):
 		# Every step as it looks on screen, with a keyboard and with a pad.
 		await fresh(); p.teleport(ground(0, -7.5)); p.bot_look(0, 0.0)

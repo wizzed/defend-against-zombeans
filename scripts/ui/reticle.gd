@@ -44,6 +44,7 @@ func _on_hurt(amount: float, from: Vector3) -> void:
 	_arcs.append({"from": from, "t": 0.0, "w": clampf(amount / 40.0, 0.25, 1.0)})
 	if _arcs.size() > 6: _arcs.remove_at(0)
 func _on_breach(b: Building) -> void:
+	if Game.hud and Game.hud.alarm: Game.hud.alarm.ping(&"hall" if b.data.kind == "core" else &"breach", b.global_position)
 	for x in _breach:
 		if x.pos.distance_to(b.global_position) < 10.0: x.t = 0.0; return
 	_breach.append({"pos": b.global_position + Vector3.UP * 2.0, "t": 0.0, "name": b.data.name})
@@ -124,7 +125,7 @@ func _draw() -> void:
 		_dash_was = left
 	if p.camera:
 		for a in _arcs: _damage_arc(ci, c, a, p)
-		for b in _breach: _breach_arrow(ci, c, b, p)
+		for b in _breach: _breach_mark(ci, b, p)
 	if over and Pad.active:
 		# The pad's own pointer: the system one is hidden.
 		var q := p.cursor(); UI.ring(ci, q, 17, UI.INK, 10); UI.ring(ci, q, 17, UI.GOLD, 5); UI.circle(ci, q, 5, UI.INK); UI.circle(ci, q, 3, UI.CREAM)
@@ -194,7 +195,8 @@ func _damage_arc(ci: RID, c: Vector2, a: Dictionary, p: PlayerController) -> voi
 		inn.reverse()
 		if k[0] == 0.0: o.remove_at(0); o.remove_at(o.size() - 1)
 		UI.poly(ci, o + inn, k[1])
-func _breach_arrow(ci: RID, c: Vector2, b: Dictionary, p: PlayerController) -> void:
+## A sign over the lost building itself, once it is in view. The way there is HudAlarm.
+func _breach_mark(ci: RID, b: Dictionary, p: PlayerController) -> void:
 	var al := clampf((7.0 - b.t) * 1.5, 0, 1); var pos: Vector3 = b.pos; var dist := p.global_position.distance_to(pos); var cam := p.camera
 	var pop := 1.0 + maxf(0.0, 0.35 - b.t) * 1.6
 	if not cam.is_position_behind(pos):
@@ -203,6 +205,3 @@ func _breach_arrow(ci: RID, c: Vector2, b: Dictionary, p: PlayerController) -> v
 			Glyphs.draw(ci, "warn", s, 46 * pop + sin(clock * 9) * 4, Color(UI.GOLD, al), 4)
 			UI.text(ci, s + Vector2(0, 38), "%dm" % int(dist), 24, Color(UI.CREAM, al), 1, UI.black, 5, Color(UI.INK, al))
 			return
-	var a := _bearing(p, pos); var q := c + Vector2.from_angle(a) * Vector2(560, 330)
-	Glyphs.draw(ci, "arrow", q, 62 * pop + sin(clock * 9) * 5, Color(UI.RED, al), 5, a + PI / 2)
-	UI.text(ci, q - Vector2.from_angle(a) * 54, "%dm" % int(dist), 24, Color(UI.CREAM, al), 1, UI.black, 5, Color(UI.INK, al))

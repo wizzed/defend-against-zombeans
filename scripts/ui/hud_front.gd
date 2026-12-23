@@ -26,6 +26,7 @@ var line := Terrain.FRONT
 var best := Terrain.FRONT
 var ring := false
 var _known := NAN
+var _spot := {}
 var _reach := PackedFloat32Array(); var _was := PackedFloat32Array()
 var _cells: Array[PackedInt32Array] = []
 var _heat: Array[Vector2] = []; var _keep: Array[float] = []; var _cool: Array[float] = []; var _hole: Array[float] = []; var _core: Array[float] = []
@@ -59,10 +60,19 @@ func _ready() -> void:
 	_measure()
 
 func _on_removed(b: Building, destroyed: bool) -> void:
-	if destroyed and b.data.kind in ["wall", "gate"]: _hole[side_of(b.position)] = 6.0
+	if destroyed and b.data.kind in ["wall", "gate"]: _hole[side_of(b.position)] = 6.0; _spot[side_of(b.position)] = b.position
+## Where the trouble on a side is: the middle of whoever got in, else the last hole there, else the middle of that side.
+func spot(s: int) -> Vector3:
+	var sum := Vector2.ZERO; var n := 0
+	if Game.horde and Game.horde._count.size() == 4096:
+		for c in _cells[s]: var k: int = Game.horde._count[c]; n += k; sum += (Vector2(c % 64, c / 64) * 8.0 - Vector2(252, 252)) * k
+	if n > 0: return Vector3(sum.x / n, 1.0, sum.y / n)
+	if _spot.has(s): return _spot[s]
+	if not ring: return Vector3((s - 1) * 34.0, 1.0, line)
+	var d := Vector2.from_angle(-PI / 2 + s * PI / 2) * _reach[s * 6 + 3]; return Vector3(d.x, 1.0, d.y)
 func _on_breached(b: Building) -> void:
 	if b.data.kind == "core": _hall_t = 5.0
-	else: _core[side_of(b.position)] = 5.0
+	else: _core[side_of(b.position)] = 5.0; _spot[side_of(b.position)] = b.position
 
 static func _dir(i: int) -> Vector2: return Vector2.from_angle(-PI / 2 + (i - 2.5) * TAU / DIRS)
 ## Where the border is, and which 8 m horde cells lie wholly inside it.

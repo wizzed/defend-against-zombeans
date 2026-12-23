@@ -30,7 +30,7 @@ static func play(shot: String) -> void:
 
 func _start(shot: String) -> void:
 	var p := Game.player; var idle := Game.hud.idle
-	if Net.player_count() <= 1 and is_equal_approx(Engine.time_scale, 1.0): Engine.time_scale = SLOW; _slowed = true
+	if not Net.online and is_equal_approx(Engine.time_scale, 1.0): Engine.time_scale = SLOW; _slowed = true
 	if idle.flying and not _last: idle._want = shot; return
 	if not _last and (not p.can_act() or p.build_mode or p.ui_open or Game.hud.any_open()): return
 	if idle.flying: idle.stop()

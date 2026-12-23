@@ -109,13 +109,16 @@ func _draw_card(ci: RID, r: Rect2, id: String, lift: float, i: int, over: bool) 
 
 func _draw_badge(ci: RID, b: Boons) -> void:
 	var building := Game.player != null and Game.player.build_mode
-	var w := 250.0; var at := Vector2(size.x * 0.5 + 352.0, size.y - (560.0 if building else 104.0)) + Vector2(0, (1.0 - _badge.x) * 200.0)
+	var w := 178.0 if not Pad.active and Boons.AFK - minf(b.offer_t, b._still) >= 10.0 else 224.0; var z := Game.hud.zoom; var at := Vector2.ZERO
+	# Right beside the weapon cards, at their size. While building it moves above the tray.
+	UI.tilt(ci, Transform2D(0.0, Vector2(z, z), 0.0, Vector2(Game.hud._bc.position.x + 226.0 * z, size.y - (570.0 if building else 74.0) * z + (1.0 - _badge.x) * 200.0)))
 	var nod := 1.0 + 0.04 * maxf(0.0, sin(clock * 2.4))
-	UI.plate(ci, Rect2(at, Vector2(w, 74)), UI.GOLD, {"r": 22, "lip": 8.0, "ink": 6.0, "inset": UI.CREAM, "inset_w": 3.0, "seed": 66})
-	Glyphs.draw(ci, "star", at + Vector2(40, 33), 44.0 * nod, UI.RED, 4.0, 0.12 * sin(clock * 2.4))
+	UI.plate(ci, Rect2(at, Vector2(w, 56)), UI.GOLD, {"r": 16, "lip": 6.0, "ink": 5.0, "inset": UI.CREAM, "inset_w": 2.0, "seed": 66})
+	Glyphs.draw(ci, "star", at + Vector2(30, 25), 34.0 * nod, UI.RED, 4.0, 0.12 * sin(clock * 2.4))
 	var left := Boons.AFK - minf(b.offer_t, b._still)
-	if left < 10.0: UI.text(ci, at + Vector2(74, 34), "Picks in %d s" % maxi(1, ceili(left)), 25, UI.INK, 0, UI.black)
-	else: UI.rich(ci, at + Vector2(74, 34), "[%s] Pick a boon" % ("scoreboard" if Pad.active else "boons") if Pad.active else "[boons]  Boon", 25, UI.INK)
+	if left < 10.0: UI.text(ci, at + Vector2(56, 26), "Picks in %d s" % maxi(1, ceili(left)), 20, UI.INK, 0, UI.black)
+	else: UI.rich(ci, at + Vector2(56, 26), "[%s] Pick a boon" % ("scoreboard" if Pad.active else "boons") if Pad.active else "[boons]  Boon", 20, UI.INK)
+	UI.tilt(ci)
 
 # ---------------------------------------------------------------- icons, also for the pause menu and the end cards
 

@@ -56,8 +56,8 @@ func _sound() -> void:
 	var got: Array[StringName] = []; Audio.warned.connect(func(w: StringName, _at: Vector3) -> void: got.append(w))
 	Audio._warned_at.clear(); Audio._warn(&"surge", Vector3(0, 0, -100)); Audio._warn(&"surge", Vector3(0, 0, -100)); Audio._warn(&"close", Vector3(0, 0, -100))
 	ok(got == ([&"surge", &"close"] as Array[StringName]), "each warning once in 30 s %s" % [got])
-	var texts: Array = Game.hud.messages._toasts.map(func(x: Dictionary) -> String: return x.text)
-	ok(texts.any(func(t: String) -> bool: return t.begins_with("Surge")), "and in words %s" % [texts]); await secs(0.1)
+	var seen: Array = Game.hud.alarm.pings.map(func(x: Dictionary) -> StringName: return x.kind)
+	ok(seen.has(&"surge") and seen.has(&"close"), "and an arrow for whoever plays without sound %s" % [seen]); await secs(0.1)
 
 func _crowd(at: Vector3, n: int) -> void:
 	for k in n:

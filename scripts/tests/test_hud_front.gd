@@ -40,6 +40,11 @@ func _breach() -> void:
 		for w in walls: b.damage(w.uid, 1e6)
 		var said := (await listen(12.0)).filter(func(t: String) -> bool: return t.begins_with("BREACH"))
 		check(said == (["BREACH " + side] as Array[String]), "a hole on that side: %s" % str(said))
+		hud.alarm.clear(); hud.messages._call = {}; hud.front.breach.emit([spots.keys().find(side)] as Array[int]); await secs(0.6); var ps := hud.alarm.pings.filter(func(x: Dictionary) -> bool: return x.kind == &"breach")
+		check(ps.size() == 1 and ps[0].at.distance_to(at) < 16.0, "the ring points there (%s, hole at %s)" % [ps[0].at if ps else "nowhere", at])
+		if ps:
+			face(ps[0].at); await secs(0.1); var up := HudAlarm.angle_to_place(p, ps[0].at); check(absf(angle_difference(up, -PI / 2)) < 0.12, "and up once you look at it (%.2f)" % up)
+			p.bot_look(p.rotation.y + PI / 2, 0.0); await secs(0.1); check(absf(angle_difference(HudAlarm.angle_to_place(p, ps[0].at), 0.0)) < 0.15, "to the right once you turn left (%.2f)" % HudAlarm.angle_to_place(p, ps[0].at))
 	# The same side again right away stays quiet, and later it speaks up.
 	h.clear(); await secs(4.0)
 	var side: String = spots.keys()[-1]; var at: Vector3 = spots[side]; var into := at * 0.72 if not Terrain.canyon() else at + Vector3(0, 0, 6)

@@ -92,14 +92,14 @@ func catch_up() -> void:
 func hush() -> void:
 	if not _call.is_empty(): _call.t = maxf(_call.t, 4.0)
 
-## Alarm plate at the top: where the line broke. sides are HudFront sides; none means the Town Hall itself.
+## The line broke here. An arrow (HudAlarm) shows where. sides are HudFront sides; none means the Town Hall itself.
 func callout(sides: Array[int]) -> void:
 	# The boss bar already owns that spot.
 	if GameState.phase == GameState.Phase.BOSS: return
 	var names := HudFront.side_names(); var t := "TOWN HALL UNDER ATTACK"
 	if sides.size() == names.size(): t = "BREACH ALL ALONG THE LINE" if names.size() == 3 else "BREACH ON EVERY SIDE"
 	elif not sides.is_empty(): t = "BREACH " + " + ".join(sides.map(func(i: int) -> String: return names[i]))
-	_call = {"text": t, "sides": sides, "n": names.size(), "t": 0.0, "s": _call.get("s", Vector2.ZERO)}
+	_call = {"text": t, "sides": sides, "t": 0.0}
 
 func _process(dt: float) -> void:
 	clock += dt
@@ -112,7 +112,7 @@ func _process(dt: float) -> void:
 	for q in _queue: q.age += dt
 	_queue = _queue.filter(func(q: Dictionary) -> bool: return q.pri >= 4 or q.age < STALE)
 	if not _call.is_empty():
-		_call.t += dt; _call.s = UI.spring(_call.s, 1.0 if _call.t < 4.0 else 0.0, dt, 320, 20)
+		_call.t += dt
 		if _call.t > 4.4: _call = {}
 	if _banner.is_empty() and not _queue.is_empty():
 		_banner = _queue.pop_front()
@@ -123,7 +123,7 @@ func _process(dt: float) -> void:
 	_boss_in = UI.spring(_boss_in, 1.0 if not _bosses().is_empty() else 0.0, dt, 160, 18)
 	_down = UI.spring(_down, 1.0 if Game.player and Game.player.downed else 0.0, dt, 180, 18)
 	# Nothing to announce costs nothing.
-	var busy := not _toasts.is_empty() or not _call.is_empty() or not _banner.is_empty() or _boss_in.x > 0.01 or _down.x > 0.02
+	var busy := not _toasts.is_empty() or not _banner.is_empty() or _boss_in.x > 0.01 or _down.x > 0.02
 	if busy or _was_busy: queue_redraw()
 	_was_busy = busy
 
@@ -139,12 +139,11 @@ func _draw() -> void:
 	var ci := get_canvas_item(); var cx := size.x * 0.5; var y := 26.0
 	var bosses := _bosses()
 	if not bosses.is_empty(): y = _draw_boss(ci, cx, bosses)
-	if not _call.is_empty(): y = _draw_call(ci, cx, y + (12.0 if not bosses.is_empty() else 0.0))
 	var by := maxf(BANNER_Y, y + 80.0) + (40.0 if _banner.get("huge", false) else 0.0)
 	if _banner.get("huge", false): by = maxf(by, size.y * 0.36) # The biggest sign of the run hangs in the middle of the view.
 	if not _banner.is_empty(): _draw_banner(ci, Vector2(cx, by))
 	# Toasts stack under the boss bar.
-	var ty := y + 8.0 if bosses.is_empty() or not _call.is_empty() else y + 12.0
+	var ty := y + 8.0 if bosses.is_empty() else y + 12.0
 	if not _banner.is_empty(): ty = by + (150.0 if _banner.get("huge", false) else 104.0)
 	# A big HUD leaves no room between the tally and the clock: then they go below.
 	var room := minf(cx - strip.x, strip.y - cx) * 2.0 - 24.0
@@ -165,28 +164,6 @@ func _draw() -> void:
 			for i in lines.size(): UI.rich(ci, r.position + Vector2(40, 26 + i * 32), lines[i], fs, UI.CREAM)
 		ty += (h + 8.0) * minf(1.0, s)
 	if _down.x > 0.02: _draw_down(ci)
-
-## A tiny map of the line with the broken parts lit, then the word. Returns where the next thing goes.
-func _draw_call(ci: RID, cx: float, y: float) -> float:
-	var s: float = clampf(_call.s.x, 0.0, 1.2)
-	if s < 0.05: return y
-	var n: int = _call.n; var hall: bool = _call.sides.is_empty(); var iw := 60.0 if hall or n == 4 else 108.0
-	var w := UI.width(_call.text, 34, UI.black) + iw + 62.0; var r := Rect2(cx - w * 0.5, y - (1.0 - s) * 110.0, w, 66)
-	# Between the tally and the clock, moved over or made smaller when a big HUD leaves less room than that.
-	var gap := maxf(200.0, clock_x - strip.x - 16.0); var k := minf(1.0, gap / w); var mid := clampf(cx, strip.x + 8.0 + w * k * 0.5, maxf(strip.x + 8.0 + w * k * 0.5, clock_x - 8.0 - w * k * 0.5))
-	UI.tilt(ci, Transform2D(Vector2(k, 0), Vector2(0, k), Vector2(mid - cx * k, y * (1.0 - k))))
-	UI.plate(ci, r, UI.RED if _call.t > 1.2 or int(_call.t * 5.0) % 2 == 0 else UI.RED_2, {"r": 18, "lip": 8.0, "wonk": 2.0, "seed": 19, "shine": false})
-	var c := r.position + Vector2(22 + iw * 0.5, 29)
-	if hall: Glyphs.draw(ci, "house", c, 48, UI.CREAM, 4)
-	else:
-		for i in n:
-			var at: Vector2 = c + (Vector2((i - 1) * 36.0, 0) if n == 3 else [Vector2(0, -17), Vector2(19, 0), Vector2(0, 17), Vector2(-19, 0)][i])
-			var sz := Vector2(30, 30) if n == 3 else Vector2(17, 13); var lit: bool = i in _call.sides
-			UI.rr(ci, Rect2(at - sz * 0.5, sz).grow(3), 7, UI.INK); UI.rr(ci, Rect2(at - sz * 0.5, sz), 5, UI.GOLD if lit else UI.RED_2)
-			if lit and n == 3: Glyphs.draw(ci, "arrow", at, 20, UI.INK, 0, PI)
-	UI.text(ci, Vector2(r.position.x + iw + 38, r.position.y + 29), _call.text, 34, UI.CREAM, 0, UI.black)
-	UI.tilt(ci)
-	return y + 78.0 * minf(1.0, s)
 
 func _draw_banner(ci: RID, c: Vector2) -> void:
 	var t: float = _banner.t; var col: Color = _banner.col; var huge: bool = _banner.get("huge", false)

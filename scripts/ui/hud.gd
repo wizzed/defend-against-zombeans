@@ -2,7 +2,7 @@ class_name HUD extends CanvasLayer
 ## In-run interface. Owns every widget and every screen, and decides who has the mouse.
 signal screen_changed(name: String)
 var root: Control
-var counter: HudCounter; var status: HudStatus; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
+var outside: Control; var alarm: HudAlarm; var counter: HudCounter; var status: HudStatus; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
 var reticle: Reticle; var messages: HudMessages; var team: HudTeam; var guide: Guide; var build_bar: BuildBar; var inspect: InspectCard; var scores: HudScores; var badge: HudBadge; var front: HudFront; var goal: HudGoal; var auto: HudAuto; var hype: HudHype; var orders: BuildOrders
 var tale: HudTale
 var background: Background; var idle: IdleCam
@@ -23,6 +23,7 @@ func _ready() -> void:
 	get_viewport().msaa_2d = Viewport.MSAA_4X
 	root = Control.new(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = UI.theme(); add_child(root); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_board = Control.new(); _board.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_board); _board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	alarm = HudAlarm.new(); _board.add_child(alarm)
 	reticle = Reticle.new(); _board.add_child(reticle)
 	# Every widget hangs in a corner. The corners are what grows with the HUD size setting, see _fit().
 	_tl = _corner(0, 0); _tr = _corner(1, 0); _bl = _corner(0, 1); _br = _corner(1, 1); _bc = _corner(0, 1); _tray = _corner(0.5, 1); _side = _corner(1, 0.5); _mid = _corner(0.5, 0.5)
@@ -32,7 +33,7 @@ func _ready() -> void:
 	status.crossed.connect(func(_out: bool) -> void: radar.flash_edge())
 	front = HudFront.new().pin(1, 0, Vector2(-218, 282), Vector2(190, 242)); _tr.add_child(front)
 	front.breach.connect(_on_breach); front.hall_hit.connect(func() -> void: _on_breach([] as Array[int])); front.moved.connect(_on_moved)
-	_board.add_child(HudOutside.new().pin(0.5, 1, Vector2(-260, -346), Vector2(520, 84)))
+	outside = HudOutside.new().pin(0.5, 1, Vector2(-260, -346), Vector2(520, 84)); outside.pivot_offset = Vector2(260, 346); _board.add_child(outside)
 	vitals = HudVitals.new().pin(0, 1, Vector2(26, -262), Vector2(490, 240)); _bl.add_child(vitals)
 	hotbar = HudHotbar.new().pin(0, 1, Vector2(-330, -254), Vector2(660, 240)); _bc.add_child(hotbar)
 	build_bar = BuildBar.new().pin(0.5, 1, Vector2(-560, -460), Vector2(1120, 446)); _tray.add_child(build_bar)
@@ -93,7 +94,7 @@ func catch_up() -> void:
 
 ## The world only waits for a host who is alone. The menu itself may stay open.
 func _on_peers() -> void:
-	if Net.player_count() > 1: get_tree().paused = false
+	if Net.online: get_tree().paused = false
 
 func _on_peer_ready(peer: int) -> void:
 	if peer == Net.my_id(): catch_up()
@@ -134,7 +135,7 @@ func _open(s: UiScreen, n: String) -> void:
 	root.add_child(s); s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); Audio.ui(&"ui_open")
 	if Game.player: Game.player.ui_open = true
 	# Only solo can stop the world, and only from the pause menu.
-	get_tree().paused = (n == "pause" or (n in SHOPS and Settings.get_v("pause_shopping") == true and (not Game.automated() or Game.flag("pause_shopping")))) and Net.player_count() <= 1 and GameState.active()
+	get_tree().paused = (n == "pause" or (n in SHOPS and Settings.get_v("pause_shopping") == true and (not Game.automated() or Game.flag("pause_shopping")))) and not Net.online and GameState.active()
 	_mouse(); screen_changed.emit(n)
 
 func _closed() -> void:
@@ -188,18 +189,21 @@ func _parts() -> Array[Node]:
 		if c in [_tl, _tr, _bl, _br, _bc, _tray, _side, _mid]: out.append_array(c.get_children())
 		else: out.append(c)
 	return out
+## What 100% means. The widgets are drawn for a size that turned out too large while playing.
+const NORMAL := 0.82
 ## Grows each corner to the size the player wants, or as far as its neighbours let it. While building the screen is full,
 ## and the corners go back to about their normal size.
 func _fit() -> void:
 	var v := _board.size
 	if v.x < 1.0: return
-	var ask: Variant = Settings.get_v("hud_scale"); var k := clampf(float(ask) if ask != null else 1.0, 0.8, 1.5); zoom = k
+	var ask: Variant = Settings.get_v("hud_scale"); var k := clampf(float(ask) if ask != null else 1.0, 0.8, 1.5) * NORMAL; zoom = k
 	var b := clampf(build_bar._s.x, 0.0, 1.0); var look := maxf(b, clampf(inspect._s.x, 0.0, 1.0))
 	# Bottom row: vitals 488, hotbar 660 and radar 316 wide.
 	var row := minf(k, (v.x - 56.0) / 1464.0); var tray := minf(k, minf((v.x - 26.0) / 1814.0, (v.y * 0.5 - 95.0) / 446.0)); var low := lerpf(row, tray, b)
 	_size(_bl, low); _size(_br, low); _size(_bc, row); _size(_tray, tray)
 	_bc.position.x = clampf(v.x * 0.5, 26.0 + 818.0 * row, maxf(26.0 + 818.0 * row, v.x - 656.0 * row))
 	if orders.scale.x != tray: orders.scale = Vector2.ONE * tray
+	_size(outside, k)
 	# Right side: clock to front panel is 524 high, the radar 328, the card about a building goes between them.
 	_size(_tr, lerpf(minf(k, (v.y - 10.0 - 328.0 * low) / 524.0), minf(k, (v.y * 0.5 - 16.0) / 524.0), look))
 	_size(_side, minf(k, (v.y * 0.5 + 12.0 - 328.0 * low) / 240.0))

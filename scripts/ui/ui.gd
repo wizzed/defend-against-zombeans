@@ -315,8 +315,14 @@ static var _icons := {}
 static func icon_tex(id: String) -> Texture2D:
 	if not _icons.has(id):
 		var p := "res://assets/ui/icons/%s.png" % id
-		_icons[id] = load(p) if ResourceLoader.exists(p) else null
+		_icons[id] = mip(load(p)) if ResourceLoader.exists(p) else null
 	return _icons[id]
+## Pictures are drawn at a third of their size and less: without smaller copies they shimmer and look rough.
+static func mip(t: Texture2D) -> Texture2D:
+	var im := t.get_image() if t and DisplayServer.get_name() != "headless" else null
+	if im == null or im.is_compressed(): return t
+	if not im.has_mipmaps(): im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
 static func icon(ci: RID, id: String, rect: Rect2, mod := Color.WHITE, fallback := "") -> void:
 	var t := icon_tex(id)
 	if t:

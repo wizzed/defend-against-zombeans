@@ -52,7 +52,7 @@ func _draw() -> void:
 	var cw := UI.cost(ci, Vector2(-9999, 0), cost, int(font_size * 0.8), fg, 0) if show_cost and text == "" else 0.0
 	var total := gs + gap + maxf(tw, cw)
 	var x := pad if align_left else (size.x - total) * 0.5
-	if gs > 0: Glyphs.draw(ci, glyph, Vector2(x + gs * 0.5, cy), gs, glyph_color if glyph_color.a > 0 else (fg if fg == UI.CREAM else UI.PLUM_3), 0.0 if glyph_color.a == 0 else 3.0); x += gs + gap
+	if gs > 0: Glyphs.draw(ci, glyph, Vector2(x + gs * 0.5, cy), gs, glyph_color if glyph_color.a > 0 else (fg if disabled or fg == UI.CREAM or not Glyphs.pictured(glyph, gs) else UI.CREAM), 0.0 if glyph_color.a == 0 else 3.0); x += gs + gap
 	var two := sub != "" or (show_cost and text != "")
 	if text != "": UI.text(ci, Vector2(x, cy - (font_size * 0.42 if two else 0.0)), text, font_size, fg, 0, UI.black)
 	if sub != "": UI.text(ci, Vector2(x if align_left else size.x * 0.5 + (gs + gap) * 0.5, cy + font_size * 0.52), sub, int(font_size * 0.68), Color(fg, 0.75), 0 if align_left else 1)

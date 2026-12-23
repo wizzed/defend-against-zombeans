@@ -78,7 +78,7 @@ var _roar_t := 0.0
 func _process(dt: float) -> void:
 	# A menu over the scene (Alt-Tab opens one) keeps the world stopped, and the scene waits for it.
 	var menu := Game.hud.any_open(); Game.hud.visible = menu; get_tree().paused = true
-	if menu and Net.player_count() <= 1: return
+	if menu and not Net.online: return
 	if not is_instance_valid(b) or not GameState.active(): _end(); return
 	_t += dt / maxf(Engine.time_scale, 0.01)
 	if not _roared and _t >= ROAR_AT: _roared = true; _roar_t = _t; b.intro_roar(); Pad.rumble(0.8, 0.9, 1.2)
@@ -114,5 +114,5 @@ func _release() -> void:
 	if Game.hud: Game.hud.visible = true
 	var p := Game.player
 	if p and is_instance_valid(p): p.set(&"_safe_t", maxf(float(p.get(&"_safe_t")), GRACE)); p.swallow()
-	get_tree().paused = Game.hud != null and Game.hud.screen_name == "pause" and Net.player_count() <= 1 and GameState.active()
+	get_tree().paused = Game.hud != null and Game.hud.screen_name == "pause" and not Net.online and GameState.active()
 func _exit_tree() -> void: _release()

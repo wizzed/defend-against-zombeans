@@ -26,14 +26,14 @@ func _ready() -> void:
 	# The title hugs the left edge at every aspect ratio; only the height is centred.
 	root.resized.connect(_fit); _fit.call_deferred()
 	var items := [["Play solo", UI.RED, func(): go("solo"), "play", 40], ["Co-op", UI.GOLD, func(): go("lobby" if Net.online and not Net.roster.is_empty() else "coop"), "bean", 36], ["Talents", UI.GREEN, func(): go("talents"), "leaf", 34], ["Records", UI.CREAM, func(): go("records"), "crown", 32], ["Settings", UI.CREAM, func(): go("settings"), "gear", 32], ["Credits", UI.CREAM, func(): go("credits"), "heart", 32], ["Quit", UI.PLUM_2, _quit, "", 28]]
-	var y := 466.0; var gap := 11.0; var hs := [92.0, 78.0, 72.0, 64.0, 64.0, 64.0, 56.0]; var ws := [430.0, 400.0, 370.0, 340.0, 340.0, 340.0, 220.0]
+	var y := 462.0; var gap := 15.0; var hs := [88.0, 72.0, 66.0, 60.0, 60.0, 60.0, 52.0]; var ws := [430.0, 400.0, 370.0, 340.0, 340.0, 340.0, 220.0]
 	_slot = RunSave.slot()
 	if _new(): _goal = 0
 	if not _slot.is_empty():
 		# One more plate on the same wall: the others move up and shrink a little.
 		items.push_front(["Continue", UI.GREEN if _slot.why == "" else UI.PLUM_2, _continue, "play" if _slot.why == "" else "warn", 38])
 		items[1][1] = UI.CREAM; items[1][3] = "horn"
-		y = 462.0; gap = 8.0; hs = [90.0, 70.0, 66.0, 62.0, 56.0, 56.0, 56.0, 48.0]; ws = [470.0, 400.0, 380.0, 370.0, 340.0, 340.0, 340.0, 220.0]
+		y = 458.0; gap = 13.0; hs = [84.0, 64.0, 60.0, 58.0, 52.0, 52.0, 52.0, 46.0]; ws = [470.0, 400.0, 380.0, 370.0, 340.0, 340.0, 340.0, 220.0]
 	for i in items.size():
 		var it: Array = items[i]; var b := TinButton.make(it[0], it[1], it[2], it[3], it[4]); var h: float = hs[i]; var w: float = ws[i]
 		b.align_left = true; b.tilt = TILT[i]

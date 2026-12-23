@@ -1,11 +1,41 @@
 class_name Glyphs
-## Small symbols built from code: resources, categories, badges. Units are -1..1, y down.
+## Small symbols: resources, categories, badges. Most are pictures of little toys (assets/ui/glyphs, made by tools/blender/ui_icons.py).
+## The code shapes below are what those were made from, and what is drawn very small or without a picture. Units are -1..1, y down.
 ## Roles: a = tint, b = darker tint, c = light, k = ink, w = cream.
 static var _cache := {}
 static var _outline := {}
 
+## Under this many units a picture is mush and a flat shape reads better. The four currencies always look the same.
+const SMALL := 25.0
+const PLAIN := {"bean": Color("f3cf9e"), "bean_down": Color("f3cf9e"), "star": UI.GOLD}
+static var _pics := {}
+## [picture, top layer]: with a top layer the first one is white and takes the color it is drawn in (players, tiers, flags, stars).
+static func _pic(name: String) -> Array:
+	if not _pics.has(name):
+		var n: String = {"cat1": "house", "cat2": "horn"}.get(name, name); var p := "res://assets/ui/glyphs/%s.png" % n; var t := "res://assets/ui/glyphs/%s_t.png" % n
+		_pics[name] = [] if not ResourceLoader.exists(p) else [UI.mip(load(t)), UI.mip(load(p))] if ResourceLoader.exists(t) else [UI.mip(load(p)), null]
+	return _pics[name]
+## Pictures keep their own colors. A dull color still means what it always did: not now, or not yet.
+static func _shade(name: String, col: Color) -> Color:
+	if name in UI.RES_COLOR or col.s > 0.35 or col.v > 0.8: return Color(1, 1, 1, col.a)
+	return Color(0.78, 0.74, 0.78, col.a) if col.v > 0.7 else Color(0.40, 0.35, 0.42, col.a)
+
+## Whether it is drawn as a picture at this size, in its own colors.
+static func pictured(name: String, size: float) -> bool: return (size >= SMALL or name in UI.RES_COLOR) and not _pic(name).is_empty()
+
 static func draw(ci: RID, name: String, at: Vector2, size: float, col := UI.CREAM, ink := 3.0, rot := 0.0) -> void:
 	if size < 0.5 or not at.is_finite(): return
+	var pic := _pic(name) if size >= SMALL or name in UI.RES_COLOR else []
+	if not pic.is_empty():
+		# The picture has air around it for the ink line: 2.5 units wide where the shapes are 2.
+		var box := Rect2(-Vector2.ONE * size * 0.655, Vector2.ONE * size * 1.31)
+		RenderingServer.canvas_item_add_set_transform(ci, UI.base * Transform2D(rot, at))
+		if pic[1]:
+			# Cream was the plain look of a flat shape. As a toy a cream bean is a ghost.
+			if col.is_equal_approx(Color(UI.CREAM, col.a)) and PLAIN.has(name): col = Color(PLAIN[name], col.a)
+			pic[0].draw_rect(ci, box, false, Color(col.r * 1.18, col.g * 1.18, col.b * 1.18, col.a)); pic[1].draw_rect(ci, box, false, Color(1, 1, 1, col.a))
+		else: pic[0].draw_rect(ci, box, false, _shade(name, col))
+		RenderingServer.canvas_item_add_set_transform(ci, UI.base); return
 	if not _cache.has(name): _cache[name] = _build(name).map(func(p: Array) -> Array: return UI._tri(p[0]) + [p[1]])
 	var s := size * 0.5
 	RenderingServer.canvas_item_add_set_transform(ci, UI.base * Transform2D(rot, Vector2(s, s), 0.0, at))

@@ -167,6 +167,9 @@ static func _fit(t: String, fs: int, w: float) -> int:
 	while fs > 12 and UI.width(UI.steady(t), fs) > w: fs -= 1
 	return fs
 ## Green runs, amber runs but does little, grey is missing.
+## The pictures keep their own colors, so a small lamp says how the job is going.
+static func _lamp(ci: RID, at: Vector2, j: Dictionary) -> void:
+	if j.on: UI.circle(ci, at, 6.5, UI.INK); UI.circle(ci, at, 4.0, _tint(j))
 static func _tint(j: Dictionary) -> Color: return UI.PLUM_3.lightened(0.15) if not j.on else UI.GOLD if j.thin else UI.GREEN
 
 func _draw() -> void:
@@ -183,7 +186,7 @@ func _small(ci: RID, x: float, w: float) -> void:
 		Glyphs.draw(ci, "warn" if stuck else "check", Vector2(x + 26, 20), 26, UI.GOLD if stuck else UI.GREEN, 3.0)
 		UI.text(ci, Vector2(x + 48, 20), "Village waits" if stuck else "Village runs itself", 20, UI.CREAM, 0, UI.black)
 	else:
-		for k in _jobs.size(): Glyphs.draw(ci, ICON.get(_jobs[k].id, "gear"), Vector2(x + 26 + k * 37, 20), 27, _tint(_jobs[k]), 2.5)
+		for k in _jobs.size(): Glyphs.draw(ci, ICON.get(_jobs[k].id, "gear"), Vector2(x + 26 + k * 37, 20), 27, _tint(_jobs[k]), 2.5); _lamp(ci, Vector2(x + 36 + k * 37, 30), _jobs[k])
 	if note != "": UI.text(ci, Vector2(x + 16, 47), note, _fit(note, 17, w - 30.0), UI.GOLD)
 
 ## The full list, for the HUD and the pause screen. cols: how many jobs side by side.
@@ -198,7 +201,7 @@ static func rows(ci: RID, r: Rect2, jobs: Array, cols: int) -> void:
 	for k in jobs.size():
 		@warning_ignore("integer_division")
 		var at := r.position + Vector2((k / per) * cw, TOP + (k % per) * ROW); var j: Dictionary = jobs[k]; var t: String = j.text if j.on else j.hint
-		Glyphs.draw(ci, ICON.get(j.id, "gear"), at + Vector2(27, 19), 28, _tint(j), 2.5)
+		Glyphs.draw(ci, ICON.get(j.id, "gear"), at + Vector2(27, 19), 28, _tint(j), 2.5); _lamp(ci, at + Vector2(38, 29), j)
 		UI.text(ci, at + Vector2(52, 10), j.name, 19, UI.CREAM if j.on else UI.MUTE, 0, UI.black)
 		if not j.on: UI.text(ci, at + Vector2(cw - 16, 10), "missing", 16, UI.MUTE, 2)
 		UI.text(ci, at + Vector2(52, 30), t, _fit(t, 17, cw - 66.0), UI.GOLD if j.on and j.thin else UI.CREAM_2)

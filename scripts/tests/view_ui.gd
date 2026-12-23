@@ -104,8 +104,8 @@ func _hud_fight() -> void:
 	await _mid(); var p := Game.player; hud.guide.skip()
 	Game.siren.overdrive = 31.0; Game.siren.overdrive_cd = 160.0; GameState.kps = 742; hud.counter._kps = 742; p.weapons.equip(3, "minigun")
 	await get_tree().create_timer(0.7).timeout
-	p.hp = 40; p.hurt.emit(24.0, p.global_position + Vector3(-9, 0, 3)); p.hurt.emit(12.0, p.global_position + Vector3(4, 0, -9)); hud.reticle._on_breach(Game.build.town_hall); hud.radar._breach[1] = 6.0
-	hud.toast("Flank breached: Wood Wall", UI.RED); hud.toast("Not enough. Needs $480 + 12 scrap", UI.GOLD); hud.banner("400,000", "zombeans down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
+	p.hp = 40; p.hurt.emit(24.0, p.global_position + Vector3(-9, 0, 3)); p.hurt.emit(12.0, p.global_position + Vector3(4, 0, -9)); hud.radar._breach[1] = 6.0
+	hud.messages.callout([0, 2] as Array[int]); hud.toast("Not enough. Needs $480 + 12 scrap", UI.GOLD); hud.banner("400,000", "zombeans down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
 	hud.reticle._hits.append({"t": -1.2, "k": true, "h": true, "n": 1, "c": false})
 	hud.vitals._process(0.0); await get_tree().create_timer(0.1).timeout
 func _build() -> void:
@@ -122,7 +122,7 @@ func _armory(t: int) -> void: await _mid(); hud.open_armory(); (hud.screen as Ar
 func _travel() -> void: await _mid(); hud.open_travel(Game.build.town_hall)
 func _boss() -> void:
 	await _mid(); hud.guide.skip(); GameState.kills = 1000000; GameState.phase = GameState.Phase.BOSS
-	var b := BigEnemy.new(); b.max_hp = 900000; b.hp = 560000; world.add_child(b); b.global_position = Vector3(0, 0, -96); Game.bosses.colossus = b; Game.horde.add_big(b)
+	var b := Colossus.new(); b.max_hp = 900000; b.hp = 560000; world.add_child(b); b.global_position = Vector3(0, 0, -96); Game.bosses.colossus = b; Game.horde.add_big(b)
 	var c := BigEnemy.new(); c.max_hp = 40000; c.hp = 22000; world.add_child(c); c.global_position = Vector3(60, 0, -40); Game.horde.add_big(c)
 	hud.banner("THE COLOSSUS", "One million woke it up", UI.RED, "horns")
 func _down() -> void: await _mid(); hud.guide.skip(); Game.player.call("_go_down")

@@ -45,6 +45,9 @@ const NUDGE := {"rocketpod": Vector3(0.075, -0.08, -0.10), "minigun": Vector3(0.
 	"autoflak": Vector3(0.02, -0.03, -0.03), "grenadelauncher": Vector3(0.02, -0.035, -0.03)}
 ## First person only: big guns are held smaller, so that they frame the target and do not stand in front of it.
 const SIZE := {"minigun": 0.70, "rocketpod": 0.66, "railgun": 0.78, "arccannon": 0.80, "plasmasmgs": 0.74, "revolvers": 0.9, "flamethrower": 0.88, "autoflak": 0.9, "grenadelauncher": 0.88}
+## On top of that every gun is held smaller, and pulled back toward the hip while it is not aimed: the view belongs to the horde.
+var trim := 0.76; var back := Vector3(0.05, -0.062, 0.07)
+const HAND_SIZE := 0.84
 const GADGET_POSE := {
 	"wrench": [Vector3(0.27, -0.27, -0.58), Vector3(8, 14, -14)],
 	"frag": [Vector3(0.25, -0.13, -0.58), Vector3(10, -28, -6)],
@@ -149,6 +152,7 @@ func _make_hand(mirror: bool) -> Node3D:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color("ffe0b0"); mi.material_override = m; n.add_child(mi)
 	if mirror:
 		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): _mirror(mi)
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false): mi.scale *= HAND_SIZE
 	_dress(n); add_child(n)
 	return n
 
@@ -257,7 +261,7 @@ func _load(h: Held) -> void:
 		var bb := mi.get_aabb(); h.top = maxf(h.top, bb.end.y + mi.position.y); h.length = maxf(h.length, -(bb.position.z + mi.position.z))
 	# Trim goes on last: aiming height is measured on the bare gun.
 	if not is_gadget: h.halo = WeaponKit.dress(h.model, item, player.weapons.level(item))
-	var k: float = SIZE.get(item, 1.0)
+	var k: float = SIZE.get(item, 1.0) * (1.0 if is_gadget else trim)
 	h.model.scale = Vector3.ONE * k; h.muzzle *= k; h.hand_r *= k; h.hand_l *= k; h.top *= k; h.length *= k
 	for i in h.tubes.size(): h.tubes[i] *= k
 	_dress(h.model)
@@ -397,7 +401,7 @@ func update(dt: float) -> void:
 
 	# Resting pose.
 	var pose: Array = GADGET_POSE.get(item, GADGET_POSE.wrench) if is_gadget else POSE["dual" if dual else (w.cat if w else "rifle")]
-	var pos: Vector3 = pose[0] + NUDGE.get(item, Vector3.ZERO); var rot: Vector3 = pose[1]
+	var pos: Vector3 = pose[0] + NUDGE.get(item, Vector3.ZERO) + (Vector3.ZERO if is_gadget else back); var rot: Vector3 = pose[1]
 	pos = pos.lerp(Vector3(0.0 if not dual else 0.13, -gun.top - 0.022, pose[0].z + 0.04), aim); rot = rot.lerp(Vector3(0.6, 0, 0), aim)
 	# Breathing, walk bob, sprint, relax.
 	var br := sin(_t * 1.7); var ph := player.bob_phase(); var amt := player.bob_amount() * steady

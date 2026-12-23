@@ -790,20 +790,13 @@ func _on_surge() -> void:
 	_surge_cd = 28.0; play_at(&"horde_roar", _far_pos, -1.0); _warn(&"surge", _far_pos)
 	if Game.dread: _groan()
 
-## The written half of a warning. Off in the finale, where the boss bar owns the top of the screen and everything is close.
+## The visible half of a warning, an arrow around the crosshair. Off in the finale, where the boss bar owns the top of the screen and everything is close.
 func _warn(what: StringName, at: Vector3) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_warned_at.get(what, -100000)) < WARN_GAP * 1000.0: return
 	_warned_at[what] = now; warned.emit(what, at)
 	if Game.hud == null or GameState.phase != GameState.Phase.PLAYING: return
-	Game.hud.toast(("Surge coming: %s" if what == &"surge" else "Horde close: %s") % bearing(at), Color("ff9a3c") if what == &"surge" else Color("e8423a"), HudMessages.WARN)
-
-## Which way to turn, from where you look: a compass would not help a player who only has the picture.
-func bearing(at: Vector3) -> String:
-	var cam := get_viewport().get_camera_3d()
-	if cam == null: return "nearby"
-	var l := cam.global_basis.inverse() * (at - cam.global_position); var a := atan2(l.x, -l.z)
-	return "ahead" if absf(a) < PI * 0.25 else "behind you" if absf(a) > PI * 0.75 else "on your right" if a > 0.0 else "on your left"
+	Game.hud.alarm.ping(what, at)
 
 func _gate_pos() -> Vector3: return Vector3(clampf(_ear.x, -28.0, 28.0), 10.0, Terrain.GATE_Z)
 func _groan() -> void: _gate_cd = 6.0; play_at(&"dread_groan", _gate_pos(), 2.0, lerpf(1.08, 0.84, clampf(_gate_e / 700.0, 0.0, 1.0)))
