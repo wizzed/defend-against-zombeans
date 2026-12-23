@@ -269,7 +269,7 @@ func _perch() -> void:
 ## They run at their own end and walk at yours, whether they hunt or not, and the slope moves along with the line.
 func _run_and_walk() -> void:
 	await sweep(); wake(); _guns_off(); hall().hp = 1e9
-	Game.objectives.process_mode = PROCESS_MODE_DISABLED; for q: int in Game.objectives.items.keys(): if Game.objectives.items[q].kind == "raid": Game.objectives.items.erase(q)
+	Game.objectives.process_mode = PROCESS_MODE_DISABLED; for q: int in Game.objectives.items.keys(): if Game.objectives.items[q].kind in ["raid", "fissure"]: Game.objectives.items.erase(q)
 	Game.objectives.driven.clear()  # Nobody runs faster for a Dread Banner here.
 	for moved: bool in [false, true]:
 		if moved:

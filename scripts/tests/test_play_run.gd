@@ -68,14 +68,16 @@ func _bosses() -> void:
 		check(x.global_position.length() < start - 8.0 and low > -1.0, "%s walks in and fights (from %.0f m to %.0f m)" % [kind, start, x.global_position.length()])
 		check(hall().hp < hall().max_hp() or ring.any(func(q: Building) -> bool: return not is_instance_valid(q) or q.hp < q.max_hp()), "%s hurts the base" % kind)
 		var n := h.bigs.count(null); h.damage(x.horde_id, 1e9, 0, HordeManager.Src.PLAYER, 1); await steps(3)
-		for k in 6:
+		# One player can only hurt a big one so fast, however hard the hit: it takes a while, not a miracle.
+		for k in 200:
 			if x.dead: break
 			h.damage(x.horde_id, 1e9, 0, HordeManager.Src.PLAYER, 1); await secs(0.3)
 		check(x.dead, "%s dies" % kind); await secs(9.0); check(not is_instance_valid(x) and h.bigs.count(null) > n and Game.bosses.active.is_empty(), "%s is cleared away" % kind)
 		await secs(4.0); check(Economy.bank.usd > usd or Game.loot.count() > 0, "and pays")
 		await sweep(); rich()
-	# Milestones.
-	GameState.add_kills(150_000 - GameState.kills, 1); await secs(5.0); check(Game.bosses.active.size() == 2, "150,000 sends two Hulks (%d)" % Game.bosses.active.size()); wake(false); await sweep()
+	# Milestones. In tests nobody has to ring for them.
+	GameState.add_kills(24_000 - GameState.kills, 1); await secs(3.0); await sweep(); check(Game.bosses.active.is_empty(), "the field is empty"); wake()
+	GameState.add_kills(25_000 - GameState.kills, 1); await secs(5.0); check(Game.bosses.active.size() == 2, "the gate at 25,000 is for two Hulks (%d)" % Game.bosses.active.size()); wake(false); await sweep()
 
 func _death() -> void:
 	await fresh(); rich(); wake()
