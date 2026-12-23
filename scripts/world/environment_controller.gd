@@ -159,6 +159,11 @@ func _apply() -> void:
 			if v is Color: v = (v as Color).srgb_to_linear()
 			acc = v * w if acc == null else acc + v * w
 		_p[k] = acc
+	var air := SeedTwist.look() if pinned == "" else {}; var w_air := 0.72 - 0.4 * mood.w - 0.12 * mood.z
+	for k: String in air:
+		var v = air[k]
+		if v is Color: v = (v as Color).srgb_to_linear()
+		_p[k] = _p[k] * (1.0 - w_air) + v * w_air
 	_day_applied = _day
 	if _day > 0.0005:
 		for k: String in DAWN:

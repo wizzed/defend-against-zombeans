@@ -1,0 +1,30 @@
+{
+"_": "What a seed does to a run, see scripts/systems/seed_twist.gd. One kind thing, one mean thing with no factor in common. Factors are the ones boons use. Never shown to players.",
+"kind": [
+ {"id": "rich", "mul": {"coins": 1.2}},
+ {"id": "quick_towers", "mul": {"turret_rate": 1.12}},
+ {"id": "far_towers", "mul": {"turret_reach": 1.15}},
+ {"id": "big_guns", "mul": {"gun_damage": 1.3}},
+ {"id": "moon", "mul": {"jump": 1.9, "walk": 1.1}},
+ {"id": "traps", "mul": {"trap_damage": 1.6, "trap_coins": 1.2}},
+ {"id": "scrapyard", "mul": {"mats": 1.6}},
+ {"id": "garrison", "mul": {"soldier_hp": 1.5, "soldier_damage": 1.35}},
+ {"id": "oak", "mul": {"wall_hp": 1.7}},
+ {"id": "tinker", "mul": {"gadget_wait": 0.55}},
+ {"id": "lumber", "mul": {"build_cost": 0.88}},
+ {"id": "soft_heads", "mul": {"head": 1.5}}
+],
+"mean": [
+ {"id": "tough", "mul": {"zombie_hp": 1.12}},
+ {"id": "hasty", "mul": {"zombie_speed": 1.12}},
+ {"id": "plated", "mul": {"armor": 1.15, "zombie_hp": 1.04}},
+ {"id": "frail", "mul": {"hurt": 1.35}},
+ {"id": "dear", "mul": {"build_cost": 1.1}},
+ {"id": "rotten", "mul": {"wall_hp": 0.7}},
+ {"id": "tired_siren", "mul": {"overdrive_wait": 1.6, "siren_cost": 1.1}},
+ {"id": "big_bosses", "mul": {"boss_hp": 1.3}},
+ {"id": "poor", "mul": {"coins": 0.88}},
+ {"id": "near_towers", "mul": {"turret_reach": 0.92}},
+ {"id": "slow_hands", "mul": {"gadget_wait": 1.5, "mats": 0.85}}
+]
+}

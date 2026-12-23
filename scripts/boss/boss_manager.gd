@@ -143,7 +143,7 @@ func overdrive_scale() -> float: return clampf(0.4 + 0.1 * (Game.siren.level if 
 static func who_at(k: int) -> Array:
 	# The smallest game meets each kind once.
 	if GameState.goal < 100_000: k = [0, 2, 3][clampi(k, 0, 2)]
-	return CALLS[clampi(k, 0, CALLS.size() - 1)]
+	return CALLS[clampi(k, 0, CALLS.size() - 1)].map(SeedTwist.boss)
 ## The same in words: "Acid Broodmother and two Siege Hulks".
 static func names_at(k: int) -> String:
 	if k >= GameState.boss_count(): return "The Colossus"
@@ -172,8 +172,8 @@ func ev_gate_open() -> void: called = false; GameState.pass_gate()
 func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
 	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
-	var who := who_at(gate); var lone := (1.35 if GameState.goal < 100_000 else 1.7) if who == ["hulk"] and GameState.goal < GameState.GOAL else 1.0
-	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1], "purse": 1.0 / who.size()})
+	var who := who_at(gate); var lone := (1.35 if GameState.goal < 100_000 else 1.7) if gate == 0 and GameState.goal < GameState.GOAL else 1.0
+	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * SeedTwist.boss_hp(who[k]), "purse": 1.0 / who.size()})
 
 ## kind: hulk | broodmother | dreadnought. fists: scale of its damage, as small as its health unless told otherwise. Host only.
 func spawn_miniboss(kind: String, pos := Vector3.INF, scale_hp := 1.0, purse := -1.0, fists := -1.0) -> void:

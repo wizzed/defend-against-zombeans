@@ -63,7 +63,7 @@ var _pops: Array[Array] = []  ## [kind, point, radius, amount, peer]
 var _wall_t := 0.0; var _near_t := 0.0
 
 func _enter_tree() -> void:
-	Game.boons = self; load_data(); _forget()
+	Game.boons = self; load_data(); _forget(); _sum()
 func _exit_tree() -> void:
 	_forget()
 	if Game.boons == self: Game.boons = null
@@ -198,7 +198,7 @@ static func _draw(pool: Array[Dictionary], rng: RandomNumberGenerator, n: int, c
 
 func _cards(n: int) -> Array[String]:
 	if _dealt_for != GameState.run_seed:
-		var d := deal(GameState.run_seed); _deal = d[0]; _spare = d[1]; _dealt_for = GameState.run_seed
+		var d := deal(GameState.dice()); _deal = d[0]; _spare = d[1]; _dealt_for = GameState.run_seed
 	return _deal[n]
 ## Three others: from the spares and from what earlier hands left lying.
 func _others(n: int) -> Array[String]:
@@ -207,7 +207,7 @@ func _others(n: int) -> Array[String]:
 		if not id in taken and not id in now and int(by_id[id].get("from", 0)) <= n: pool.append(id)
 	for k in n:
 		for id: String in _deal[k]: if not id in taken and not id in pool: pool.append(id)
-	var rng := RandomNumberGenerator.new(); rng.seed = hash([GameState.run_seed, "again", n])
+	var rng := RandomNumberGenerator.new(); rng.seed = hash([GameState.dice(), "again", n])
 	while out.size() < CARDS and not pool.is_empty(): out.append(pool.pop_at(rng.randi() % pool.size()))
 	return out
 
@@ -304,6 +304,8 @@ func ev_pops(kinds: PackedInt32Array, pts: PackedVector3Array, r: PackedFloat32A
 
 func _sum() -> void:
 	_mul.clear(); _add.clear()
+	var own := SeedTwist.factors()
+	for k: StringName in own: _mul[k] = own[k]
 	for id in taken:
 		var d: Dictionary = by_id.get(id, {})
 		for k: String in d.get("mul", {}): _mul[StringName(k)] = mult(k) * float(d.mul[k])

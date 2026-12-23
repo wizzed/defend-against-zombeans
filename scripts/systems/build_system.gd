@@ -274,7 +274,7 @@ func price(id: String, more := 0) -> Dictionary:
 	var g: float = d.raw.get("grow", GROWTH.get(d.kind, 1.15))
 	var listed := 0 if g >= 1.4 else FLAT_COPIES - 1  # Super-structures climb from the second one.
 	if out.has("usd") and g > 1.0: out.usd = int(snappedf(float(out.usd) * pow(g, maxi(0, count(id) + more - listed)), 5.0 if out.usd < 10000 else 100.0))
-	return Boons.cheaper(out, &"build_cost")
+	return Boons.cheaper(SeedTwist.build_cost(id, out), &"build_cost")
 
 ## A starter building that was destroyed may be put back. The hall and the Siren never fall without ending the run.
 func lost_starter(d: BuildingData) -> bool: return d.preplaced and not d.kind in ["core", "siren"] and count(d.id) == 0

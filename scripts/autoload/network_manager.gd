@@ -493,7 +493,7 @@ func set_dial(who: String) -> void: lobby.dial = who; set_lobby(int(lobby.goal),
 func start_session(run_seed := 0, goal := 0, map := &"") -> void:
 	if not is_host(): return
 	if not Game.automated() and not (MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == goal) and MainMenu.open(goal)): goal = GameState.GOAL
-	var s := {"seed": run_seed if run_seed != 0 else randi_range(1, 0x7FFFFFFE), "goal": goal if goal > 0 else GameState.GOAL, "map": map if map != &"" else GameState.map, "term": move.term}
+	var s := {"seed": run_seed if run_seed != 0 else -randi_range(1, 0x7FFFFFFE), "goal": goal if goal > 0 else GameState.GOAL, "map": map if map != &"" else GameState.map, "term": move.term}
 	for p in roster: roster[p].in_run = false; roster[p].ready = false
 	_waiting.clear()
 	if online and not multiplayer.get_peers().is_empty(): _rpc_roster.rpc(roster); _rpc_start.rpc(s); if multiplayer.multiplayer_peer is ENetMultiplayerPeer: _flush_enet()  # Building the world blocks us.

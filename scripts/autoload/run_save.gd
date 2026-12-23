@@ -158,7 +158,7 @@ func gather() -> Dictionary:
 ## What the menu shows.
 func summary() -> Dictionary:
 	var s := Game.siren; var b := Game.build
-	return {"map": String(GameState.map), "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
+	return {"twists": SeedTwist.on(), "map": String(GameState.map), "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
 		"when": int(Time.get_unix_time_from_system()), "siren": s.level if s else 1, "volume": s.volume if s else 0, "usd": int(Economy.bank.usd),
 		"buildings": b.buildings.size(), "hall": b.town_hall.ratio(), "guns": Game.player.weapons.owned.size()}
 
@@ -289,6 +289,8 @@ func resume(path := PATH) -> String:
 ## whoever takes over from a host.
 func restore(d: Dictionary, again := true) -> bool:
 	loading = true
+	# Saved before seeds did anything: the same land, and no surprises in the middle of a run.
+	if not d.head.has("twists"): d.net.state.seed = -absi(int(d.net.state.seed))
 	Net.start_session(d.net.state.seed, d.net.state.goal, StringName(d.head.map))
 	var ok := Game.world != null and Game.world.is_node_ready() and Game.player != null
 	if ok: _apply(d); ok = _whole(d)

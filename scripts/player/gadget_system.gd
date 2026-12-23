@@ -103,7 +103,7 @@ func _deny(peer: int, why: String) -> void: Net.send_to(peer, &"gadgets", &"ev_d
 func cmd_buy_weapon(id: String) -> void:
 	var peer := Net.cmd_sender; var w := DB.weapon(id); var l := loadout(peer)
 	if w == null or id in l.weapons: return
-	if not _pay(peer, w.cost): return
+	if not _pay(peer, SeedTwist.gun_cost(w)): return
 	l.weapons.append(id)
 	Net.send_to(peer, &"gadgets", &"ev_granted", ["weapon", id, 1])
 

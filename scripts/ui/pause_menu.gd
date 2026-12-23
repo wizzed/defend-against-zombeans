@@ -81,7 +81,7 @@ func _draw_stage() -> void:
 		# Something to read while the kettle boils: the state of the village.
 		UI.plate(ci, Rect2(940, 270, 720, 560), UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.RED, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
 		UI.text(ci, Vector2(1300, 336), "Village report", 46, UI.INK, 1, UI.black)
-		var s := Game.siren; var rows := [["skull", "Best pace", "%s kills/s" % UI.commas(roundi(GameState.peak_kps))], ["horn", "Loudest siren", "%d%%" % roundi(GameState.peak_volume)], ["hammer", "Buildings raised", UI.commas(GameState.buildings_built)], ["usd", "Coins earned", "$" + UI.commas(int(Economy.total_earned.usd))], ["bean", "Time relaxing", GameState.clock(GameState.relax_time, false)], ["flag", "Seed", "#%d" % GameState.run_seed]]
+		var s := Game.siren; var rows := [["skull", "Best pace", "%s kills/s" % UI.commas(roundi(GameState.peak_kps))], ["horn", "Loudest siren", "%d%%" % roundi(GameState.peak_volume)], ["hammer", "Buildings raised", UI.commas(GameState.buildings_built)], ["usd", "Coins earned", "$" + UI.commas(int(Economy.total_earned.usd))], ["bean", "Time relaxing", GameState.clock(GameState.relax_time, false)], ["flag", "Seed", GameState.seed_text()]]
 		if s == null: rows.remove_at(1)
 		for i in rows.size():
 			var y := 412.0 + i * 64

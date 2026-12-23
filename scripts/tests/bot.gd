@@ -199,7 +199,38 @@ func _fight(dt: float) -> void:
 		if _stop_near(here, 9.0) != Vector3.INF and stop != Vector3.INF and Vector2(stop.x, stop.z).distance_to(goal) < want.length() - 25.0: p.travel_to(stop)
 	var threat := h.find_target(p.global_position, 5.0)
 	if h.alive(threat) and _errand == "": want = -(Vector2(h.pos_of(threat).x, h.pos_of(threat).z) - here) * 3.0 + (Vector2(0, 2) if _canyon() else here * -0.3)
+	want = _mind_paint(here, want)
 	p.bot_move(want.limit_length(1.0).rotated(p.yaw))
+
+## Bosses paint the ground before they hit it. Better players see more of it, and sooner: each warning is noticed or
+## missed once, with the odds of the skill. --blind never looks down.
+var _seen_paint := {}
+func _noticed(key: int) -> bool:
+	if not _seen_paint.has(key):
+		if _seen_paint.size() > 400: _seen_paint.clear()
+		_seen_paint[key] = randf() < skill + 0.15
+	return _seen_paint[key]
+func _mind_paint(here: Vector2, want: Vector2) -> Vector2:
+	var p := Game.player
+	if Game.flag("blind") or Game.bosses == null or Game.bosses.active.is_empty() or not p.can_act(): return want
+	var reds: Array[GroundWarn] = []
+	for g: GroundWarn in get_tree().root.find_children("*", "GroundWarn", true, false):
+		if g.to_leave() and g.visible and g.left() < 2.2 and (g.fuse <= 0.0 or g._t > g.wait + 0.3 + (1.0 - skill) * 0.5) and _noticed(g.get_instance_id()): reds.append(g)
+	for x: BigEnemy in Game.bosses.active:
+		for g in x._rings:
+			var d := here.distance_to(Vector2(g.at.x, g.at.z)) - float(g.r)
+			if d > 0.0 and d < float(g.v) * 0.28 and _noticed(hash([x.uid, g.at, roundi(GameState.run_time / 4.0)])): p.bot_press("jump")
+	if reds.is_empty(): return want
+	if not reds.any(func(g: GroundWarn) -> bool: return g.covers(here, 0.8)):
+		return Vector2.ZERO if reds.any(func(g: GroundWarn) -> bool: return g.covers(here + want.normalized() * 1.5, 0.6)) else want
+	for k in 160:
+		var q := here + Vector2.from_angle(k * TAU / 16.0) * (1.0 + 1.3 * (k / 16))
+		if not reds.any(func(g: GroundWarn) -> bool: return g.covers(q, 0.8)):
+			var soon := 9.0
+			for g in reds: if g.fuse > 0.0 and g.covers(here, 0.3): soon = minf(soon, g.left())
+			if here.distance_to(q) > soon * 7.5: p.bot_press("dash")
+			return (q - here).normalized()
+	return want
 
 ## Spare rounds nearly gone: time to visit a crate, a relay or the hall.
 var _need_ammo := false

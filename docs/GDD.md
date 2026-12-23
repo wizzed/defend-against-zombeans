@@ -242,3 +242,11 @@ To guarantee we actually ship a killer game:
 - No tedious conveyor-belt item sorting or 40-slot Minecraft inventory.
 - No base power-grid wire spaghetti (power/supply flows cleanly via **Build Border connectivity** + optional **Generator Boosters**).
 - No permanent meta-progression stat trees.
+
+## Seeds
+
+Seed 0, or nothing typed, is the normal game on random land. Any other number or word is its own version of the game: one kind and one mean change, a zombean that turns up more often, a boss order, two guns and one building on sale, and its own sky. The same seed is always the same game.
+
+**Players are never told what a seed does** (owner's decision). No card, no message, no label in the shop. They find out by playing and tell each other.
+
+Typed seeds count for your own records, which show the seed, and for badges. They are not sent to the online boards, because some are kinder than others. Data: `data/twists.json`. Code: `scripts/systems/seed_twist.gd`. Tests: `test_twist`, pictures: `view_twist`.

@@ -121,7 +121,7 @@ static func live_cap(v: float) -> int: return int(curve(LIVE, v))
 func spawn_rate() -> float:
 	var s := Game.siren
 	if s == null or s.relaxed or s.dead or s.effective() <= 0.0: return 0.0
-	return kills_per_second(heard if heard > 0.0 else float(s.volume), s.level, s.mix) * s.call_mult() * (1.0 + _lure_bonus()) * flood * supply()
+	return kills_per_second(heard if heard > 0.0 else float(s.volume), s.level, SeedTwist.crowd(s.mix)) * s.call_mult() * (1.0 + _lure_bonus()) * flood * supply()
 
 ## Share of the curve that this map sends, times the late answer of the gates.
 func supply() -> float: return share_of_map() * (1.0 + RISE * risen()) * crew() * Boons.mult(&"supply")
@@ -230,7 +230,7 @@ func _free_lane() -> float:
 
 ## `dial` picks the place on the curve, `v` is how loud it feels with everything on top.
 func _emit(dt: float, dial: float, v: float) -> void:
-	var h := Game.horde; var level := Game.siren.level; var mix := Game.siren.mix
+	var h := Game.horde; var level := Game.siren.level; var mix := SeedTwist.crowd(Game.siren.mix)
 	if h.capacity_left() < 64: return
 	var more := Game.siren.call_mult()
 	# A stampede may crowd the valley: half as many again, or it would drown in its own first ranks.

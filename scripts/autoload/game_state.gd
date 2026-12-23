@@ -16,7 +16,12 @@ var phase := Phase.MENU
 var kills := 0
 var run_time := 0.0
 var relax_time := 0.0
+## Above 0: a seed somebody typed, which twists the run, see SeedTwist. Below 0: the normal game on random land.
 var run_seed := 0
+## The number behind the land and the cards.
+func dice() -> int: return maxi(1, absi(run_seed))
+## What players see and share.
+func seed_text(n := run_seed) -> String: return str(maxi(0, n))
 ## Kill target for this run. The demo and tests lower it.
 var goal := GOAL
 var map := &"canyon": set = set_map
@@ -53,8 +58,8 @@ func active() -> bool: return phase == Phase.PLAYING or phase == Phase.BOSS
 func reset(seed_value := 0) -> void:
 	# Restarting from the pause menu goes from PLAYING to PLAYING: end the old run first, so listeners notice.
 	set_phase(Phase.MENU)
-	run_seed = seed_value if seed_value != 0 else randi_range(1, 0x7FFFFFFE)
-	seed(run_seed)
+	run_seed = seed_value if seed_value != 0 else -randi_range(1, 0x7FFFFFFE)
+	seed(dice())
 	_gated = BossManager.patient or not (Game.flag("test") or Game.flag("ring"))
 	kills = 0; run_time = 0; relax_time = 0; kps = 0; peak_kps = 0; peak_volume = 0
 	overdrives = 0; buildings_built = 0; _next_ms = 0; continued = 0; after = 0; goal_time = -1.0; boss_time = -1.0

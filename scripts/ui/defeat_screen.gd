@@ -32,7 +32,7 @@ func _ready() -> void:
 static func seed_copy(to: Control, at: Vector2, fs: int) -> TinButton:
 	var b := TinButton.make("Copy", UI.GOLD, Callable(), "", fs); b.custom_minimum_size = Vector2.ZERO; UI.place(b, to, Rect2(at.x, at.y - fs, 110, fs * 2))
 	b.pressed.connect(func() -> void:
-		if not Game.automated(): DisplayServer.clipboard_set(str(GameState.run_seed))
+		if not Game.automated(): DisplayServer.clipboard_set(GameState.seed_text())
 		b.text = "Copied"; b.color = UI.GREEN)
 	return b
 func pad_hints() -> String: return "[A] Select"
@@ -81,7 +81,7 @@ func _draw_card() -> void:
 	var tip: String = _story.get("tip", HudTale.TIPS.none); var lines := UI.rich_lines(tip, 25, 760)
 	UI.rich_para(ci, Vector2(618, 730 - (lines.size() - 1) * 16.0), tip, 760, 25, UI.INK, 0, 0, 1.28)
 	UI.text(ci, Vector2(548, 802), _line, 22, UI.MUTE)
-	UI.text(ci, Vector2(1246, 802), "Seed %d" % GameState.run_seed, 26, UI.CREAM, 2, UI.black)
+	UI.text(ci, Vector2(1246, 802), "Seed " + GameState.seed_text(), 26, UI.CREAM, 2, UI.black)
 	if Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Vector2(1630, 400), 390, _t, UI.CREAM, stage.get_local_mouse_position())
 	if Net.is_host():
 		var w := UI.rich(ci, Vector2(960, 1024), "Hold [reload] to restart right now", 26, UI.CREAM, 1, 5)

@@ -5,7 +5,7 @@ var selected := false
 var _sig: Array = []
 var _s := Vector2.ZERO; var _sd := randi() % 500
 func _init() -> void: mouse_default_cursor_shape = CURSOR_POINTING_HAND; mouse_entered.connect(func(): Audio.ui(&"ui_hover")); focus_mode = FOCUS_ALL
-func cost() -> Dictionary: return DB.weapon(id).cost if kind == "weapon" else (DB.gadgets[id].cost if kind == "gadget" else DB.gear_item(id, level).cost)
+func cost() -> Dictionary: return SeedTwist.gun_cost(DB.weapon(id)) if kind == "weapon" else (DB.gadgets[id].cost if kind == "gadget" else DB.gear_item(id, level).cost)
 func title() -> String: return DB.weapon(id).name if kind == "weapon" else (DB.gadgets[id].name if kind == "gadget" else DB.gear_item(id, level).name)
 func owned() -> bool:
 	var p := Game.player

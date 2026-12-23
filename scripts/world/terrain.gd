@@ -52,7 +52,7 @@ var _glint_t := 0.0
 
 func _enter_tree() -> void:
 	Game.terrain = self
-	seed_value = GameState.run_seed if GameState.run_seed != 0 else 1
+	seed_value = GameState.dice()
 	_build_heights()
 	_build_ground()
 	_build_collision()

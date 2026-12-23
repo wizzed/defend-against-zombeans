@@ -415,7 +415,7 @@ func _refill() -> void:
 # ---------------------------------------------------------------- the zones
 
 func _plant_banners() -> void:
-	var rng := RandomNumberGenerator.new(); rng.seed = GameState.run_seed * 13 + 7
+	var rng := RandomNumberGenerator.new(); rng.seed = GameState.dice() * 13 + 7
 	for k in ZONES.size():
 		for lane in 3:
 			var x := (lane - 1) * 33.0 + rng.randf_range(-3.0, 3.0); var z := ZONES[k] - rng.randf_range(12.0, 17.0)

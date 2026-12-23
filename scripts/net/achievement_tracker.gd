@@ -67,7 +67,8 @@ func _on_phase(p: GameState.Phase) -> void:
 			_check(true)
 			# A continued run counts for your own records, but a leaderboard cannot say that it was continued.
 			# Nor can it tell a run with a goal typed on the command line from a real one.
-			if not GameState.continued and MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == GameState.goal): Platform.submit_time(Platform.board_name(_players(), GameState.goal), GameState.run_time, _details())
+			# And a typed seed is another game: some are kinder than others.
+			if not GameState.continued and not SeedTwist.on() and MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == GameState.goal): Platform.submit_time(Platform.board_name(_players(), GameState.goal), GameState.run_time, _details())
 			Platform.local.save()
 		GameState.Phase.DEFEAT, GameState.Phase.MENU:
 			if _in_run: _totals(); Platform.local.save()

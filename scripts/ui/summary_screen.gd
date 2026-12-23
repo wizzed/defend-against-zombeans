@@ -68,7 +68,7 @@ func _draw_card() -> void:
 		if GameState.giants(): ranks.append("%s giants and %s titans among them" % [UI.commas(int(toll.grades[1])), UI.commas(int(toll.grades[2]))])
 		if not ranks.is_empty(): UI.text(ci, Vector2(960, 584), ", ".join(ranks), 23, UI.RED_2, 1, UI.black)
 	# Numbers
-	var rows := [["bean", "Relax time", GameState.clock(run.relax, false)], ["skull", "Peak kills/s", UI.commas(roundi(run.kps))], ["horn", "Loudest", "%d%%" % roundi(run.volume)], ["hammer", "Buildings", UI.commas(run.built)], ["usd", "Coins earned", Economy.short(run.usd)], ["flag", "Seed", "%d" % run.seed]]
+	var rows := [["bean", "Relax time", GameState.clock(run.relax, false)], ["skull", "Peak kills/s", UI.commas(roundi(run.kps))], ["horn", "Loudest", "%d%%" % roundi(run.volume)], ["hammer", "Buildings", UI.commas(run.built)], ["usd", "Coins earned", Economy.short(run.usd)], ["flag", "Seed", GameState.seed_text(int(run.seed))]]
 	for i in rows.size():
 		var y := top + i * 38; var a := clampf((_t - 0.5 - i * 0.12) * 5.0, 0, 1)
 		if a <= 0.0: continue

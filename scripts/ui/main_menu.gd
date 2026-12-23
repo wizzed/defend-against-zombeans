@@ -1,7 +1,6 @@
 class_name MainMenu extends CanvasLayer
 ## Title screen over the live village, with every page the player needs before a run.
-const GOALS := [[50_000, "A taste", "One coffee break.", "About 20 minutes"], [300_000, "Sprint", "Half an evening.", "About 35 minutes"], [1_000_000, "The full million", "The whole horde.", "About an hour"],
-	[5_000_000, "Five million", "Giants from the first minute.", "About two hours"]]
+const GOALS := [[50_000], [300_000], [1_000_000], [5_000_000]]
 ## The longest one has to be earned (Records.won_million). In a crew the host's win counts for everybody.
 static func open(goal: int) -> bool: return goal <= GameState.GOAL or Game.flag("unlock") or Records.won_million()
 var root: Control; var stage: Control
@@ -154,8 +153,9 @@ func _map_cards(y: float, h: float, cb: Callable, enabled := true) -> void:
 		b.disabled = not enabled; UI.place(b, _page, Rect2(50 + i * 519, y, 503, h)); i += 1
 func _goal_cards(y: float, players: int, cb: Callable, enabled := true) -> void:
 	for i in GOALS.size():
-		var b := GoalCard.new(); b.data = GOALS[i]; b.players = players; b.selected = i == _goal; b.locked = not open(GOALS[i][0]) and enabled; b.disabled = not enabled or b.locked; b.map = _map; b.start = _new() and i == 0
+		var b := GoalCard.new(); b.data = GOALS[i]; b.players = players; b.selected = i == _goal; b.locked = not open(GOALS[i][0]) and enabled; b.disabled = not enabled; b.map = _map
 		b.pressed.connect(func() -> void:
+			if b.locked: note("Win a game of 1,000,000 to open this one."); return
 			_goal = i
 			for o in _page.get_children(): if o is GoalCard: o.selected = o == b
 			cb.call())
@@ -166,10 +166,10 @@ var _go_b: TinButton
 func _solo() -> void:
 	_page.draw.connect(func() -> void:
 		_board("Play solo"); var ci := _page.get_canvas_item()
-		UI.text(ci, Vector2(60, 610), "Seed", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "Same seed, same land. Empty rolls a new one.", 21, UI.MUTE))
+		UI.text(ci, Vector2(60, 610), "Seed", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "0 is the normal game. Any other number or word is a surprise.", 21, UI.MUTE))
 	_map_cards(116, 108, func(): pass)
 	_goal_cards(238, 1, func(): pass)
-	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "Random"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 320, 62))
+	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 320, 62))
 	_go_b = TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 42); UI.place(_go_b, _page, Rect2(330, 734, 460, 104)); _go_b.tilt = -0.6
 ## A new run takes the place of the saved one, so ask first.
 func _crank() -> void:
@@ -180,7 +180,7 @@ func parse_seed() -> int:
 	if _seed_edit == null or not is_instance_valid(_seed_edit): return 0
 	var s := _seed_edit.text.strip_edges().trim_prefix("#")
 	# Words work too: friends share seeds like "tuesday".
-	return 0 if s == "" else (int(s) if s.is_valid_int() else maxi(1, absi(hash(s)) % 0x7FFFFFFE))
+	return 0 if s == "" else (absi(int(s)) if s.is_valid_int() else maxi(1, absi(hash(s)) % 0x7FFFFFFE))
 func start(_coop_run: bool) -> void: RunFlow.start(parse_seed() if page == "solo" else int(Net.lobby.seed), GOALS[_goal][0], _map)
 
 # ---------------------------------------------------------------- co-op
@@ -248,7 +248,7 @@ func _lobby() -> void:
 	if host:
 		_ip = ""
 		if _seed_text == "" and int(Net.lobby.seed) != 0: _seed_text = str(int(Net.lobby.seed))
-		_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "Random"; _seed_edit.max_length = 10; _seed_edit.text = _seed_text; UI.place(_seed_edit, _page, Rect2(424, 50, 190, 54))
+		_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; _seed_edit.text = _seed_text; UI.place(_seed_edit, _page, Rect2(424, 50, 190, 54))
 		_seed_edit.text_changed.connect(func(t: String) -> void: _seed_text = t; Net.set_lobby(GOALS[_goal][0], parse_seed(), _map))
 		var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM, func() -> void: Net.set_dial("host" if dial == "all" else "all"); go("lobby", true), "horn", 22), _page, Rect2(50, 808, 250, 72))
 		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 24), _page, Rect2(940, 48, 126, 54))

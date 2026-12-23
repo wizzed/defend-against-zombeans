@@ -38,7 +38,7 @@ static func set_flag(n: String, v: bool) -> void: _data().flags[n] = v; _save()
 ## The run on screen now, as a record.
 static func current() -> Dictionary:
 	return {"time": GameState.run_time, "relax": GameState.relax_time, "kps": GameState.peak_kps, "volume": GameState.peak_volume, "built": GameState.buildings_built,
-		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "map": String(GameState.map), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
+		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "map": String(GameState.map), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
 ## What fell in a run: {"tiers": [5 totals], "hand": by players, "auto": by the village, "share": hand / all}. {} for records without it.
 static func toll(run: Dictionary) -> Dictionary:
 	var k: Array = run.get("kinds", [])
@@ -62,6 +62,7 @@ static func side(players: int, goal: int, map := &"") -> Dictionary: return _dat
 ## how() plus whether it was continued: what a list writes beside the time.
 static func mark(run: Dictionary) -> String:
 	var h := how(run)
+	if run.get("twists", false): h = ("" if h == "" else h + ", ") + "seed " + GameState.seed_text(int(run.seed))
 	if int(run.get("continued", 0)) == 0: return h
 	return "continued" if h == "" else h + ", continued"
 
