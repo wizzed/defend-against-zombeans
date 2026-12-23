@@ -24,7 +24,7 @@ func _ready() -> void:
 	for i in 3:
 		var b := TinButton.make(["Guns", "Gadgets", "Gear"][i], UI.CREAM, func(): _show(i), ["rifle", "frag", "vest"][i], 30); b.focus_mode = FOCUS_NONE
 		UI.place(b, stage, Rect2(470 + i * 226, 62, 214, 76)); _tabs.append(b)
-	_preview = ModelPreview.new(); UI.place(_preview, stage, Rect2(1224, 190, 590, 330))
+	_preview = ModelPreview.new(); UI.place(_preview, stage, Rect2(1224, 168, 590, 246))
 	_buy = TinButton.make("Buy", UI.GOLD, _on_buy, "", 36); UI.place(_buy, stage, Rect2(1248, 890, 540, 108))
 	_buy.set_meta("pad_skip", true)  # A on the card buys, and walking over to this button would change the pick.
 	_up = TinButton.make("Upgrade", UI.GOLD, _on_upgrade, "up", 32); UI.place(_up, stage, Rect2(1450, 890, 342, 108)); _up.visible = false
@@ -141,12 +141,15 @@ func _stats() -> Array:
 		out.append([label, log(1.0 + a / top * 30.0) / log(31.0), fmt.call(a), log(1.0 + b / top * 30.0) / log(31.0) if e else -1.0, signf(roundf(a * 10) - roundf(b * 10)) if e and e != w else 0.0, fmt.call(b) if e and e != w else ""])
 	var num := func(v: float) -> String: return UI.commas(roundi(v)) if v >= 10 else "%.1f" % v
 	f.call("Damage", func(x: WeaponData) -> float: return x.volley(), 700.0, num)
+	f.call("Fire rate", func(x: WeaponData) -> float: return x.rate, 20.0, func(v: float) -> String: return ("%d/s" % roundi(v)) if v >= 10.0 or is_equal_approx(v, roundf(v)) else "%.1f/s" % v)
 	f.call("Damage/s", func(x: WeaponData) -> float: return x.sustained(), 4000.0, num)
+	f.call("Range", func(x: WeaponData) -> float: return x.range, 220.0, func(v: float) -> String: return "%dm" % roundi(v))
+	f.call("Ammo", func(x: WeaponData) -> float: return float(x.mag) if x.mag > 0 else 200.0, 200.0, func(v: float) -> String: return UI.commas(roundi(v)) if v < 200.0 or w.mag > 0 else "Heat" if w.heats() else "∞")
+	if w.reload > 0.0 and w.mag > 0 and not w.endless: f.call("Reload", func(x: WeaponData) -> float: return x.reload, 4.0, func(v: float) -> String: return "%.1fs" % v)
+	else: out.append(["Reload", -1.0, "Cools down by itself" if w.heats() else "Never", -1.0, 0.0, ""])
 	# Words, not a bar: a fill below 0 says so to whoever draws it.
-	out.append(["Hits", -1.0, w.hits(), -1.0, 0.0, e.hits() if e and e != w and lv > 0 and e.hits() != w.hits() else ""])
-	if lv > 0 and w.reload > 0.0: f.call("Reload", func(x: WeaponData) -> float: return x.reload, 4.0, func(v: float) -> String: return "%.1fs" % v)
-	else: f.call("Range", func(x: WeaponData) -> float: return x.range, 220.0, func(v: float) -> String: return "%dm" % roundi(v))
-	f.call("Magazine", func(x: WeaponData) -> float: return float(x.mag) if x.mag > 0 else 200.0, 200.0, func(v: float) -> String: return UI.commas(roundi(v)) if v < 200.0 or w.mag > 0 else "Heat" if w.heats() else "Endless")
+	var told := func(label: String, now: String, then: String) -> void: out.append([label, -1.0, now, -1.0, 0.0, then if e and e != w and lv > 0 and then != now else ""])
+	told.call("Type", w.type(), e.type() if e else ""); told.call("Hits", w.hits(), e.hits() if e else "")
 	return out
 
 ## The parts that never move, on their own node so they are painted once per tab.
@@ -174,39 +177,43 @@ func _draw_board() -> void:
 	# Right: the counter
 	UI.plate(ci, Rect2(1216, 148, 610, 884), UI.CREAM, {"r": 34, "lip": 16.0, "ink": 8.0, "wonk": 4.0, "seed": 9, "inset": UI.RED, "inset_gap": 13.0, "inset_w": 4.0, "shine": false})
 	if _sel == null: return
-	var c := Vector2(1521, 372); var tier := DB.weapon(_sel.id).tier if _sel.kind == "weapon" else 1
+	var c := Vector2(1521, 292); var tier := DB.weapon(_sel.id).tier if _sel.kind == "weapon" else 1
 	for i in 16:
 		var a := i * TAU / 16.0 + clock * 0.12
-		UI.poly(ci, PackedVector2Array([c, c + Vector2.from_angle(a) * 176, c + Vector2.from_angle(a + TAU / 32.0) * 176]), Color("ffd977"))
-	UI.circle(ci, c, 128, Color("ffe49b"))
-	var disc := PackedVector2Array(); for v in Glyphs.C(0, 0, 1.0)[0]: disc.append(c + Vector2(0, 118) + v * Vector2(196, 34))
-	UI.poly(ci, UI.inflate(disc, 6), UI.INK); UI.poly(ci, disc, UI.BRASS); var d2 := PackedVector2Array(); for v in disc: d2.append((v - c - Vector2(0, 118)) * 0.84 + c + Vector2(0, 114)); 
-	UI.poly(ci, d2, UI.BRASS_3)
-	if _sel.kind == "gear": Glyphs.draw(ci, _sel.id, c + Vector2(0, -6 + sin(clock * 2.0) * 6.0), 210, [UI.GREEN, UI.GOLD, UI.RED][_sel.level - 1], 9, sin(clock * 1.4) * 0.05)
-	elif not _preview.has_model(): UI.icon(ci, _sel.id, Rect2(c - Vector2(110, 110), Vector2(220, 220)))
-	var y := 556.0; var nm := _sel.title(); var fs := 44
+		UI.poly(ci, PackedVector2Array([c, c + Vector2.from_angle(a) * 128, c + Vector2.from_angle(a + TAU / 32.0) * 128]), Color("ffd977"))
+	UI.circle(ci, c, 96, Color("ffe49b"))
+	if _sel.kind == "gear": Glyphs.draw(ci, _sel.id, c + Vector2(0, -6 + sin(clock * 2.0) * 6.0), 180, [UI.GREEN, UI.GOLD, UI.RED][_sel.level - 1], 9, sin(clock * 1.4) * 0.05)
+	elif not _preview.has_model(): UI.icon(ci, _sel.id, Rect2(c - Vector2(100, 100), Vector2(200, 200)))
+	var y := 440.0; var nm := _sel.title() + (" " + WeaponData.mark(_sel.mk()) if _sel.mk() > 0 else ""); var fs := 42
 	while UI.width(nm, fs, UI.black) > 520: fs -= 2
 	UI.text(ci, Vector2(1521, y), nm, fs, UI.INK, 1, UI.black)
 	if _sel.mk() > 0: _draw_marks(ci); return
 	if _sel.kind == "weapon":
 		for i in 5: Glyphs.draw(ci, "star", Vector2(1521 + (i - 2) * 32, y + 40), 28, UI.GOLD if i < tier else UI.CREAM_2, 3)
 	var desc: String = DB.weapon(_sel.id).desc if _sel.kind == "weapon" else (DB.gadgets[_sel.id].desc if _sel.kind == "gadget" else DB.gear_item(_sel.id, _sel.level).desc)
-	UI.text(ci, Vector2(1521, y + (78 if _sel.kind == "weapon" else 56)), desc, 23 if desc.length() < 46 else 20, UI.PLUM_3, 1)
+	# Long ones take two lines, split near the middle.
+	var dy := y + (78.0 if _sel.kind == "weapon" else 56.0); var ds := 23 if desc.length() < 46 else 20
+	if UI.width(desc, ds) > 540.0:
+		var cut := desc.rfind(" ", desc.length() / 2 + 4); ds = 20
+		while maxf(UI.width(desc.left(cut), ds), UI.width(desc.substr(cut + 1), ds)) > 540.0 and ds > 14: ds -= 1
+		UI.text(ci, Vector2(1521, dy - 12), desc.left(cut), ds, UI.PLUM_3, 1); UI.text(ci, Vector2(1521, dy + 13), desc.substr(cut + 1), ds, UI.PLUM_3, 1)
+	else: UI.text(ci, Vector2(1521, dy), desc, ds, UI.PLUM_3, 1)
 	var st := _stats(); var sy := y + 118
 	for i in st.size():
-		var r: Array = st[i]; var ry := sy + i * 34
+		var r: Array = st[i]; var ry := sy - 2.0 + i * 31.0
 		if not _bars.has(r[0]): _bars[r[0]] = 0.0
-		UI.text(ci, Vector2(1388, ry), r[0], 22, UI.INK, 2)
-		if r[1] < 0.0: UI.text(ci, Vector2(1406, ry), r[2], 23, UI.INK, 0, UI.black); continue
-		var bar := Rect2(1406, ry - 9, 264, 18); UI.bar(ci, bar, _bars[r[0]], UI.RED)
+		UI.text(ci, Vector2(1388, ry), r[0], 21, UI.INK, 2)
+		if r[1] < 0.0: UI.text(ci, Vector2(1406, ry), r[2], 22, UI.INK, 0, UI.black); continue
+		var bar := Rect2(1406, ry - 8, 264, 16); UI.bar(ci, bar, _bars[r[0]], UI.RED)
 		if r[3] >= 0.0:
 			var mx := bar.position.x + bar.size.x * float(r[3])
-			UI.rr(ci, Rect2(mx - 6, ry - 17, 12, 34), 5, UI.INK); UI.rr(ci, Rect2(mx - 3, ry - 14, 6, 28), 3, UI.CREAM)
-		UI.text(ci, Vector2(1744, ry), r[2], 23, UI.INK, 2, UI.black)
-		if r[4] != 0.0: Glyphs.draw(ci, "up", Vector2(1768, ry), 20, UI.GREEN if r[4] > 0 else UI.RED, 3, 0.0 if r[4] > 0 else PI)
+			UI.rr(ci, Rect2(mx - 5, ry - 11, 10, 22), 4, UI.INK); UI.rr(ci, Rect2(mx - 2, ry - 8, 4, 16), 3, UI.CREAM)
+		UI.text(ci, Vector2(1744, ry), r[2], 22, UI.INK, 2, UI.black)
+		# A long reload is the one number that is better small.
+		if r[4] != 0.0: Glyphs.draw(ci, "up", Vector2(1768, ry), 17, UI.GREEN if (r[4] > 0) != (r[0] == "Reload") else UI.RED, 3, 0.0 if r[4] > 0 else PI)
 	if st.size() > 0:
-		var g := DB.weapon(_sel.id); UI.text(ci, Vector2(1521, sy + st.size() * 34 - 2), "White mark: the gun in slot %d" % g.slot, 17, UI.CREAM_3.darkened(0.25), 1)
-		UI.text(ci, Vector2(1521, sy + st.size() * 34 + 21), "Upgrades:  III %s   V %s" % [g.perk(3).get("name", ""), g.perk(5).get("name", "")], 19, UI.PLUM_3, 1)
+		var g := DB.weapon(_sel.id); UI.text(ci, Vector2(1521, sy + st.size() * 31.0 + 4), "White mark: the gun in slot %d" % g.slot, 17, UI.CREAM_3.darkened(0.25), 1)
+		UI.text(ci, Vector2(1521, sy + st.size() * 31.0 + 30), "Upgrades:  III %s   V %s" % [g.perk(3).get("name", ""), g.perk(5).get("name", "")], 19, UI.PLUM_3, 1)
 	elif _sel.kind == "gadget":
 		var g: Dictionary = DB.gadgets[_sel.id]; var facts := []
 		if float(g.get("cd", 0)) > 0: facts.append(["clock", "Ready again in %ds" % int(g.cd)])
@@ -222,16 +229,11 @@ func _draw_board() -> void:
 			Glyphs.draw(ci, "check" if on else "star", Vector2(1312, ry), 34, UI.GREEN if on else (UI.GOLD if l + 1 == _sel.level else UI.CREAM_2), 3.5)
 			UI.text(ci, Vector2(1344, ry - 10), it.name, 23, UI.INK, 0, UI.black); UI.text(ci, Vector2(1344, ry + 14), it.desc, 19, UI.PLUM_3)
 
-## The counter for a gun you own: its level, both signature perks, and today's numbers beside the next level's.
+## The counter for a gun you own: both signature perks, and today's numbers beside the next level's.
 func _draw_marks(ci: RID) -> void:
-	var g := DB.weapon(_sel.id); var lv := _sel.mk(); var top := lv >= WeaponData.MAX_MK; var beat := 0.5 + 0.5 * sin(clock * 5.0)
-	for i in WeaponData.MAX_MK:
-		var r := Rect2(1521 + (i - 2) * 66 - 29, 584, 58, 33); var next := i == lv
-		if next: UI.rr(ci, r.grow(7.0 + beat * 3.0), 15, Color(UI.GOLD, 0.35 + 0.4 * beat))
-		UI.plate(ci, r, (g.glow if top else UI.GOLD) if i < lv else UI.CREAM_2, {"r": 11, "lip": 5.0, "ink": 4.0, "wonk": 1.5, "seed": 70 + i, "shine": i < lv, "shadow": false})
-		UI.text(ci, r.get_center() - Vector2(0, 3), WeaponData.roman(lv if i == 4 and lv > 5 else i + 1), 21 if i < 4 or lv <= 5 else 17, UI.INK if i < lv else UI.CREAM_3.darkened(0.2), 1, UI.black)
+	var g := DB.weapon(_sel.id); var lv := _sel.mk(); var beat := 0.5 + 0.5 * sin(clock * 5.0)
 	for k in 2:
-		var at: int = [3, 5][k]; var p := g.perk(at); var on := lv >= at; var y := 641.0 + k * 53.0
+		var at: int = [3, 5][k]; var p := g.perk(at); var on := lv >= at; var y := 496.0 + k * 58.0
 		UI.rr(ci, Rect2(1246, y - 17, 550, 49), 12, Color(UI.GREEN, 0.28) if on else Color(UI.CREAM_2, 0.75))
 		Glyphs.draw(ci, "check" if on else "lock", Vector2(1272, y + 7), 30, UI.GREEN if on else UI.CREAM_3, 3.5)
 		UI.text(ci, Vector2(1298, y - 3), p.get("name", ""), 23, UI.INK, 0, UI.black); UI.text(ci, Vector2(1784, y - 3), WeaponData.mark(at), 19, UI.PLUM_3, 2, UI.black)
@@ -240,17 +242,17 @@ func _draw_marks(ci: RID) -> void:
 		UI.text(ci, Vector2(1298, y + 19), t, fs, UI.PLUM_3)
 	var st := _stats()
 	for i in st.size():
-		var r: Array = st[i]; var y := 750.0 + i * 27.0; var better: bool = r[4] < 0.0 if r[0] != "Reload" else r[4] > 0.0
+		var r: Array = st[i]; var y := 630.0 + i * 30.0; var better: bool = r[4] < 0.0 if r[0] != "Reload" else r[4] > 0.0
 		if not _bars.has(r[0]): _bars[r[0]] = 0.0
-		UI.text(ci, Vector2(1372, y), r[0], 20, UI.INK, 2)
+		UI.text(ci, Vector2(1372, y), r[0], 21, UI.INK, 2)
 		if r[1] < 0.0:
 			UI.text(ci, Vector2(1390, y), r[2], 21, UI.INK, 0, UI.black)
-			if r[5] != "": Glyphs.draw(ci, "up", Vector2(1404 + UI.width(r[2], 21), y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1418 + UI.width(r[2], 21), y), r[5], 21, UI.GREEN_2, 0, UI.black)
+			if r[5] != "": Glyphs.draw(ci, "up", Vector2(1410 + UI.width(r[2], 21, UI.black), y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1426 + UI.width(r[2], 21, UI.black), y), r[5], 21, UI.GREEN_2, 0, UI.black)
 			continue
-		var bar := Rect2(1390, y - 7, 200, 14)
+		var bar := Rect2(1390, y - 8, 200, 16)
 		UI.bar(ci, bar, _bars[r[0]], UI.RED, r[3] if better and r[0] != "Reload" else 0.0, UI.GREEN)
 		UI.text(ci, Vector2(1676, y), r[2], 21, UI.INK if r[5] != "" else UI.PLUM_3, 2, UI.black)
-		if r[5] != "" and better: Glyphs.draw(ci, "up", Vector2(1698, y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1786, y), r[5], 23, UI.GREEN_2, 2, UI.black)
+		if r[5] != "" and better: Glyphs.draw(ci, "up", Vector2(1698, y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1786, y), r[5], 22, UI.GREEN_2, 2, UI.black)
 	# The button breathes while the bank can pay for it.
 	if _up.visible and not _up.disabled and Economy.can_afford(_up.cost): UI.rr(ci, Rect2(_up.position, _up.size - Vector2(0, 4)).grow(9.0 + beat * 5.0), 30, Color(UI.GOLD, 0.30 + 0.25 * beat))
 
@@ -259,7 +261,7 @@ func _draw_over() -> void:
 	if _up.visible and not _up.disabled: UI.keycap(ci, Vector2(_up.position.x + _up.size.x - 14, _up.position.y + 4), "X" if Pad.active else "U", 34, 1)
 	if _stamp > 1.5: return
 	# Slams in too big, settles, fades. Sparks fly from under it.
-	var a := 1.0 - smoothstep(1.05, 1.5, _stamp); var s := 1.0 + 1.6 * exp(-_stamp * 16.0) - 0.12 * exp(-_stamp * 5.0) * sin(_stamp * 26.0); var c := Vector2(1521, 356)
+	var a := 1.0 - smoothstep(1.05, 1.5, _stamp); var s := 1.0 + 1.6 * exp(-_stamp * 16.0) - 0.12 * exp(-_stamp * 5.0) * sin(_stamp * 26.0); var c := Vector2(1521, 296)
 	var col := DB.weapon(_sel.id).glow if _sel and _stamp_mk >= 3 else UI.GOLD
 	for i in 14:
 		var d := Vector2.from_angle(i * TAU / 14.0 + 0.2); var far := (1.0 - exp(-_stamp * 5.0)) * (190.0 + 50.0 * (i % 3))

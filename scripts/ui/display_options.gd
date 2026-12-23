@@ -3,12 +3,14 @@ class_name DisplayOptions
 enum { WINDOW, BORDERLESS, EXCLUSIVE }
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(1920, 1200), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(3840, 2160)]
 ## The Quality row. Nothing stores which one was picked: it follows from the values, so it can never disagree with them.
-const NAMES: Array[String] = ["Low", "Steam Deck", "Medium", "High"]
+const NAMES: Array[String] = ["Potato", "Low", "Steam Deck", "Medium", "High"]
+enum { POTATO, LOW, DECK, MEDIUM, HIGH }
 const PRESETS: Array[Dictionary] = [
-	{"shadows": 0, "render_scale": 0.7, "glow": false, "fog": true},
-	{"shadows": 1, "render_scale": 0.8, "glow": true, "fog": true},
-	{"shadows": 2, "render_scale": 1.0, "glow": true, "fog": true},
-	{"shadows": 3, "render_scale": 1.25, "glow": true, "fog": true},
+	{"detail": 0, "shadows": 0, "render_scale": 0.6, "glow": false, "fog": true},
+	{"detail": 1, "shadows": 0, "render_scale": 0.8, "glow": false, "fog": true},
+	{"detail": 1, "shadows": 1, "render_scale": 0.8, "glow": true, "fog": true},
+	{"detail": 2, "shadows": 2, "render_scale": 1.0, "glow": true, "fog": true},
+	{"detail": 3, "shadows": 3, "render_scale": 1.25, "glow": true, "fog": true},
 ]
 
 ## by_hand: the player just touched a row, which counts for more than how the game was started.

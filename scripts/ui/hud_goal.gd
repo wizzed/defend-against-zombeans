@@ -2,7 +2,6 @@ class_name HudGoal extends HudPart
 ## One quiet line under the tally: the next thing worth saving for. Takes over where the first-run guide ends.
 ## It is worked out from the state of the run every time, so losing a relay brings the relay back.
 ## It never blinks or beeps, and it gets out of the way while the line is breaking.
-const NTH: Array[String] = ["", "first", "second", "third", "fourth", "fifth"]
 ## How far north the line should be before each Siren level is worth more than ground, and the same in relays on the ring map.
 const WANT_Z: Array[float] = [-50.0, -74.0, -98.0, -118.0, -118.0, -118.0]
 const WANT_N: Array[int] = [1, 3, 5, 7, 8, 8]
@@ -11,6 +10,11 @@ var _s := Vector2.ZERO
 var _tick := 0.0
 var _t := 0.0
 var _praised := ""
+
+## "Runner" -> "Runners", "Armored Heavy" -> "Heavies": the last word, more than one.
+static func more(n: String) -> String: var w := n.get_slice(" ", n.get_slice_count(" ") - 1); return w.trim_suffix("y") + "ies" if w.ends_with("y") else w + "s"
+## Is it the enemy's banners that are asked for? Then they shine.
+func for_banners() -> bool: return String(goal.get("id", "")).begins_with("banner")
 
 ## {id, g: glyph, t: title, d: line below, cost, key: action that gets you there, f: progress 0..1}
 static func pick() -> Dictionary:
@@ -24,7 +28,7 @@ static func pick() -> Dictionary:
 	var last := {"id": "count", "g": "crown", "t": "Finish the count", "d": "%s to go" % UI.commas(GameState.goal - GameState.kills), "cost": {}, "key": "", "f": GameState.kills / float(maxi(1, GameState.goal))}
 	if s.dead or GameState.kills >= GameState.goal * 0.85: return last
 	var out: Array[Dictionary] = []
-	if s.unlocked < DB.tiers.size(): out.append({"id": "tier%d" % (s.unlocked + 1), "g": "tier%d" % (s.unlocked + 1), "t": "Open the %s horn" % NTH[s.unlocked + 1], "cost": s.unlock_cost(), "key": "siren_console"})
+	if s.unlocked < DB.tiers.size(): out.append({"id": "tier%d" % (s.unlocked + 1), "g": "tier%d" % (s.unlocked + 1), "t": "Call %s: $%d each" % [more(DB.tiers[s.unlocked].name), int(DB.tiers[s.unlocked].usd)], "cost": s.unlock_cost(), "key": "siren_console"})
 	if s.level < DB.siren.levels.size(): out.append({"id": "siren%d" % (s.level + 1), "g": "horn", "t": "Siren to level %d" % (s.level + 1), "cost": s.upgrade_cost(), "key": "siren_console"})
 	# A louder Siren wants a sturdier hall: level 2 for Siren 3, up to level 4 for Siren 5.
 	var hall := b.town_hall
@@ -33,7 +37,9 @@ static func pick() -> Dictionary:
 	if not sun.is_empty(): out.append(sun)
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.cost.get("usd", 0)) < int(y.cost.get("usd", 0)))
 	var ground := _ground(b, s.level)
-	if not ground.is_empty() and (out.is_empty() or int(out[0].cost.get("usd", 0)) > int(ground.cost.get("usd", 0))): return ground
+	# Banners cost nothing but the way there. They come when the relay behind them would.
+	var price := int((ground.cost if not ground.get("cost", {}).is_empty() else b.price("relay")).get("usd", 0)) if not ground.is_empty() else 0
+	if not ground.is_empty() and (out.is_empty() or int(out[0].cost.get("usd", 0)) > price): return ground
 	return out[0] if not out.is_empty() else last
 
 ## The Dawn Engine, one stage at a time, and only when that stage may really be built.
@@ -53,7 +59,7 @@ static func _ground(b: BuildSystem, level: int) -> Dictionary:
 		var o := Game.objectives; var k := o.taken if o else 9
 		if o and o.held_line() > z - 6.0:
 			if o.zone_locked() != "": return {}
-			return {"id": "banner%d" % k, "g": "skull", "t": "Tear down %d banner%s: %s" % [o.banners_left(), "" if o.banners_left() == 1 else "s", o.zone_name()], "cost": {}, "key": ""}
+			return {"id": "banner%d" % k, "g": "skull", "t": "Tear down %d banner%s: %s" % [o.banners_left(), "" if o.banners_left() == 1 else "s", o.zone_name()], "d": "At the red lights. Then the base grows", "cost": {}, "key": ""}
 		t = ("Win back the %s" if z > best + 3.0 else "Push to the %s") % HudFront.zone(maxf(z - 24.0, Terrain.FRONT_MAX)); id = "ground%d" % roundi(z)
 	else:
 		var n := 0
@@ -86,7 +92,7 @@ func _reached(id: String) -> bool:
 func _process(dt: float) -> void:
 	clock += dt; _t -= dt; _tick = maxf(0.0, _tick - dt)
 	var h := Game.hud
-	if h == null or not h.guide.off or h.guide.tip_on(): visible = false; return
+	if h == null or h.guide.busy() or h.guide.tip_on(): visible = false; return
 	if _t <= 0.0 and _tick <= 0.0:
 		_t = 0.25; var g := pick()
 		# Praised once, then on to the next.
@@ -115,6 +121,9 @@ func _draw() -> void:
 	while fs > 20 and UI.width(UI.steady(goal.t), fs, UI.black) > room: fs -= 1
 	UI.text(ci, Vector2(x + 72, 21), goal.t, fs, UI.INK if ok else UI.CREAM, 0, UI.black)
 	if ok: UI.text(ci, Vector2(x + 72, 47), "Done", 22, UI.INK)
-	elif cost.is_empty(): UI.text(ci, Vector2(x + 72, 47), goal.get("d", ""), 22, UI.MUTE)
+	elif cost.is_empty():
+		var ds := 22; var d: String = goal.get("d", "")
+		while ds > 17 and UI.width(d, ds) > 306.0: ds -= 1
+		UI.text(ci, Vector2(x + 72, 47), d, ds, UI.MUTE)
 	else: UI.cost(ci, Vector2(x + 72, 48), cost, 21, UI.MUTE if not ready else UI.CREAM, 0, false)
 	if key != "": UI.rich(ci, Vector2(x + 376, 32), "[%s]" % key, 24, UI.CREAM, 2)

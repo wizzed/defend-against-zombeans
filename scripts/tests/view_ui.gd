@@ -9,7 +9,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
 	_records(); if Game.flag("pad"): Pad.use(true)
 	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
-		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
+		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
 	for s in shots:
 		if only.size() > 0 and not s[0] in only: continue
 		await s[1].call()
@@ -118,6 +118,7 @@ func _siren() -> void: await _mid(); Game.siren.overdrive_cd = 0.0; hud.open_sir
 func _siren_jam() -> void:
 	await _mid(); Game.siren.level = 6; Game.siren.unlocked = 5; Game.siren.volume = 640; Game.siren.mix = PackedInt32Array([10, 20, 20, 30, 20]); Game.siren.overdrive = 40.0; Game.siren.overdrive_cd = 170.0
 	Game.horde.spawn(0, 5, 5); Game.horde.spawn(0, -6, 3); hud.open_siren()
+func _armory_mine() -> void: await _armory(0); var a := hud.screen as ArmoryScreen; for c in a._cards: if c.id == Game.arg("gun", "carbine"): a._select(c)
 func _armory(t: int) -> void: await _mid(); hud.open_armory(); (hud.screen as ArmoryScreen)._show(t)
 func _travel() -> void: await _mid(); hud.open_travel(Game.build.town_hall)
 func _boss() -> void:

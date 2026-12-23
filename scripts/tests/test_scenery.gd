@@ -140,9 +140,9 @@ func _again() -> void:
 
 func _spans() -> void:
 	if not Terrain.canyon(): check(Game.terrain.scenery.wall == null, "no canyon wall in the valley"); return
-	var w := Game.terrain.scenery.wall; check(w._spans.size() == 3 and w._spans.all(func(q: Dictionary) -> bool: return q.node.visible), "three bridges stand"); Game.siren.level = 6; GameState.kills = GameState.goal - 1; GameState.add_kills(1); await secs(1.0)
+	var w := Game.terrain.scenery.wall; check(w._spans.size() == 2 and w._spans.all(func(q: Dictionary) -> bool: return q.node.visible), "three bridges stand"); Game.siren.level = 6; GameState.kills = GameState.goal - 1; GameState.add_kills(1); await secs(1.0)
 	check(await until(func() -> bool: return is_instance_valid(Game.bosses.colossus), 40.0), "the Colossus comes"); var c: BigEnemy = Game.bosses.colossus
 	if c == null: return
 	var broke: Array[float] = []
 	for q in w._spans: c.global_position = Vector3(0, Game.terrain.height_at(0, q.z), q.z); await secs(0.6); if not q.node.visible: broke.append(q.z)
-	check(broke.size() == 3, "it goes through all of them %s" % str(broke)); await secs(2.0); await _new(); check(Game.terrain.scenery.wall._spans.all(func(q: Dictionary) -> bool: return q.node.visible), "a new run has them again")
+	check(broke.size() == 2, "it goes through all of them %s" % str(broke)); await secs(2.0); await _new(); check(Game.terrain.scenery.wall._spans.all(func(q: Dictionary) -> bool: return q.node.visible), "a new run has them again")

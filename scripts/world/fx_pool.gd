@@ -6,6 +6,8 @@ class_name FXPool extends MultiMeshInstance3D
 static var crowd := 0.0
 ## Pools add to this with every effect, by weight.
 static var load_n := 0.0
+## How much of every pool may be used, by the detail setting. Few enough effects are still effects.
+static var lean := 1.0
 var weight := 0.0
 var cap := 0
 var per_frame := 0
@@ -37,8 +39,10 @@ func tick(now: float) -> void:
 	if _high > 0 and now > _all_dead: _high = 0; _head = 0; multimesh.visible_instance_count = 0
 
 func emit(now: float, t: Transform3D, color: Color, life: float, param := 0.0) -> bool:
-	if _used >= per_frame or _dead_at[_head] > now + life * 0.35: dropped += 1; return false
-	var i := _head; _head = (_head + 1) % cap; _used += 1; emitted += 1; load_n += weight
+	var room := maxi(12, int(cap * lean))
+	if _head >= room: _head = 0
+	if _used >= maxi(4, int(per_frame * lean)) or _dead_at[_head] > now + life * 0.35: dropped += 1; return false
+	var i := _head; _head = (_head + 1) % room; _used += 1; emitted += 1; load_n += weight
 	_dead_at[i] = now + life; _all_dead = maxf(_all_dead, now + life)
 	multimesh.set_instance_transform(i, t)
 	multimesh.set_instance_color(i, color)

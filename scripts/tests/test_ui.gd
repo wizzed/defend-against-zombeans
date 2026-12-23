@@ -17,7 +17,7 @@ func click(at: Vector2, down := true, up := true) -> void:
 
 func _ready() -> void:
 	get_window().size = Vector2i(1920, 1080)
-	Records._data().runs = {}; Records.set_flag("guide_done", false)
+	Records._data().runs = {}; Records.set_flag(Guide.FLAG, false); Guide.asked = true
 	ok(UI.commas(1000000) == "1,000,000" and UI.commas(-1234) == "-1,234" and UI.commas(7) == "7", "commas")
 	for id: String in DB.buildings: if BuildBar.stats(DB.buildings[id]).is_empty(): ok(false, "stats for " + id)
 	for n in preload("res://scripts/tests/view_ui_kit.gd").NAMES:
@@ -42,7 +42,7 @@ func _ready() -> void:
 	con._plus[1].pressed.emit(); await wait(0.1); ok(s.mix[1] == 10 and s.mix[0] == 90, "mix +10")
 	con._up.pressed.emit(); await wait(0.1); ok(s.level == 2, "tower upgrade")
 	await key(KEY_ESCAPE); await wait(0.05); ok(not h.any_open() and not p.ui_open, "Esc closes the siren")
-	await wait(1.6); ok(h.guide.step >= 1, "guide moved on (%d)" % h.guide.step)
+	await wait(1.6); ok(h.guide.step == 1 and h.guide.now().get("t", "") == "Shoot the zombeans", "the first steps moved on to the shooting (%d, %s)" % [h.guide.step, h.guide.now().get("t", "")])
 	# A slider follows the mouse with the button held, also outside its own row, and stops when it is let go.
 	h.close_all(); h.open_pause(); await wait(0.2); var sp := SettingsPanel.new(); h.screen.add_child(sp); await wait(0.1); sp.show_tab(3); await wait(0.1)
 	var sl: TinSlider = sp._into.get_children().filter(func(c: Node) -> bool: return c is TinSlider)[3]; var kept: float = Settings.get_v("music")

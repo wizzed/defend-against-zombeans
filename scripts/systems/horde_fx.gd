@@ -37,27 +37,28 @@ func _ready() -> void:
 	if Game.terrain:
 		for m in Game.terrain._mats: m.set_shader_parameter("tread_tex", _tex)
 	_burrow = horde.veil_z == -INF
-	for t in horde._mats.size():
-		var m := horde._mats[t]; var d := DB.tiers[t]
-		m.set_shader_parameter("pace", d.speed / 30.0); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
-		m.set_shader_parameter("var_a", VAR_A[t]); m.set_shader_parameter("leaps", 1.0 if t == 1 else 0.0)
-		m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE); m.set_shader_parameter("burrow", _burrow)
+	for t in 5:
+		var d := DB.tiers[t]
+		for l in HordeView.LEVELS:
+			# The dolls' ticks are twice as long.
+			var m: ShaderMaterial = horde.view.mats[t][l]; var two := 2.0 if l == HordeView.FAR else 1.0
+			m.set_shader_parameter("pace", d.speed / 30.0 * two); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
+			m.set_shader_parameter("var_a", VAR_A[t]); m.set_shader_parameter("leaps", 1.0 if t == 1 else 0.0)
+			m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE * two); m.set_shader_parameter("burrow", _burrow)
 	_dye(""); Settings.changed.connect(_dye)
 
 ## The horde wears the colours the HUD uses for it, colourblind sets included, and blinks as strongly as the player likes.
 func _dye(key: String) -> void:
 	if not key in ["", "colorblind", "flash"]: return
 	var other := bool(Settings.get_v("colorblind"))
-	for t in horde._mats.size():
-		var m := horde._mats[t]
-		m.set_shader_parameter("tier_color", UI.tier_color(t)); m.set_shader_parameter("repaint", 1.0 if other else 0.0)
-		m.set_shader_parameter("blink", FXManager.soft())
+	for t in 5: for m: ShaderMaterial in horde.view.mats[t]: m.set_shader_parameter("tier_color", UI.tier_color(t))
+	horde.view.tell(&"repaint", 1.0 if other else 0.0); horde.view.tell(&"blink", FXManager.soft())
 
 func _process(dt: float) -> void:
 	_now += dt; _pool.tick(_now); _signs.tick(_now)
 	var cam := get_viewport().get_camera_3d(); var eye := cam.global_position if cam else Vector3.ZERO
 	var gloom := (Game.env.mood.z * 0.8 + Game.env.mood.w) * (1.0 - 0.7 * Game.env._day) if Game.env else 0.0
-	for m in horde._mats: m.set_shader_parameter("gloom", gloom)
+	horde.view.tell(&"gloom", snappedf(gloom, 0.01))
 	_wakings(eye); _snores(eye, dt)
 	_births(eye); _land(eye)
 	if not horde.relaxed: _dust(eye)

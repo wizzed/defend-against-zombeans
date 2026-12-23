@@ -1,5 +1,6 @@
 class_name HudHotbar extends HudPart
-## Four weapon slots with ammo, heat and gadget cooldowns. Folds away in build mode.
+## Four weapon slots with ammo, heat and gadget cooldowns, and on their left the way into building. Folds away in build mode.
+## Until there is a second gun only the slots with something in them show, see HudShow.
 const SLOT := Vector2(98, 66)
 const NAMES := ["Primary", "Secondary", "Heavy", "Gadget"]
 var _lift: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
@@ -27,13 +28,25 @@ static func endless(ci: RID, c: Vector2, r: float, col: Color) -> void:
 		pts.append(c + Vector2(cos(a), sin(a) * cos(a) * 1.25) * r / k)
 	UI.line(ci, pts, UI.INK, r * 0.34 + 9.0 * minf(1.0, r / 24.0)); UI.line(ci, pts, col, r * 0.34)
 
+## The hammer: what the build key is for.
+func _draw_build(ci: RID, x0: float, y0: float) -> void:
+	var w := 52.0 if Pad.active else 66.0; var r := Rect2(x0 - 12.0 - w - (36.0 if Pad.active else 6.0), y0, w, SLOT.y); var hot := Game.hud.guide.id() == "turret" and not Game.hud.guide.off
+	UI.plate(ci, r, UI.PLUM if not hot else UI.GOLD, {"r": 14, "wonk": 1.6, "seed": 38, "inset": UI.PLUM_3 if not hot else UI.CREAM, "inset_gap": 4.5, "inset_w": 1.5, "shine": false, "lip": 6.0, "ink": 5.0})
+	Glyphs.draw(ci, "hammer", r.get_center() + Vector2(3, -9), 34, UI.GOLD if not hot else UI.RED, 3.5)
+	UI.text(ci, Vector2(r.get_center().x, r.end.y - 18), "Build", 16, UI.CREAM if not hot else UI.INK, 1, UI.black)
+	UI.keycap(ci, r.position + Vector2(9, 9), Settings.key_text("build_mode"), 24 if not Pad.active else 30, 1)
+
 func _draw() -> void:
 	var p := Game.player
-	if p == null or p.weapons == null: return
+	if p == null or p.weapons == null or Game.hud == null: return
 	var ci := get_canvas_item(); var w := p.weapons; var gap := 9.0; var x0 := (size.x - SLOT.x * 4 - gap * 3) * 0.5; var y0 := size.y - SLOT.y - 6 + _fold.x * 260.0
+	# Side by side while there are few, in their places once there is a choice.
+	var full := clampf(Game.hud.show_.k("slots"), 0.0, 1.0); var here := range(4).filter(func(i: int) -> bool: return w.slots[i + 1] != ""); var fx := x0 + (4 - here.size()) * (SLOT.x + gap) * 0.5
+	var left := lerpf(fx, x0, full); _draw_build(ci, left, y0)
 	for i in 4:
 		var id: String = w.slots[i + 1]; var l := _lift[i].x; var on := w.current == i + 1
-		var r := Rect2(x0 + i * (SLOT.x + gap), y0 - l * 5.0, SLOT.x, SLOT.y).grow(l * 2.0)
+		if id == "" and full < 0.6: continue
+		var r := Rect2(lerpf(fx + here.find(i) * (SLOT.x + gap), x0 + i * (SLOT.x + gap), full if id != "" else 1.0), y0 - l * 5.0, SLOT.x, SLOT.y).grow(l * 2.0)
 		var face := UI.CREAM if on else UI.PLUM
 		if id == "": face = Color(UI.PLUM, 1)
 		UI.plate(ci, r, face, {"r": 14, "wonk": 1.6, "seed": 30 + i, "inset": UI.GOLD if on else UI.PLUM_3, "inset_gap": 4.5, "inset_w": 2.5 if on else 1.5, "shine": false, "lip": 6.0, "ink": 5.0})
@@ -44,6 +57,7 @@ func _draw() -> void:
 			UI.icon(ci, id, Rect2(r.position + Vector2(9, 6), r.size - Vector2(18, 18)))
 		UI.keycap(ci, r.position + Vector2(13, 11), Settings.key_text("slot_%d" % (i + 1)), 21 if not Pad.active else 30, 1)
 		if id == "": continue
+		if DB.gadgets.has(id): UI.keycap(ci, Vector2(r.end.x - 12, r.position.y + 11), Settings.key_text("gadget"), 21 if not Pad.active else 30, 1)
 		if i < 3 and w.level(id) > 1:
 			# Upgrade tag, inside the top right corner where the ammo rail cannot cover it: a gold plate, in the gun's own color once it is maxed.
 			var lv := w.level(id); var t := Rect2(r.end.x - 38, r.position.y + 5, 34, 20)
@@ -60,9 +74,9 @@ func _draw() -> void:
 			if d and d.mag > 0:
 				var f: float = w.ammo.get(id, 0) / float(maxi(1, w.mag_size(id)))
 				UI.bar(ci, Rect2(r.position + Vector2(14, r.size.y - 18), Vector2(r.size.x - 28, 5)), f, UI.GOLD if f > 0.25 else UI.RED)
-	if Pad.active: UI.keycap(ci, Vector2(x0 - 12, y0 + 28), Settings.key_text("next_item"), 32, 2)
+	if Pad.active: UI.keycap(ci, Vector2(left - 10, y0 + 28), Settings.key_text("next_item"), 32, 2)
 	# Ammo line for the gun in hand
-	var d := w.current_data(); var y := y0 - 48; var x1 := x0 + SLOT.x * 4 + gap * 3
+	var d := w.current_data(); var y := y0 - 48; var x1 := lerpf(fx + here.size() * (SLOT.x + gap) - gap, x0 + SLOT.x * 4 + gap * 3, full); x0 = left
 	var nm: String = (d.name if d.mk == 1 else "%s  %s" % [d.name, WeaponData.mark(d.mk)]) if d else DB.gadgets.get(w.current_id(), {}).get("name", "")
 	UI.text(ci, Vector2(x0 + 2, y), nm, 23, Color(UI.CREAM, clampf(_name_t * 2.0, 0.0, 1.0)), 0, UI.black, 5, Color(UI.INK, clampf(_name_t * 2.0, 0.0, 1.0)))
 	if d == null: return
@@ -85,6 +99,8 @@ func _draw() -> void:
 		UI.text(ci, Vector2(x1 - rw - 10, y - 2), "RELOADING", 25, UI.CREAM, 2, UI.black, 6)
 		return
 	UI.text(ci, Vector2(x1 - rw - 10, y - 4), str(a), int(38 + _kick * 7), UI.RED.lightened(0.15) if low else UI.CREAM, 2, UI.black, 7)
+	# Time for a new magazine, and there is one.
+	if low and w.can_reload(): UI.keycap(ci, Vector2(x1 - rw - 74, y - 3), Settings.key_text("reload"), 32, 2)
 	if mag <= 40:
 		# One pip per round: you can count them.
 		var pw := rail.size.x / mag

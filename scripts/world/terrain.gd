@@ -53,13 +53,14 @@ var _glint_t := 0.0
 func _enter_tree() -> void:
 	Game.terrain = self
 	seed_value = GameState.dice()
-	_build_heights()
-	_build_ground()
+	_build_heights(); LoadingScreen.beat("heights")
+	_build_ground(); LoadingScreen.beat("ground")
 	_build_collision()
-	_build_grass()
+	_build_grass(); LoadingScreen.beat("grass")
+	set_detail(int(Settings.get_v("detail")))
 	scenery = Scenery.new() if canyon() else SceneryRing.new(); scenery.name = "Scenery"; scenery.terrain = self; add_child(scenery)
-	scenery.build(seed_value)
-	life = VillageLife.new(); life.name = "Life"; add_child(life); life.build(self, seed_value)
+	scenery.build(seed_value); LoadingScreen.beat("scenery")
+	life = VillageLife.new(); life.name = "Life"; add_child(life); life.build(self, seed_value); LoadingScreen.beat("village life")
 	_link.call_deferred()
 
 ## Runs after GameWorld has created the other systems.
@@ -346,9 +347,17 @@ func _build_collision() -> void:
 	var cs := CollisionShape3D.new(); cs.shape = hs; cs.scale = Vector3.ONE * STEP
 	body.add_child(cs); add_child(body)
 
+## Settings, Video, Detail. Fewer blades on a smaller lawn: just as thick around your feet, gone a bit earlier.
+const LAWN := [[5200, 34.0, 0.45], [12000, 52.0, 0.6], [24000, 72.0, 0.8], [30000, 80.0, 1.0]]
+func set_detail(d: int) -> void:
+	d = clampi(d, 0, 3); _mats[0].shader = load("res://assets/shaders/ground.gdshader" if d >= 2 else "res://assets/shaders/ground_lite.gdshader")
+	for i in _grass_nodes.size():
+		_grass_nodes[i].multimesh.visible_instance_count = LAWN[d][0] if i == 0 else int(_grass_nodes[i].multimesh.instance_count * LAWN[d][2] * 0.6)
+		_grass[i].set_shader_parameter("span", LAWN[d][1] if i == 0 else lerpf(60.0, 90.0, LAWN[d][2]))
+
 func _build_grass() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 11
-	for kind in [["", 30000, 80.0], ["flower_a", 1100, 90.0], ["flower_b", 900, 90.0]]:
+	for kind in [["", 30000, 80.0], ["flower_a", 420, 90.0], ["flower_b", 340, 90.0]]:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 		mm.mesh = _tuft() if kind[0] == "" else PropLib.mesh(kind[0]); mm.instance_count = kind[1]
 		for i: int in kind[1]:

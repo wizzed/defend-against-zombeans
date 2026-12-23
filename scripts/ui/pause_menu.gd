@@ -2,12 +2,15 @@ class_name PauseMenu extends UiScreen
 var _menu: Control; var _settings: SettingsPanel; var _sure := false
 ## This run is saved on the way out, so leaving costs nothing.
 var _keep := false
+## The list of all keys instead of the report. A new player gets it first.
+var _keys := false; var _keys_b: TinButton
 var _team: Control; var _who := ""; var _sure_of := 0
 func _ready() -> void:
 	dim = 0.7; stage.draw.connect(_draw_stage)
 	_menu = Control.new(); _menu.mouse_filter = MOUSE_FILTER_IGNORE; UI.place(_menu, stage, Rect2(0, 0, 1920, 1080))
 	var solo := Net.player_count() <= 1; var y := 400.0; var next := Net.name_of(Net.move.heir) if Net.move.can_hand_over() else ""
-	var items := [["Keep going", UI.GREEN, close, "play"], ["Settings", UI.CREAM, _show_settings, "gear"]]
+	var items := [["Keep going", UI.GREEN, close, "play"], ["Settings", UI.CREAM, _show_settings, "gear"], ["Keys", UI.CREAM, _show_keys, "keyboard"]]
+	_keys = Game.hud.guide.busy()
 	# Coming back in the middle of a fight one has forgotten is no fun.
 	if RunSave.fresh and solo and Game.siren and Game.siren.volume > 0: items.insert(1, ["Keep going, Siren off", UI.CREAM, func() -> void: close(); Net.send_cmd(&"siren", &"cmd_cut"), "horn"])
 	# The only way to the Watch key for a pad, whose buttons are all taken.
@@ -18,7 +21,8 @@ func _ready() -> void:
 	items.append(["Save and leave" if _keep else "Leave the run" if solo else "Leave the game", UI.RED, _leave, "left"])
 	var step := minf(118.0, 572.0 / maxi(1, items.size() - 1))
 	for i in items.size():
-		var it: Array = items[i]; var b := TinButton.make(it[0], it[1], it[2], it[3], 36); b.tilt = [-0.8, 0.7, -0.5, 0.9, -0.6, 0.5][i]
+		var it: Array = items[i]; var b := TinButton.make(it[0], it[1], it[2], it[3], 36); b.tilt = [-0.8, 0.7, -0.5, 0.9, -0.6, 0.5, -0.7, 0.6][i]
+		if it[3] == "keyboard": _keys_b = b; b.text = "Report" if _keys else "Keys"
 		if next != "" and it[0] == "Leave the game": b.sub = "%s takes over" % next.left(16)
 		UI.place(b, _menu, Rect2(250, y, 470, 96)); y += step; UI.slide(b, Vector2(-300, 0), 0.4, i * 0.04)
 		if i == 0: focus(b)
@@ -35,11 +39,11 @@ func _rows() -> Array:
 	return out.slice(0, 5)
 ## The host's buttons. Built again whenever somebody comes or goes.
 func _crew() -> void:
-	var rows := _rows() if Net.online else []; var sig := str(rows.map(func(r: Array) -> Array: return r.slice(0, 2))) + str(_sure_of) + str(_settings != null)
+	var rows := _rows() if Net.online else []; var sig := str(rows.map(func(r: Array) -> Array: return r.slice(0, 2))) + str(_sure_of) + str(_settings != null) + str(_keys)
 	if sig == _who: return
 	_who = sig
 	for c in _team.get_children(): c.queue_free()
-	if not Net.online or not Net.is_host() or _settings: return
+	if not Net.online or not Net.is_host() or _settings or _keys: return
 	var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM_2, func() -> void: Net.set_dial("host" if dial == "all" else "all"); _who = ""; _crew(), "horn", 20), _team, Rect2(940, 738, 230, 52))
 	UI.place(TinButton.make("Copy address", UI.CREAM_2, func() -> void: DisplayServer.clipboard_set("%s:%d" % [MainMenu._my_ip(), Net.port()]), "", 20), _team, Rect2(1186, 738, 200, 52))
 	for i in rows.size():
@@ -49,6 +53,22 @@ func _crew() -> void:
 func _kick(id: int) -> void:
 	if _sure_of != id: _sure_of = id; _crew(); return
 	_sure_of = 0; Net.remove_player(id)
+func _show_keys() -> void:
+	if _settings: _show_settings(); _keys = true
+	else: _keys = not _keys
+	_keys_b.text = "Report" if _keys else "Keys"; _crew()
+## Every key there is, as it is bound right now, or every button while a pad is in hand.
+func _draw_keys(ci: RID) -> void:
+	var list: Array = SettingsPanel.PAD_ACTIONS if Pad.active else SettingsPanel.ACTIONS; var r := Rect2(780, 196, 1100, 836)
+	UI.plate(ci, r, UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.RED, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
+	UI.text(ci, Vector2(r.get_center().x, 250), "All buttons" if Pad.active else "All keys", 44, UI.INK, 1, UI.black)
+	var rows := ceili(list.size() / 2.0); var gap := minf(42.0, 690.0 / rows)
+	for i in list.size():
+		var a: String = list[i][0]; var at := Vector2(r.position.x + 196 + (i / rows) * 530, 306 + (i % rows) * gap); var k := Settings.key_text(a); var pre := ""
+		if k == "" and Pad.active and a in ["emote", "siren_cut"]: k = Settings.key_text({"emote": "ping", "siren_cut": "siren_console"}[a]); pre = "Hold "
+		if k == "": UI.text(ci, at, "None", 22, UI.PLUM_3, 2)
+		else: var w := UI.keycap(ci, at, k, 33, 2); if pre != "": UI.text(ci, at - Vector2(w + 8, 0), pre.strip_edges(), 22, UI.PLUM_3, 2)
+		UI.text(ci, at + Vector2(22, 0), list[i][1], 24, UI.INK)
 func _show_settings() -> void:
 	if _settings: _settings.queue_free(); _settings = null; _crew(); return
 	_settings = SettingsPanel.new(); UI.place(_settings, stage, Rect2(790, 200, 1080, 800)); UI.slide(_settings, Vector2(200, 0), 0.4); _crew()
@@ -73,6 +93,7 @@ func _draw_stage() -> void:
 	UI.title(ci, Vector2(250, 250), ("READY?" if RunSave.fresh else "PAUSED") if not Net.online else "MENU", 118, UI.CREAM)
 	UI.text(ci, Vector2(256, 340), "%s zombeans in %s" % [UI.commas(GameState.kills), GameState.clock(GameState.run_time, false)] if Net.player_count() <= 1 else "The horde does not wait for menus", 30, UI.GOLD, 0, UI.black, 5)
 	if GameState.active(): UI.text(ci, Vector2(256, 376), RunSave.status(), 22, UI.CREAM, 0, null, 5)
+	if _settings == null and _keys: _draw_keys(ci); return
 	if _settings == null: _draw_recent(ci)
 	if _settings == null and Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Vector2(1240, 140), 620, Time.get_ticks_msec() / 1000.0, UI.CREAM, stage.get_local_mouse_position(), 46)
 	if _settings == null and Net.online: _draw_crew(ci)

@@ -10,7 +10,7 @@ const FALLS: Array = [[-1, 14.0, false], [1, -46.0, false], [-1, -80.0, false], 
 const NICHES: Array = [[-1, -44.0], [1, -107.0]]
 const POSTS: Array = [[1, -26.0, 1], [-1, -28.0, 1], [1, -70.0, 1], [-1, -104.0, 1]]
 ## Spans tell you how far you have pushed: [model, z, deck height over the canyon floor].
-const SPANS: Array = [["span_rope", -57.0, 17.0], ["span_rail", -90.0, 15.5], ["span_bones", -122.0, 13.0]]
+const SPANS: Array = [["span_rail", -90.0, 15.5], ["span_bones", -122.0, 13.0]]
 
 var terrain: Terrain
 ## {node: Node3D, z: float, x: float}: their `Glow` lights once the land before them is ours (see VillageLife).
@@ -25,7 +25,7 @@ var _check := 0.0
 
 func build(t: Terrain, seed_value: int) -> void:
 	terrain = t; _rng.seed = seed_value * 53 + 17
-	_trace(); _lay_blocks(); _mesh(); _dress(); _falls(); _landmarks(); _plateau(); _smoulder()
+	_trace(); _lay_blocks(); LoadingScreen.beat("wall"); _mesh(); LoadingScreen.beat("wall mesh"); _dress(); _falls(); LoadingScreen.beat("falls"); _landmarks(); _plateau(); LoadingScreen.beat("plateau"); _smoulder()
 
 # ---------------------------------------------------------------- the line of the cliff
 

@@ -1,9 +1,9 @@
 class_name HudFront extends HudPart
-## The battlefield as one small picture: home, the edge of the base, and trouble along it. HOLDING, UNDER PRESSURE or BREACHED.
-## Also watches the Town Hall and counts who got in, for HudStatus.
-## Canyon: home at the bottom, fortress at the top, the line in three parts (left, middle, right).
-## Ring map: home in the middle, the border around it in four parts (north, east, south, west).
-## Every state has its own shape as well as a colour: a straight line holds, a bent one is pushed, a gap is broken.
+## How the border holds: HOLDING, UNDER PRESSURE or BREACHED, side by side. Counts who comes from where and who got in, and
+## watches the Town Hall for HudStatus. There is one map, the Radar: it colours the border and its rim by what this knows, and
+## hud_alarm.gd asks spot() for the place. Drawn here is only the plate under that map (state, and how many are out there) and,
+## while it says something, a chip above it: how the danger climbs while somebody is outside, or what a kill pays on top.
+## Canyon: the line in three parts (left, middle, right). Ring map: the border in four (north, east, south, west).
 signal breach(sides: Array[int])
 signal hall_hit
 ## Ground was won or lost. side is -1 on the canyon.
@@ -12,7 +12,9 @@ enum { HOLD, PUSHED, BREAK }
 const LINE_SIDES: Array[String] = ["LEFT", "MIDDLE", "RIGHT"]
 const RING_SIDES: Array[String] = ["NORTH", "EAST", "SOUTH", "WEST"]
 const ZONES: Array[String] = ["starting line", "meadow", "pines", "scrap yard", "hilltop"]
-const MAP := Rect2(15, 66, 160, 164)
+const PLATE := Vector2(290, 46)
+## The top of the map above this plate.
+const CHIP_Y := -324.0
 const DIRS := 24
 ## Seconds a worse state stays up, so the picture never flickers.
 const KEEP := 2.5
@@ -30,9 +32,18 @@ var _spot := {}
 var _reach := PackedFloat32Array(); var _was := PackedFloat32Array()
 var _cells: Array[PackedInt32Array] = []
 var _heat: Array[Vector2] = []; var _keep: Array[float] = []; var _cool: Array[float] = []; var _hole: Array[float] = []; var _core: Array[float] = []
-var _y := Vector2.ZERO
+## Awake zombies on their way to each side, not in the base yet, and the cells they are counted in.
+var coming: Array[int] = []
+var _outer: Array[PackedInt32Array] = []; var _come_t := 0.0
+## How far out they are counted, in metres from the border's middle.
+const COMING := 120.0
+## Scale given by HUD: the plate arrives with the map.
+var shown := 1.0
+## How far out the boldest of the crew is, 0 at home to 1 at the portal: that sets how fast the danger climbs.
+var bold := 0.0
+var _chip_s := Vector2.ZERO; var _chip_c := {}
 var _t := 0.0; var _settle := -1.0; var _hall_t := 0.0; var _hall_cool := 0.0
-var _moment := 0.0; var _won := true; var _from := 0.0; var _grow := Vector2.ZERO
+var _moment := 0.0; var _won := true; var _grow := Vector2.ZERO
 ## Zombies inside the base right now.
 var inside := 0
 var _hall := 1.0; var _ghost := 1.0; var _hurt := 0.0
@@ -48,9 +59,9 @@ static func zone(z: float) -> String:
 	return ZONES[-1]
 
 func _ready() -> void:
-	pivot_offset = Vector2(size.x, 0); rotation_degrees = 0.8
+	pivot_offset = PLATE * 0.5
 	ring = not Terrain.canyon(); var n := 4 if ring else 3
-	sides.resize(n); sides.fill(HOLD); _cells.resize(n)
+	sides.resize(n); sides.fill(HOLD); _cells.resize(n); _outer.resize(n); coming.resize(n); coming.fill(0)
 	for a: Array in [_keep, _cool, _hole, _core]: a.resize(n); a.fill(0.0)
 	_heat.resize(n); _heat.fill(Vector2.ZERO)
 	_reach.resize(DIRS); _reach.fill(28.0); _was = _reach.duplicate()
@@ -84,7 +95,7 @@ func _measure() -> void:
 			var d := _dir(i); var r := 12.0
 			while r < 200.0 and b.border_distance(Vector3(d.x, 0, d.y) * r) <= 0.0: r += 3.0
 			_reach[i] = r
-	for s in sides.size(): _cells[s] = PackedInt32Array()
+	for s in sides.size(): _cells[s] = PackedInt32Array(); _outer[s] = PackedInt32Array()
 	if Game.horde == null or Game.horde.nav == null: return
 	var nav := Game.horde.nav
 	for z in range(4, 60):
@@ -93,7 +104,9 @@ func _measure() -> void:
 			for q: Vector2 in [Vector2(1, 1), Vector2(7, 1), Vector2(1, 7), Vector2(7, 7)]:
 				var c := Vector2i((w + q + Vector2.ONE * FlowField.HALF) * 0.5)
 				if nav.border[c.y * FlowField.N + c.x] == 0: ok = false; break
-			if ok: _cells[side_of(Vector3(w.x + 4.0, 0, w.y + 4.0))].append(z * 64 + x)
+			var m := Vector3(w.x + 4.0, 0, w.y + 4.0)
+			if ok: _cells[side_of(m)].append(z * 64 + x)
+			elif (m.z < line and m.z > line - COMING and absf(m.x) < 56.0) if not ring else (b.border_distance(m) > 0.0 and b.border_distance(m) < COMING): _outer[side_of(m)].append(z * 64 + x)
 
 func _process(dt: float) -> void:
 	clock += dt; _t -= dt; _hall_t -= dt; _hall_cool -= dt; _moment = maxf(0.0, _moment - dt)
@@ -102,17 +115,43 @@ func _process(dt: float) -> void:
 	if _settle > 0.0:
 		_settle -= dt
 		if _settle <= 0.0: _judge()
-	if is_nan(_known): _known = line; _y.x = line; _was = _reach.duplicate()
-	_y = UI.spring(_y, line, dt, 60, 11)
-	_grow = UI.spring(_grow, 1.0 if _moment > 0.0 else 0.0, dt, 150, 17); scale = Vector2.ONE * (1.0 + 0.3 * _grow.x)
+	_come_t -= dt
+	if Game.build and _come_t <= 0.0: _come_t = 0.5; _count()
+	if is_nan(_known): _known = line; _was = _reach.duplicate()
+	_grow = UI.spring(_grow, 1.0 if _moment > 0.0 else 0.0, dt, 150, 17); visible = shown > 0.02; scale = Vector2.ONE * maxf(0.02, shown) * (1.0 + 0.1 * _grow.x)
+	var c := _chip_now()
+	if not c.is_empty(): _chip_c = c
+	_chip_s = UI.spring(_chip_s, 1.0 if not c.is_empty() else 0.0, dt, 260, 22)
 	var h := _hall_b(); var f := h.ratio() if h else 1.0
 	if f < _hall - 0.0001: _hurt = 0.5
 	_hall = f; _hurt = maxf(0.0, _hurt - dt); _ghost = maxf(f, move_toward(_ghost, f, dt * 0.25))
-	paint(dt, 60.0 if _moment > 0.0 or _hurt > 0.0 else (24.0 if state != HOLD else 12.0))
+	paint(dt, 30.0 if absf(_chip_s.y) > 0.05 else 15.0 if state != HOLD or _chip_s.x > 0.5 else 4.0)
 
 func _hall_b() -> Building: return Game.build.town_hall if Game.build and is_instance_valid(Game.build.town_hall) else null
 
+## Who is on the way, by side. Sleepers are not.
+func _count() -> void:
+	var on := Game.horde != null and Game.horde._count.size() == 4096 and not Game.horde.relaxed
+	for s in sides.size():
+		var n := 0
+		if on: for c in _outer[s]: n += Game.horde._count[c]
+		coming[s] = n
+## The middle of the border on this side, for the marks on the map.
+func edge(s: int) -> Vector3:
+	if not ring: return Vector3((s - 1) * 32.0, 0.0, line)
+	var d := Vector2.from_angle(-PI / 2 + s * PI / 2) * _reach[s * 6 + 3]; return Vector3(d.x, 0.0, d.y)
+## As far as the base goes from the Town Hall.
+func far() -> float:
+	if not ring: return -line
+	var r := 0.0
+	for x in _reach: r = maxf(r, x)
+	return r
+
 func _read() -> void:
+	bold = 0.0
+	for id: int in Game.players:
+		var q: Node3D = Game.players[id] if is_instance_valid(Game.players[id]) else null
+		if q and q.is_inside_tree() and not q.get(&"downed"): bold = maxf(bold, SirenController.danger_at(q.global_position))
 	var b := Game.build; var hurt: Array[bool] = []; hurt.resize(sides.size())
 	for x: Building in b.buildings.values():
 		if b.clock - x.last_hurt < 1.5 and x.data.kind != "core" and b.border_distance(x.position) > -14.0: hurt[side_of(x.position)] = true
@@ -146,8 +185,8 @@ func settle() -> void: _measure(); _known = line; _was = _reach.duplicate(); _se
 func _judge() -> void:
 	var quiet := clock < 2.0 or not GameState.active()
 	if not ring:
-		var d := line - _known; var was := _known; _known = line
-		if absf(d) >= 3.0 and not quiet: _from = was; _tell(d < 0.0, -1)
+		var d := line - _known; _known = line
+		if absf(d) >= 3.0 and not quiet: _tell(d < 0.0, -1)
 		return
 	var bs := -1; var bd := 0.0
 	for s in 4:
@@ -162,87 +201,59 @@ func _tell(won: bool, side: int) -> void:
 		for s in sides.size(): _cool[s] = maxf(_cool[s], 5.0)
 	moved.emit(won, side)
 
-# ---------------------------------------------------------------- picture
-
-func _my(z: float) -> float: return remap(clampf(z, -186.0, 12.0), -186.0, 12.0, MAP.position.y, MAP.end.y)
-## Metres from the hall to pixels on the round picture. Squeezed far out, so the first small base is still a shape you can read.
-static func _far(m: float) -> float: return 76.0 * pow(clampf(m / 150.0, 0.0, 1.0), 0.42)
-func _at(p: Vector3) -> Vector2:
-	if not ring: return Vector2(remap(clampf(p.x, -47.0, 47.0), -47.0, 47.0, MAP.position.x + 6, MAP.end.x - 6), _my(p.z))
-	var f := Vector2(p.x, p.z); return MAP.get_center() + f.normalized() * _far(f.length())
+# ---------------------------------------------------------------- the plate and the chip
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var calm := Game.siren == null or (Game.siren.relaxed and Game.horde != null and Game.horde.alive_count == 0)
-	var word := "HOLDING"; var g := "shield"; var face := UI.PLUM_3; var fg := UI.CREAM; var gc := UI.BLUE
+	var word := "HOLDING"; var g := "shield"; var face := UI.PLUM; var fg := UI.CREAM; var gc := UI.BLUE
 	if GameState.phase == GameState.Phase.VICTORY: word = "SAVED"; g = "crown"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
 	elif _moment > 0.0: word = "GAINED" if _won else "LOST"; g = "flag"; face = UI.GREEN if _won else UI.RED; fg = UI.INK if _won else UI.CREAM; gc = UI.CREAM
 	elif state == BREAK: word = "BREACHED"; g = "skull"; face = UI.RED if int(clock * 5.0) % 2 == 0 else UI.RED_2; gc = UI.CREAM
 	elif state == PUSHED or (Game.siren and Game.siren._hall_hurt < 2.0): word = "UNDER PRESSURE"; g = "warn"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
-	elif calm: word = "QUIET"; g = "check"; face = UI.PLUM_2; fg = UI.MUTE; gc = UI.GREEN
-	UI.plate(ci, Rect2(Vector2.ZERO, size), UI.PLUM, {"r": 22, "wonk": 3.0, "seed": 33, "shine": false})
-	UI.rr(ci, Rect2(9, 8, size.x - 18, 50), 14, face)
-	Glyphs.draw(ci, g, Vector2(33, 33), 32, gc, 3)
-	if word.contains(" "):
-		UI.text(ci, Vector2(112, 22), word.get_slice(" ", 0), 22, fg, 1, UI.black); UI.text(ci, Vector2(112, 45), word.get_slice(" ", 1), 22, fg, 1, UI.black)
-	else: UI.text(ci, Vector2(112, 33), word, 24, fg, 1, UI.black)
-	UI.rr(ci, MAP.grow(3), 13, UI.INK); UI.rr(ci, MAP, 10, Color("4a2a3c"))
-	if ring: _draw_ring(ci)
-	else: _draw_canyon(ci)
-	_draw_marks(ci)
+	elif Game.siren and Game.siren.relaxed: word = "QUIET" if calm else "ASLEEP"; g = "check"; fg = UI.MUTE; gc = UI.GREEN
+	UI.plate(ci, Rect2(Vector2.ZERO, PLATE), face, {"r": 20, "lip": 6.0, "ink": 5.0, "wonk": 1.5, "seed": 33, "shine": false})
+	Glyphs.draw(ci, g, Vector2(28, 20), 34, gc, 3)
+	# All of them, near or far.
+	var n: int = Game.horde.alive_count if Game.horde else 0; var t := UI.commas(n) if n < 100_000 else Economy.short(n); var nw := UI.width(UI.steady(t), 24, UI.black)
+	UI.text(ci, Vector2(PLATE.x - 18, 20), t, 24, fg, 2, UI.black); Glyphs.draw(ci, "zed", Vector2(PLATE.x - 38 - nw, 19), 34, UI.tier_color(0), 3)
+	var fs := 24; var room := PLATE.x - 38.0 - nw - 22.0 - 52.0
+	while fs > 16 and UI.width(word, fs, UI.black) > room: fs -= 1
+	UI.text(ci, Vector2(50, 20), word, fs, fg, 0, UI.black)
+	if _chip_s.x > 0.03 and not _chip_c.is_empty(): _draw_chip(ci)
 
-func _draw_canyon(ci: RID) -> void:
-	var x0 := MAP.position.x; var w := MAP.size.x; var y := _my(_y.x)
-	UI.rr(ci, Rect2(x0, y, w, MAP.end.y - y), 6, Color("587a3e"))
-	UI.rr(ci, Rect2(x0, MAP.position.y, w, _my(Terrain.DREAD) - MAP.position.y), 8, Color("7a1c44"))
-	for k in 3: Glyphs.draw(ci, "skull", Vector2(x0 + w * (0.22 + k * 0.28), MAP.position.y + 15), 25 if k == 1 else 20, Color("ff8fa6"), 3)
-	# The ground that just changed hands.
-	if _moment > 0.0:
-		var a := _my(_from); var b := _my(line)
-		UI.rr(ci, Rect2(x0, minf(a, b), w, absf(a - b)), 4, Color(UI.GOLD if _won else UI.RED, 0.35 + 0.35 * sin(clock * 11.0)))
-	# As far as the line can ever go.
-	if line > Terrain.FRONT_MAX + 1.0:
-		for k in 9: UI.rr(ci, Rect2(x0 + 6 + k * 17.0, _my(Terrain.FRONT_MAX) - 1.5, 10, 3), 1.5, Color(UI.CREAM, 0.45))
-	for s in 3:
-		var pts := PackedVector2Array(); var nrm := PackedVector2Array()
-		for i in 7: pts.append(Vector2(x0 + 3 + (w - 6) * (s + 0.03 + i * 0.94 / 6.0) / 3.0, y)); nrm.append(Vector2.DOWN)
-		_edge(ci, pts, nrm, s)
-
-func _draw_ring(ci: RID) -> void:
-	var c := MAP.get_center(); var all := PackedVector2Array()
-	for r: float in [60.0, 105.0, 145.0]: UI.ring(ci, c, _far(r), Color(UI.CREAM, 0.13), 2.0)
-	for i in DIRS: all.append(c + _dir(i) * _far(_reach[i]))
-	UI.poly(ci, all, Color("587a3e") if _moment <= 0.0 else Color("587a3e").lerp(UI.GOLD if _won else UI.RED, 0.35 + 0.35 * sin(clock * 11.0)))
-	for s in 4:
-		var pts := PackedVector2Array(); var nrm := PackedVector2Array()
-		for i in 7:
-			var j := (s * 6 + i) % DIRS; var p := all[j]
-			# Stop short of the next side, so four parts read as four.
-			if i == 6: p = all[(j + DIRS - 1) % DIRS].lerp(p, 0.4)
-			pts.append(p); nrm.append(-_dir(j))
-		_edge(ci, pts, nrm, s)
-	UI.text(ci, Vector2(c.x, MAP.position.y + 11), "N", 17, UI.CREAM, 1, UI.black, 4)
-
-## One part of the border. It bends as it is pushed and opens where it broke.
-func _edge(ci: RID, pts: PackedVector2Array, nrm: PackedVector2Array, s: int) -> void:
-	var st := sides[s]; var h := _heat[s].x; var q := PackedVector2Array()
-	for i in pts.size(): q.append(pts[i] + nrm[i] * sin(PI * i / (pts.size() - 1.0)) * h * 13.0)
-	var col := UI.CREAM if st == HOLD else (UI.GOLD if st == PUSHED else UI.RED.lightened(0.15 + 0.15 * sin(clock * 14.0)))
-	for part: PackedVector2Array in ([q] if st != BREAK else [q.slice(0, 3), q.slice(4, 7)]):
-		for l: Array in [[13.0, UI.INK], [8.0, col]]:
-			UI.line(ci, part, l[1], l[0]); UI.circle(ci, part[0], l[0] * 0.5, l[1]); UI.circle(ci, part[-1], l[0] * 0.5, l[1])
-	if st == HOLD: return
-	var n := nrm[3]; var bob := sin(clock * (13.0 if st == BREAK else 7.0)) * 3.0
-	if st == PUSHED: Glyphs.draw(ci, "arrow", pts[3] - n * (13.0 - bob), 22, UI.GOLD, 3.5, n.angle() + PI / 2)
-	else: Glyphs.draw(ci, "arrow", pts[3] + n * (5.0 + bob), 36, UI.RED, 4.5, n.angle() + PI / 2)
-
-func _draw_marks(ci: RID) -> void:
-	Glyphs.draw(ci, "house", _at(Vector3.ZERO), 22, UI.RED, 3)
-	if Game.build:
-		for r in Game.build.of_kind("relay"):
-			if r.connected and not r.dead: Glyphs.draw(ci, "flag", _at(r.position), 17 if not ring else 14, UI.GREEN if Game.build.clock - r.last_hurt > 2.0 or int(clock * 6.0) % 2 == 0 else UI.RED, 3)
-	if Game.horde:
-		for b in Game.horde.bigs:
-			if is_instance_valid(b) and not b.dead: Glyphs.draw(ci, "horns", _at(b.global_position), 38 if b.final_boss else 25, UI.RED, 3.5)
-	var p := Game.player
-	if p and p.is_inside_tree():
-		var q := _at(p.global_position); UI.circle(ci, q, 7, UI.INK); UI.circle(ci, q, 4.5, UI.CREAM)
+## What standing where one stands is worth right now, {} for nothing to say. In the base the map says it all.
+func _chip_now() -> Dictionary:
+	var s := Game.siren; var h := Game.hud
+	if s == null or h == null or not GameState.active() or h.quiet > 0.5: return {}
+	var more := roundi(SirenController.DANGER * 100.0 * s.danger); var loud := not s.relaxed and not s.dead and s.volume > 0; var out := {}
+	var hot := UI.GOLD.lerp(UI.RED.lightened(0.15), s.danger)
+	# up: one to three arrows by how fast it climbs, -1 while it goes back.
+	if h.status.outside: out = {"g": "warn", "c": hot, "t": "OUTSIDE  +%d%%" % more if loud else ("OUTSIDE: sleepers wake" if s.relaxed else "OUTSIDE"), "f": s.danger, "up": speed(bold)}
+	elif s.cut and inside > 0: out = {"g": "warn", "c": UI.GOLD, "t": "%s left in the base" % UI.commas(inside)}
+	# The Siren counts the boldest of the crew, and that need not be you.
+	elif bold > 0.0 and loud: out = {"g": "warn", "c": hot, "t": "FRIEND OUT  +%d%%" % more, "f": s.danger, "up": speed(bold)}
+	elif s.danger > 0.02: out = {"g": "house", "c": UI.GREEN, "t": "CALMING DOWN", "f": s.danger, "up": -1}
+	# Paid for the danger: a dial in the red zone, and kills by hand out there. The tag shows both together.
+	var pay := (1.0 + (SirenController.RED_PAY if s.in_red() else 0.0)) * (Objectives.danger_pay(Net.my_id()) if loud else 1.0) - 1.0
+	if pay >= 0.05: out.pay = pay
+	return out
+## One arrow close to the base, three near the portal.
+static func speed(b: float) -> int: return 1 + int(b > 0.3) + int(b > 0.65)
+func _draw_chip(ci: RID) -> void:
+	var t: String = _chip_c.get("t", ""); var pay: float = _chip_c.get("pay", 0.0); var z := clampf(_chip_s.x, 0.0, 1.15); var tag := 106.0 if pay > 0.0 else 0.0; var w := 0.0; var fs := MIN_TEXT; var up: int = _chip_c.get("up", 0); var arrows := absi(up) * 20.0 + (8.0 if up != 0 else 0.0); var low := 16.0 if up != 0 else 0.0
+	if t != "":
+		while fs > 18 and UI.width(UI.steady(t), fs, UI.black) > 320.0 - 66.0 - tag - arrows: fs -= 1
+		w = UI.width(UI.steady(t), fs, UI.black) + 66.0 + arrows
+	var x := -(w + tag) * 0.5; UI.tilt(ci, Transform2D(0.0, Vector2(z, z), 0.0, Vector2(PLATE.x * 0.5, CHIP_Y + 21.0)))
+	if t != "":
+		UI.plate(ci, Rect2(x, -21.0 - low, w + (tag - 6.0 if tag > 0.0 else 0.0), 42.0 + low), UI.PLUM, {"r": 15, "lip": 5.0, "ink": 4.0, "wonk": 1.0, "seed": 12, "inset": _chip_c.c, "inset_gap": 4.0, "shine": false})
+		Glyphs.draw(ci, _chip_c.g, Vector2(x + 28, -3.0 - low), 30, _chip_c.c, 3); var tw := UI.text(ci, Vector2(x + 50, -2.0 - low), t, fs, (_chip_c.c as Color).lightened(0.25), 0, UI.black)
+		if up != 0:
+			# They run up one after the other, quicker the faster it climbs.
+			for i in absi(up): Glyphs.draw(ci, "arrow", Vector2(x + 68 + tw + i * 20, -2.0 - low), 18.0 + 7.0 * maxf(0.0, sin(clock * (3.0 + 2.5 * up) - i * 0.9)), _chip_c.c, 3, 0.0 if up > 0 else PI)
+			UI.bar(ci, Rect2(x + 16, -3, w - 32, 9), _chip_c.f, _chip_c.c)
+	if tag > 0.0:
+		var r := Rect2(x + w - (14.0 if w > 0.0 else 0.0), -20, 106, 36)
+		UI.plate(ci, r, UI.GOLD, {"r": 10, "lip": 4.0, "ink": 4.0, "wonk": 1.5, "seed": 23, "shine": false, "shadow": false})
+		Glyphs.draw(ci, "usd", Vector2(r.position.x + 21, r.get_center().y - 2), 27, UI.GOLD_2, 3); UI.text(ci, r.get_center() + Vector2(13, -2), "+%d%%" % roundi(pay * 100.0), 22, UI.INK, 1, UI.black)
+	UI.tilt(ci)

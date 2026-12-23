@@ -1,6 +1,6 @@
 class_name HordeManager extends Node3D
 ## Data-driven horde: up to MAX zombies as flat arrays, simulated on worker threads at 30 Hz
-## and drawn with one MultiMesh per tier. No nodes, no physics bodies.
+## and drawn by HordeView. No nodes, no physics bodies.
 const MAX := 8000
 const DT := 1.0 / 30.0
 const HN := 64
@@ -89,6 +89,7 @@ var relaxed := true
 var stirred := 0
 var bigs: Array[BigEnemy] = []
 var sim_ms := 0.0
+var cost := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 ## Buildings under attack this tick: id -> damage dealt.
 var attacked := {}
 ## Global speed multiplier for enraged states.
@@ -99,7 +100,10 @@ var fury := 1.0
 var _head := PackedInt32Array(); var _next := PackedInt32Array(); var _count := PackedInt32Array()
 var _dens := PackedFloat32Array(); var _haste := PackedFloat32Array()
 var _stamp := PackedInt32Array(); var _stamp_id := 0
-var _mm: Array[MultiMesh] = []; var _mats: Array[ShaderMaterial] = []; var _bufs: Array[PackedFloat32Array] = []
+var view: HordeView
+## By id: the level it is drawn at (HordeView), and whether it is marching with nothing on its mind: 0 think every tick, 2 or 3 every so many (see _sim).
+var _lod := PackedByteArray(); var _cruise := PackedByteArray()
+var _beat := 0; var _far_due := 0
 var _jobs := PackedInt32Array(); var _out_dead: Array = []; var _out_atk: Array = []; var _out_up := PackedInt32Array()
 var _att: Array[Dictionary] = []; var _att_cell := PackedInt32Array(); var _ab := PackedByteArray(); var _aw := PackedByteArray()
 var _ax := PackedFloat32Array(); var _az := PackedFloat32Array(); var _ar := PackedFloat32Array(); var _am := PackedFloat32Array()
@@ -142,42 +146,16 @@ func _enter_tree() -> void: Game.horde = self
 func _ready() -> void:
 	for a in [px, py, pz, vx, vz, hp, spd, phase, flash, scl, hop, slow_t, slow_v, stun_t, burn_t, burn_v, acid_t, acid_v, die_t, fsin, fcos, rise, pose, ready_t, wake_t, bark_t, doze_t, stun_ok, flinch_ok, born]: a.resize(MAX)
 	for a in [tier, variant, bits, cell, hcell, slot, last_hit, _next]: a.resize(MAX)
-	live.resize(MAX); act.resize(MAX); pose.fill(1.0)
+	live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); pose.fill(1.0)
 	for a in [_head, _count, _stamp, _att_cell]: a.resize(HN * HN)
 	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1)
 	for i in range(MAX - 1, -1, -1): free_ids.append(i)
 	if Game.terrain:
 		for c in FlowField.N * FlowField.N:
 			var p := FlowField.cell_pos(c); nav.height[c] = Game.terrain.height_at(p.x, p.y)
-	var shader := load("res://assets/shaders/zombie.gdshader")
-	for t in 5:
-		lists.append(PackedInt32Array())
-		var d := DB.tiers[t]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
-		mm.mesh = _tier_mesh(t); mm.instance_count = MAX; mm.visible_instance_count = 0
-		var mat := ShaderMaterial.new(); mat.shader = shader
-		mat.set_shader_parameter("tier_color", d.color); mat.set_shader_parameter("height", d.height)
-		mat.set_shader_parameter("shoulder", Vector2(d.p("shoulder", [d.radius * 0.95, d.height * 0.55])[0], d.p("shoulder", [0, d.height * 0.55])[1]))
-		mat.set_shader_parameter("hip", Vector2(d.radius * 0.42, 0.1))
-		mat.set_shader_parameter("stride", 6.0 + d.speed * 1.1)
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
-		mi.custom_aabb = AABB(Vector3(-260, -20, -260), Vector3(520, 80, 520))
-		add_child(mi)
-		_mm.append(mm); _mats.append(mat)
-		var b := PackedFloat32Array(); b.resize(MAX * 16); _bufs.append(b)
+	for t in 5: lists.append(PackedInt32Array())
+	view = HordeView.new().setup(self); add_child(view)
 	var fx := HordeFx.new(); fx.name = "HordeFx"; fx.horde = self; add_child(fx)
-
-func _tier_mesh(t: int) -> Mesh:
-	var d := DB.tiers[t]
-	if ModelLib.has_model("zombies/" + d.id): return ModelLib.mesh("zombies/" + d.id)
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cap := CapsuleMesh.new(); cap.radius = d.radius; cap.height = d.height; cap.radial_segments = 10; cap.rings = 3
-	var arr := cap.get_mesh_arrays(); var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	for i in idx:
-		st.set_color(d.color); st.set_uv(Vector2(0.03, 0.0)); st.set_normal(arr[Mesh.ARRAY_NORMAL][i])
-		st.add_vertex(arr[Mesh.ARRAY_VERTEX][i] + Vector3.UP * d.height * 0.5)
-	return st.commit()
 
 func _exit_tree() -> void:
 	nav.finish(); hunt.finish()
@@ -217,7 +195,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 		if risers.size() < 256: risers.append(i)
 	act[i] = 0; pose[i] = 1.0; ready_t[i] = 0.0; wake_t[i] = 0.0; bark_t[i] = 0.0; doze_t[i] = 0.0; stun_ok[i] = 0.0; flinch_ok[i] = 0.0; born[i] = maxf(0.0, _t)
 	if not relaxed: bits[i] |= S_AWAKE
-	live[i] = 1
+	live[i] = 1; _lod[i] = HordeView.FAR; _cruise[i] = 0
 	slot[i] = lists[t].size(); lists[t].append(i)
 	alive_count += 1; tier_counts[t] += 1
 	if var_kind > 0: special[i] = var_kind; var_counts[var_kind] += 1
@@ -227,8 +205,8 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 func clear() -> void:
 	for t in 5:
 		for i in lists[t]: live[i] = 0; free_ids.append(i)
-		lists[t].clear(); tier_counts[t] = 0; _mm[t].visible_instance_count = 0
-	alive_count = 0; _head.fill(-1); special.clear(); var_counts.fill(0); brawl.clear(); _barks.clear()
+		lists[t].clear(); tier_counts[t] = 0
+	view.clear(); alive_count = 0; _head.fill(-1); special.clear(); var_counts.fill(0); brawl.clear(); _barks.clear()
 	if net_host: net_births.clear(); net_deaths.clear(); net_cleared = true
 
 func _release(i: int) -> void:
@@ -538,10 +516,10 @@ func chain(first: int, jumps: int, reach: float, amount: float, src := Src.TURRE
 
 func push(i: int, x: float, z: float) -> void:
 	if i < 0: return
-	var w: float = [1.0, 0.9, 0.35, 0.25, 0.08][tier[i]]
+	_cruise[i] = 0; var w: float = [1.0, 0.9, 0.35, 0.25, 0.08][tier[i]]
 	vx[i] = clampf(vx[i] + x * w, -14, 14); vz[i] = clampf(vz[i] + z * w, -14, 14)
 func slow(id: int, factor: float, time: float) -> void:
-	if id >= 0: slow_v[id] = maxf(factor, slow_v[id] if slow_t[id] > 0.0 else 0.0); slow_t[id] = maxf(slow_t[id], time)
+	if id >= 0: _cruise[id] = 0; slow_v[id] = maxf(factor, slow_v[id] if slow_t[id] > 0.0 else 0.0); slow_t[id] = maxf(slow_t[id], time)
 	elif big(id): big(id).apply_slow(factor, time)
 func slow_area(p: Vector3, r: float, factor: float, time: float) -> void:
 	for i in in_radius(p, r): slow(i, factor, time)
@@ -555,22 +533,22 @@ func jolt(id: int, x: float, z: float, lift := 0.0, stun := 0.0) -> void:
 	if lift > 0.0: hop[id] = minf(maxf(hop[id], lift * float([1.0, 0.9, 0.3, 0.12, 0.0][tier[id]])), 1.5)
 	if stun > 0.0: stun_for(id, stun)
 func burn(id: int, dps: float, time: float) -> void:
-	if id >= 0: burn_v[id] = maxf(dps, burn_v[id] if burn_t[id] > 0.0 else 0.0); burn_t[id] = maxf(burn_t[id], time)
+	if id >= 0: _cruise[id] = 0; burn_v[id] = maxf(dps, burn_v[id] if burn_t[id] > 0.0 else 0.0); burn_t[id] = maxf(burn_t[id], time)
 func acid(id: int, strip: float, time: float) -> void:
-	if id >= 0: acid_v[id] = strip; acid_t[id] = time
+	if id >= 0: _cruise[id] = 0; acid_v[id] = strip; acid_t[id] = time
 ## Stops one for a while. The big ones shake it off, and nobody can be held for ever: a second and a half to breathe after each.
 ## A short flinch does not protect from a real stun.
 const STUN_TIER: Array[float] = [1.0, 1.0, 0.6, 0.35, 0.15]
 const STUN_REST := 1.5
 func stun_for(id: int, time: float) -> void:
 	if id < 0 or live[id] == 0 or time <= 0.0 or _t < stun_ok[id] or (time < 0.5 and _t < flinch_ok[id]): return
-	var real := time * STUN_TIER[tier[id]]; stun_t[id] = maxf(stun_t[id], real); flinch_ok[id] = _t + real + STUN_REST
+	_cruise[id] = 0; var real := time * STUN_TIER[tier[id]]; stun_t[id] = maxf(stun_t[id], real); flinch_ok[id] = _t + real + STUN_REST
 	if time >= 0.5: stun_ok[id] = flinch_ok[id]
 	if act[id] > 0 and real >= 0.3 and _host: brawl.interrupt(id)
 ## The Colossus silences the whole valley with this: that is not a stun but an order.
 func stun_area(p: Vector3, r: float, time: float) -> void:
 	for i in in_radius(p, r):
-		if r >= 100.0: stun_t[i] = maxf(stun_t[i], time)
+		if r >= 100.0: _cruise[i] = 0; stun_t[i] = maxf(stun_t[i], time)
 		else: stun_for(i, time)
 
 ## A sleeper hardly pays, wherever the shot came from, and whoever does it is told. One that is up pays in full.
@@ -706,12 +684,12 @@ func _wake(ids: PackedInt32Array) -> void:
 	if not ids.is_empty(): Net.broadcast(&"horde", &"ev_woke", [ids])
 func ev_woke(ids: PackedInt32Array) -> void:
 	for i in ids:
-		if i >= 0 and i < MAX and wake_t[i] <= 0.0: wake_t[i] = WAKE_TIME; bark_t[i] = RIPPLE_WAIT
+		if i >= 0 and i < MAX and wake_t[i] <= 0.0: _cruise[i] = 0; wake_t[i] = WAKE_TIME; bark_t[i] = RIPPLE_WAIT
 	if not ids.is_empty() and Net.is_host() == _host: Audio.play_at(&"zombie_alert", pos_of(ids[0]), 0.0)
 ## Who is up, now and then, for a player who joined late or missed the start.
 func ev_awake(ids: PackedInt32Array) -> void:
 	for i in ids:
-		if i >= 0 and i < MAX: wake_t[i] = maxf(wake_t[i], 6.0)
+		if i >= 0 and i < MAX: _cruise[i] = 0; wake_t[i] = maxf(wake_t[i], 6.0)
 
 ## Host: those who got up half a second ago wake the ones around them, as far as the player can be smelt.
 func _ripple() -> void:
@@ -727,7 +705,7 @@ func _ripple() -> void:
 	_wake(PackedInt32Array(up.keys()))
 
 func _new_day() -> void:
-	_was_off = relaxed; _wave = 0.0; _barks.clear()
+	_was_off = relaxed; _wave = 0.0; _barks.clear(); _cruise.fill(0)
 	if relaxed:
 		# Silence is no off switch for those at the door: whoever is close stays up a while and keeps coming. The rest lie down.
 		wake_t.fill(0.0); bark_t.fill(0.0)
@@ -741,7 +719,9 @@ func _new_day() -> void:
 	for l in lists: for i in l: doze_t[i] = 0.0 if wake_t[i] > 0.0 or bits[i] & S_AWAKE else Vector2(px[i] - tower.x, pz[i] - tower.z).length() / far * MORNING
 	_wave = MORNING + DT * 2.0
 
-func ev_act(id: int, kind: int, x: float, z: float) -> void: brawl.begin(id, kind, Vector2(x, z))
+func ev_act(id: int, kind: int, x: float, z: float) -> void:
+	if id >= 0 and id < MAX: _cruise[id] = 0
+	brawl.begin(id, kind, Vector2(x, z))
 func ev_shove(x: float, z: float) -> void:
 	if Game.player: Game.player.shoved(Vector2(x, z))
 
@@ -753,7 +733,8 @@ func _physics_process(_dt: float) -> void:
 
 func _process(_dt: float) -> void:
 	var a := clampf(((_frame + 1) & 1) * 0.5 + Engine.get_physics_interpolation_fraction() * 0.5, 0.0, 1.0)
-	for m in _mats: m.set_shader_parameter("alpha", a); m.set_shader_parameter("asleep", 1.0 if dozing() else 0.0)
+	if view.jumped(): look_again()
+	view.blend(a, _far_due); view.tell(&"asleep", 1.0 if dozing() else 0.0)
 
 func tick() -> void:
 	var t0 := Time.get_ticks_usec()
@@ -773,41 +754,66 @@ func tick() -> void:
 			for z in range(-wide, wide + 1):
 				var k := hcell[i] + z * HN; var w := wide - absi(z)
 				for h in range(k - w, k + w + 1): if h >= 0 and h < HN * HN: _haste[h] = quick
-	_jobs.clear()
-	for t in 5:
-		_bufs[t][0] = _bufs[t][0]  # Detach from the renderer's copy before threads write.
-		var n := lists[t].size(); var a := 0
-		while a < n: _jobs.append(t); _jobs.append(a); _jobs.append(mini(a + CHUNK, n)); a += CHUNK
-	var jobs := _jobs.size() / 3
-	_out_dead.resize(jobs); _out_atk.resize(jobs); _out_up.resize(jobs); _out_up.fill(0); _out_wake.resize(jobs); _out_bark.resize(jobs); _out_hunt.resize(jobs)
+	var t1 := Time.get_ticks_usec()
+	var jobs := _hand_out()
 	if jobs > 0:
 		var g := WorkerThreadPool.add_group_task(_sim, jobs, -1, true)
 		WorkerThreadPool.wait_for_group_task_completion(g)
-	for t in 5:
-		_mm[t].visible_instance_count = lists[t].size()
-		if lists[t].size() > 0: _mm[t].buffer = _bufs[t]
+	var t2 := Time.get_ticks_usec()
+	view.deal(_jobs, _far_due)
+	var t3 := Time.get_ticks_usec()
 	_rebuild_grid()
+	var t4 := Time.get_ticks_usec()
 	_apply_results(jobs); _count_hunters(jobs, dozing()); brawl.step(DT)
+	var t5 := Time.get_ticks_usec(); var k5 := 0
+	for v: int in [t1 - t0, t2 - t1, t3 - t2, t4 - t3, t5 - t4]: cost[k5] = lerpf(cost[k5], v / 1000.0, 0.05); k5 += 1
 	sim_ms = lerpf(sim_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
 
-func _rebuild_grid() -> void:
-	_head.fill(-1); _count.fill(0); _dens.fill(0.0)
-	if alive_count < 1000: _grid_half(0); _grid_half(1); return
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_grid_half, 2, -1, true))
-
-## Who stands in which 8 m cell, and how crowded each 2 m cell is. Separate arrays, so two threads can share the work.
-func _grid_half(part: int) -> void:
-	var veil := veil_z
+## Who works on whom this tick: [tier, from, to] for each job, and clean sheets for all of them.
+func _hand_out() -> int:
+	_beat += 1; _far_due = 0b10101 if _beat & 1 else 0b01010; _jobs.clear()
 	for t in 5:
-		if part == 0:
-			for i in lists[t]:
-				if live[i] == 0 or pz[i] < veil: continue
-				var c := hcell[i]
-				_next[i] = _head[c]; _head[c] = i; _count[c] += 1
-		else:
-			var w: float = [1.0, 0.9, 2.2, 2.0, 4.0][t]
-			for i in lists[t]:
-				if live[i] == 1 and pz[i] >= veil: _dens[cell[i]] += w
+		var n := lists[t].size(); var a := 0
+		while a < n: _jobs.append(t); _jobs.append(a); _jobs.append(mini(a + CHUNK, n)); a += CHUNK
+	var jobs := _jobs.size() / 3; view.aim(jobs)
+	_out_dead.resize(jobs); _out_atk.resize(jobs); _out_up.resize(jobs); _out_up.fill(0); _out_wake.resize(jobs); _out_bark.resize(jobs); _out_hunt.resize(jobs)
+	return jobs
+
+## The camera has jumped, or time stands still and it moves: everybody drawn again from where they are, without a tick.
+func look_again() -> void:
+	var jobs := _hand_out(); _far_due = 31; var h := view
+	for j in jobs:
+		var t := _jobs[j * 3]; var pic := h.pics[j]; var at := PackedInt32Array([0, HordeView.SPAN, HordeView.SPAN * 2, HordeView.SPAN * 3])
+		for k in range(_jobs[j * 3 + 1], _jobs[j * 3 + 2]):
+			var i := lists[t][k]; var to := Vector3(px[i], py[i], pz[i]) - h.eye; var e2 := to.length_squared(); var g := grade(i) * 4; var ahead := to.dot(h.look)
+			var lv := 0 if e2 < h.cut[t][g] else 1 if e2 < h.cut[t][g + 1] else 2 if e2 < h.cut[t][g + 2] else 3
+			_lod[i] = lv
+			if ahead < 0.0 and e2 > HordeView.BACK * HordeView.BACK and ahead * ahead > 0.25 * e2 and rise[i] <= 0.0: continue
+			var o := at[lv]; at[lv] = o + 12; var sc := scl[i]; var step := DT * (2.0 if lv == 3 else 1.0); var dead := live[i] == 0
+			pic[o] = fcos[i] * sc; pic[o + 1] = minf(phase[i], 0.999) + ceilf(rise[i] / RISE * 1000.0); pic[o + 2] = fsin[i] * sc; pic[o + 3] = px[i]; pic[o + 4] = vx[i] * step; pic[o + 5] = sc * pose[i]
+			pic[o + 6] = vz[i] * step; pic[o + 7] = py[i] + hop[i]; pic[o + 9] = float((bits[i] & 0x670) | S_DYING) + clampf(1.0 - die_t[i] / DIE_TIME, 0.01, 0.98) if dead else float(bits[i]) + minf(flash[i], 0.98); pic[o + 11] = pz[i]
+		for v in 4: h.wrote[j * 4 + v] = at[v] - v * HordeView.SPAN
+	h.deal(_jobs, _far_due)
+
+func _rebuild_grid(all := false) -> void:
+	# How crowded the ground is changes slowly: every other tick is enough. Who stands where has to be right for every shot.
+	if _beat & 1 and not all: _grid_who(); return
+	if alive_count < 1000: _grid_crowd(); _grid_who(); return
+	var job := WorkerThreadPool.add_task(_grid_crowd, true); _grid_who(); WorkerThreadPool.wait_for_task_completion(job)
+
+## Who stands in which 8 m cell, and (separate arrays, so two threads can share the work) how crowded each 2 m cell is.
+func _grid_who() -> void:
+	var veil := veil_z; var head := _head; var next := _next; var count := _count; var up := live; var z := pz; var at := hcell
+	head.fill(-1); count.fill(0)
+	for l in lists:
+		for i in l:
+			if up[i] == 0 or z[i] < veil: continue
+			var c := at[i]; next[i] = head[c]; head[c] = i; count[c] += 1
+func _grid_crowd() -> void:
+	var veil := veil_z; var dens := _dens; var up := live; var z := pz; var at := cell; dens.fill(0.0)
+	for t in 5:
+		var w: float = [1.0, 0.9, 2.2, 2.0, 4.0][t]
+		for i in lists[t]: if up[i] == 1 and z[i] >= veil: dens[at[i]] += w
 
 ## After whom, and the tell: when a pack turns on you, you hear it.
 func _count_hunters(jobs: int, doze: bool) -> void:
@@ -879,10 +885,13 @@ func _front_rank(uid: int, n: int) -> float:
 	var room := 2.0 + (b.data.size.x + b.data.size.y) * 0.6
 	return ATTACK_RATE * (1.0 if n <= room else (room + (n - room) * 0.08) / n)
 
+## One job: moves everybody in it and writes down how they look.
+## Out in the open, with nobody near and nothing burning, a body thinks every second or third tick only and just walks on in between
+## (_cruise). Who does is decided by the distance to the base's edge and the slot, both the same on every machine; never by the camera.
 func _sim(j: int) -> void:
 	var t := _jobs[j * 3]; var from := _jobs[j * 3 + 1]; var to := _jobs[j * 3 + 2]
 	const N := FlowField.N
-	var l := lists[t]; var buf := _bufs[t]
+	var l := lists[t]; var cruise := _cruise; var beat := _beat
 	var block := nav.block; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
 	var mad := fury
 	var hmap := nav.height; var border := nav.border; var leap := nav.leap; var dens := _dens
@@ -898,152 +907,188 @@ func _sim(j: int) -> void:
 	var grab: float = [1.1, 1.1, 1.3, 1.5, 2.1][t]
 	# A Heavy turns like a barn door, so it can be flanked.
 	var turn: float = [0.3, 0.3, 0.2, 0.07, 0.12][t]
+	# The picture: see HordeView. Twelve floats a body; dolls far off come every other tick and carry two ticks of way.
+	var vw := view; var pic := vw.pics[j]; var lod := _lod; var due := _far_due >> t & 1 == 1; var lo := vw.lo[t]; var hi := vw.hi[t]; var cut := vw.cut[t]
+	var eye_x := vw.eye.x; var eye_y := vw.eye.y; var eye_z := vw.eye.z; var look_x := vw.look.x; var look_y := vw.look.y; var look_z := vw.look.z
+	const FAR := HordeView.FAR; const SPAN := HordeView.SPAN; const BACK2 := HordeView.BACK * HordeView.BACK
+	var at := PackedInt32Array([0, SPAN, SPAN * 2, SPAN * 3])
 	for k in range(from, to):
 		var i := l[k]
-		var o := k * 16
-		if live[i] == 0:
+		var x := px[i]; var z := pz[i]; var nx := x; var nz := z; var b := bits[i]; var m := cruise[i]; var steer := true
+		var stage := 0.0; var fl := 0.0; var ac := 0
+		if m > 0 and live[i] == 1:
+			if (i + beat) % m != 0:
+				# Just walking on, unless the next step leads into something.
+				nx += vx[i] * DT; nz += vz[i] * DT
+				if fixing: nx += _net_ex[i] * 0.14; nz += _net_ez[i] * 0.14
+				var to_c := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
+				if block[to_c] == 0 and hz_d[to_c] == 0.0 and hz_s[to_c] == 0.0:
+					steer = false
+					if fixing: _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
+					px[i] = nx; pz[i] = nz; cell[i] = to_c
+					hcell[i] = int((nz + HALF) * 0.125) * HN + int((nx + HALF) * 0.125)
+					py[i] += (hmap[to_c] - py[i]) * 0.35
+					fl = flash[i]
+					if fl > 0.0: fl = maxf(0.0, fl - 0.16); flash[i] = fl
+				else: nx = x; nz = z; m = 1
+		else: m = 1
+		if not steer: pass
+		elif live[i] == 0:
 			die_t[i] -= DT
 			if die_t[i] <= 0.0: dead.append(i)
 			var pr := clampf(1.0 - die_t[i] / DIE_TIME, 0.01, 0.98)
-			px[i] += vx[i] * DT * 0.6; pz[i] += vz[i] * DT * 0.6
-			var dsc := scl[i]; var dsn := fsin[i] * dsc; var dcs := fcos[i] * dsc
-			buf[o] = dcs; buf[o + 2] = dsn; buf[o + 5] = dsc; buf[o + 8] = -dsn; buf[o + 10] = dcs
-			buf[o + 3] = px[i]; buf[o + 7] = py[i] + hop[i]; buf[o + 11] = pz[i]
-			buf[o + 12] = 0.0; buf[o + 13] = 0.0; buf[o + 14] = phase[i]
-			buf[o + 15] = float(S_DYING | (bits[i] & 0x670)) + pr
-			continue
-		var x := px[i]; var z := pz[i]; var c := cell[i]
-		var b := bits[i] & 0x670
-		# The Siren is off: everybody sleeps, except near a player who walks about outside.
-		var nohaz := off
-		var hc := hcell[i]; var a := _att_cell[hc] - 1 if n_att > 0 else -1
-		var dx := 0.0; var dz := 0.0; var d2 := INF
-		if a >= 0: dx = _ax[a] - x; dz = _az[a] - z; d2 = dx * dx + dz * dz
-		if off:
-			var w := wake_t[i]
-			if w > 0.0:
-				# Up for a while, for as long as somebody is out there, and until dead once it is at the walls.
-				if a >= 0 and _aw[a] == 1 and d2 < _ar[a]: w = WAKE_TIME
-				elif border[c] == 0 and border[maxi(c - 6, 0)] == 0 and border[c + 6] == 0 and border[maxi(c - 6 * N, 0)] == 0 and border[mini(c + 6 * N, N * N - 1)] == 0: w = maxf(0.0, w - DT)
-				wake_t[i] = w
-				if bark_t[i] > 0.0:
-					bark_t[i] -= DT
-					if bark_t[i] <= 0.0: barks.append(i)
-				if w > 0.0: nohaz = false; up += 1
-			elif host and a >= 0 and _aw[a] == 1 and d2 < _att_wr[a]: woken.append(i)
-		elif waving and doze_t[i] > 0.0: doze_t[i] -= DT; nohaz = doze_t[i] > 0.0
-		if not nohaz: b |= S_AWAKE
-		var s := spd[i] * _haste[hc] * haste
-		if slow_t[i] > 0.0: slow_t[i] -= DT; s *= 1.0 - slow_v[i]; b |= S_SLOW
-		if acid_t[i] > 0.0: acid_t[i] -= DT; b |= S_ACID
-		var hurt := 0.0
-		if burn_t[i] > 0.0: burn_t[i] -= DT; hurt = burn_v[i] * DT; b |= S_BURN
-		if not nohaz:
-			# Tar is a real chill: it sticks for a while after they step off, and what burns on it burns twice as hot.
-			if tar[c] == 1: slow_v[i] = maxf(hz_s[c], slow_v[i] if slow_t[i] > 0.0 else 0.0); slow_t[i] = maxf(slow_t[i], TAR_TIME); hurt *= 2.0
-			else: s *= 1.0 - hz_s[c]
-			# So many bodies a floor trap can bite at once; a denser pile shares the bite.
-			hurt += hz_d[c] * DT * _trap * minf(1.0, BITE / maxf(dens[c], 1.0))
-		if hurt > 0.0:
-			# Floors and fire follow the same rules as every other hit: the sun's strength, and 35% more to the chilled.
-			hurt *= mad * (1.35 if slow_v[i] >= 0.5 and slow_t[i] > 0.0 else 1.0)
-			hp[i] -= hurt
-			if hp[i] <= 0.0: dead.append(i)
-		if not nohaz: s *= pace[hc]
-		var chase := false; var by_path := false
-		var still := born[i] <= calm
-		if stun_t[i] > 0.0: stun_t[i] -= DT; s = 0.0
-		if still: s = 0.0
-		var coming := rise[i]; var stage := 0.0
-		if coming > 0.0: coming = maxf(0.0, coming - DT); rise[i] = coming; stage = ceilf(coming / RISE * 1000.0)
-		var fx := dirx[c]; var fz := dirz[c]
-		var target := 0
-		if nohaz:
-			# Relax Mode: shuffle back outside the border, then potter about.
-			if border[c] == 1: fx = -fx; fz = -fz; s *= 0.7
-			else:
-				var an := phase[i] * 6.283 + sin(_t * 0.23 + phase[i] * 40.0) * 2.5
-				fx = cos(an); fz = sin(an); s *= 0.18 if sin(_t * 0.4 + phase[i] * 71.0) > 0.0 else 0.0
-				if canyon:
-					if z < Terrain.DREAD: fx = 0.0; fz = 1.0; s = spd[i] * 0.6
-				elif x * x + z * z > 50000.0: fx = -x; fz = -z; var ml := sqrt(fx * fx + fz * fz); fx /= ml; fz /= ml
-		elif a >= 0 and d2 < _att_ch[a]:
-			var reach: bool = _al[a] < tall
-			chase = _att_pl[a] == 1
-			if chase or reach or _ab[a] == 1:
-				var d := sqrt(d2) + 0.001
-				if chase: tally[a] += 1
-				if chase and d > CLOSE and (wdx[c] != 0.0 or wdz[c] != 0.0): fx = wdx[c]; fz = wdz[c]; by_path = true
-				# No way there at all: march on the village, that opens one.
-				elif not chase or d <= CLOSE or lost: fx = dx / d; fz = dz / d
-				if reach:
-					if d < _am[a] + (grab if chase else 1.1): target = -(a + 1); s = 0.0
-				# Up on a ledge with no building under it: a pile of them claws at your feet.
-				elif chase and _ab[a] == 0 and d < 2.0 and _al[a] < CLIMB: target = -(a + 1); s = 0.0
-		var ac := act[i]; var ag := agile
-		if ac > 0:
-			target = 0
-			if ac == HordeBrawl.LUNGE: ag = 0.0
-			elif ac == HordeBrawl.OPEN: s *= 0.3
-			else: s = 0.0
-		elif t == 4 and stun_t[i] > 0.0: target = 0
-		# Crowd pressure: flow down the density gradient, and queue instead of merging.
-		var gx := dens[c - 1] - dens[c + 1]; var gz := dens[c - N] - dens[c + N]
-		var wob := sin(_t * 0.9 + phase[i] * 50.0) * 0.22
-		var tx := (fx - fz * wob) * s + clampf(gx * 0.32, -1.8, 1.8)
-		var tz := (fz + fx * wob) * s + clampf(gz * 0.32, -1.8, 1.8)
-		var ux := vx[i]; var uz := vz[i]
-		ux += (tx - ux) * ag; uz += (tz - uz) * ag
-		var mx := ux * DT; var mz := uz * DT
-		if fixing: mx += _net_ex[i] * 0.14; mz += _net_ez[i] * 0.14; _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
-		var nx := clampf(x + mx, -wide, wide); var nz := clampf(z + mz, north, south)
-		var nc := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
-		var bl := block[nc]
-		if bl > 0:
+			x += vx[i] * DT * 0.6; z += vz[i] * DT * 0.6; nx = x; nz = z; px[i] = x; pz[i] = z
+			b = S_DYING | (b & 0x670); fl = pr
+		else:
+			var c := cell[i]
+			b &= 0x670
+			# The Siren is off: everybody sleeps, except near a player who walks about outside.
+			var nohaz := off; var dozes := false
+			var hc := hcell[i]; var a := _att_cell[hc] - 1 if n_att > 0 else -1
+			var dx := 0.0; var dz := 0.0; var d2 := INF
+			if a >= 0: dx = _ax[a] - x; dz = _az[a] - z; d2 = dx * dx + dz * dz
+			if off:
+				var w := wake_t[i]
+				if w > 0.0:
+					# Up for a while, for as long as somebody is out there, and until dead once it is at the walls.
+					if a >= 0 and _aw[a] == 1 and d2 < _ar[a]: w = WAKE_TIME
+					elif border[c] == 0 and border[maxi(c - 6, 0)] == 0 and border[c + 6] == 0 and border[maxi(c - 6 * N, 0)] == 0 and border[mini(c + 6 * N, N * N - 1)] == 0: w = maxf(0.0, w - DT)
+					wake_t[i] = w
+					if bark_t[i] > 0.0:
+						bark_t[i] -= DT
+						if bark_t[i] <= 0.0: barks.append(i)
+					if w > 0.0: nohaz = false; up += 1
+				elif host and a >= 0 and _aw[a] == 1 and d2 < _att_wr[a]: woken.append(i)
+			elif waving and doze_t[i] > 0.0: doze_t[i] -= DT; nohaz = doze_t[i] > 0.0; dozes = true
+			if not nohaz: b |= S_AWAKE
+			var s := spd[i] * _haste[hc] * haste
+			if slow_t[i] > 0.0: slow_t[i] -= DT; s *= 1.0 - slow_v[i]; b |= S_SLOW
+			if acid_t[i] > 0.0: acid_t[i] -= DT; b |= S_ACID
+			var hurt := 0.0
+			if burn_t[i] > 0.0: burn_t[i] -= DT; hurt = burn_v[i] * DT; b |= S_BURN
+			if not nohaz:
+				# Tar is a real chill: it sticks for a while after they step off, and what burns on it burns twice as hot.
+				if tar[c] == 1: slow_v[i] = maxf(hz_s[c], slow_v[i] if slow_t[i] > 0.0 else 0.0); slow_t[i] = maxf(slow_t[i], TAR_TIME); hurt *= 2.0
+				else: s *= 1.0 - hz_s[c]
+				# So many bodies a floor trap can bite at once; a denser pile shares the bite.
+				hurt += hz_d[c] * DT * _trap * minf(1.0, BITE / maxf(dens[c], 1.0))
+			if hurt > 0.0:
+				# Floors and fire follow the same rules as every other hit: the sun's strength, and 35% more to the chilled.
+				hurt *= mad * (1.35 if slow_v[i] >= 0.5 and slow_t[i] > 0.0 else 1.0)
+				hp[i] -= hurt
+				if hp[i] <= 0.0: dead.append(i)
+			if not nohaz: s *= pace[hc]
+			var chase := false; var by_path := false
+			var still := born[i] <= calm
+			var busy := still or dozes or (off and not nohaz)
+			if stun_t[i] > 0.0: stun_t[i] -= DT; s = 0.0; busy = true
+			if still: s = 0.0
+			var coming := rise[i]
+			if coming > 0.0: coming = maxf(0.0, coming - DT); rise[i] = coming; stage = ceilf(coming / RISE * 1000.0); busy = true
+			var fx := dirx[c]; var fz := dirz[c]
+			var target := 0
 			if nohaz:
-				if block[c] == 0: nx = x; nz = z; nc = c; ux = -ux * 0.5; uz = -uz * 0.5
-			elif variant[i] == 1 and leap[nc] == 1: hop[i] = minf(hop[i] + 0.35, 2.0)
-			else:
-				# The way goes on beside this: slip along instead of chewing. Only when it leads through do they tear it down.
-				var way := c
-				if by_path and block[c] == 0:
-					way = c - 1 if wd[c - 1] < wd[c + 1] else c + 1
-					var way2 := c - N if wd[c - N] < wd[c + N] else c + N
-					if wd[way2] < wd[way]: way = way2
-				if way != c and block[way] == 0:
-					var ca := int((z + HALF) * 0.5) * N + int((nx + HALF) * 0.5); var cb := int((nz + HALF) * 0.5) * N + int((x + HALF) * 0.5)
-					if block[ca] == 0: nz = z; nc = ca; uz *= 0.3
-					elif block[cb] == 0: nx = x; nc = cb; ux *= 0.3
-					else: nx = x; nz = z; nc = c; ux *= 0.3; uz *= 0.3
-					bl = 0
-				elif block[c] == 0 or block[c] == bl: nx = x; nz = z; nc = c; ux *= 0.3; uz *= 0.3
-				if target == 0 and ac == 0: target = bl
-		elif hop[i] > 0.0: hop[i] = maxf(0.0, hop[i] - 0.22)
-		if still: target = 0
-		if target != 0: atk.append(i); atk.append(target); b |= S_ATTACK
-		px[i] = nx; pz[i] = nz; vx[i] = ux; vz[i] = uz; cell[i] = nc
-		hcell[i] = int((nz + HALF) * 0.125) * HN + int((nx + HALF) * 0.125)
-		var y := py[i] + (hmap[nc] - py[i]) * 0.35
-		py[i] = y; bits[i] = b
-		var fl := flash[i]
-		if fl > 0.0: fl = maxf(0.0, fl - 0.16); flash[i] = fl
-		# Face travel direction, or the thing being hit.
-		var hx := ux; var hz := uz
-		if target != 0: hx = fx; hz = fz
-		var m := sqrt(hx * hx + hz * hz)
-		var sc := scl[i]; var sn := fsin[i]; var cs := fcos[i]
-		if m > 0.15:
-			sn += (-hx / m - sn) * turn; cs += (-hz / m - cs) * turn
-			var q := 1.0 / maxf(sqrt(cs * cs + sn * sn), 0.01); cs *= q; sn *= q
-			fsin[i] = sn; fcos[i] = cs
-		# Winding up, crouching, reeling: a stretch or a squash. Whoever hunts a player has a rim of light.
-		var tallness := sc
-		if ac > 0: tallness = sc * pose[i]; sc /= sqrt(pose[i])
-		if chase or ac > 0: b |= S_MARK
-		buf[o] = cs * sc; buf[o + 2] = sn * sc; buf[o + 8] = -sn * sc; buf[o + 10] = cs * sc
-		buf[o + 5] = tallness
-		buf[o + 3] = nx; buf[o + 7] = y + hop[i]; buf[o + 11] = nz
-		buf[o + 12] = nx - x; buf[o + 13] = nz - z; buf[o + 14] = minf(phase[i], 0.999) + stage; buf[o + 15] = float(b) + minf(fl, 0.98)
+				# Relax Mode: shuffle back outside the border, then potter about.
+				if border[c] == 1: fx = -fx; fz = -fz; s *= 0.7; busy = true
+				else:
+					var an := phase[i] * 6.283 + sin(_t * 0.23 + phase[i] * 40.0) * 2.5
+					fx = cos(an); fz = sin(an); s *= 0.18 if sin(_t * 0.4 + phase[i] * 71.0) > 0.0 else 0.0
+					if canyon:
+						if z < Terrain.DREAD: fx = 0.0; fz = 1.0; s = spd[i] * 0.6
+					elif x * x + z * z > 50000.0: fx = -x; fz = -z; var ml := sqrt(fx * fx + fz * fz); fx /= ml; fz /= ml
+			elif a >= 0 and d2 < _att_ch[a]:
+				var reach: bool = _al[a] < tall
+				chase = _att_pl[a] == 1
+				if chase or reach or _ab[a] == 1:
+					var d := sqrt(d2) + 0.001
+					if chase: tally[a] += 1
+					if chase and d > CLOSE and (wdx[c] != 0.0 or wdz[c] != 0.0): fx = wdx[c]; fz = wdz[c]; by_path = true
+					# No way there at all: march on the village, that opens one.
+					elif not chase or d <= CLOSE or lost: fx = dx / d; fz = dz / d
+					if reach:
+						if d < _am[a] + (grab if chase else 1.1): target = -(a + 1); s = 0.0
+					# Up on a ledge with no building under it: a pile of them claws at your feet.
+					elif chase and _ab[a] == 0 and d < 2.0 and _al[a] < CLIMB: target = -(a + 1); s = 0.0
+			ac = act[i]; var ag := agile
+			if ac > 0:
+				target = 0
+				if ac == HordeBrawl.LUNGE: ag = 0.0
+				elif ac == HordeBrawl.OPEN: s *= 0.3
+				else: s = 0.0
+			elif t == 4 and stun_t[i] > 0.0: target = 0
+			# Crowd pressure: flow down the density gradient, and queue instead of merging.
+			var gx := dens[c - 1] - dens[c + 1]; var gz := dens[c - N] - dens[c + N]
+			var wob := sin(_t * 0.9 + phase[i] * 50.0) * 0.22
+			var tx := (fx - fz * wob) * s + clampf(gx * 0.32, -1.8, 1.8)
+			var tz := (fz + fx * wob) * s + clampf(gz * 0.32, -1.8, 1.8)
+			var ux := vx[i]; var uz := vz[i]
+			# Whoever thinks less often catches up on it.
+			if m > 1: ag = 1.0 - (1.0 - ag) * (1.0 - ag) * (1.0 if m == 2 else 1.0 - ag)
+			ux += (tx - ux) * ag; uz += (tz - uz) * ag
+			var mx := ux * DT; var mz := uz * DT
+			if fixing: mx += _net_ex[i] * 0.14; mz += _net_ez[i] * 0.14; _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
+			nx = clampf(x + mx, -wide, wide); nz = clampf(z + mz, north, south)
+			var nc := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
+			var bl := block[nc]
+			if bl > 0:
+				if nohaz:
+					if block[c] == 0: nx = x; nz = z; nc = c; ux = -ux * 0.5; uz = -uz * 0.5
+				elif variant[i] == 1 and leap[nc] == 1: hop[i] = minf(hop[i] + 0.35, 2.0)
+				else:
+					# The way goes on beside this: slip along instead of chewing. Only when it leads through do they tear it down.
+					var way := c
+					if by_path and block[c] == 0:
+						way = c - 1 if wd[c - 1] < wd[c + 1] else c + 1
+						var way2 := c - N if wd[c - N] < wd[c + N] else c + N
+						if wd[way2] < wd[way]: way = way2
+					if way != c and block[way] == 0:
+						var ca := int((z + HALF) * 0.5) * N + int((nx + HALF) * 0.5); var cb := int((nz + HALF) * 0.5) * N + int((x + HALF) * 0.5)
+						if block[ca] == 0: nz = z; nc = ca; uz *= 0.3
+						elif block[cb] == 0: nx = x; nc = cb; ux *= 0.3
+						else: nx = x; nz = z; nc = c; ux *= 0.3; uz *= 0.3
+						bl = 0
+					elif block[c] == 0 or block[c] == bl: nx = x; nz = z; nc = c; ux *= 0.3; uz *= 0.3
+					if target == 0 and ac == 0: target = bl
+			elif hop[i] > 0.0: hop[i] = maxf(0.0, hop[i] - 0.22)
+			if still: target = 0
+			if target != 0: atk.append(i); atk.append(target); b |= S_ATTACK
+			px[i] = nx; pz[i] = nz; vx[i] = ux; vz[i] = uz; cell[i] = nc
+			hcell[i] = int((nz + HALF) * 0.125) * HN + int((nx + HALF) * 0.125)
+			py[i] += (hmap[nc] - py[i]) * 0.35; bits[i] = b
+			fl = flash[i]
+			if fl > 0.0: fl = maxf(0.0, fl - 0.16); flash[i] = fl
+			# Face travel direction, or the thing being hit.
+			var hx := ux; var hz := uz
+			if target != 0: hx = fx; hz = fz
+			var pull := sqrt(hx * hx + hz * hz)
+			if pull > 0.15:
+				var sn := fsin[i]; var cs := fcos[i]; var tn := turn
+				if m > 1: tn = 1.0 - (1.0 - tn) * (1.0 - tn) * (1.0 if m == 2 else 1.0 - tn)
+				sn += (-hx / pull - sn) * tn; cs += (-hz / pull - cs) * tn
+				var q := 1.0 / maxf(sqrt(cs * cs + sn * sn), 0.01); cs *= q; sn *= q
+				fsin[i] = sn; fcos[i] = cs
+			# Next tick: nothing near, nothing burning, no trick, far from the edge. Then the way will still be right in a moment.
+			cruise[i] = 0 if a >= 0 or busy or b & (S_SLOW | S_ACID | S_BURN) or target != 0 or bl > 0 or ac > 0 or hop[i] > 0.0 or hz_s[nc] > 0.0 or hz_d[nc] > 0.0 else 3 if pace[hc] > 1.2 else 2 if pace[hc] > 1.08 else 0
+			# Whoever hunts a player has a rim of light.
+			if chase or ac > 0: b |= S_MARK
+		# ---- the picture
+		var lv := lod[i]
+		if lv == FAR and not due: continue
+		var y := py[i]; var ex := nx - eye_x; var ey := y - eye_y; var ez := nz - eye_z; var e2 := ex * ex + ey * ey + ez * ez
+		var ahead := ex * look_x + ey * look_y + ez * look_z
+		if ahead < 0.0 and e2 > BACK2 and stage == 0.0 and ahead * ahead > 0.25 * e2: continue
+		var g := (b >> S_GRADE & 3) * 4
+		if e2 < lo[g + lv] or e2 > hi[g + lv]:
+			lv = 0 if e2 < cut[g] else 1 if e2 < cut[g + 1] else 2 if e2 < cut[g + 2] or not due else FAR
+			lod[i] = lv
+		var sc := scl[i]; var o := at[lv]; at[lv] = o + 12; pic[o + 5] = sc
+		# Winding up, crouching, reeling: a stretch or a squash.
+		if ac > 0: pic[o + 5] = sc * pose[i]; sc /= sqrt(pose[i])
+		pic[o] = fcos[i] * sc; pic[o + 1] = minf(phase[i], 0.999) + stage; pic[o + 2] = fsin[i] * sc; pic[o + 3] = nx
+		pic[o + 6] = nz - z; pic[o + 7] = y + hop[i]; pic[o + 9] = float(b) + minf(fl, 0.98); pic[o + 11] = nz
+		if lv == FAR: pic[o + 4] = (nx - x) * 2.0; pic[o + 6] = (nz - z) * 2.0
+		else: pic[o + 4] = nx - x
+	for v in 4: vw.wrote[j * 4 + v] = at[v] - v * SPAN
 	_out_dead[j] = dead; _out_atk[j] = atk; _out_up[j] = up; _out_wake[j] = woken; _out_bark[j] = barks; _out_hunt[j] = tally
 
 # ---------------------------------------------------------------- saving (see run_save.gd)
@@ -1070,8 +1115,8 @@ func save_apply(s: Dictionary) -> void:
 		slot[i] = lists[t].size(); lists[t].append(i)
 		alive_count += 1; tier_counts[t] += 1
 		if variant[i] > 0: special[i] = variant[i]; var_counts[variant[i]] += 1
-	act.fill(0); pose.fill(1.0)
-	_rebuild_grid()
+	act.fill(0); pose.fill(1.0); _cruise.fill(0); _lod.fill(HordeView.FAR)
+	_rebuild_grid(true)
 
 # ---------------------------------------------------------------- networking
 # Slots are the shared ids. The host records births and deaths here and scripts/net/horde_sync.gd

@@ -113,18 +113,24 @@ func sustained() -> float:
 	return (volley() * r + float(p("burn"))) * share
 ## A jet soaks this many, the nearest first. The ones behind them stay dry.
 func soaks() -> int: return 12 + 4 * (0 if mk < 3 else 1 if mk < 5 else 2) + 4 * maxi(0, tier - 2)
-## How many zombies one trigger pull touches, in words for the Armory.
+## One target or an area, in words for the Armory.
+func type() -> String:
+	if mode == "spray": return "Area, up to %d at once" % soaks()
+	if mode == "rail": return "Area, a whole lane"
+	if mode in ["lob", "rocket"]: return "Area, %.1f m blast" % float(p("aoe", 4.0))
+	if mode == "arc": return "Chain lightning"
+	return "Single, %d pellets" % pellets if pellets > 1 else "Single"
+## Zombeans a shot goes through after the first one.
+func pierces() -> int: return 0 if mode in ["spray", "lob", "rocket", "arc"] else int(p("pierce", 0)) + int(fx.get("focus", {}).get("pierce", 0))
+## Zombeans near the one that was hit that get hit too.
+func bounces() -> int: return int(p("chain", 0)) + int(fx.get("ricochet", {}).get("n", 0))
+## Both in words, one zombean when a shot stops at the first zombean.
 func hits() -> String:
-	if mode == "spray": return "%d in %d m" % [soaks(), roundi(range)]
-	if mode == "arc": return "chains %d" % int(p("chain", 1))
-	if mode == "rail": return "whole lane"
-	if mode in ["lob", "rocket"]: return "blast %.1f m" % float(p("aoe", 4.0))
-	var deep := int(p("pierce", 0)) + int(fx.get("focus", {}).get("pierce", 0)); var out := PackedStringArray()
-	if pellets > 1: out.append("%d pellets" % pellets)
-	if deep > 0: out.append("%s %d" % ["through" if pellets == 1 else "deep", deep])
-	if int(p("chain", 0)) > 0: out.append("arcs %d" % int(p("chain", 0)))
-	if fx.has("ricochet"): out.append("bounces %d" % int(fx.ricochet.n))
-	return ", ".join(out) if out.size() > 0 else "1"
+	var out := PackedStringArray(); var deep := pierces()
+	if mode == "rail": out.append("Pierces all")
+	elif deep > 0: out.append("Pierces %d" % deep)
+	if bounces() > 0: out.append("%s to %d" % ["bounces" if out.size() > 0 else "Bounces", bounces()])
+	return ", ".join(out) if out.size() > 0 else "1 zombean"
 
 static func roman(level: int) -> String: return ["I", "II", "III", "IV", "V"][clampi(level, 1, MAX_MK) - 1] + ("+%d" % (level - MAX_MK) if level > MAX_MK else "")
 static func mark(level: int) -> String: return "Mk " + roman(level)

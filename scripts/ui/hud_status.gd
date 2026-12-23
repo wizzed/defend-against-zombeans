@@ -1,7 +1,8 @@
 class_name HudStatus extends HudPart
-## Top right, top to bottom: run clock, Town Hall health (the one bar that loses the run), the Siren pill, and the chip that
-## says whether you stand in the base or outside. Beside the pill: the way out while zombies are in the base.
-const H := 246.0
+## Top right, top to bottom: run clock, Town Hall health (the one bar that loses the run) and the Siren pill with its key.
+## Beside the pill: what that key is good for while the Siren rests, and how to stop it while it calls.
+## Clock and hall come with the first horn, see HudShow; until then the pill stands at the top.
+const H := 200.0
 ## Seconds the pill says JAMMED after the dial refused to go to zero.
 const JAM_SHOWN := 3.0
 var _jam_t := 0.0
@@ -29,21 +30,36 @@ func _process(dt: float) -> void:
 func stop_shown() -> bool: return _stop_t > 0.0 and Game.siren != null and Game.siren.volume > 0 and not Game.siren.dead
 ## On a controller the Siren button does it, held down.
 static func stop_text() -> String: return "Hold [siren_console] to stop it" if Pad.active else "[siren_cut] Emergency stop"
-func stop_width() -> float: return UI.rich(RID(), Vector2.ZERO, stop_text(), MIN_TEXT, Color.TRANSPARENT) + 34.0
+## The words beside the pill, "" for none.
+func side_text() -> String:
+	var s := Game.siren; var p := Game.player
+	if s == null or s.dead or not GameState.active() or (Game.bosses and Game.bosses.fighting()): return ""
+	if stop_shown(): return stop_text()
+	if s.volume > 0 and not GameState.waiting(): return "Hold [siren_console] Stop" if Pad.active else "[siren_cut] Stop"
+	# Too far out nobody hears the key.
+	if outside and p and not p.has_remote() or not Guide.may_dial(): return ""
+	return "" if key() == "" else "Ring for the boss" if GameState.waiting() else "Ring the Siren"
+func side_width() -> float: return UI.rich(RID(), Vector2.ZERO, side_text(), MIN_TEXT, Color.TRANSPARENT) + 34.0
+## The key of the console. A pad turns the shelves with that button while building.
+static func key() -> String: return "" if Pad.active and Game.player and Game.player.build_mode else Settings.key_text("siren_console")
+## Where pill and side plate are now, in our own units.
+func pill_rect() -> Rect2:
+	var u := Game.hud.show_; return Rect2(size.x - 330.0, 134.0 - 84.0 * (1.0 - u.k("clock")) - 50.0 * (1.0 - u.k("hall")), 330, 58)
+func side_rect() -> Rect2: var r := pill_rect(); var w := side_width(); return Rect2(r.position.x - w - (34.0 if key() != "" else 14.0), r.position.y + 4.0, w, 48)
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var w := size.x; var x := w - 330.0
+	if Game.hud == null: return
+	var u := Game.hud.show_; var c0 := u.k("clock"); var h0 := u.k("hall"); x += (1.0 - c0) * 420.0; w += (1.0 - c0) * 420.0
 	UI.plate(ci, Rect2(x, 0, 330, 66), UI.PLUM, {"r": 22, "inset": UI.PLUM_3, "inset_gap": 6.0, "wonk": 3.0, "seed": 4, "shine": false})
 	Glyphs.draw(ci, "clock", Vector2(x + 40, 30), 42, UI.GOLD, 4)
 	var t := GameState.clock(GameState.run_time); var tenth := "." + t.get_slice(".", 1)
 	UI.text(ci, Vector2(w - 24 - UI.width(tenth, 28, UI.black), 30), t.get_slice(".", 0), 44, UI.CREAM, 2, UI.black)
 	UI.text(ci, Vector2(w - 22, 35), tenth, 28, UI.MUTE, 2, UI.black)
 	var s := Game.siren
-	if Game.hud and Game.hud.quiet > 0.5: return
-	_hall(ci, Rect2(x + 36, 84, 288, 32))
-	if s == null: return
-	_pill(ci, Rect2(x, 134, 330, 58), s)
-	_chip(ci, Rect2(x, 204, 330, 42), s)
+	if Game.hud.quiet > 0.5: return
+	if h0 > 0.02: _hall(ci, Rect2(size.x - 294.0 + (1.0 - h0) * 420.0, 84.0 - 84.0 * (1.0 - c0), 288, 32))
+	if s: _pill(ci, pill_rect(), s)
 
 ## Town Hall: big, always in the same place, shaking when it is hit and beating when it is low.
 func _hall(ci: RID, bar: Rect2) -> void:
@@ -70,48 +86,26 @@ func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	var amp := sin(clock * 9.0) * 1.5 if g != "horn_off" else 0.0
 	UI.plate(ci, pill.grow(amp * 0.5), face, {"r": 28, "wonk": 1.0, "seed": 9, "lip": 7.0})
 	var fg := UI.on(face) if face in [UI.GREEN, UI.GOLD, UI.PLUM_3] else UI.CREAM
-	Glyphs.draw(ci, g, pill.position + Vector2(38, 26), 46, (UI.RED if face == UI.GOLD else UI.GOLD) if g in ["bolt", "warn"] else UI.CREAM, 4, amp * 0.05)
-	var tw := UI.text(ci, pill.position + Vector2(70, 26 if not on else 21), txt, 23 if on else 28, fg, 0, UI.black)
+	Glyphs.draw(ci, g, pill.position + Vector2(54, 26), 46, (UI.RED if face == UI.GOLD else UI.GOLD) if g in ["bolt", "warn"] else UI.CREAM, 4, amp * 0.05)
+	UI.keycap(ci, pill.position + Vector2(4, 27), key(), 44, 1)
+	var tw := UI.text(ci, pill.position + Vector2(84, 26 if not on else 21), txt, 23 if on else 28, fg, 0, UI.black)
 	# How many are still on their way, or how many sleep out there.
 	var right := pill.end.x - 22.0
 	if zeds: Glyphs.draw(ci, "zed", Vector2(right - 12, pill.position.y + 25), 40, UI.tier_color(0), 4); right -= 38.0
 	var fs := 38 if big.length() < 5 else 32
-	while fs > MIN_TEXT - 2 and UI.width(UI.steady(big), fs, UI.black) > right - pill.position.x - 80.0 - tw: fs -= 1
+	while fs > MIN_TEXT - 2 and UI.width(UI.steady(big), fs, UI.black) > right - pill.position.x - 94.0 - tw: fs -= 1
 	UI.text(ci, Vector2(right, pill.position.y + 26), big, fs, fg, 2, UI.black)
-	if stop_shown():
-		var sw := stop_width(); var r := Rect2(pill.position.x - sw - 14.0, pill.position.y + 4, sw, 48)
-		UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 13, "shine": false, "inset": UI.RED, "inset_gap": 4.0})
-		UI.rich(ci, Vector2(r.position.x + 17, r.position.y + 21), stop_text(), MIN_TEXT, UI.CREAM)
+	var side := side_text()
+	if side != "":
+		var r := side_rect()
+		UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 13, "shine": false, "inset": UI.RED if stop_shown() else UI.GREEN if s.volume == 0 else UI.PLUM_3, "inset_gap": 4.0})
+		UI.rich(ci, Vector2(r.position.x + 17, r.position.y + 21), side, MIN_TEXT, UI.CREAM)
 	if s.level < int(od.min_level) or s.dead: return
 	# Overdrive: the bolt charges while it cools down, and a strip runs out while it lasts.
-	if on and txt == "OVERDRIVE": UI.bar(ci, Rect2(pill.position + Vector2(72, 40), Vector2(tw - 4, 5)), s.overdrive / float(od.duration), UI.GOLD)
+	if on and txt == "OVERDRIVE": UI.bar(ci, Rect2(pill.position + Vector2(86, 40), Vector2(tw - 4, 5)), s.overdrive / float(od.duration), UI.GOLD)
 	elif txt == "SIREN":
-		var f := clampf(1.0 - s.overdrive_cd / float(od.cooldown), 0.0, 1.0); var c := pill.position + Vector2(92 + tw, 26)
+		var f := clampf(1.0 - s.overdrive_cd / float(od.cooldown), 0.0, 1.0); var c := pill.position + Vector2(106 + tw, 26)
 		if big.length() > 4: return
 		UI.circle(ci, c, 19, UI.INK); UI.circle(ci, c, 16, UI.PLUM_2)
 		if f < 1.0: UI.band(ci, c, 13, 5, -PI / 2, -PI / 2 + TAU * f, UI.GOLD)
 		Glyphs.draw(ci, "bolt", c, 22 if f < 1.0 else 34 + sin(clock * 4.0) * 2.0, UI.GOLD if f >= 1.0 else UI.MUTE, 3)
-
-## In the base or outside: three rules hang on it, so it is always written down.
-func _chip(ci: RID, r: Rect2, s: SirenController) -> void:
-	var more := roundi(SirenController.DANGER * 100.0 * s.danger); var loud := not s.relaxed and not s.dead and s.volume > 0
-	var t := "IN BASE"; var hot := UI.GREEN; var g := "house"; var n: int = Game.hud.front.inside if Game.hud else 0
-	if outside:
-		g = "warn"; hot = UI.GOLD.lerp(UI.RED.lightened(0.15), s.danger)
-		t = "OUTSIDE  +%d%%" % more if loud and more > 0 else ("OUTSIDE: sleepers wake" if s.relaxed else "OUTSIDE")
-	elif s.cut and n > 0: t = "%s left in the base" % UI.commas(n); g = "warn"; hot = UI.GOLD
-	# The Siren counts the boldest of the crew, and that need not be you.
-	elif loud and more > 0: t = "FRIEND OUTSIDE  +%d%%" % more; hot = UI.GOLD
-	var p := 0.5 + 0.5 * sin(clock * (3.0 + 6.0 * s.danger)) if outside else 0.0
-	UI.plate(ci, r, UI.PLUM, {"r": 15, "lip": 5.0, "ink": 4.0, "wonk": 1.0, "seed": 12, "inset": hot.lerp(UI.PLUM_3, 0.4 * p), "inset_gap": 4.0, "shine": false})
-	Glyphs.draw(ci, g, r.position + Vector2(30, 18), 30, hot, 3)
-	# Paid for the danger: a dial in the red zone, and kills by hand out there. The tag shows both together.
-	var pay := (1.0 + (SirenController.RED_PAY if s.in_red() else 0.0)) * (Objectives.danger_pay(Net.my_id()) if loud else 1.0) - 1.0
-	var fs := MIN_TEXT
-	while fs > 20 and UI.width(UI.steady(t), fs, UI.black) > r.size.x - (70.0 if pay < 0.05 else 186.0): fs -= 1
-	UI.text(ci, r.position + Vector2(54, 19), t, fs, UI.CREAM if not outside else hot.lightened(0.25), 0, UI.black)
-	if pay >= 0.05:
-		var tag := Rect2(size.x - 118, 200, 106, 34)
-		UI.plate(ci, tag, UI.GOLD, {"r": 10, "lip": 4.0, "ink": 4.0, "wonk": 1.5, "seed": 23, "shine": false, "shadow": false})
-		Glyphs.draw(ci, "usd", Vector2(tag.position.x + 19, tag.get_center().y - 2), 27, UI.GOLD_2, 3)
-		UI.text(ci, tag.get_center() + Vector2(12, -2), "+%d%%" % roundi(pay * 100.0), 22, UI.INK, 1, UI.black)

@@ -48,7 +48,7 @@ func show_item(o: Dictionary, arrive: bool) -> void:
 	beam.position = o.pos + Vector3.UP * 23.0; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(beam)
 	if o.kind == "bag": beam.scale = Vector3(0.5, 0.35, 0.5); beam.position = o.pos + Vector3.UP * 8.0
 	_nodes[o.uid] = {"node": n, "beam": beam, "zone": o.zone, "kind": o.kind}
-	if o.zone >= 0: beam.visible = o.zone == sys.taken
+	beam.visible = lit(o); _nodes[o.uid].since = Time.get_ticks_msec() if arrive else -1_000_000
 	if not arrive: return
 	n.scale = Vector3.ONE * 0.01; var tw := n.create_tween()
 	if o.kind == "crate":
@@ -87,11 +87,35 @@ func plugged(at: Vector3, seconds: float) -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = wood[k % 3]; b.material_override = m; n.add_child(b)
 	var tw := n.create_tween(); tw.tween_interval(maxf(0.1, seconds)); tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.4); tw.tween_callback(n.queue_free)
 
+# ---------------------------------------------------------------- which of them shine
+
+## Seconds a newcomer shows where it is.
+const HELLO := 12
+var _lit_t := 0.0
+static func _steps_on() -> bool: return Game.hud != null and Game.hud.guide != null and Game.hud.guide.busy()
+## Is it on the maps? The banners of the next zone only while they are what the goal line asks for, nothing during the first steps.
+func listed(o: Dictionary) -> bool:
+	if _steps_on() and o.kind != "bag": return false
+	return o.zone < 0 or (o.zone == sys.taken and (Game.hud == null or Game.hud.goal.for_banners()))
+## Is its beam on? What roves shines when it has just come, and for whoever is outside anyway. What you dropped always does.
+func lit(o: Dictionary) -> bool:
+	if not listed(o): return false
+	if o.zone >= 0 or o.kind == "bag": return true
+	var q: Dictionary = _nodes.get(o.uid, {})
+	return (Game.hud != null and Game.hud.status != null and Game.hud.status.outside) or (Time.get_ticks_msec() - int(q.get("since", 0)) < HELLO * 1000)
+func _process(dt: float) -> void:
+	_lit_t -= dt
+	if _lit_t > 0.0: return
+	_lit_t = 0.3
+	for uid: int in _nodes:
+		var o: Dictionary = sys.items.get(uid, {}); var on := not o.is_empty() and lit(o); var b: Node3D = _nodes[uid].beam
+		if b.visible != on: b.visible = on
+
 # ---------------------------------------------------------------- what a taken zone hands over
 
-## Lights the banners of the zone that is next, and mans the posts of those we own.
+## Mans the posts of the zones we own.
 func zones(quiet: bool) -> void:
-	for q: Dictionary in _nodes.values(): if q.zone >= 0: (q.beam as Node3D).visible = q.zone == sys.taken
+	_lit_t = 0.0
 	var want := 0 if sys.taken < 1 else 2 if sys.taken < 3 else 4
 	var w := Game.terrain.scenery.wall if Game.terrain and Game.terrain.scenery else null
 	if w == null: return

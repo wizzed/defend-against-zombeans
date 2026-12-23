@@ -2,13 +2,13 @@ class_name TinButton extends BaseButton
 ## A pressable tin plate: optional glyph, caption, second line and cost. Springs on hover, sinks on press.
 var text := "": set = _set_text
 var sub := "": set = _set_sub
-var glyph := ""
-var glyph_color := Color.TRANSPARENT
+var glyph := "": set = _set_glyph
+var glyph_color := Color.TRANSPARENT: set = _set_glyph_color
 var color := UI.CREAM: set = _set_color
-var cost := {}
+var cost := {}: set = _set_cost
 ## When true an unaffordable cost dims the plate (it can still be pressed: the game explains why not).
-var show_cost := false
-var font_size := 30
+var show_cost := false: set = _set_show_cost
+var font_size := 30: set = _set_font_size
 var align_left := false
 var tilt := 0.0
 var _s := Vector2(0, 0)
@@ -27,6 +27,12 @@ func _init() -> void:
 	mouse_entered.connect(func(): if not disabled: Audio.ui(&"ui_hover"))
 	pressed.connect(func(): Audio.ui(&"ui_click"))
 func _set_text(v: String) -> void: if v != text: text = v; queue_redraw()
+## Everything that is drawn asks for a new picture when it changes. Forget one, and the button shows old news until the mouse comes by.
+func _set_glyph(v: String) -> void: if v != glyph: glyph = v; queue_redraw()
+func _set_glyph_color(v: Color) -> void: if v != glyph_color: glyph_color = v; queue_redraw()
+func _set_cost(v: Dictionary) -> void: if v != cost: cost = v.duplicate(); queue_redraw()
+func _set_show_cost(v: bool) -> void: if v != show_cost: show_cost = v; queue_redraw()
+func _set_font_size(v: int) -> void: if v != font_size: font_size = v; queue_redraw()
 func _set_sub(v: String) -> void: if v != sub: sub = v; queue_redraw()
 func _set_color(v: Color) -> void: if v != color: color = v; queue_redraw()
 

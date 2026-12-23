@@ -7,8 +7,8 @@ func build(seed_value: int) -> void:
 	# Town Hall, siren, armory, spawn.
 	_keep = [Vector4(0, 0, 8, 0), Vector4(11, -8, 5, 0), Vector4(-11, -6, 5.5, 0), Vector4(0, 12, 4, 0)]
 	for s in terrain.sources(): _keep.append(Vector4(s.x, s.y, 4.6 if s.w > 0.0 else 3.0, 0))
-	_landmarks(); _salvage(); _village(); _meadow(); _pines(); _yard(); _crater(); _rim(); _mountains()
-	var holes := Burrows.new(); holes.name = "Burrows"; add_child(holes); holes.build(terrain)
+	_landmarks(); _salvage(); LoadingScreen.beat("salvage"); _village(); _meadow(); _pines(); LoadingScreen.beat("props"); _yard(); _crater(); LoadingScreen.beat("props"); _rim(); LoadingScreen.beat("rim"); _mountains()
+	var holes := Burrows.new(); holes.name = "Burrows"; add_child(holes); holes.build(terrain); LoadingScreen.beat("burrows")
 	_commit()
 	_grid.clear(); _pend.clear()
 
@@ -83,11 +83,11 @@ func _meadow() -> void:
 		for i in n:
 			var b := a + i * 2.45 / r
 			_try("fence_broken" if rng.randf() < 0.45 else "fence", cos(b) * r, sin(b) * r, -b + PI * 0.5 + rng.randf_range(-0.08, 0.08))
-	_strew(["stone_ruin_a", "stone_ruin_b"], 5, 42, 58, 0.9, 1.1, 6)
+	_strew(["stone_ruin_a", "stone_ruin_b"], 3, 42, 58, 0.9, 1.1, 6)
 	_strew(["tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_b"], 30, 32, 60, 0.9, 1.35, 5)
-	_strew(["hay_bale"], 9, 32, 54, 0.95, 1.15)
-	_strew(["bush_a", "bush_b"], 46, 30, 62, 0.8, 1.3)
-	_strew(["rock_a", "rock_b", "rock_c"], 16, 34, 62, 0.6, 1.0)
+	_strew(["hay_bale"], 4, 32, 54, 0.95, 1.15)
+	_strew(["bush_a", "bush_b"], 16, 30, 62, 0.8, 1.3)
+	_strew(["rock_a", "rock_b", "rock_c"], 7, 34, 62, 0.6, 1.0)
 
 func _pines() -> void:
 	# Landmarks first; the woods fill in around them.
@@ -97,7 +97,7 @@ func _pines() -> void:
 			_put("road_sign", p.x, p.z, _road_yaw(way, along) + PI)
 		var w := terrain.road_point(way, rng.randf_range(76.0, 92.0), rng.randf_range(5.0, 7.0) * (1 if rng.randf() < 0.5 else -1))
 		_put(_pick(["car_wreck_a", "car_wreck_b"]), w.x, w.z)
-	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 34, 62, 106, 1.0, 1.9, 6)
+	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 20, 62, 106, 1.0, 1.9, 6)
 	# Groves come from noise: thick clumps with clear lanes between, never a wall.
 	var n := FastNoiseLite.new(); n.seed = terrain.seed_value + 9; n.frequency = 0.028; n.fractal_octaves = 2
 	for k in 5200:
@@ -106,8 +106,8 @@ func _pines() -> void:
 		# Wider lanes where the walls end up standing: guns up there have to see what comes.
 		if v * 1.6 + 0.12 - 0.26 * (1.0 - smoothstep(82.0, 100.0, r)) < 1.0 - edge * 0.98 or terrain.path_dist(p.x, p.y) < 6.5: continue
 		_try(_pick(["pine_a", "pine_b", "pine_c", "pine_a", "pine_b", "tree_round_a"] if v < 0.12 else ["pine_a", "pine_b", "pine_c"]), p.x, p.y, INF, rng.randf_range(0.8, 1.45), 6.5)
-	_strew(["bush_a", "bush_b"], 60, 62, 108, 0.8, 1.3)
-	_strew(["mushroom_a"], 110, 60, 106, 0.6, 1.3)
+	_strew(["bush_a", "bush_b"], 26, 62, 108, 0.8, 1.3)
+	_strew(["mushroom_a"], 34, 60, 106, 0.6, 1.3)
 
 func _yard() -> void:
 	_strew(["crane_wreck"], 2, 122, 146, 1, 1.1, 12)

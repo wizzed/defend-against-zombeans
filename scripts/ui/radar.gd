@@ -1,14 +1,24 @@
 class_name Radar extends HudPart
-## Round tin radar. The dial (rings, border, horde dots, sweep) is one shader on data refreshed at
-## 10 Hz; markers are drawn on top. Turns with the player.
+## The one map: a round tin radar. The dial (rings, border, horde dots, sweep) is one shader on data refreshed at 10 Hz; markers
+## are drawn on top, a few times a second while nobody moves. Turns with the player.
+## The border is coloured by how it holds and the rim says who comes from where, both from HudFront, whose plate sits below.
 const SHADER := "shader_type canvas_item;
 uniform sampler2D horde : filter_nearest;
 uniform vec4 yard;  // west, north, east, south
 uniform vec4 bub[64]; uniform int bubs = 0; uniform bool ring_map = false;  // The round valley.
 
-uniform vec2 me; uniform float yaw; uniform float range_m = 88.0; uniform float t; uniform float danger; uniform float pulse; uniform float edge = 0.0;  // 1 just after the player crossed the border.
+uniform vec2 me; uniform float yaw; uniform float range_m = 88.0; uniform float t; uniform float danger; uniform float pulse; uniform float edge = 0.0;  // 1 just after the player crossed the border, or the border moved.
+uniform vec4 heat = vec4(0.0);  // Every side of the border: 0 holds, 0.5 is pushed, 1 is broken.
 uniform vec3 grass : source_color; uniform vec3 deep : source_color; uniform vec3 gold : source_color; uniform vec3 zed : source_color; uniform vec3 hot : source_color;
 float h21(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
+// A side that is pushed is thick and orange, one that is broken thick, red and in pieces: told apart without colours as well.
+vec3 rim(vec3 col, vec2 w, float d, float px) {
+	int i = ring_map ? (abs(w.y) >= abs(w.x) ? (w.y < 0.0 ? 0 : 2) : (w.x > 0.0 ? 1 : 3)) : (w.x < -16.0 ? 0 : w.x < 16.0 ? 1 : 2);
+	float h = ring_map || w.y < yard.y + 6.0 ? heat[i] : 0.0; float wide = 2.8 + edge * 5.0 + h * 3.0;
+	vec3 c = h < 0.25 ? gold : h < 0.75 ? vec3(1.0, 0.55, 0.10) : vec3(1.0, 0.20, 0.14);
+	float cut = h < 0.75 ? 1.0 : step(0.38, fract((w.x + w.y) / 11.0 - t * 0.8));
+	return mix(col, c, smoothstep(px * wide, px * wide * 0.5, abs(d)) * cut);
+}
 void fragment() {
 	vec2 q = (UV - 0.5) * 2.0; float r = length(q);
 	float c = cos(yaw), s = sin(yaw);
@@ -22,7 +32,7 @@ void fragment() {
 		float rings[5] = {28.0, 60.0, 105.0, 160.0, 230.0};
 		for (int i = 0; i < 5; i++) { float k = abs(d0 - rings[i]); col = mix(col, col + 0.13, smoothstep(px * 1.6, px * 0.6, k)); }
 		if (d0 > 235.0) col = deep * 0.45;
-		if (bubs > 0) col = mix(col, gold, smoothstep(px * (2.8 + edge * 5.0), px * (1.4 + edge * 3.0), abs(b)));
+		if (bubs > 0) col = rim(col, w, b, px);
 	} else {
 		float b = max(max(yard.x - w.x, w.x - yard.z), max(yard.y - w.y, w.y - yard.w));
 		col = mix(col, grass, smoothstep(px, -px, b));
@@ -31,7 +41,7 @@ void fragment() {
 		col = mix(col, vec3(0.36, 0.08, 0.20), smoothstep(-px, px, -152.0 - w.y) * 0.8);
 		col = mix(col, vec3(0.95, 0.2, 0.35), smoothstep(px * 2.4, px * 1.0, abs(w.y + 152.0)));
 		if (max(abs(w.x) - 50.0, max(-200.0 - w.y, w.y - 42.0)) > 0.0) col = deep * 0.4;
-		else col = mix(col, gold, smoothstep(px * (2.8 + edge * 5.0), px * (1.4 + edge * 3.0), abs(b)));
+		else col = rim(col, w, b, px);
 	}
 	// Horde: a jittered dot per 4 m patch, more of them where the 8 m cell is fuller.
 	vec2 g = w / 4.0; vec2 cell = floor(g); vec2 hc = floor((w + 256.0) / 8.0);
@@ -52,7 +62,9 @@ const R := 128.0
 var _dial: ColorRect; var _mat: ShaderMaterial; var _tex: ImageTexture
 var _marks: Control
 var _t := 0.0; var _mt := 0.0; var _danger := 0.0
+## Metres from the middle to the rim. Grows with the base, so that its border stays on the dial.
 var range_m := 88.0
+var _seen := Vector3.INF
 var _breach := {}
 var _edge := 0.0
 ## In or out: the line on the dial swells for a moment, so the word and the line are learnt together.
@@ -80,14 +92,21 @@ func _process(dt: float) -> void:
 	_edge = maxf(0.0, _edge - dt * 0.8); _mat.set_shader_parameter("edge", _edge)
 	_mat.set_shader_parameter("t", clock); _mat.set_shader_parameter("danger", _danger); _mat.set_shader_parameter("range_m", range_m)
 	_mat.set_shader_parameter("pulse", 0.0 if Game.siren == null or Game.siren.relaxed or Game.siren.dead else 0.9)
-	_mt -= dt
-	if _mt <= 0.0: _mt = maxf(0.033, lazy); _marks.queue_redraw()
+	# The marks move with the player. Standing still, a few times a second will do.
+	var now := Vector3(p.global_position.x, p.rotation.y * 40.0, p.global_position.z); _mt -= dt
+	if _mt <= 0.0: _mt = maxf(0.033 if now.distance_to(_seen) > 0.15 else 0.16, lazy); _seen = now; _marks.queue_redraw()
+	var f := Game.hud.front if Game.hud else null
+	if f: range_m = lerpf(range_m, clampf(60.0 + 0.6 * f.far(), 88.0, 150.0), 1.0 - exp(-dt * 2.0))
 	if _t > 0.0: return
 	_t = 0.1
 	if Game.horde and Game.horde._count.size() == 4096:
 		# The count array is little-endian int32, so its bytes are an RGBA8 image with the count in red.
 		_tex.update(Image.create_from_data(64, 64, false, Image.FORMAT_RGBA8, Game.horde._count.to_byte_array()))
 	_mat.set_shader_parameter("ring_map", not Terrain.canyon())
+	if f:
+		var h := Vector4.ZERO
+		for i in f.sides.size(): h[i] = f.sides[i] * 0.5
+		_mat.set_shader_parameter("heat", h)
 	if Game.build and not Terrain.canyon():
 		var b := PackedVector4Array()
 		for d in Game.build.bubbles():
@@ -96,8 +115,6 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("bub", b); _mat.set_shader_parameter("bubs", n)
 	elif Game.build:
 		var y := Game.build.yard(); _mat.set_shader_parameter("yard", Vector4(y.position.x, y.position.y, y.end.x, y.end.y))
-	sig([Game.horde.alive_count if Game.horde else 0])
-
 func _draw() -> void:
 	var ci := get_canvas_item(); var c := _mid()
 	UI.circle(ci, c + Vector2(0, 11), R + 21, Color(0.06, 0.03, 0.05, 0.35))
@@ -106,12 +123,28 @@ func _draw() -> void:
 	UI.band(ci, c, R + 10.5, 3.0, -2.5, -1.1, UI.BRASS_3); UI.band(ci, c, R + 10.5, 3.0, -0.98, -0.88, UI.BRASS_3)
 	UI.circle(ci, c, R + 5, UI.INK)
 	for i in 4: UI.screw(ci, c + Vector2.from_angle(PI * 0.25 + i * PI * 0.5) * (R + 9.5), 5.0, i * 1.1)
-	var n: int = Game.horde.alive_count if Game.horde else 0
-	var t := UI.commas(n); var w := UI.width(t, 24, UI.black) + 58
-	var r := Rect2(c.x - R - 30, c.y + R - 24, w, 42)
-	UI.plate(ci, r, UI.PLUM, {"r": 18, "lip": 5.0, "ink": 4.0, "shine": false, "wonk": 1.5, "shadow": false})
-	Glyphs.draw(ci, "zed", r.position + Vector2(24, 18), 32, UI.tier_color(0), 3)
-	UI.text(ci, r.position + Vector2(44, 19), t, 24, UI.CREAM, 0, UI.black)
+
+## Who comes from where, along the rim: the thicker the more, with the number inside. A side under pressure has an arrow that
+## pushes in, a broken one a bigger, red one that is already through.
+func _draw_sides(ci: RID) -> void:
+	var f := Game.hud.front if Game.hud else null; var p := Game.player
+	if f == null: return
+	var out: Array[float] = []; var c := _mid()
+	for s in f.sides.size():
+		var e := f.edge(s) + (Vector3(0, 0, -24.0) if not f.ring else Vector3.ZERO); var d := Vector2(e.x - p.global_position.x, e.z - p.global_position.z).rotated(p.rotation.y); out.append(d.angle())
+	# Three sides of one line lie close together from far away: keep them apart.
+	if not f.ring: for s in [0, 2]:
+		var d := angle_difference(out[1], out[s])
+		if absf(d) < 0.62: out[s] = out[1] + (0.62 if s == 2 else -0.62)
+	for s in f.sides.size():
+		var st := f.sides[s]; var n := f.coming[s]; var a := out[s]; var half := 0.27 if not f.ring else 0.5; var dir := Vector2.from_angle(a)
+		if n > 0 or st != HudFront.HOLD:
+			var w := 5.0 + minf(9.0, 2.6 * log(1.0 + n) / log(10.0) * 1.4); var col := UI.tier_color(0) if st == HudFront.HOLD else UI.GOLD if st == HudFront.PUSHED else UI.RED.lightened(0.15 + 0.15 * sin(clock * 14.0))
+			UI.band(ci, c, R - 2.0 - w * 0.5, w + 5.0, a - half - 0.02, a + half + 0.02, UI.INK); UI.band(ci, c, R - 2.0 - w * 0.5, w, a - half, a + half, col)
+		if st != HudFront.HOLD:
+			var bob := sin(clock * (13.0 if st == HudFront.BREAK else 7.0)) * 2.0
+			Glyphs.draw(ci, "arrow", c + dir * (R - (12.0 if st == HudFront.PUSHED else 22.0) + bob), 26.0 if st == HudFront.PUSHED else 38.0, UI.GOLD if st == HudFront.PUSHED else UI.RED, 4.0, a - PI * 0.5)
+		if n > 0: UI.text(ci, c + dir * (R - (30.0 if st == HudFront.HOLD else 46.0)), Economy.short(n) if n >= 10_000 else str(n), 20, UI.CREAM, 1, UI.black, 5)
 
 func _to_dial(w: Vector3, clamp_edge := false) -> Vector2:
 	var p := Game.player; var d := Vector2(w.x - p.global_position.x, w.z - p.global_position.z).rotated(p.rotation.y) / range_m
@@ -144,9 +177,10 @@ func _draw_marks() -> void:
 			if n.taken: continue
 			var q := _to_dial(n.pos)
 			if q != Vector2.INF: UI.circle(ci, q, 5.0, UI.INK); UI.circle(ci, q, 3.2, SALVAGE[n.res])
+	# Side goals wait for the first steps, and the banners for their turn, see ObjectivesView.lit().
 	if Game.objectives:
 		for o: Dictionary in Game.objectives.items.values():
-			if o.zone > Game.objectives.taken: continue
+			if not Game.objectives.view.listed(o): continue
 			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _to_dial(o.pos, o.zone < 0)
 			if q != Vector2.INF: UI.circle(ci, q, 13.0 + 1.5 * sin(clock * 4.0), Color(look.color, 0.3)); Glyphs.draw(ci, look.glyph, q, 22, look.color, 3)
 	# Which way is north. The enemy's gates in the canyon, a name for a side in the valley.

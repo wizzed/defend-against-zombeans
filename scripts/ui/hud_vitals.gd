@@ -38,6 +38,14 @@ func purse() -> Dictionary:
 		if n == 0.0 or out.end <= room - 14.0 or out.small >= 12: break
 		out.small += 1
 	out.x = at; out.w = lerpf(560.0, room, n)
+	# Early on the purse is only as long as what is in it.
+	var u := Game.hud.show_ if Game.hud else null
+	if u and u.k("hrt") < 1.0:
+		var end := 0.0
+		for k in Economy.KEYS:
+			var s := 1.0 if k == "usd" else clampf(u.k(k), 0.0, 1.0)
+			if s > 0.0: end = lerpf(end, at[k] + 24.0 + _wide[k] * float(_full(k) - out.small) / _full(k) + 26.0, s)
+		out.w = minf(out.w, end)
 	return out
 
 func _on_earned(res: String, n: int) -> void: _gain[res] = _gain.get(res, 0) + n
@@ -69,10 +77,11 @@ func _draw() -> void:
 	UI.plate(ci, bank, UI.PLUM, {"r": 22, "inset": UI.PLUM_3, "inset_gap": 6.0, "wonk": 2.5, "seed": 21, "shine": false})
 	var xs: Dictionary = fit.x
 	for k in Economy.KEYS:
-		var p: Vector2 = bank.position + Vector2(xs[k], 27); var b: float = _bump[k]
-		Glyphs.draw(ci, k, p - Vector2(0, b * 5.0), 40 + b * 9.0, UI.RES_COLOR[k], 4, sin(b * 6.0) * 0.12)
+		var p: Vector2 = bank.position + Vector2(xs[k], 27); var b: float = _bump[k]; var s := 1.0 if k == "usd" else Game.hud.show_.k(k)
+		if s < 0.5: continue
+		Glyphs.draw(ci, k, p - Vector2(0, b * 5.0), (40 + b * 9.0) * s, UI.RES_COLOR[k], 4, sin(b * 6.0) * 0.12)
 		var v := int(_shown[k])
-		UI.text(ci, p + Vector2(26 if fit.w > 559.0 else 24, 0), _short(k, v), (32 if k == "usd" else 26) - fit.small, UI.CREAM.lerp(UI.GOLD, b), 0, UI.black)
+		UI.text(ci, p + Vector2(26 if fit.x == WIDE else 24, 0), _short(k, v), (32 if k == "usd" else 26) - fit.small, UI.CREAM.lerp(UI.GOLD, b), 0, UI.black)
 	for p in _pops:
 		var e: float = 1.0 - pow(1.0 - minf(1.0, p.t / 0.45), 3.0); var a := clampf((0.9 - p.t) * 4.0, 0, 1)
 		UI.text(ci, bank.position + Vector2(xs[p.k] + 10, -6 - e * 30.0), "+" + (UI.commas(p.n) if p.n < 10000 else Economy.short(p.n)), 28, Color(UI.RES_COLOR[p.k].lightened(0.2), a), 1, UI.black, 5, Color(UI.INK, a))
@@ -99,3 +108,4 @@ func _draw() -> void:
 	if int(pl.gear.boots) >= 2:
 		var ready: bool = pl.dash_cd <= 0.0
 		Glyphs.draw(ci, "boots", Vector2(388, h - 28), 36, UI.GOLD if ready else UI.PLUM_3, 4)
+		if ready and not pl.build_mode: UI.keycap(ci, Vector2(410, h - 28), Settings.key_text("dash"), 30)

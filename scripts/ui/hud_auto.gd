@@ -72,6 +72,7 @@ func _once(what: String) -> bool:
 func _on_running(on: bool) -> void:
 	if on and _once("all"):
 		Game.hud.banner("HANDS FREE", "The village runs itself. Shoot to win sooner.", UI.GOLD, "crown", 5)
+		Game.hud.toast("[watch] Sit back and watch from above" if not Pad.active else "[pause] then Watch the village: see it from above", UI.GOLD)
 
 func _process(dt: float) -> void:
 	clock += dt
@@ -111,7 +112,6 @@ func _show() -> bool:
 	return (Game.siren != null and Game.siren.level >= 4) or _jobs.any(func(j: Dictionary) -> bool: return j.on)
 func _crowded() -> bool:
 	var h := Game.hud
-	if h.front._moment > 0.0 or h.front._grow.x > 0.05: return true
 	var b: Dictionary = h.messages._banner
 	if b.is_empty(): return false
 	return h.messages.size.x * 0.5 + maxf(UI.width(b.head, 86, UI.black), UI.width(b.sub, 30)) * 0.5 + 180.0 > position.x + size.x - plate_width()

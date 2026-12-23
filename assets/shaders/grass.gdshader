@@ -11,6 +11,8 @@ varying vec3 tone;
 void vertex() {
 	vec2 w = INSTANCE_CUSTOM.xy * span;
 	w = mod(w - eye.xz + span * 0.5, span) - span * 0.5 + eye.xz;
+	if (distance(w, eye.xz) > span * 0.49) VERTEX = vec3(0.0, -50.0, 0.0);
+	else {
 	float big = textureLod(paint_tex, w / 163.0, 3.0).r;
 	vec2 q = mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819)) * w;
 	vec4 md = textureLod(paint_tex, q / 47.0, 3.0);
@@ -46,6 +48,7 @@ void vertex() {
 	float up = clamp(VERTEX.y - ground_h(w), 0.0, 1.0) / 0.42;
 	tone = flower ? COLOR.rgb : g * mix(0.86, 1.65, clamp(up, 0.0, 1.0)) * mix(0.9, 1.12, INSTANCE_CUSTOM.w);
 	if (size < 0.02) VERTEX = vec3(0.0, -50.0, 0.0);
+	}
 }
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

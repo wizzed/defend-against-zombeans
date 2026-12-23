@@ -108,7 +108,9 @@ func _draw() -> void:
 		var fg := UI.INK if l > 0.5 else UI.CREAM
 		UI.cost(ci, Vector2(r.get_center().x, r.end.y - 23), {"usd": usd}, 21, fg, 1)
 		if not ok and not short: Glyphs.draw(ci, "lock", r.position + Vector2(r.size.x - 18, 18), 26, UI.GOLD, 3)
-	if Pad.active: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev"), 46, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next"), 46)
+	# What walks along the shelf stands left and right of the card.
+	var ch := 46.0 if Pad.active else 32.0
+	UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev" if Pad.active else "prev_item"), ch, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next" if Pad.active else "next_item"), ch)
 	_card(ci, Vector2(cx, y - 246), current())
 
 ## What one more of these costs now. Coin prices climb with every copy owned.
@@ -119,7 +121,7 @@ var _top := 28.0
 func card_top() -> float: return (get_global_transform() * Vector2(0, _top)).y
 ## The big card above the tray.
 func _card(ci: RID, at: Vector2, id: String) -> void:
-	var d := DB.building(id); var rows := stats(d); var w := 830.0; var h := maxf(172.0 if not Pad.active else 200.0, (112.0 if BuildPlan.can_run(d) else 72.0) + mini(8, rows.size()) * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h
+	var d := DB.building(id); var rows := stats(d); var w := 830.0; var h := maxf(200.0, (112.0 if BuildPlan.can_run(d) else 72.0) + mini(8, rows.size()) * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h
 	UI.plate(ci, r, UI.CREAM, {"r": 24, "inset": UI.RED, "wonk": 3.0, "seed": 61, "screws": false, "shine": false})
 	UI.rr(ci, Rect2(r.position + Vector2(18, 18), Vector2(132, 128)), 16, UI.CREAM_2)
 	UI.icon(ci, id, Rect2(r.position + Vector2(22, 20), Vector2(124, 122)))
@@ -136,9 +138,9 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The pad's words are longer: they take two lines, or they would run into the table.
-	var drag := "[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else ""
+	var drag := "[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place   "
 	if Pad.active: UI.rich(ci, Vector2(x, y + h - 60.0), drag + "[rotate_build] Turn   Hold [sell] Sell", 20, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] Overhead   [dash] Done", 20, UI.PLUM_3)
-	else: UI.rich(ci, Vector2(x, y + h - 32.0), drag + "[rotate_build] Turn   [sell] Sell   [build_cam] Overhead", 20, UI.PLUM_3)
+	else: UI.rich(ci, Vector2(x, y + h - 60.0), drag + "[rotate_build] Turn   [sell] Sell", 20, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] %s   [build_mode] Done" % ("On foot" if Game.player and Game.player.overhead else "Overhead"), 20, UI.PLUM_3)
 
 ## [[label, [value per level]]...]. Shared with the inspect card.
 static func stats(d: BuildingData) -> Array:

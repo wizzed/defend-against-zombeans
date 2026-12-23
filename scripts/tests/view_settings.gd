@@ -10,9 +10,9 @@ func _ready() -> void:
 	for t in SettingsPanel.TABS.size():
 		p.show_tab(t); await _snap("%d" % t)
 		if p._scroll: p._scroll.scroll_vertical = 99999; await _snap("%d_end" % t)
-	Records.set_flag("guide_done", true); p.show_tab(0); await get_tree().process_frame
+	Records.set_flag(Guide.FLAG, true); p.show_tab(0); await get_tree().process_frame
 	for b in p.find_children("*", "TinButton", true, false): if b.text == "Show again": b.pressed.emit()
-	print("RESULT guide comes back: ", not Records.flag("guide_done"))
+	print("RESULT guide comes back: ", not Records.flag(Guide.FLAG))
 	if Game.flag("icons"):
 		Pad.active = true
 		for k in 3: Settings.values.pad_icons = k + 1; p.show_tab(2); p._scroll.set_deferred("scroll_vertical", 500); await _snap("icons_%d" % k)

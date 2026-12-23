@@ -32,7 +32,7 @@ func _process(dt: float) -> void:
 	_s = UI.spring(_s, 1.0 if selected else (0.45 if Pad.hot(self) else 0.0), dt, 340, 20)
 	pivot_offset = size * 0.5; scale = Vector2.ONE * (1.0 + _s.x * 0.045); z_index = 1 if selected or Pad.hot(self) else 0
 	# A wall of cards is expensive to repaint: only do it when something on this one changed.
-	var now := [selected, Pad.focus_on(self), owned(), equipped(), locked(), Economy.can_afford(cost()), int(Economy.bank.usd) >= int(cost().get("usd", 0)), mk()]
+	var now := [selected, Pad.focus_on(self), owned(), equipped(), locked(), Economy.can_afford(cost()), Economy.KEYS.map(func(k: String) -> bool: return int(Economy.bank.get(k, 0)) >= int(cost().get(k, 0))), mk()]
 	if now != _sig: _sig = now; queue_redraw()
 func _draw() -> void:
 	var ci := get_canvas_item(); var own := owned(); var lock := locked(); var c := cost(); var ok := Economy.can_afford(c) and lock == ""
@@ -41,6 +41,14 @@ func _draw() -> void:
 	var fg := UI.INK if own else UI.CREAM; var iw := 90.0 if size.x > size.y * 1.8 else size.x - 20
 	var tall := size.x <= size.y * 1.8
 	var ir := Rect2(8, 6, iw, size.y - 20) if not tall else Rect2(10, 8, iw, size.y - 84)
+	# The whole price, in every currency: beside the picture if it fits, else along the bottom with the picture moved up.
+	var ps := 21; var room_ := size.x - 20.0 if tall else size.x - iw - 24.0; var wide := false
+	if not own and lock == "":
+		var off := Vector2(-9999, 0)
+		while ps > 18 and UI.cost(ci, off, c, ps, fg) > room_: ps -= 1
+		if not tall and UI.cost(ci, off, c, ps, fg) > room_:
+			wide = true; ps = 21; ir.size.y -= 20.0
+			while ps > 14 and UI.cost(ci, off, c, ps, fg) > size.x - 22.0: ps -= 1
 	if kind == "gear": Glyphs.draw(ci, id, ir.get_center(), minf(ir.size.x, ir.size.y) * 0.92, [UI.GREEN, UI.GOLD, UI.RED][level - 1] if lock == "" else UI.PLUM_3, 5)
 	else: UI.icon(ci, id, ir, Color.WHITE if own or ok else Color(0.6, 0.52, 0.58, 0.9))
 	var nm := title(); var x := iw + 14 if not tall else size.x * 0.5; var fs := 21
@@ -65,8 +73,7 @@ func _draw() -> void:
 		var ls := 20
 		while ls > 14 and UI.width(lock, ls) > (size.x - x - 12.0 if al == 0 else size.x - 20.0): ls -= 1
 		UI.text(ci, Vector2(x, y), lock, ls, UI.GOLD, al)
-	else: UI.cost(ci, Vector2(x, y), {"usd": c.get("usd", 0)} if not c.is_empty() else {}, 21, fg, al)
-	if not own and not Economy.can_afford(c) and lock == "" and int(Economy.bank.usd) >= int(c.get("usd", 0)): Glyphs.draw(ci, "scr", Vector2(size.x - 22, 22), 26, UI.RED, 3)
+	else: UI.cost(ci, Vector2(x if not wide else 12.0, y), c, ps, fg, al)
 	if mk() > 0:
 		# Five pips up the right edge: filled for every level bought.
 		for k in WeaponData.MAX_MK:

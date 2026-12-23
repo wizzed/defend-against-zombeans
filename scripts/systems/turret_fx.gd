@@ -44,7 +44,7 @@ func _process(dt: float) -> void:
 	for k in GLOWS:
 		if _heat[k] <= 0.02: _heat[k] = 0.0; _glow[k].visible = false; continue
 		# Flicker with the guns, but never strobe.
-		_glow[k].visible = true
+		_glow[k].visible = FXManager.lamps > 2
 		_glow[k].light_energy = minf(_heat[k] * 0.22, GLOW_MAX) * (0.92 + 0.08 * sin(now * 9.0 + k * 2.1))  # 1.4 Hz: slower than anything that flickers.
 		_heat[k] *= exp(-dt * 5.0)
 

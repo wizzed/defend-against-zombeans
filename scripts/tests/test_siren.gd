@@ -30,7 +30,7 @@ func _ready() -> void:
 	Economy.reset(); b.setup(); h.nav.poll(true); h.nav.poll(true)
 	GameState.phase = GameState.Phase.PLAYING
 	for n in [h, s, d, Game.bosses]: n.set_physics_process(false)
-	_volume(); _mix(); _levels(); _overdrive(); _spawns(); _wake(); _rates(); _spitters()
+	_volume(); _mix(); _levels(); _overdrive(); _spawns(); _wake(); _stir(); _rates(); _spitters()
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	get_tree().quit(fails)
 
@@ -187,6 +187,19 @@ func _wake() -> void:
 	s.cmd_overdrive(); step(0.1); check(d._now == 150.0, "Overdrive hits at once")
 	for x in Game.bosses.active.duplicate(): Game.bosses.ev_die(x.uid); Game.bosses._bury(x)
 	quiet()
+
+## Time outside wakes them up, distance sets how fast.
+func _stir() -> void:
+	var was: Dictionary = Game.players.duplicate(); var p := Node3D.new(); add_child(p); Game.players.clear(); Game.players[1] = p
+	var after := func(z: float, sec: float) -> float: s.danger = 0.0; p.position = Vector3(0, 0, z); step(sec); return s.danger
+	var edge := Game.build.front() - 4.0; var far := Terrain.DREAD if Terrain.canyon() else -SirenController.WILD - 60.0
+	var a: float = after.call(edge, 5.0); var b2: float = after.call(edge, 15.0); var c: float = after.call(far, 5.0)
+	check(after.call(0.0, 5.0) == 0.0, "nobody outside, no danger"); check(a > 0.0 and b2 > a * 2.5, "it grows the longer you stay (%.3f after 5 s, %.3f after 15)" % [a, b2])
+	check(c > a * 4.0, "and much faster far out (%.3f against %.3f after 5 s)" % [c, a])
+	check(after.call(far, SirenController.STIR.y + 1.0) == 1.0, "at the portal the worst is there within %d s" % int(SirenController.STIR.y))
+	s.volume = 100; check(absf(s.effective() / 100.0 - (1.0 + SirenController.DANGER) * (s.call_mult() / (1.0 + SirenController.DANGER * s.danger))) < 0.01, "then 100%% calls like %d%%" % roundi(s.effective())); s.volume = 0
+	p.position = Vector3.ZERO; step(SirenController.CALM * 0.5); check(s.danger > 0.3 and s.danger < 0.7, "home again, it calms down bit by bit"); step(SirenController.CALM); check(s.danger == 0.0, "until it is quiet")
+	Game.players.clear(); Game.players.merge(was); p.queue_free(); quiet()
 
 ## Live run at each volume with an ideal kill-box: how fast do kills really come?
 func _rates() -> void:

@@ -17,6 +17,8 @@ var _plus: Array[TinButton] = []; var _minus: Array[TinButton] = []
 var _unlock: TinButton; var _up: TinButton
 var _rate := 0.0
 var _hot := ""
+## The first steps point at this one.
+var more: TinButton
 var _spot: PadSpot; var _spin := 0.0; var _spin_a := INF
 
 var _why := ""; var _why_t := 0.0
@@ -38,6 +40,7 @@ func _ready() -> void:
 	var x := 572.0
 	for r in row:
 		var b := TinButton.make(r[0], r[1], r[2], "", 30); b.focus_mode = FOCUS_NONE
+		if r[0] == "+10": more = b
 		UI.place(b, stage, Rect2(x, 816, r[3], 76)); x += r[3] + 10
 	for t in 5:
 		var cx := COL_X + t * (COL_W + 6)

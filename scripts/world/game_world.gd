@@ -9,17 +9,17 @@ func _ready() -> void:
 			["Build", BuildSystem], ["Loot", LootManager], ["Siren", SirenController], ["Turrets", TurretSystem],
 			["Units", UnitManager], ["Bosses", BossManager], ["Director", WaveDirector if Terrain.canyon() else RingDirector], ["Dread", DreadGate if Terrain.canyon() else null], ["Dawn", DawnEngine], ["Auto", Automation], ["Hype", Hype], ["Objectives", Objectives], ["Boons", Boons]]:
 		if pair[1] == null: continue
-		var n: Node = pair[1].new(); n.name = pair[0]; add_child(n)
+		var n: Node = pair[1].new(); n.name = pair[0]; add_child(n); LoadingScreen.beat(pair[0])
 	var ps := Node3D.new(); ps.name = "Players"; add_child(ps)
 	Economy.reset()
-	Game.build.setup()
+	Game.build.setup(); LoadingScreen.beat("village")
 	var p: PlayerController = load("res://scenes/player/player.tscn").instantiate() if ResourceLoader.exists("res://scenes/player/player.tscn") else PlayerController.new()
 	p.name = "P%d" % Net.my_id(); p.peer = Net.my_id()
 	ps.add_child(p); p.global_position = spawn_point()
-	Game.players[p.peer] = p
+	Game.players[p.peer] = p; LoadingScreen.beat("player")
 	var h: HUD = load("res://scenes/ui/hud.tscn").instantiate() if ResourceLoader.exists("res://scenes/ui/hud.tscn") else HUD.new()
-	h.name = "HUD"; add_child(h)
-	Game.horde.nav.poll(true)
+	h.name = "HUD"; add_child(h); LoadingScreen.beat("hud")
+	Game.horde.nav.poll(true); LoadingScreen.beat("paths")
 	GameState.set_phase(GameState.Phase.PLAYING)
 	if Game.flag("bot") and ResourceLoader.exists("res://scripts/tests/bot.gd"): add_child(load("res://scripts/tests/bot.gd").new())  # Not shipped.
 	ready_to_play.emit()

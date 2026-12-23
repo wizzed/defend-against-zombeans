@@ -102,11 +102,16 @@ void fragment() {
 
 # ---------------------------------------------------------------- readings
 
-## Leaving the zone stirs them up: 0 at the edge of the base, 1 right at the portal (out in the wild on the round map).
-## The boldest player counts. At 1 a siren at 100% calls like one at 150%.
+## Leaving the zone stirs them up. danger grows for as long as somebody is out there, and the distance sets how fast: slowly one step
+## outside the base, in seconds right at the portal (out in the wild on the round map). The boldest player counts, and it calms
+## down once all are home. At 1 a siren at 100% calls like one at 150%.
 const DANGER := 0.5
 const WILD := 90.0
+## Seconds from calm to the worst, at the edge of the base and at the portal, and back again at home.
+const STIR := Vector2(150.0, 15.0)
+const CALM := 12.0
 var danger := 0.0
+## How far out this is: 0 inside the base, 1 at the portal.
 static func danger_at(p: Vector3) -> float:
 	if Game.build == null: return 0.0
 	var out := Game.build.border_distance(p)
@@ -118,7 +123,7 @@ func _smell(dt: float) -> void:
 	for id: int in Game.players:
 		var p: Node3D = Game.players[id] if is_instance_valid(Game.players[id]) else null
 		if p and p.is_inside_tree() and not p.get(&"downed") and not DreadGate._spared(id, p): top = maxf(top, danger_at(p.global_position))
-	danger = move_toward(danger, top, dt * 0.5)
+	danger = minf(1.0, danger + dt * lerpf(1.0 / STIR.x, 1.0 / STIR.y, top)) if top > 0.0 else maxf(0.0, danger - dt / CALM)
 
 func cap() -> int: return DB.siren.levels[level - 1].cap
 ## The top of the dial is painted red: more than a fresh tower of that level can expect to hold, and every kill pays more.
@@ -377,9 +382,9 @@ func ev_overload() -> void:
 
 ## Everything a late joiner needs.
 func net_state() -> Dictionary:
-	return {"v": volume, "l": level, "m": mix, "u": unlocked, "r": relaxed, "s": spin_down, "o": overdrive, "c": overdrive_cd, "d": dead}
+	return {"v": volume, "l": level, "m": mix, "u": unlocked, "r": relaxed, "s": spin_down, "o": overdrive, "c": overdrive_cd, "d": dead, "w": danger}
 func net_apply(d: Dictionary) -> void:
-	volume = d.v; level = d.l; mix = d.m; unlocked = d.u; spin_down = d.s; overdrive = d.o; overdrive_cd = d.c
+	volume = d.v; level = d.l; mix = d.m; unlocked = d.u; spin_down = d.s; overdrive = d.o; overdrive_cd = d.c; danger = float(d.get("w", 0.0))
 	_set_relaxed(d.r); _swap_model()
 	if d.d: dead = true; _wreck(false)
 	volume_changed.emit(volume); level_changed.emit(level); mix_changed.emit()

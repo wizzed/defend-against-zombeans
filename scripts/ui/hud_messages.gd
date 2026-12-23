@@ -10,6 +10,8 @@ var strip := Vector2(648, 1550)
 var clock_x := 1562.0
 var side := 560.0
 var below := 222.0
+## Height the first steps take at the top, see HudSteps. Everything here starts under them.
+var head := 0.0
 var _toasts: Array[Dictionary] = []
 var _banner := {}
 var _queue: Array[Dictionary] = []
@@ -136,7 +138,7 @@ func _bosses() -> Array:
 	return out
 
 func _draw() -> void:
-	var ci := get_canvas_item(); var cx := size.x * 0.5; var y := 26.0
+	var ci := get_canvas_item(); var cx := size.x * 0.5; var y := 26.0 + head
 	var bosses := _bosses()
 	if not bosses.is_empty(): y = _draw_boss(ci, cx, bosses)
 	var by := maxf(BANNER_Y, y + 80.0) + (40.0 if _banner.get("huge", false) else 0.0)

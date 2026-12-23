@@ -76,7 +76,11 @@ func _input(e: InputEvent) -> void: if active and nav.input(e): get_viewport().s
 # ---------------------------------------------------------------- highlight helpers for the widgets
 
 ## Should this widget look picked? A pad has its own cursor, so a mouse resting under it does not count.
-func hot(c: Control) -> bool: return nav.cur == c if active else (c.has_focus() or (c is BaseButton and (c as BaseButton).is_hovered()))
+func hot(c: Control) -> bool:
+	if active: return nav.cur == c
+	if c is BaseButton and (c as BaseButton).is_hovered(): return true
+	# A button keeps the focus after a click. It must not speak for itself any more once the mouse is on another one.
+	return c.has_focus() and not (c.get_viewport().gui_get_hovered_control() is BaseButton)
 func focus_on(c: Control) -> bool: return nav.cur == c if active else c.has_focus()
 
 # ---------------------------------------------------------------- sticks

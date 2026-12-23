@@ -53,7 +53,7 @@ func _process(dt: float) -> void:
 	_kps = lerpf(_kps, GameState.kps, 1.0 - exp(-dt * 4.0))
 	if _win.get_meta("v", -1.0) != shown: _win.set_meta("v", shown); _win.queue_redraw()
 	if _cheer > 0.0 or _cheered: _cheered = _cheer > 0.0; _over.queue_redraw()
-	sig([snappedf(shown / GameState.goal, 0.0005), roundi(_kps * (10 if _kps < 10 else 1)), roundi(_kick.x * 30), GameState.goal, roundi(_cheer * 40.0), Game.hud.auto.eta, Game.hype != null and Game.hype.step >= 3])
+	sig([snappedf(shown / GameState.goal, 0.0005), roundi(_kps * (10 if _kps < 10 else 1)), roundi(_kick.x * 30), GameState.goal, roundi(_cheer * 40.0), snappedf(Game.hud.show_.k("track"), 0.01), Game.hud.auto.eta, Game.hype != null and Game.hype.step >= 3])
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var w := DRUM_AT.x + _win.size.x + 196
@@ -66,7 +66,13 @@ func _draw() -> void:
 		if (_n - i - 1) % 3 == 0 and i < _n - 1: UI.text(ci, r.position + Vector2(CELL.x + 3.5, CELL.y - 15), ",", 44, UI.CREAM, 0, UI.black)
 	UI.text(ci, DRUM_AT + Vector2(_win.size.x + 14, 20), "of", 22, UI.MUTE)
 	UI.text(ci, DRUM_AT + Vector2(_win.size.x + 14, 46), UI.commas(GameState.goal), 28, UI.CREAM, 0, UI.black)
-	# Rail
+	# The road to the end, once there is something on it.
+	var tr := Game.hud.show_.k("track")
+	if tr < 0.02: return
+	if tr != 1.0: UI.tilt(ci, Transform2D(0.0, Vector2(tr, tr), 0.0, Vector2(w * 0.5, 112.0) * (1.0 - tr)))
+	_draw_road(ci, w); UI.tilt(ci)
+
+func _draw_road(ci: RID, w: float) -> void:
 	var rail := Rect2(10, 118, w - 20, 20)
 	UI.bar(ci, rail, along(shown), UI.GOLD)
 	for m in HudMessages.miles():

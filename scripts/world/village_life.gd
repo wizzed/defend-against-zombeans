@@ -39,7 +39,7 @@ var _spots := {}          # id -> Array of items, until _commit
 func build(t: Terrain, seed_value: int) -> void:
 	terrain = t; _rng.seed = seed_value * 97 + 3
 	_img = Image.create(CELLS, CELLS, false, Image.FORMAT_RGF); _tex = ImageTexture.create_from_image(_img)
-	_town(); _folk(); _land(); _commit()
+	_town(); LoadingScreen.beat("town"); _folk(); _land(); LoadingScreen.beat("land"); _commit()
 	_new = _survey(); _old = _new; _bake(); _best = _reach()
 	level = _hall(); _paved = level - 1.0; _paint(); _refresh(true)
 	GameState.kills_milestone.connect(func(_k: int) -> void: party())
@@ -238,7 +238,7 @@ func _flags(x: float, z: float) -> void:
 
 func _commit() -> void:
 	for id: String in _spots:
-		var list: Array = _spots[id]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = PropLib.mesh(id); mm.instance_count = list.size()
+		LoadingScreen.beat("village"); var list: Array = _spots[id]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = PropLib.mesh(id); mm.instance_count = list.size()
 		for i in list.size(): list[i].mm = mm; list[i].i = i; _show(list[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = id
 		# Hidden ones wait below ground, so give the bounds by hand.

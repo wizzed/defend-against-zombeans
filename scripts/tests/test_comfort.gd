@@ -95,4 +95,4 @@ func _records() -> void:
 	Records.submit(run.call(1000.0, 0, 0.0)); ok(Records.best(n, g).time == 1000.0 and Records.side(n, g).time == 900.0, "a slower clean win takes the slot")
 	Records.submit(run.call(800.0, 2, 0.0)); Records.submit(run.call(700.0, 0, 990.0)); ok(Records.best(n, g).time == 1000.0 and Records.side(n, g).time == 700.0, "continued and hands-off wins stay beside it")
 	Records.submit(run.call(950.0, 0, 0.0)); ok(Records.best(n, g).time == 950.0, "a faster clean win replaces it"); Records._data().runs = {}; Records._save()
-	ok(DisplayOptions.preset() == 2, "defaults are Medium"); Settings.set_v("glow", false); ok(DisplayOptions.preset() == -1, "one change makes it custom"); DisplayOptions.set_preset(1); ok(Settings.get_v("render_scale") == 0.8, "Steam Deck preset"); DisplayOptions.set_preset(2)
+	ok(DisplayOptions.preset() == DisplayOptions.MEDIUM, "defaults are Medium"); Settings.set_v("glow", false); ok(DisplayOptions.preset() == -1, "one change makes it custom"); DisplayOptions.set_preset(DisplayOptions.DECK); ok(Settings.get_v("render_scale") == 0.8, "Steam Deck preset"); DisplayOptions.set_preset(DisplayOptions.MEDIUM)

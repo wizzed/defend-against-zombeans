@@ -93,8 +93,9 @@ func _show_quality() -> void:
 func _video() -> void:
 	_row = 0; _gap = 62.0
 	_quality = TinPicker.make([], 0, func(i: int) -> void:
-		if i < DisplayOptions.NAMES.size(): DisplayOptions.set_preset(i); show_tab.call_deferred(4))
-	_show_quality(); _line("Quality", _quality, "Sets shadows, render scale, glow and fog")
+		if i < DisplayOptions.NAMES.size(): Settings.set_v("auto_quality", false); DisplayOptions.set_preset(i); show_tab.call_deferred(4))
+	_show_quality(); _line("Quality", _quality, "Sets detail, shadows, render scale and glow")
+	_line("Pick quality for me", _toggle("auto_quality"), "By your graphics chip, and lower if it struggles")
 	_line("Window mode", TinPicker.make(["Window", "Borderless", "Fullscreen"], int(Settings.get_v("window_mode")), func(i: int) -> void: _put("window_mode", i)))
 	var sizes := DisplayOptions.sizes()
 	_line("Window size", TinPicker.make(sizes.map(func(v: Vector2i) -> String: return "%d x %d" % [v.x, v.y]), maxi(0, sizes.find(Settings.get_v("window_size"))), func(i: int) -> void: _put("window_size", sizes[i])), "Only when the mode is Window")
@@ -103,6 +104,8 @@ func _video() -> void:
 	_line("Field of view", _slider("fov", 65, 115, 1, func(v: float) -> String: return "%d" % roundi(v)))
 	_line("Shadows", TinPicker.make(["Off", "Low", "Medium", "High"], int(Settings.get_v("shadows")), func(i: int) -> void: _put("shadows", i)))
 	_line("Render scale", _slider("render_scale", 0.5, 1.5, 0.05, _pct), "Lower runs faster on small machines")
+	_line("Detail", TinPicker.make(["Least", "Low", "Medium", "High"], int(Settings.get_v("detail")), func(i: int) -> void: _put("detail", i)), "Grass, ground and far things")
+	_line("Steady frame rate", _toggle("steady"), "Fewer pixels for a moment when it gets busy")
 	_line("Glow", _toggle("glow")); _line("Fog and haze", _toggle("fog")); _gap = 66.0
 func _controls() -> void:
 	var rows := ceili(ACTIONS.size() / 2.0); var g := _list(rows * 64.0); _into = g

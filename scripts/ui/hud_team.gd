@@ -1,5 +1,5 @@
 class_name HudTeam extends HudPart
-## Teammates: bean in their colour, name, health, and what they are doing. Hidden in solo.
+## Teammates: bean in their colour, name, health, and what they are doing. Below them the keys for talking to them. Hidden in solo.
 func _process(dt: float) -> void:
 	clock += dt; visible = Net.player_count() > 1
 	if visible: paint(dt, 15.0)
@@ -18,3 +18,5 @@ func _draw() -> void:
 		elif down: UI.text(ci, Vector2(64, y + 44), "Needs a hand!", 21, UI.GOLD)
 		else: UI.bar(ci, Rect2(66, y + 40, 206, 8), f, UI.GREEN if f > 0.4 else UI.RED)
 		y += 74
+	if Game.player and Game.player.build_mode: return
+	UI.rich(ci, Vector2(26, y + 16), "[ping] Point, hold: wave   [scoreboard] Crew" if Pad.active else "[ping] Point  [emote] Wave  [scoreboard] Crew", 20, UI.CREAM, 0, 5)

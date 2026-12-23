@@ -47,7 +47,7 @@ func _enter_tree() -> void:
 	_puff = _pool(FXMeshes.balls(1, 14, 9), "fx_puff", 900, 40)
 	_scorch.sorting_offset = -20.0; _ring.sorting_offset = -10.0; _quake.sorting_offset = -10.0
 	for t in DB.tiers: _tier_size.append(t.height / 1.7)
-	_tint(); Settings.changed.connect(_tint)
+	_tint(); Settings.changed.connect(_tint); _lean(); Settings.changed.connect(_lean)
 	for k in LIGHTS:
 		var l := OmniLight3D.new(); l.visible = false; l.shadow_enabled = false; l.omni_attenuation = 1.4; add_child(l); _lights.append(l)
 	_light_t.resize(LIGHTS); _light_life.resize(LIGHTS); _light_e.resize(LIGHTS)
@@ -59,6 +59,12 @@ func _tint(key := "colorblind") -> void:
 	if key != "colorblind": return
 	_tier_col.clear()
 	for t in DB.tiers.size(): _tier_col.append(UI.tier_color(t).srgb_to_linear())
+
+## Every light makes all ground and walls around it dearer, so weak computers get few or none.
+static var lamps := LIGHTS
+func _lean(key := "detail") -> void:
+	if key != "detail": return
+	var d := clampi(int(Settings.get_v("detail")), 0, 3); FXPool.lean = [0.35, 0.6, 1.0, 1.0][d]; lamps = [0, 3, LIGHTS, LIGHTS][d]
 
 func _pool(mesh: Mesh, shader: String, cap: int, budget: int, params := {}) -> FXPool:
 	var p := FXPool.new(); p.setup(mesh, shader, cap, budget, params); add_child(p); _pools.append(p)
@@ -113,13 +119,14 @@ func _far(p: Vector3, d: float) -> bool: return _eye.distance_squared_to(p) > d 
 func _hidden(p: Vector3, margin := 8.0) -> bool: return (p - _eye).dot(_look) < -margin
 func _light(p: Vector3, c: Color, energy: float, reach: float, life: float) -> void:
 	energy *= soft()
-	if energy < 0.05 or _far(p, 110.0): return
+	if energy < 0.05 or lamps == 0 or _far(p, 110.0): return
+	_light_i %= lamps
 	# Keep a bright light alive over a weaker newcomer.
-	if _lights[_light_i].visible and _lights[_light_i].light_energy > energy: _light_i = (_light_i + 1) % LIGHTS; return
+	if _lights[_light_i].visible and _lights[_light_i].light_energy > energy: _light_i = (_light_i + 1) % lamps; return
 	var l := _lights[_light_i]
 	l.position = p; l.light_color = c; l.omni_range = reach; l.light_energy = energy; l.visible = true
 	_light_t[_light_i] = 0.0; _light_life[_light_i] = life; _light_e[_light_i] = energy
-	_light_i = (_light_i + 1) % LIGHTS
+	_light_i = (_light_i + 1) % lamps
 func puff(pos: Vector3, vel: Vector3, size: float, color: Color, life := 1.5, glow := 0.0, drag := 1.5) -> void:
 	_puff.emit(now, Transform3D(Vector3(size, 0, 0), vel, Vector3(0, 0, drag), pos), _lin(color), life, glow)
 

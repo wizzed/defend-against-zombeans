@@ -47,6 +47,7 @@ var pinned := ""
 var sun: DirectionalLight3D
 var env: Environment
 var _sky: ShaderMaterial
+var _dome: MeshInstance3D; var _glint: ShaderMaterial; var _glint_now := {}; var _detail := -1
 var _cloud_mat: ShaderMaterial
 var _clouds: Array[Node3D] = []
 var _motes: GPUParticles3D
@@ -64,14 +65,17 @@ var _day_applied := 0.0
 var _p := {}
 
 func _enter_tree() -> void:
-	Game.env = self
+	Game.env = self; Thrift.first_pick(); add_child(Thrift.new())
 	sun = DirectionalLight3D.new(); sun.name = "Sun"; add_child(sun)
 	sun.light_angular_distance = 0.0
 	env = Environment.new()
-	_sky = ShaderMaterial.new(); _sky.shader = load("res://assets/shaders/sky.gdshader")
+	_sky = ShaderMaterial.new(); _sky.shader = load("res://assets/shaders/sky_dome.gdshader")
 	_sky.set_shader_parameter("noise_tex", Terrain._mipped("ground_paint"))
-	var s := Sky.new(); s.radiance_size = Sky.RADIANCE_SIZE_256; s.sky_material = _sky; s.process_mode = Sky.PROCESS_MODE_REALTIME
-	env.background_mode = Environment.BG_SKY; env.sky = s
+	_glint = ShaderMaterial.new(); _glint.shader = load("res://assets/shaders/sky_glint.gdshader")
+	var s := Sky.new(); s.radiance_size = Sky.RADIANCE_SIZE_32; s.sky_material = _glint; s.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.sky = s
+	var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 24; ball.rings = 12; ball.material = _sky; _sky.render_priority = 127
+	_dome = MeshInstance3D.new(); _dome.name = "Sky"; _dome.mesh = ball; _dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _dome.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0); add_child(_dome)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# A curve with a shoulder: stacked light rolls off in its own colour instead of clipping to white. Filmic with a white of 3
@@ -82,7 +86,6 @@ func _enter_tree() -> void:
 	for l in 7: env.set_glow_level(l, [0.0, 0.6, 0.9, 0.7, 0.4, 0.0, 0.0][l])
 	env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0; env.fog_depth_curve = 1.1
 	env.adjustment_enabled = true
-	env.ssao_radius = 1.4; env.ssao_intensity = 1.8; env.ssao_power = 1.4; env.ssao_light_affect = 0.12
 	var w := WorldEnvironment.new(); w.environment = env; add_child(w)
 	_make_clouds(); _make_motes()
 	_apply_settings()
@@ -182,15 +185,22 @@ func _apply() -> void:
 		_sky.set_shader_parameter(pair[0], _v(_p[pair[1]]))
 	for k: String in ["cover", "stars", "storm", "beacon"]: _sky.set_shader_parameter(k, _p[k])
 	_sky.set_shader_parameter("sun_dir", disc)
+	# Metal does not need to know about every shade in between.
+	var fresh := {"top": _v(_p.top), "horizon": _v(_p.hor), "ground": _v(_p.gnd), "sun_col": _v(_p.disc_col), "sun_dir": disc}
+	if _glint_now.is_empty() or fresh.keys().any(func(k: String) -> bool: return (fresh[k] as Vector3).distance_to(_glint_now[k]) > 0.12):
+		_glint_now = fresh; for k: String in fresh: _glint.set_shader_parameter(k, fresh[k])
 	_cloud_mat.set_shader_parameter("lit", _v(_p.c_lit)); _cloud_mat.set_shader_parameter("shade", _v(_p.c_shade))
 	_cloud_mat.set_shader_parameter("sun_dir", disc); _cloud_mat.set_shader_parameter("air", _v(_p.hor))
-	_motes.amount_ratio = _p.motes; _motes.visible = _p.motes > 0.02
-	_embers.amount_ratio = maxf(_p.embers, 0.01); _embers.visible = _p.embers > 0.02
+	_motes.amount_ratio = _p.motes; _motes.visible = _p.motes > 0.02 and _detail > 0
+	_embers.amount_ratio = maxf(_p.embers, 0.01); _embers.visible = _p.embers > 0.02 and _detail > 0
 	_mote_mat.albedo_color = _p.mote_col
 	if Game.terrain: Game.terrain.set_mood(_p.tint, _p.grass, _p.sat, _p.ember)
 
 # ---------------------------------------------------------------- settings
 
+## Mist and smoke that drift all the time: not for the smallest machines.
+func _still(d: int) -> void:
+	for p: GPUParticles3D in Game.terrain.find_children("*", "GPUParticles3D", true, false): if not p.one_shot: p.visible = d > 0; p.emitting = d > 0
 func _apply_settings() -> void:
 	var q := int(Settings.get_v("shadows"))
 	sun.shadow_enabled = q > 0
@@ -206,12 +216,13 @@ func _apply_settings() -> void:
 	sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.6; sun.shadow_blur = 1.2
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if q == 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 8192][clampi(q, 0, 3)], true)
-	env.ssao_enabled = q >= 2
 	env.glow_enabled = bool(Settings.get_v("glow")); env.fog_enabled = bool(Settings.get_v("fog"))
-	var vp := get_viewport(); var rs := clampf(float(Settings.get_v("render_scale")), 0.4, 2.0)
+	var d := clampi(int(Settings.get_v("detail")), 0, 3); var vp := get_viewport()
 	if vp:
-		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
-		vp.scaling_3d_scale = rs
+		Thrift.dress(vp)
+	if d != _detail:
+		_detail = d; if Game.terrain and Game.terrain.is_node_ready(): Game.terrain.set_detail(d); _still(d)
+		for i in _clouds.size(): _clouds[i].visible = d >= 2 or i % 2 == 0
 
 # ---------------------------------------------------------------- set dressing
 

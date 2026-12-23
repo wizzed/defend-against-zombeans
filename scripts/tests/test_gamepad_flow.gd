@@ -3,7 +3,7 @@ extends PadDriver
 ##   tools/gd.sh <box> --headless --fixed-fps 60 res://scripts/tests/test_gamepad_flow.tscn
 func _ready() -> void: outlive()
 func run() -> void:
-	Records.set_flag("guide_done", false)
+	Records.set_flag(Guide.FLAG, false)
 	await wait(1.2); var m := get_tree().current_scene; var menu: MainMenu = m.menu
 	ok(not Pad.active and Pad.free_cursor() == Input.MOUSE_MODE_VISIBLE, "starts on mouse and keyboard")
 	await tap(JOY_BUTTON_DPAD_DOWN); ok(Pad.active and cur_text() == "Play solo", "first press wakes the highlight on Play solo (%s)" % cur_text())

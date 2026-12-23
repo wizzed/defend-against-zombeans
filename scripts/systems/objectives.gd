@@ -205,7 +205,7 @@ func ev_new(uid: int, kind: String, pos: Vector3, risk: float, zone: int, left: 
 	_next = maxi(_next, uid + 1)
 	items[uid] = {"uid": uid, "kind": kind, "pos": pos, "risk": risk, "zone": zone, "until": clock + left, "loot": loot}
 	view.show_item(items[uid], true); changed.emit()
-	if zone < 0 and kind != "bag" and Game.hud: Game.hud.toast("%s: %s" % [LOOKS[kind].name, where(pos)], LOOKS[kind].color)
+	if zone < 0 and kind != "bag" and Game.hud and not Game.hud.guide.busy(): Game.hud.toast("%s: %s" % [LOOKS[kind].name, where(pos)], LOOKS[kind].color)
 	if kind == "raid": Audio.play_at(&"dread_charge", pos, 4.0, 0.8)
 
 ## "north, 60 m out"

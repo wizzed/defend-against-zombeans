@@ -12,7 +12,10 @@ var values := {
 	# The starter guide has been read to the end or sent away.
 	"master": 0.8, "sfx": 0.9, "alerts": 0.9, "music": 0.7, "siren_comfort": 0.7, "mono": false,
 	# window_mode: 0 window, 1 borderless, 2 exclusive. window_size only counts for 0. See DisplayOptions.
-	"window_mode": 1, "window_size": Vector2i(1600, 900), "vsync": true, "max_fps": 0, "shadows": 2, "render_scale": 1.0,
+	"window_mode": 1, "window_size": Vector2i(1600, 900), "vsync": true, "max_fps": 60, "shadows": 2, "render_scale": 1.0,
+	# detail: 0 the least a scene can do with, 3 everything: ground, grass, edges, far things. steady: fewer pixels while a scene is too heavy.
+	# auto_quality: the game still picks the quality by itself, see Thrift. Touching any of these rows ends that.
+	"detail": 2, "steady": true, "auto_quality": true, "quality_picked": false,
 	"glow": true, "fog": true, "damage_numbers": true, "colorblind": false,
 	"pad_sens_x": 1.0, "pad_sens_y": 1.0, "pad_deadzone": 0.15, "pad_invert_y": false, "aim_assist": 1, "rumble": 1.0,
 	# pad_icons: 0 by the name of the pad, 1 Xbox, 2 PlayStation, 3 Nintendo.
@@ -25,7 +28,7 @@ var values := {
 	"player_name": "Bean", "hand_color": 0, "banner": 0,
 }
 ## A small screen, a small battery and a small graphics chip.
-const DECK := {"shadows": 1, "render_scale": 0.8, "glow": true, "fog": true, "max_fps": 40}
+const DECK := {"shadows": 1, "render_scale": 0.8, "glow": true, "fog": true, "detail": 1, "max_fps": 40, "auto_quality": false}
 const BINDS := {
 	"move_forward": [KEY_W], "move_back": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D],
 	"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "dash": [KEY_CTRL, -8], "fire": [-1], "alt_fire": [-2],
@@ -66,6 +69,10 @@ func _enter_tree() -> void:
 		if not cf.has_section_key("settings", "window_mode"): values.window_mode = 1 if cf.get_value("settings", "fullscreen", false) else 0
 		if not cf.has_section_key("settings", "alerts"): values.alerts = values.sfx
 		if not cf.has_section_key("settings", "background_play") and not cf.get_value("settings", "play_in_background", true): values.background_play = 0
+		# Files from before the game picked the quality: whoever had moved a row keeps it, everybody else gets the new way.
+		if not cf.has_section_key("settings", "auto_quality"):
+			values.auto_quality = values.shadows == 2 and is_equal_approx(values.render_scale, 1.0) and values.glow and values.fog
+			if int(values.max_fps) == 0: values.max_fps = 60
 		custom_binds = cf.get_value("settings", "binds", {})
 		custom_pad = cf.get_value("settings", "pad_binds", {})
 	# First start on a Steam Deck. Everything stays open to change afterwards.

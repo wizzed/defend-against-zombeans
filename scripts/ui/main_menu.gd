@@ -17,7 +17,7 @@ var _slot := {}; var _sure := false
 const TILT: Array[float] = [-1.1, 0.8, -0.6, 0.7, -0.5, 0.6, -0.4, 0.5]
 
 func _ready() -> void:
-	layer = 5; get_viewport().msaa_2d = Viewport.MSAA_4X; DisplayOptions.apply()
+	layer = 5; Thrift.first_pick(); Thrift.dress(get_viewport()); DisplayOptions.apply()
 	if not Game.automated(): Input.mouse_mode = Pad.free_cursor()
 	Pad.nav.menu = self
 	if not Game.flag("nodio"): _dio = Diorama.new(); add_child(_dio)

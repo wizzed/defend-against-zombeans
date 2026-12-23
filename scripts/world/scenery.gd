@@ -44,7 +44,7 @@ func build(seed_value: int) -> void:
 	rng.seed = seed_value * 31 + 5
 	# Town Hall, siren, armory, spawn.
 	_keep = [Vector4(0, 0, 8, 0), Vector4(11, -8, 5, 0), Vector4(-11, -6, 5.5, 0), Vector4(0, 12, 4, 0)]
-	_salvage(); _village(); _meadow(); _pines(); _yard(); _crater(); _rim(); _mountains()
+	_salvage(); LoadingScreen.beat("salvage"); _village(); _meadow(); _pines(); LoadingScreen.beat("props"); _yard(); _crater(); LoadingScreen.beat("props"); _rim(); LoadingScreen.beat("rim"); _mountains()
 	_commit()
 	_grid.clear(); _pend.clear()
 
@@ -169,11 +169,11 @@ func _meadow() -> void:
 	for k in 6:
 		var side := 1 if k % 2 == 0 else -1; var z := -rng.randf_range(36.0, 55.0); var x0 := rng.randf_range(27.0, 33.0)
 		for i in rng.randi_range(4, 7): _try("fence_broken" if rng.randf() < 0.45 else "fence", (x0 + i * 2.45) * side, z, rng.randf_range(-0.08, 0.08))
-	_strew(["stone_ruin_a", "stone_ruin_b"], 5, 42, 58, 0.9, 1.1, 6)
+	_strew(["stone_ruin_a", "stone_ruin_b"], 3, 42, 58, 0.9, 1.1, 6)
 	_strew(["tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_b"], 34, 32, 60, 0.9, 1.35, 5)
-	_strew(["hay_bale"], 9, 32, 54, 0.95, 1.15)
-	_strew(["bush_a", "bush_b"], 46, 30, 62, 0.8, 1.3)
-	_strew(["rock_a", "rock_b", "rock_c"], 16, 34, 62, 0.6, 1.0)
+	_strew(["hay_bale"], 4, 32, 54, 0.95, 1.15)
+	_strew(["bush_a", "bush_b"], 16, 30, 62, 0.8, 1.3)
+	_strew(["rock_a", "rock_b", "rock_c"], 7, 34, 62, 0.6, 1.0)
 
 func _pines() -> void:
 	# Landmarks first; the woods fill in around them.
@@ -181,14 +181,14 @@ func _pines() -> void:
 		var p := terrain.road_point(3, along, rng.randf_range(3.6, 4.6) * (1 if rng.randf() < 0.5 else -1))
 		_put("road_sign", p.x, p.z, _road_yaw(3, along) + PI)
 	for side: int in [-1, 1]: _try(_pick(["car_wreck_a", "car_wreck_b"]), side * rng.randf_range(26.0, 34.0), -rng.randf_range(66.0, 84.0))
-	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 34, 62, 106, 1.0, 1.9, 6)
+	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 20, 62, 106, 1.0, 1.9, 6)
 	# Thick along the cliffs, thinning toward the open middle.
 	for k in 420:
 		var x := rng.randf_range(24.0, 49.0) * (1 if k % 2 == 0 else -1); var z := -rng.randf_range(56.0, 94.0)
 		if rng.randf() > smoothstep(22.0, 44.0, absf(x)) * 0.9: continue
 		_try(_pick(["pine_a", "pine_b", "pine_c"]), x, z, INF, rng.randf_range(0.8, 1.45), 6.5)
-	_strew(["bush_a", "bush_b"], 60, 62, 108, 0.8, 1.3)
-	_strew(["mushroom_a"], 110, 60, 106, 0.6, 1.3)
+	_strew(["bush_a", "bush_b"], 26, 62, 108, 0.8, 1.3)
+	_strew(["mushroom_a"], 34, 60, 106, 0.6, 1.3)
 
 func _yard() -> void:
 	_strew(["crane_wreck"], 2, 122, 146, 1, 1.1, 12)
@@ -257,6 +257,7 @@ func _commit() -> void:
 	for key: Vector2i in _pend:
 		var body := StaticBody3D.new(); body.collision_layer = 1; body.collision_mask = 0; add_child(body)
 		for id: String in _pend[key]:
+			LoadingScreen.beat("scenery")
 			var list: Array = _pend[key][id]; var u := rules(id)
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = PropLib.mesh(id); mm.instance_count = list.size()
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
