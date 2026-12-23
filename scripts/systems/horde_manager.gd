@@ -129,7 +129,7 @@ static func loud_at(level: int) -> float: return LOUD_HP[&"canyon" if Terrain.ca
 func loud_hp() -> float: return loud_at(Game.siren.level) if Game.siren and not (Game.dawn and Game.dawn.lit) else 1.0
 ## They hit buildings as much harder as they are tougher. Players do not feel it. On the round map from Siren 3 on half as hard
 ## again: there a stampede meets one side of the base only, and more towers stand behind it.
-func loud_fists() -> float: return loud_hp() * (1.5 if not Terrain.canyon() and loud_hp() > 1.5 else 1.0)
+func loud_fists() -> float: return GameState.grit() * loud_hp() * (1.5 if not Terrain.canyon() and loud_hp() > 1.5 else 1.0)
 var _map_hp := 1.0 if Terrain.canyon() else RingDirector.TOUGH
 ## Kills by who dealt the last blow (Src). Host only, for tests and balance.
 var kills_by := PackedInt64Array([0, 0, 0, 0, 0, 0])
@@ -199,7 +199,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	var c := FlowField.cell_of(x, z)
 	cell[i] = c; hcell[i] = _hc(x, z); py[i] = nav.height[c]
 	tier[i] = t; variant[i] = var_kind
-	hp[i] = d.hp * _hp_mult * loud_hp() * (_map_hp if t > 0 else 1.0) * Boons.mult(&"zombie_hp") * GRADE_HP[g]
+	hp[i] = d.hp * _hp_mult * GameState.grit() * loud_hp() * (_map_hp if t > 0 else 1.0) * Boons.mult(&"zombie_hp") * GRADE_HP[g]
 	var v: Dictionary = DB.variants[var_kind]
 	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * GRADE_SPEED[g] * randf_range(0.86, 1.14)
 	phase[i] = randf(); flash[i] = 0.0; hop[i] = 0.0; last_hit[i] = 0

@@ -5,6 +5,8 @@ const KEEP := 20
 var unlocked := {}               ## id -> unix time
 var stats := {}
 var boards := {}                 ## board -> [{name, seconds, when}], best first
+## Seeds and talents, see Talents: {"seeds", "planted": {id: rank}, "given": {run: seeds}, "off"}.
+var garden := {}
 var dirty := false
 
 func open() -> void:
@@ -13,6 +15,7 @@ func open() -> void:
 		var j := JSON.new()
 		if j.parse(FileAccess.get_file_as_string(path)) == OK and j.data is Dictionary:
 			unlocked = j.data.get("unlocked", {}); stats = j.data.get("stats", {}); boards = j.data.get("boards", {})
+			garden = j.data.get("garden", {}) if j.data.get("garden") is Dictionary else {}
 			return
 
 ## Write to a side file first: a crash halfway must not eat someone's records.
@@ -21,7 +24,7 @@ func save() -> void:
 	var tmp := PATH + ".new"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null: return
-	f.store_string(JSON.stringify({"version": 1, "unlocked": unlocked, "stats": stats, "boards": boards}, "\t")); f.close()
+	f.store_string(JSON.stringify({"version": 1, "unlocked": unlocked, "stats": stats, "boards": boards, "garden": garden}, "\t")); f.close()
 	if FileAccess.file_exists(PATH): DirAccess.copy_absolute(PATH, PATH + ".bak"); DirAccess.remove_absolute(PATH)
 	DirAccess.rename_absolute(tmp, PATH)
 

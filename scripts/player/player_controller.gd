@@ -661,7 +661,14 @@ func _health(dt: float) -> void:
 	if _regen_wait <= 0.0: r += REGEN
 	if r > 0.0 and hp < max_hp: hp = minf(max_hp, hp + r * dt)
 
+## The talent Second Helping: once per boss fight.
+var _helped := -1
 func _go_down() -> void:
+	var fight := GameState.gates() if Game.bosses and (not Game.bosses.active.is_empty() or Game.bosses.colossus) else -1
+	if fight >= 0 and _helped != fight and Talents.has("second_helping"):
+		_helped = fight; hp = max_hp * 0.5; _safe_t = maxf(_safe_t, 2.0); _regen_wait = 1.0; Audio.play(&"respawn"); Pad.rumble(0.9, 0.9, 0.3)
+		if Game.hud: Game.hud.toast("Second Helping: back on your feet", UI.GREEN)
+		return
 	hp = 0.0; downed = true; dead = false
 	down_t = 8.0 if _solo() else 25.0
 	set_build_mode(false); weapons.cancel()

@@ -8,7 +8,7 @@ var out := ""
 func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
 	_records(); if Game.flag("pad"): Pad.use(true)
-	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
+	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
 		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
 	for s in shots:
 		if only.size() > 0 and not s[0] in only: continue
@@ -133,6 +133,13 @@ func _team() -> void:
 	Net.online = true; hud.scores.set_meta("hold", true); hud.team.visible = true
 func _badge() -> void:
 	await _mid(); hud.guide.skip(); Platform.achievement_unlocked.emit("no_relax"); await get_tree().create_timer(1.2).timeout
+func _talents(grown: bool) -> void:
+	Platform.local.garden = {"seeds": 260 if grown else 29, "planted": {"steady_hands": 5, "light_boots": 3, "thick_skin": 5, "itchy_finger": 4, "good_eye": 2, "drill": 5, "hearty_soup": 4, "tax_day": 2, "good_timber": 1} if grown else {}}
+	await _menu("talents"); var page: TalentPage = _page_of(TalentPage)
+	if grown and page: page._shown = "good_eye"
+func _page_of(kind: Variant) -> Node:
+	for c in get_tree().root.find_children("*", "", true, false): if is_instance_of(c, kind): return c
+	return null
 func _badges() -> void:
 	Platform.local.unlocked = {}
 	for id in ["first_blood", "kills_1k", "kills_10k", "solo_win", "close_call"]: Platform.local.unlocked[id] = true

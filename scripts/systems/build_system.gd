@@ -89,6 +89,8 @@ func _exit_tree() -> void:
 
 ## The crate every village starts with: up front, where the shooting is.
 const CRATE := Vector3(7, 0, -20)
+## The watchtower of the Head Start talent.
+const FRIEND := Vector3(-6, 0, -20)
 
 ## Every machine runs this, so the starters always hold uids 1 to 4.
 func setup() -> void:
@@ -96,6 +98,10 @@ func setup() -> void:
 	for s: Array in [["town_hall", Vector3.ZERO], ["siren", Vector3(11, 0, -8)], ["armory", Vector3(-11, 0, -6)], ["ammo_crate", CRATE]]:
 		var b := _create(_next_uid, s[0], _ground(s[1]), 4 if s[0] == "ammo_crate" else 0, 1)  # The crate opens toward the hall.
 		if s[0] == "ammo_crate": b.paid_usd = 0  # A gift: worth nothing when sold.
+	# Every machine sets this up by itself, from the session's talents.
+	if Talents.has("head_start"):
+		var b := _create(_next_uid, "watchtower", snap(_ground(FRIEND), "watchtower", 0), 0, 1); b.paid_usd = 0
+		if Talents.has("old_friend"): _set_level(b, 3)
 	_quiet = false
 	_after_change()
 	if Game.siren:

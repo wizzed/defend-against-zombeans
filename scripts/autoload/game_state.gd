@@ -68,6 +68,9 @@ func reset(seed_value := 0) -> void:
 
 func set_phase(p: Phase) -> void:
 	if p == phase: return
+	# The run ends here, one way or another: seeds for it, while its numbers still stand.
+	if active() and p != Phase.PLAYING and p != Phase.BOSS: Talents.harvest(p == Phase.VICTORY)
+	if p == Phase.PLAYING: Talents.running = true
 	phase = p
 	phase_changed.emit(p)
 
@@ -128,6 +131,11 @@ func full() -> bool: return phase == Phase.PLAYING and kills >= cap()
 ## Full, and nobody has rung yet.
 func waiting() -> bool: return full() and not (Game.siren and Game.siren.dead) and not (Game.bosses and Game.bosses.called)
 ## The boss of this gate is down: the count goes on. Every machine.
+## Mini-bosses beaten so far.
+func gates() -> int: return clampi(_next_ms, 0, boss_count())
+## From 300,000 up every mini-boss that falls leaves the horde tougher: more health, harder fists. The 50,000 stays gentle.
+const GRIT := 0.06
+func grit() -> float: return 1.0 + GRIT * gates() if goal >= 300_000 and (Game.flag("grit") or not Game.flag("test")) else 1.0
 func pass_gate() -> void:
 	if _next_ms >= boss_count(): return
 	splits.append({"kills": boss_at(_next_ms), "time": run_time}); _next_ms += 1; kills_milestone.emit(kills)

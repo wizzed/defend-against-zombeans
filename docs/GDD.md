@@ -250,3 +250,18 @@ Seed 0, or nothing typed, is the normal game on random land. Any other number or
 **Players are never told what a seed does** (owner's decision). No card, no message, no label in the shop. They find out by playing and tell each other.
 
 Typed seeds count for your own records, which show the seed, and for badges. They are not sent to the online boards, because some are kinder than others. Data: `data/twists.json`. Code: `scripts/systems/seed_twist.gd`. Tests: `test_twist`, pictures: `view_twist`.
+
+## Talents and seeds (progression)
+
+Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on three stalks of 200 seeds. 300 can be in the ground at once, and digging up is free.
+
+- **Gunner** improves the player and always works, also as a guest.
+- **Builder** and **Commander** touch buildings and coins and only work for whoever hosts (owner's rule).
+- A new player without talents has to be able to win the 50,000. 5,000,000 may expect some.
+- A run without any talents in it counts for the online boards. One with talents counts for your own records.
+
+The number that decides a run's twists is called **World** in the game, so that "seeds" means one thing. In the code it is still `run_seed`.
+
+From 300,000 up the horde gets 6% tougher and hits 6% harder with every mini-boss that falls (`GameState.grit`). The 50,000 stays gentle.
+
+Data: `data/talents.json`. Code: `scripts/systems/talents.gd`, `scripts/ui/talent_page.gd`. Tests: `test_talents` (needs `--talents --grit`), `test_talents_net` through `tools/pair_test.sh`.

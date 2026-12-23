@@ -117,13 +117,13 @@ static func shot_effect(e: Dictionary, w: WeaponData) -> void:
 	if plus(&"cold_lead") > 0.0 and not e.has("slow"): e.slow = [plus(&"cold_lead"), 2.0]
 ## Room the host leaves a client on top of what its guns can do, see HordeManager._hit_limits.
 static func room() -> float:
-	return mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets"))
+	return Talents.room() * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets"))
 
 ## Burning and slowed at the same time.
 static func shock(h: HordeManager, id: int) -> float: return mult(&"shock") if h.burn_t[id] > 0.0 and h.slow_t[id] > 0.0 else 1.0
 static func tier_speed(t: int) -> float: return mult(&"runner_speed") if t == 1 else 1.0
 ## What this zombie had when it was born.
-static func full(h: HordeManager, i: int) -> float: return DB.tiers[h.tier[i]].hp * h._hp_mult * h.loud_hp() * (h._map_hp if h.tier[i] > 0 else 1.0) * mult(&"zombie_hp") * HordeManager.GRADE_HP[h.grade(i)]
+static func full(h: HordeManager, i: int) -> float: return DB.tiers[h.tier[i]].hp * h._hp_mult * GameState.grit() * h.loud_hp() * (h._map_hp if h.tier[i] > 0 else 1.0) * mult(&"zombie_hp") * HordeManager.GRADE_HP[h.grade(i)]
 ## Coins for one kill. HAZARD is every death nobody aimed: traps, fire and pops.
 static func pay(src: int) -> float: return mult(&"coins") * (mult(&"trap_coins") if src == HordeManager.Src.HAZARD else 1.0)
 ## A price with this many coins off. Rare parts stay.
@@ -306,6 +306,9 @@ func _sum() -> void:
 	_mul.clear(); _add.clear()
 	var own := SeedTwist.factors()
 	for k: StringName in own: _mul[k] = own[k]
+	var grown := Talents.effects("mul"); var more := Talents.effects("add")
+	for k: StringName in grown: _mul[k] = mult(k) * float(grown[k])
+	for k: StringName in more: _add[k] = plus(k) + float(more[k])
 	for id in taken:
 		var d: Dictionary = by_id.get(id, {})
 		for k: String in d.get("mul", {}): _mul[StringName(k)] = mult(k) * float(d.mul[k])
@@ -361,6 +364,9 @@ func _work(dt: float) -> void:
 			for kind: String in ["wall", "gate"]:
 				for b in Game.build.of_kind(kind):
 					if b.hp < b.max_hp() and Game.build.clock - b.last_hurt > 3.0: b.hp = minf(b.max_hp(), b.hp + b.max_hp() * plus(&"wall_heal")); Game.build._dirty[b.uid] = true
+		if Game.build and Talents.has("night_shift") and Game.bosses and Game.bosses.active.is_empty() and Game.bosses.colossus == null:
+			for b: Building in Game.build.buildings.values():
+				if not b.dead and b.data.kind != "core" and b.hp < b.max_hp() and Game.build.clock - b.last_hurt > 5.0: b.hp = minf(b.max_hp(), b.hp + b.max_hp() * Talents.NIGHT_HEAL); Game.build._dirty[b.uid] = true
 	if _near_t >= 0.25:
 		_near_t = 0.0
 		if plus(&"porcupine") > 0.0 and not h.relaxed:

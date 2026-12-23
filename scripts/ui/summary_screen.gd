@@ -11,7 +11,7 @@ func _ready() -> void:
 	var x := 560.0
 	if Net.is_host():
 		var b := TinButton.make("Go again", UI.RED, func(): RunFlow.retry(false), "play", 38); UI.place(b, stage, Rect2(x, 950, 330, 96)); focus(b); _first = b; x += 350
-		UI.place(TinButton.make("Same seed", UI.CREAM, func(): RunFlow.retry(true), "bag", 30), stage, Rect2(x, 950, 260, 96)); x += 280
+		UI.place(TinButton.make("Same world", UI.CREAM, func(): RunFlow.retry(true), "bag", 30), stage, Rect2(x, 950, 260, 96)); x += 280
 	UI.place(TinButton.make("Lobby" if Net.player_count() > 1 else "Title", UI.CREAM, func(): RunFlow.leave(), "left", 30), stage, Rect2(x, 950, 200, 96))
 	DefeatScreen.seed_copy(stage, Vector2(662, 834), 16)
 	for i in 90: _confetti.append({"p": Vector2(randf() * 1920, randf_range(-900, 0)), "v": randf_range(120, 300), "c": [UI.RED, UI.GOLD, UI.GREEN, UI.BLUE, UI.CREAM][i % 5], "a": randf() * TAU, "s": randf_range(8, 17)})
@@ -25,6 +25,14 @@ func _rank() -> void:
 		for i in all.size():
 			if is_same(all[i], run) or (all[i].get("time") == run.time and all[i].get("seed") == run.seed): _place[by] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"][mini(i, 9)]; break
 func _process(dt: float) -> void: super(dt); _t += dt; stage.queue_redraw()
+## What this run brought for the talents. Shared with the defeat card; at is the right end of the tag.
+static func seeds(ci: RID, at: Vector2, t: float) -> void:
+	var k := clampf((t - 0.9) * 4.0, 0.0, 1.0)
+	if k <= 0.0: return
+	var n := "+%d seeds" % Talents.gained; var w := UI.width(n, 34, UI.black) + 96.0; var pop := 1.0 + sin(k * PI) * 0.25
+	UI.tilt(ci, Transform2D(0.03, Vector2(pop, pop), 0.0, at - Vector2(w * 0.5, 0)))
+	UI.plate(ci, Rect2(-w * 0.5, -34, w, 68), UI.GREEN, {"r": 28, "lip": 9.0, "ink": 7.0, "wonk": 2.0, "seed": 15}); Glyphs.draw(ci, "seed", Vector2(-w * 0.5 + 42, -4), 46, UI.GOLD, 4); UI.text(ci, Vector2(-w * 0.5 + 74, -4), n, 34, UI.INK, 0, UI.black)
+	UI.tilt(ci)
 ## Fun titles. Each goes to whoever has most of something; nobody gets a title for zero.
 static func badges() -> Dictionary:
 	var out := {}
@@ -67,13 +75,14 @@ func _draw_card() -> void:
 		if _place.has(&"hand"): ranks.append("%s by hand" % _place[&"hand"])
 		if GameState.giants(): ranks.append("%s giants and %s titans among them" % [UI.commas(int(toll.grades[1])), UI.commas(int(toll.grades[2]))])
 		if not ranks.is_empty(): UI.text(ci, Vector2(960, 584), ", ".join(ranks), 23, UI.RED_2, 1, UI.black)
+	if Talents.gained > 0: seeds(ci, Vector2(1690, 190), _t)
 	# Numbers
-	var rows := [["bean", "Relax time", GameState.clock(run.relax, false)], ["skull", "Peak kills/s", UI.commas(roundi(run.kps))], ["horn", "Loudest", "%d%%" % roundi(run.volume)], ["hammer", "Buildings", UI.commas(run.built)], ["usd", "Coins earned", Economy.short(run.usd)], ["flag", "Seed", GameState.seed_text(int(run.seed))]]
+	var rows := [["bean", "Relax time", GameState.clock(run.relax, false)], ["skull", "Peak kills/s", UI.commas(roundi(run.kps))], ["horn", "Loudest", "%d%%" % roundi(run.volume)], ["hammer", "Buildings", UI.commas(run.built)], ["usd", "Coins earned", Economy.short(run.usd)], ["flag", "World", GameState.seed_text(int(run.seed))]]
 	for i in rows.size():
 		var y := top + i * 38; var a := clampf((_t - 0.5 - i * 0.12) * 5.0, 0, 1)
 		if a <= 0.0: continue
 		var x := 330.0 - (1.0 - a) * 60.0
-		Glyphs.draw(ci, rows[i][0], Vector2(x + 16, y), 37, UI.RED if rows[i][0] != "usd" else UI.GOLD, 4); UI.text(ci, Vector2(x + 54, y), rows[i][1], 25, UI.PLUM_3); UI.text(ci, Vector2(x + (432 if rows[i][1] != "Seed" else 320), y), rows[i][2], 28 if rows[i][1] != "Seed" else 25, UI.INK, 2, UI.black)
+		Glyphs.draw(ci, rows[i][0], Vector2(x + 16, y), 37, UI.RED if rows[i][0] != "usd" else UI.GOLD, 4); UI.text(ci, Vector2(x + 54, y), rows[i][1], 25, UI.PLUM_3); UI.text(ci, Vector2(x + (432 if rows[i][1] != "World" else 320), y), rows[i][2], 28 if rows[i][1] != "World" else 25, UI.INK, 2, UI.black)
 	# How it was won
 	_draw_how(ci)
 	# The boons that made this run

@@ -36,7 +36,7 @@ Sort **ascending**, display **time (milliseconds)**, scores in milliseconds. The
 | `clear_5000k_1p_v2` .. `clear_5000k_4p_v2` | 5,000,000, opened by a win of the million |
 | the same sixteen with `_ring` before `_v2` | Surrounded |
 
-The pattern is `clear_<goal/1000>k_<players>p[_ring]_v<rules>` (`Platform.board_name`). `Platform.RULES` goes up by one with every balance change that makes old times unfair to compare, which starts empty boards. Runs with any other goal are never sent. Neither are continued runs, nor runs on a typed seed (`SeedTwist`): some seeds are kinder than others. Client-written times can be forged. For launch, set the full-run boards to *trusted writes* only once there is a server to vouch for them; until then plan to moderate by hand. Steam allows 10 uploads per 10 minutes.
+The pattern is `clear_<goal/1000>k_<players>p[_ring]_v<rules>` (`Platform.board_name`). `Platform.RULES` goes up by one with every balance change that makes old times unfair to compare, which starts empty boards. Runs with any other goal are never sent. Neither are continued runs, nor runs on a typed seed (`SeedTwist`): some seeds are kinder than others. Neither are runs in which anybody uses talents (`Talents.used()`). Client-written times can be forged. For launch, set the full-run boards to *trusted writes* only once there is a server to vouch for them; until then plan to moderate by hand. Steam allows 10 uploads per 10 minutes.
 
 Every score carries six details: kills of tier 1 to 5, then how many of all of them fell to players (`AchievementTracker._details`). The ranking on Steam is by time; the details are there to show beside it. The toughest-horde and by-players rankings are local (`Records.top`).
 

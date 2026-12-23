@@ -14,7 +14,7 @@ var _note := ""; var _note_t := 0.0; var _busy := false
 var _roster_sig := ""
 ## The saved run, see RunSave.slot(). Empty when there is none, and then there is no Continue button either.
 var _slot := {}; var _sure := false
-const TILT: Array[float] = [-1.1, 0.8, -0.6, 0.7, -0.5, 0.6, -0.4]
+const TILT: Array[float] = [-1.1, 0.8, -0.6, 0.7, -0.5, 0.6, -0.4, 0.5]
 
 func _ready() -> void:
 	layer = 5; get_viewport().msaa_2d = Viewport.MSAA_4X; DisplayOptions.apply()
@@ -25,15 +25,15 @@ func _ready() -> void:
 	stage = Control.new(); stage.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(stage); stage.draw.connect(_draw_stage)
 	# The title hugs the left edge at every aspect ratio; only the height is centred.
 	root.resized.connect(_fit); _fit.call_deferred()
-	var items := [["Play solo", UI.RED, func(): go("solo"), "play", 40], ["Co-op", UI.GOLD, func(): go("lobby" if Net.online and not Net.roster.is_empty() else "coop"), "bean", 36], ["Records", UI.CREAM, func(): go("records"), "crown", 32], ["Settings", UI.CREAM, func(): go("settings"), "gear", 32], ["Credits", UI.CREAM, func(): go("credits"), "heart", 32], ["Quit", UI.PLUM_2, _quit, "", 28]]
-	var y := 474.0; var gap := 13.0; var hs := [96.0, 84.0, 74.0, 74.0, 74.0, 62.0]; var ws := [430.0, 400.0, 340.0, 340.0, 340.0, 220.0]
+	var items := [["Play solo", UI.RED, func(): go("solo"), "play", 40], ["Co-op", UI.GOLD, func(): go("lobby" if Net.online and not Net.roster.is_empty() else "coop"), "bean", 36], ["Talents", UI.GREEN, func(): go("talents"), "leaf", 34], ["Records", UI.CREAM, func(): go("records"), "crown", 32], ["Settings", UI.CREAM, func(): go("settings"), "gear", 32], ["Credits", UI.CREAM, func(): go("credits"), "heart", 32], ["Quit", UI.PLUM_2, _quit, "", 28]]
+	var y := 466.0; var gap := 11.0; var hs := [92.0, 78.0, 72.0, 64.0, 64.0, 64.0, 56.0]; var ws := [430.0, 400.0, 370.0, 340.0, 340.0, 340.0, 220.0]
 	_slot = RunSave.slot()
 	if _new(): _goal = 0
 	if not _slot.is_empty():
 		# One more plate on the same wall: the others move up and shrink a little.
 		items.push_front(["Continue", UI.GREEN if _slot.why == "" else UI.PLUM_2, _continue, "play" if _slot.why == "" else "warn", 38])
 		items[1][1] = UI.CREAM; items[1][3] = "horn"
-		y = 470.0; gap = 9.0; hs = [94.0, 76.0, 72.0, 63.0, 63.0, 63.0, 54.0]; ws = [470.0, 400.0, 380.0, 340.0, 340.0, 340.0, 220.0]
+		y = 462.0; gap = 8.0; hs = [90.0, 70.0, 66.0, 62.0, 56.0, 56.0, 56.0, 48.0]; ws = [470.0, 400.0, 380.0, 370.0, 340.0, 340.0, 340.0, 220.0]
 	for i in items.size():
 		var it: Array = items[i]; var b := TinButton.make(it[0], it[1], it[2], it[3], it[4]); var h: float = hs[i]; var w: float = ws[i]
 		b.align_left = true; b.tilt = TILT[i]
@@ -98,6 +98,8 @@ func go(p: String, refresh := false) -> void:
 				var turn := TinButton.make("Page %d of %d" % [_leaf + 1, _leaves()], UI.CREAM, func(): pass, "", 26); UI.place(turn, _page, Rect2(560, 4, 270, 76))
 				turn.pressed.connect(func() -> void: _leaf = (_leaf + 1) % _leaves(); turn.text = "Page %d of %d" % [_leaf + 1, _leaves()])
 			UI.place(TinButton.make("Times", UI.GOLD, func(): go("records"), "crown", 28), _page, Rect2(850, 4, 210, 76))
+		"talents":
+			_page.draw.connect(func() -> void: _board("Talents", UI.GREEN_2)); UI.place(TalentPage.new(), _page, Rect2(0, 0, 1120, 880))
 		"settings": UI.place(SettingsPanel.new(), _page, Rect2(20, 40, 1080, 800))
 		"credits": _page.draw.connect(_draw_credits)
 	if typing: _seed_edit.grab_focus(); _seed_edit.caret_column = caret
@@ -110,11 +112,12 @@ func pad_default() -> Control:
 	if _page:
 		for c in _page.get_children():
 			if c is SettingsPanel: return c.pad_first()
+			if c is TalentPage: return c.pods[0]
 			if c is GoalCard and c.selected and not c.disabled: return c
 			if c is TinButton: return c
 			if c is LineEdit: continue
 	var at := page if page != "" else _back_to
-	var k := ["solo", "coop", "records", "settings", "credits"].find({"lobby": "coop", "moving": "coop", "badges": "records", "top": "records"}.get(at, at))
+	var k := ["solo", "coop", "talents", "records", "settings", "credits"].find({"lobby": "coop", "moving": "coop", "badges": "records", "top": "records"}.get(at, at))
 	return _nav[0 if k < 0 else k + (0 if _slot.is_empty() else 1)]
 func pad_back() -> void:
 	if page in ["", "lobby", "moving"]: return
@@ -166,7 +169,7 @@ var _go_b: TinButton
 func _solo() -> void:
 	_page.draw.connect(func() -> void:
 		_board("Play solo"); var ci := _page.get_canvas_item()
-		UI.text(ci, Vector2(60, 610), "Seed", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "0 is the normal game. Any other number or word is a surprise.", 21, UI.MUTE))
+		UI.text(ci, Vector2(60, 610), "World", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "0 is the normal one. Any other number or word is a surprise.", 21, UI.MUTE))
 	_map_cards(116, 108, func(): pass)
 	_goal_cards(238, 1, func(): pass)
 	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 320, 62))
@@ -276,9 +279,9 @@ func _draw_lobby() -> void:
 		UI.text(ci, Vector2(r.get_center().x, r.end.y - 86), str(p.name).left(16), 26, UI.INK, 1, UI.black)
 		UI.text(ci, Vector2(r.get_center().x, r.end.y - 48), "Host" if peers[i] == 1 else ("Ready" if p.ready else "Not ready"), 23, UI.GREEN_2 if rd else UI.RED_2, 1, UI.black)
 	if Net.is_host():
-		UI.text(ci, Vector2(412, 77), "Seed", 24, UI.CREAM, 2, UI.black)
+		UI.text(ci, Vector2(412, 77), "World", 24, UI.CREAM, 2, UI.black)
 		if not Platform.can_invite(): UI.text(ci, Vector2(956, 77), "Address: %s" % ("hidden" if hidden() else _my_ip()), 22, UI.GOLD, 2, UI.black)
-	else: UI.text(ci, Vector2(1060, 77), ("Seed #%d.  " % int(Net.lobby.seed) if int(Net.lobby.seed) != 0 else "") + ("Everyone may turn the dial" if Net.lobby.get("dial", "all") == "all" else "The host turns the dial"), 22, UI.GOLD, 2, UI.black)
+	else: UI.text(ci, Vector2(1060, 77), ("World %d.  " % int(Net.lobby.seed) if int(Net.lobby.seed) != 0 else "") + ("Everyone may turn the dial" if Net.lobby.get("dial", "all") == "all" else "The host turns the dial"), 22, UI.GOLD, 2, UI.black)
 ## Streamers keep addresses off the screen.
 static func hidden() -> bool: return Settings.get_v("hide_addresses") == true
 static var _ip := ""
@@ -401,6 +404,10 @@ func _draw_stage() -> void:
 	UI.title(ci, Vector2(x + ow + 2, 184), "MBEANS", 166, UI.GOLD, 0, 15.0, 17)
 	Glyphs.draw(ci, "zed", Vector2(x + ow * 0.5, 178 - absf(sin(_t * 2.4)) * 7.0), 176, UI.tier_color(0), 14, sin(_t * 1.7) * 0.07)
 	UI.tilt(ci)
+	# Something could grow: how many seeds wait, on a pip beside the button.
+	if page != "talents" and Talents.ripe():
+		var b: TinButton = _nav[2 if _slot.is_empty() else 3]; var q := b.position + Vector2(b.size.x + 14, b.size.y * 0.45); var n := "%d" % Talents.left(); var bw := UI.width(n, 26, UI.black) + 66.0
+		if page == "": UI.plate(ci, Rect2(q.x, q.y - 24, bw, 48), UI.GOLD, {"r": 22, "lip": 6.0, "ink": 5.0, "seed": 7, "shine": false}); Glyphs.draw(ci, "seed", Vector2(q.x + 26, q.y - 3), 32, UI.CREAM, 3); UI.text(ci, Vector2(q.x + 48, q.y - 3), n, 26, UI.INK, 0, UI.black)
 	if page == "" and not _slot.is_empty(): _draw_slot(ci)
 	if _note_t > 0.0 and _note != "":
 		var w := UI.width(_note, 26) + 110; var c := Vector2(1280, 1012)

@@ -62,7 +62,7 @@ static func side(players: int, goal: int, map := &"") -> Dictionary: return _dat
 ## how() plus whether it was continued: what a list writes beside the time.
 static func mark(run: Dictionary) -> String:
 	var h := how(run)
-	if run.get("twists", false): h = ("" if h == "" else h + ", ") + "seed " + GameState.seed_text(int(run.seed))
+	if run.get("twists", false): h = ("" if h == "" else h + ", ") + "world " + GameState.seed_text(int(run.seed))
 	if int(run.get("continued", 0)) == 0: return h
 	return "continued" if h == "" else h + ", continued"
 

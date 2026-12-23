@@ -383,7 +383,7 @@ func cmd_gadget(id: String, pos: Vector3, vel: Vector3) -> void:
 	if id == "decoy":
 		if _time < _decoy_at - 0.5: return
 		_decoy_at = _time + DECOY_GAP
-	l.cd[id] = _time + float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait")
+	l.cd[id] = _time + float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait") * (Talents.friend(&"gadget_wait") if peer != Net.my_id() else 1.0)
 	_uid += 1
 	_shout(&"ev_gadget", [_uid, peer, id, pos, vel.limit_length(40.0)])
 

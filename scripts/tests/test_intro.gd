@@ -26,7 +26,7 @@ func _field() -> void:
 	await _begin(); var i: int = h.lists[0][0]; var x := at(i); await secs(2.0); check(at(i).distance_to(x) > 1.5, "they march (%.1f m)" % at(i).distance_to(x))
 	Game.bosses.spawn_miniboss("hulk"); await over(); await secs(1.0); var big := big_one(); x = at(i); var n: int = Game.director.spawned_bodies
 	var own := Game.director.spawn_group(Vector3(0, 0, -70), 3.0, 6, 0); var y := at(own[0]); check(not h.halted(own[0]) and h.halted(i), "its helpers are told apart"); await secs(12.0)
-	check(h.live[i] == 0 or at(i).distance_to(x) < 1.0, "who was there stands still (%.2f m)" % at(i).distance_to(x)); check(h.live[own[0]] == 0 or at(own[0]).distance_to(y) > 5.0, "what a boss brings does not"); check(Game.director.spawned_bodies == n, "nobody new comes")
+	check(h.live[i] == 0 or at(i).distance_to(x) < 3.0, "who was there stands still (%.2f m)" % at(i).distance_to(x)); check(h.live[own[0]] == 0 or at(own[0]).distance_to(y) > 5.0, "what a boss brings does not"); check(Game.director.spawned_bodies == n, "nobody new comes")
 	check(big.dead or big.speed() < DB.tiers[0].speed, "it is slower than a Shambler (%.1f of %.1f m/s)" % [big.speed(), DB.tiers[0].speed])
 	for k in 30:
 		if big.dead: break

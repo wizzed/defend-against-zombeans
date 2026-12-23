@@ -16,7 +16,7 @@ func _ready() -> void:
 	var row: Array[Array] = []
 	if Net.is_host():
 		row.append(["Try again", UI.RED, func() -> void: RunFlow.retry(false), "play", 40, 350])
-		row.append(["Same seed", UI.CREAM, func() -> void: RunFlow.retry(true), "flag", 30, 260])
+		row.append(["Same world", UI.CREAM, func() -> void: RunFlow.retry(true), "flag", 30, 260])
 		var back := RunSave.back_points()
 		if not back.is_empty() and RunSave.enabled(): row.append(["Back to Siren level %d" % back[-1], UI.CREAM, func() -> void: RunFlow.back_to(back[-1]), "horn", 28, 410])
 	row.append(["Lobby" if Net.player_count() > 1 else "Title", UI.CREAM, func() -> void: RunFlow.leave(), "left", 30, 210])
@@ -80,8 +80,9 @@ func _draw_card() -> void:
 	Glyphs.draw(ci, "star", Vector2(580, 730), 44, UI.GOLD, 4)
 	var tip: String = _story.get("tip", HudTale.TIPS.none); var lines := UI.rich_lines(tip, 25, 760)
 	UI.rich_para(ci, Vector2(618, 730 - (lines.size() - 1) * 16.0), tip, 760, 25, UI.INK, 0, 0, 1.28)
+	if Talents.gained > 0: SummaryScreen.seeds(ci, Vector2(1440, 330), _t)
 	UI.text(ci, Vector2(548, 802), _line, 22, UI.MUTE)
-	UI.text(ci, Vector2(1246, 802), "Seed " + GameState.seed_text(), 26, UI.CREAM, 2, UI.black)
+	UI.text(ci, Vector2(1246, 802), "World " + GameState.seed_text(), 26, UI.CREAM, 2, UI.black)
 	if Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Vector2(1630, 400), 390, _t, UI.CREAM, stage.get_local_mouse_position())
 	if Net.is_host():
 		var w := UI.rich(ci, Vector2(960, 1024), "Hold [reload] to restart right now", 26, UI.CREAM, 1, 5)

@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 7
+const PROTOCOL := 8
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype", &"objectives"]
@@ -158,7 +158,7 @@ static func version() -> String: return str(ProjectSettings.get_setting("applica
 ## Different balance files would drift apart silently, so they count as a different version.
 static func data_hash() -> int:
 	var h := 0
-	for f: String in ["weapons", "buildings", "zombies", "gadgets", "gear", "siren"]: h = (h * 31 + FileAccess.get_file_as_string("res://data/%s.json" % f).replace("\r", "").hash()) & 0x7FFFFFFF
+	for f: String in ["weapons", "buildings", "zombies", "gadgets", "gear", "siren", "twists", "talents", "boons"]: h = (h * 31 + FileAccess.get_file_as_string("res://data/%s.json" % f).replace("\r", "").hash()) & 0x7FFFFFFF
 	return h
 
 ## The one we host on, or would.
@@ -285,12 +285,13 @@ func _process(dt: float) -> void:
 		if not _hosting_world:
 			_hosting_world = true
 			roster[1].in_run = true
+			if Talents.grown(): GameState.stat(1, "grown")
 			horde_sync.begin(false); _push_roster()
 		for p: int in _waiting.keys(): _waiting.erase(p); _send_snapshot(p)
 	elif not _sent_ready:
 		_sent_ready = true
 		horde_sync.begin(true)
-		_rpc_ready.rpc_id(1)
+		_rpc_ready.rpc_id(1, Talents.grown())
 
 func _on_peer_connected(peer: int) -> void:
 	_be_patient(peer)
@@ -490,10 +491,12 @@ func _rpc_lobby(l: Dictionary) -> void: lobby = l; lobby_changed.emit()
 func set_dial(who: String) -> void: lobby.dial = who; set_lobby(int(lobby.goal), int(lobby.seed))
 
 ## Host: start (or restart) the run on every machine. Also fine offline.
-func start_session(run_seed := 0, goal := 0, map := &"") -> void:
+## kept: the talents and the name of a run that goes on from a save, see Talents.begin().
+func start_session(run_seed := 0, goal := 0, map := &"", kept := {}) -> void:
 	if not is_host(): return
 	if not Game.automated() and not (MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == goal) and MainMenu.open(goal)): goal = GameState.GOAL
 	var s := {"seed": run_seed if run_seed != 0 else -randi_range(1, 0x7FFFFFFE), "goal": goal if goal > 0 else GameState.GOAL, "map": map if map != &"" else GameState.map, "term": move.term}
+	s.talents = kept if not kept.is_empty() else Talents.pack()
 	for p in roster: roster[p].in_run = false; roster[p].ready = false
 	_waiting.clear()
 	if online and not multiplayer.get_peers().is_empty(): _rpc_roster.rpc(roster); _rpc_start.rpc(s); if multiplayer.multiplayer_peer is ENetMultiplayerPeer: _flush_enet()  # Building the world blocks us.
@@ -503,7 +506,7 @@ func start_session(run_seed := 0, goal := 0, map := &"") -> void:
 func _rpc_start(s: Dictionary) -> void: _begin(s)
 
 func _begin(s: Dictionary) -> void:
-	session = s
+	session = s; Talents.begin(s.get("talents", {}))
 	_old_world = Game.world.get_instance_id() if Game.world else 0
 	_hosting_world = false; _sent_ready = false
 	synced = is_host()
@@ -532,9 +535,10 @@ func _end_run() -> void:
 # ---------------------------------------------------------------- snapshot
 
 @rpc("any_peer", "call_remote", "reliable", 0)
-func _rpc_ready() -> void:
+func _rpc_ready(grown := false) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not is_host() or not roster.has(peer) or session.is_empty(): return
+	if grown: GameState.stat(peer, "grown")
 	if _hosting_world: _send_snapshot(peer)
 	else: _waiting[peer] = true
 

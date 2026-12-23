@@ -167,13 +167,16 @@ func ev_called(on: bool) -> void:
 	if on and Game.hud and not Game.automated(): Audio.play(&"miniboss_warn")
 func ev_gate_full() -> void:
 	if Game.hud: Game.hud.banner("RING THE SIREN", "%s next. Until then kills do not count" % next_names(), UI.RED, "horns")
-func ev_gate_open() -> void: called = false; GameState.pass_gate()
+func ev_gate_open() -> void:
+	called = false; GameState.pass_gate()
+	if GameState.grit() > 1.0 and Game.hud: Game.hud.toast("The horde learned from that: %d%% tougher now" % roundi((GameState.grit() - 1.0) * 100.0), UI.RED)
 
 func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
-	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
-	var who := who_at(gate); var lone := (1.35 if GameState.goal < 100_000 else 1.7) if gate == 0 and GameState.goal < GameState.GOAL else 1.0
-	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * SeedTwist.boss_hp(who[k]), "purse": 1.0 / who.size()})
+	# The first gate of a short run comes late, to a village that has grown past a single Hulk. In the smallest game it is the
+	# first boss anybody ever meets: it still flattens part of the village, but somebody who learns as they go gets through.
+	var who := who_at(gate); var lone := (1.0 if GameState.goal < 100_000 else 1.7) if gate == 0 and GameState.goal < GameState.GOAL else 1.0
+	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * SeedTwist.boss_hp(who[k]), "purse": 1.0 / who.size(), "fists": 0.7 if gate == 0 and GameState.goal < 100_000 else 1.0})
 
 ## kind: hulk | broodmother | dreadnought. fists: scale of its damage, as small as its health unless told otherwise. Host only.
 func spawn_miniboss(kind: String, pos := Vector3.INF, scale_hp := 1.0, purse := -1.0, fists := -1.0) -> void:
@@ -403,7 +406,7 @@ func _physics_process(dt: float) -> void:
 		if _fin_t <= 0.0 and GameState.phase == GameState.Phase.BOSS: host_event(&"ev_victory", [])
 	for i in range(_calls.size() - 1, -1, -1):
 		_calls[i].t -= dt
-		if _calls[i].t <= 0.0: var c := _calls[i]; _calls.remove_at(i); spawn_miniboss(c.kind, Vector3.INF, c.scale, c.purse, 1.0)
+		if _calls[i].t <= 0.0: var c := _calls[i]; _calls.remove_at(i); spawn_miniboss(c.kind, Vector3.INF, c.scale, c.purse, c.get("fists", 1.0))
 	if (finale == Finale.OVERLOAD or finale == Finale.SILENCE) and GameState.active():
 		_fin_t -= dt
 		if _fin_t <= 0.0:

@@ -1,0 +1,36 @@
+{
+"_": "The beanstalk, see scripts/systems/talents.gd. Three stalks of 200 seeds each. row: 0 at the soil, 3 the flower. price: seeds for one rank. mul and add: per rank, with the keys the cards use.",
+"stalks": [
+ {"id": "gunner", "name": "Gunner", "glyph": "sidearm", "text": "Always yours"},
+ {"id": "builder", "name": "Builder", "glyph": "hammer", "text": "When you play solo or host"},
+ {"id": "commander", "name": "Commander", "glyph": "flag", "text": "When you play solo or host"}
+],
+"talents": [
+ {"id": "steady_hands", "stalk": "gunner", "row": 0, "x": -1, "ranks": 5, "price": 4, "glyph": "target", "name": "Steady Hands", "desc": "Your guns do 2% more damage.", "mul": {"gun_damage": 0.02}},
+ {"id": "light_boots", "stalk": "gunner", "row": 0, "x": 0, "ranks": 3, "price": 4, "glyph": "boots", "name": "Light Boots", "desc": "You run 2% faster.", "mul": {"walk": 0.02}},
+ {"id": "thick_skin", "stalk": "gunner", "row": 0, "x": 1, "ranks": 5, "price": 4, "glyph": "vest", "name": "Thick Skin", "desc": "You take 3% less damage.", "mul": {"hurt": -0.03}},
+ {"id": "itchy_finger", "stalk": "gunner", "row": 1, "x": -0.6, "ranks": 4, "price": 6, "glyph": "bolt", "name": "Itchy Finger", "desc": "Your guns fire 1.5% faster.", "mul": {"gun_rate": 0.015}},
+ {"id": "good_eye", "stalk": "gunner", "row": 1, "x": 0.6, "ranks": 4, "price": 6, "glyph": "skull", "name": "Good Eye", "desc": "Your headshots do 5% more damage.", "mul": {"head": 0.05}},
+ {"id": "deep_pockets", "stalk": "gunner", "row": 2, "x": -0.6, "ranks": 4, "price": 6, "glyph": "frag", "name": "Deep Pockets", "desc": "Your gadgets are ready 5% sooner.", "mul": {"gadget_wait": -0.05}},
+ {"id": "bean_magnet", "stalk": "gunner", "row": 2, "x": 0.6, "ranks": 3, "price": 5, "glyph": "magnet", "name": "Bean Magnet", "desc": "You pull in loot from 1 m further away.", "add": {"magnet": 1.0}},
+ {"id": "second_helping", "stalk": "gunner", "row": 3, "x": 0, "ranks": 1, "price": 61, "glyph": "heart", "name": "Second Helping", "desc": "The first time a boss fight would knock you out, you get back up with half your health."},
+
+ {"id": "good_timber", "stalk": "builder", "row": 0, "x": -1, "ranks": 5, "price": 4, "glyph": "shield", "name": "Good Timber", "desc": "Walls and gates have 4% more health.", "mul": {"wall_hp": 0.04}},
+ {"id": "bulk_orders", "stalk": "builder", "row": 0, "x": 0, "ranks": 4, "price": 5, "glyph": "sale", "name": "Bulk Orders", "desc": "New buildings cost 1.5% fewer coins.", "mul": {"build_cost": -0.015}},
+ {"id": "sharp_traps", "stalk": "builder", "row": 0, "x": 1, "ranks": 4, "price": 5, "glyph": "spikes", "name": "Sharp Traps", "desc": "Traps do 5% more damage.", "mul": {"trap_damage": 0.05}},
+ {"id": "oiled_barrels", "stalk": "builder", "row": 1, "x": -0.6, "ranks": 5, "price": 5, "glyph": "gear", "name": "Oiled Barrels", "desc": "Turrets fire 1.5% faster.", "mul": {"turret_rate": 0.015}},
+ {"id": "tall_towers", "stalk": "builder", "row": 1, "x": 0.6, "ranks": 4, "price": 6, "glyph": "up", "name": "Tall Towers", "desc": "Turrets reach 1.5% further.", "mul": {"turret_reach": 0.015}},
+ {"id": "big_shells", "stalk": "builder", "row": 2, "x": -0.6, "ranks": 3, "price": 5, "glyph": "shell", "name": "Big Shells", "desc": "Mortars and artillery blast 4% wider.", "mul": {"shell_size": 0.04}},
+ {"id": "head_start", "stalk": "builder", "row": 2, "x": 0.6, "ranks": 1, "price": 20, "glyph": "house", "name": "Head Start", "desc": "Every game starts with a Watchtower already built."},
+ {"id": "old_friend", "stalk": "builder", "row": 3, "x": 0, "ranks": 1, "price": 56, "glyph": "star", "name": "Old Friend", "desc": "That Watchtower starts at level 3.", "needs": "head_start"},
+
+ {"id": "drill", "stalk": "commander", "row": 0, "x": -1, "ranks": 5, "price": 4, "glyph": "rifle", "name": "Drill", "desc": "Soldiers do 4% more damage.", "mul": {"soldier_damage": 0.04}},
+ {"id": "hearty_soup", "stalk": "commander", "row": 0, "x": 0, "ranks": 5, "price": 4, "glyph": "bean", "name": "Hearty Soup", "desc": "Soldiers have 5% more health.", "mul": {"soldier_hp": 0.05}},
+ {"id": "cheap_horns", "stalk": "commander", "row": 0, "x": 1, "ranks": 4, "price": 4, "glyph": "horn", "name": "Cheap Horns", "desc": "Siren levels cost 3% fewer coins.", "mul": {"siren_cost": -0.03}},
+ {"id": "tax_day", "stalk": "commander", "row": 1, "x": -0.6, "ranks": 5, "price": 6, "glyph": "usd", "name": "Tax Day", "desc": "Zombeans drop 1.5% more coins.", "mul": {"coins": 0.015}},
+ {"id": "keen_scavengers", "stalk": "commander", "row": 1, "x": 0.6, "ranks": 4, "price": 5, "glyph": "scr", "name": "Keen Scavengers", "desc": "Scrap, cores and hearts drop 5% more often.", "mul": {"mats": 0.05}},
+ {"id": "warm_engine", "stalk": "commander", "row": 2, "x": -0.6, "ranks": 5, "price": 5, "glyph": "sun", "name": "Warm Engine", "desc": "The Dawn Engine charges 4% faster.", "mul": {"lens": 0.04}},
+ {"id": "cool_horn", "stalk": "commander", "row": 2, "x": 0.6, "ranks": 3, "price": 5, "glyph": "clock", "name": "Cool Horn", "desc": "Overdrive is ready 5% sooner.", "mul": {"overdrive_wait": -0.05}},
+ {"id": "night_shift", "stalk": "commander", "row": 3, "x": 0, "ranks": 1, "price": 54, "glyph": "wrench", "name": "Night Shift", "desc": "Between bosses, damaged buildings slowly repair themselves."}
+]
+}
