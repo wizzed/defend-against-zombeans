@@ -379,7 +379,7 @@ func _process(_dt: float) -> void:
 	if _slowmo and Time.get_ticks_msec() >= _slowmo_end: Engine.time_scale = 1.0; _slowmo = false
 
 func _physics_process(dt: float) -> void:
-	if active.is_empty() and Game.horde: Game.horde.halt = -1.0
+	if active.is_empty() and Game.horde and not is_instance_valid(HallFall.now): Game.horde.halt = -1.0
 	_horn_t = maxf(0.0, _horn_t - dt)
 	if Game.horde: Game.horde.haste = _haste()
 	if colossus and is_instance_valid(colossus) and colossus.dead: _sweep(dt)

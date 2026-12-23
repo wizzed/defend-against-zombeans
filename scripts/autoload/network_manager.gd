@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 8
+const PROTOCOL := 9
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
@@ -50,6 +50,7 @@ var run_sync: RunSync
 var move: HostMove
 var crew: CrewLog
 var lan: LanFinder
+var door: NetDoor
 
 var _join_t := -1.0
 var _join_who := "the host"      ## For messages. Never an address: people stream.
@@ -85,6 +86,7 @@ func _ready() -> void:
 	move = HostMove.new(); move.name = "HostMove"; add_child(move)
 	crew = CrewLog.new(); crew.name = "CrewLog"; add_child(crew)
 	lan = LanFinder.new(); lan.name = "LanFinder"; add_child(lan)
+	door = NetDoor.new(); door.name = "NetDoor"; add_child(door)
 	_from_command_line.call_deferred()
 
 ## Skip the menus: --host=2 hosts and starts once two players are in, --join=192.168.1.5 joins.
@@ -175,7 +177,7 @@ func host_game(at := 0) -> Error:
 		_fail("Port %d is busy. Is another game running?" % at)
 		return e
 	_port = at
-	return host_with(p)
+	var out := host_with(p); door.begin(at); return out
 
 ## Host on any ready MultiplayerPeer (Steam uses this).
 func host_with(p: MultiplayerPeer) -> Error:
@@ -220,7 +222,7 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	online = false; synced = true; session = {}; _hosting_world = false; _sent_ready = false
 	_join_t = -1.0; _hello_t.clear(); _waiting.clear(); _cmd_bank.clear(); _keys.clear(); people.clear()
-	horde_sync.stop(); run_sync.stop(); move.reset()
+	horde_sync.stop(); run_sync.stop(); move.reset(); door.end()
 	var had := not roster.is_empty()
 	roster.clear()
 	if had: peers_changed.emit()

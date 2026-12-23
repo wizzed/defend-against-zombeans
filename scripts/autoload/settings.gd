@@ -9,6 +9,8 @@ var values := {
 	"flash": 1.0, "hud_scale": 1.0, "camera_bob": true, "speed_fov": true,
 	# For streams: no network address may be readable on screen.
 	"hide_addresses": false,
+	# The host lets the router open the game's port, see NetDoor.
+	"open_door": false,
 	# The starter guide has been read to the end or sent away.
 	"master": 0.8, "sfx": 0.9, "alerts": 0.9, "music": 0.7, "siren_comfort": 0.7, "mono": false,
 	# window_mode: 0 window, 1 borderless, 2 exclusive. window_size only counts for 0. See DisplayOptions.

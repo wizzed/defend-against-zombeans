@@ -255,13 +255,15 @@ func _lobby() -> void:
 		_seed_edit.text_changed.connect(func(t: String) -> void: _seed_text = t; Net.set_lobby(GOALS[_goal][0], parse_seed(), _map))
 		var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM, func() -> void: Net.set_dial("host" if dial == "all" else "all"); go("lobby", true), "horn", 22), _page, Rect2(50, 808, 250, 72))
 		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 24), _page, Rect2(940, 48, 126, 54))
-		else: UI.place(TinButton.make("Copy", UI.GOLD, func() -> void: DisplayServer.clipboard_set(_my_ip()); note("Address copied."), "", 22), _page, Rect2(970, 48, 96, 54))
+		else: UI.place(TinButton.make("Copy", UI.GOLD, func() -> void: DisplayServer.clipboard_set(address()); note("Address copied."), "", 22), _page, Rect2(970, 48, 96, 54))
 	var me: Dictionary = Net.roster.get(Net.my_id(), {}); var rd := bool(me.get("ready", false))
 	if host:
 		var b := TinButton.make("Start", UI.RED if Net.all_ready() else UI.PLUM_3, func(): if Net.all_ready(): start(true) else: note("Someone is not ready yet."), "play", 40); UI.place(b, _page, Rect2(770, 798, 290, 96))
 		var out := Net.removed()
-		if not out.is_empty(): UI.place(TinButton.make("Let %s in" % str(out[0].name).left(12), UI.GREEN, func(): Net.let_in(out[0]), "", 22), _page, Rect2(312, 808, 236, 72))
 		var peers := Net.roster.keys(); peers.sort()
+		# Whoever was sent away waits at the first open seat.
+		if not out.is_empty() and peers.size() < 4: UI.place(TinButton.make("Let %s in" % str(out[0].name).left(12), UI.GREEN, func(): Net.let_in(out[0]), "", 20), _page, Rect2(56 + peers.size() * 258, 330, 234, 62))
+		if not Platform.can_invite(): _door = TinButton.make("", UI.CREAM, _turn_door, "", 22); UI.place(_door, _page, Rect2(312, 804, 236, 80)); _dress_door()
 		for i in mini(4, peers.size()):
 			var p: int = peers[i]
 			if p != 1: UI.place(TinButton.make("", UI.RED, func(): Net.remove_player(p), "cross", 20), _page, Rect2(50 + i * 258 + 192, 116, 60, 60))
@@ -280,10 +282,27 @@ func _draw_lobby() -> void:
 		UI.text(ci, Vector2(r.get_center().x, r.end.y - 48), "Host" if peers[i] == 1 else ("Ready" if p.ready else "Not ready"), 23, UI.GREEN_2 if rd else UI.RED_2, 1, UI.black)
 	if Net.is_host():
 		UI.text(ci, Vector2(412, 77), "World", 24, UI.CREAM, 2, UI.black)
-		if not Platform.can_invite(): UI.text(ci, Vector2(956, 77), "Address: %s" % ("hidden" if hidden() else _my_ip()), 22, UI.GOLD, 2, UI.black)
+		if not Platform.can_invite():
+			var d := Net.door; var far := d.ip if d.ip != "" else "looking" + ".".repeat(1 + int(_t * 2.0) % 3) if d.looking else "unknown"
+			UI.text(ci, Vector2(956, 64), "Internet: %s" % ("hidden" if hidden() else far), 23, UI.GOLD, 2, UI.black)
+			UI.text(ci, Vector2(956, 95), "Same house: %s" % ("hidden" if hidden() else _my_ip()), 18, UI.MUTE, 2)
+			if is_instance_valid(_door) and _door_was != d.state * 2 + int(d.behind): _dress_door()
 	else: UI.text(ci, Vector2(1060, 77), ("World %d.  " % int(Net.lobby.seed) if int(Net.lobby.seed) != 0 else "") + ("Everyone may turn the dial" if Net.lobby.get("dial", "all") == "all" else "The host turns the dial"), 22, UI.GOLD, 2, UI.black)
 ## Streamers keep addresses off the screen.
 static func hidden() -> bool: return Settings.get_v("hide_addresses") == true
+## What a friend types: the internet address as long as there is one. At home both work through the list of games nearby.
+static func address() -> String: return (Net.door.ip if Net.door.ip != "" else _my_ip()) + (":%d" % Net.port() if Net.port() != Net.PORT else "")
+var _door: TinButton; var _door_was := -1
+## The way in from outside, see NetDoor.
+func _dress_door() -> void:
+	var d := Net.door; _door_was = d.state * 2 + int(d.behind)
+	_door.text = ["Let internet in", "Internet: asking", "Internet: open", "Internet: blocked"][d.state]
+	_door.sub = ["Asks your router to open", "Talking to your router", "Friends can join", "Another router is in front" if d.behind else "Open UDP %d on the router" % Net.port()][d.state]
+	_door.color = [UI.CREAM, UI.GOLD, UI.GREEN, UI.RED][d.state]
+func _turn_door() -> void:
+	var open := Net.door.state in [NetDoor.OPEN, NetDoor.WAIT]; Settings.set_v("open_door", not open)
+	if open: Net.door.shut()
+	else: Net.door.open()
 static var _ip := ""
 ## This machine in its own network. The adapters of virtual machines come last: no friend can reach those.
 static func _my_ip() -> String:

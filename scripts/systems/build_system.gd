@@ -479,6 +479,7 @@ func sell_value(b: Building, worn := true) -> Dictionary:
 
 ## source: zombie | acid | blast | boss
 func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
+	var by := striker; striker = NOBODY
 	if amount <= 0.0 or not Net.is_host(): return
 	var b: Building = buildings.get(uid)
 	if b == null or b.dead or b.data.kind == "siren": return
@@ -516,8 +517,29 @@ func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
 	if b.data.kind == "dawn" and Game.dawn and Game.dawn.hold(b): return
 	if b == town_hall:
 		b.dead = true
-		Net.broadcast(&"build", &"ev_defeat")
+		Net.broadcast(&"build", &"ev_defeat", [last_blow(by)])
 	else: Net.broadcast(&"build", &"ev_removed", [uid, true])
+
+## Who is hitting right now, set by whoever calls damage(): a zombean's slot, or -1 - uid for a big one.
+const NOBODY := 1 << 20
+var striker := NOBODY
+
+## The one that brought the Town Hall down, for HallFall: the one that struck, or whoever is nearest when it was acid, fire or a burst.
+func last_blow(i: int) -> Dictionary:
+	var h := Game.horde
+	if i < 0 and Game.bosses:
+		var x := Game.bosses.by_uid(-1 - i)
+		if x and not x.dead: return {"big": x.uid, "n": x.display_name}
+	if h == null: return {}
+	if i < 0 or i >= HordeManager.MAX or h.live[i] == 0:
+		i = -1; var best := INF; var at := town_hall.global_position
+		for r: float in [14.0, 60.0, 400.0]:
+			for k in h.in_radius(at, r):
+				var d := Vector2(h.px[k] - at.x, h.pz[k] - at.z).length_squared()
+				if d < best: best = d; i = k
+			if i >= 0: break
+	if i < 0: return {}
+	return {"i": i, "t": h.tier[i], "b": h.bits[i] & (HordeManager.S_VAR_A | HordeManager.S_VAR_B | 3 << HordeManager.S_GRADE), "s": h.scl[i], "p": Vector3(h.px[i], h.py[i], h.pz[i]), "n": DB.tiers[h.tier[i]].name}
 
 func damage_area(pos: Vector3, radius: float, amount: float, source: StringName = &"blast") -> void:
 	if not Net.is_host(): return
@@ -624,9 +646,14 @@ func ev_denied(why: String) -> void:
 	Audio.ui(&"ui_deny")
 	if Game.hud: Game.hud.toast(why, Color("#e8423a"))
 
-func ev_defeat() -> void:
-	if town_hall and not town_hall.dead: town_hall.dead = true; town_hall.hp = 0.0; visuals.ruin(town_hall)
-	GameState.set_phase(GameState.Phase.DEFEAT)
+var _fallen := false
+func ev_defeat(star := {}) -> void:
+	# Not the phase: a guest may have heard of that already.
+	if _fallen: return
+	_fallen = true
+	# On the host it is marked dead by the blow itself.
+	if town_hall: town_hall.dead = true; town_hall.hp = 0.0; visuals.ruin(town_hall)
+	GameState.set_phase(GameState.Phase.DEFEAT); HallFall.play(star)
 
 func net_state() -> Variant:
 	var out := []

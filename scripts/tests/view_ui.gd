@@ -50,7 +50,8 @@ func _records() -> void:
 
 var _m: MainMenu
 func _menu(page: String) -> void:
-	if page == "lobby": Net.online = false; Net.roster = {1: {"name": "Pim", "color": 1, "ready": true}, 7: {"name": "Gravy", "color": 3, "ready": true}, 9: {"name": "Professor Toast", "color": 6, "ready": false}} as Dictionary[int, Dictionary]
+	# A made-up address (reserved for examples).
+	if page == "lobby": Net.door.ip = "203.0.113.42"; Net.door.state = int(Game.arg("door", "0")); Net.online = false; Net.roster = {1: {"name": "Pim", "color": 1, "ready": true}, 7: {"name": "Gravy", "color": 3, "ready": true}, 9: {"name": "Professor Toast", "color": 6, "ready": false}} as Dictionary[int, Dictionary]
 	_m = load("res://scenes/ui/main_menu.tscn").instantiate(); add_child(_m)
 	await get_tree().create_timer(0.8).timeout
 	_m.go("settings" if page in ["controls", "controller"] else page)

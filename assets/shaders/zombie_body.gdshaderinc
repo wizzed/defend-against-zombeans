@@ -24,6 +24,9 @@ uniform float gloom = 0.0;            // 0 bright sky, 1 storm or boss sky: outl
 uniform float blink = 1.0;            // how strong the hit flash is (the flash setting)
 uniform float chill = 0.65;          // how white the cold turns them: less where colour is all that tells the tiers apart
 uniform float repaint = 0.0;          // 1 = colourblind set: the whole skin takes tier_color
+#ifdef DANCE
+uniform float beat = 0.0;            // beats since the music began
+#endif
 const float PORTAL_Z = -191.0;
 varying vec3 glow;          // light of its own, and how much of it hugs the outline
 varying vec3 edge;
@@ -69,11 +72,18 @@ void vertex() {
 		float style = fract(ph * 1.7 + 0.13);
 		float wild = style < 0.5 ? 2.65 + sin(w2 + sx * 1.6) * 0.55 : style < 0.78 ? 1.6 + sin(w2 * 0.7 + sx) * 0.3 : (sx > 0.0 ? 2.9 + sin(w2) * 0.4 : -0.7);
 		if (!attack) a = mix(a, wild, panic);
+#ifdef DANCE
+		// Eight beats of both arms in the air, eight of one up and one down.
+		if (beat > 0.0) a = fract(beat * 0.0625) < 0.5 ? 2.7 + sin(beat * 3.1416 + sx * 0.7) * 0.45 : 1.5 + sx * sin(beat * 3.1416) * 1.3;
+#endif
 		v = rot_x(v - piv, a) + piv; n = rot_x(n, a);
 	} else if (part == 3 || part == 4) {
 		float sx = (part == 3) ? -1.0 : 1.0;
 		vec3 piv = vec3(hip.x * sx, hip.y + 0.15, 0.0);
 		float a = swing * sx * 0.75;
+#ifdef DANCE
+		a = max(0.0, sx * sin(beat * 3.1416)) * 1.1;
+#endif
 		v = rot_x(v - piv, a) + piv;
 		v.y += max(0.0, cos(w) * sx) * 0.14 * moving;
 	} else {
@@ -85,6 +95,10 @@ void vertex() {
 	// Waddle, lean and squash.
 	float roll = mix(sin(w) * 0.11, sin(w2) * 0.17, rush) * moving;
 	float lean = (moving * 0.10 + rush * 0.40) * (1.0 - calm) + 0.24 * calm + (attack ? sin(t * 14.0 + ph) * 0.12 : 0.0);
+#ifdef DANCE
+	roll = sin(beat * 3.1416) * 0.24; lean = -0.05 * step(0.001, beat);
+	{ float dip = 0.10 * abs(cos(beat * 3.1416)) * step(0.001, beat); v.y *= 1.0 - dip; v.xz *= 1.0 + dip * 0.6; }
+#endif
 	// Asleep on its feet: sagging, chin down, breathing slowly.
 	v.y *= 1.0 - calm * (0.13 - 0.025 * sin(t * 1.3 + ph)); v.xz *= 1.0 + 0.05 * calm;
 	v = rot_x(rot_z(v, roll), -lean); n = rot_x(rot_z(n, roll), -lean);

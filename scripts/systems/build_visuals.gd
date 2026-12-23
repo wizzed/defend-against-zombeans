@@ -275,7 +275,7 @@ func ruin(b: Building) -> void:
 	Audio.play_at(&"build_break", b.position, 6.0, 0.7)
 	if Game.fx:
 		Game.fx.build_puff(b.position, b.data.size * 1.6); Game.fx.explosion(b.center(), 8.0, &"fire"); Game.fx.shake(1.2, b.position)
-	_burst(b); Moment.play.call_deferred("village")  # Once the phase says it is over.
+	_burst(b)
 	b.tween = b.create_tween().set_parallel()
 	b.tween.tween_property(b.model, "rotation", Vector3(0.13, 0.05, -0.17), 1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	b.tween.tween_property(b.model, "position:y", -b.height() * 0.38, 1.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)

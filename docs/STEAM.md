@@ -84,6 +84,7 @@ Launch options: one per OS. Upload with SteamPipe (`steamcmd +run_app_build`) to
 - `Platform.host_online()` creates a friends-only lobby, then hosts through `SteamMultiplayerPeer`. `Platform.invite()` opens the overlay's invite dialog. Accepting an invite, or "Join game" in the friends list, ends in `Net.join_with()`, including a cold start with `+connect_lobby <id>`.
 - From there it is the same code as ENet: roster, version check, snapshot, horde sync. Clients only talk to the host (star), so no mesh peers are added.
 - ENet on UDP port 27515 stays available for LAN and direct IP.
+- Hosting shows the internet address (`NetDoor`): the router is asked by UPnP, then a public page that returns the caller's address. The port is opened in the router only when the host presses the lobby button, with a two-hour lease that is renewed, and closed when hosting ends. Steam lobbies need none of this.
 - To check on real Steam: the four transfer channels (0 to 4), 1,180 byte unreliable packets, and that the host's upload holds about 1 Mbit/s per client.
 
 ## 4. Steam Input and Deck

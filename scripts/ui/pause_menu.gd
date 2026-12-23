@@ -45,7 +45,7 @@ func _crew() -> void:
 	for c in _team.get_children(): c.queue_free()
 	if not Net.online or not Net.is_host() or _settings or _keys: return
 	var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM_2, func() -> void: Net.set_dial("host" if dial == "all" else "all"); _who = ""; _crew(), "horn", 20), _team, Rect2(940, 738, 230, 52))
-	UI.place(TinButton.make("Copy address", UI.CREAM_2, func() -> void: DisplayServer.clipboard_set("%s:%d" % [MainMenu._my_ip(), Net.port()]), "", 20), _team, Rect2(1186, 738, 200, 52))
+	UI.place(TinButton.make("Copy address", UI.CREAM_2, func() -> void: DisplayServer.clipboard_set(MainMenu.address()), "", 20), _team, Rect2(1186, 738, 200, 52))
 	for i in rows.size():
 		var id: int = rows[i][0]; var q: Dictionary = rows[i][3]; var at := Rect2(1410, 390 + i * 62, 200, 54)
 		if not q.is_empty(): UI.place(TinButton.make("Let in", UI.GREEN, func() -> void: Net.let_in(q), "", 24), _team, at)

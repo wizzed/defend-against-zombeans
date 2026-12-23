@@ -289,7 +289,7 @@ func _fly_rocks(dt: float) -> void:
 			continue
 		n.queue_free(); _rocks.remove_at(i)
 		if not dead: strike(o.b, o.r, o.dmg, o.share)
-		if o.has("siege") and not dead and Net.is_host() and Game.build and Game.build.town_hall: Game.build.damage(Game.build.town_hall.uid, Game.build.town_hall.max_hp() * lerpf(SIEGE.x, SIEGE.y, (ready_for - 0.3) / 0.7), &"siege")
+		if o.has("siege") and not dead and Net.is_host() and Game.build and Game.build.town_hall: Game.build.striker = -1 - uid; Game.build.damage(Game.build.town_hall.uid, Game.build.town_hall.max_hp() * lerpf(SIEGE.x, SIEGE.y, (ready_for - 0.3) / 0.7), &"siege")
 ## Out of its hand and through the air. late: seconds until this one leaves.
 func _throw(to: Vector3, air: float, r: float, dmg: float, share: float, late := 0.0) -> void:
 	var rock: Node3D = ModelLib.make("props/rock_c", Vector3.ONE * 3.0); rock.top_level = true; get_parent().add_child(rock); rock.scale = Vector3.ONE * 1.8 * r / HURL_R

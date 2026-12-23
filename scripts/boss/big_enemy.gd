@@ -703,6 +703,7 @@ func wreck(b: Building, amount: float, aimed := false) -> void:
 		if Game.bosses and Game.bosses.sun_spared(): return
 		if aimed: amount = maxf(amount, b.max_hp() * sun_blow())
 	elif b == Game.build.town_hall and Game.bosses: amount = Game.bosses.hall_blow(amount, final_boss)
+	Game.build.striker = -1 - uid
 	if amount > 0.0: Game.build.damage(b.uid, amount * (smash if b != Game.build.town_hall else 1.0), &"boss")
 func wreck_area(at: Vector3, r: float, amount: float, aimed := true) -> void:
 	if Game.build == null or amount <= 0.0: return

@@ -845,6 +845,7 @@ func _apply_results(jobs: int) -> void:
 	for n in _out_up: stirred += n
 	var hits := {}
 	var crowd := {}
+	var hall: int = Game.build.town_hall.uid if Game.build and Game.build.town_hall else -1; var at_hall := BuildSystem.NOBODY
 	for j in jobs:
 		var atk: PackedInt32Array = _out_atk[j]
 		for k in range(0, atk.size(), 2):
@@ -860,12 +861,16 @@ func _apply_results(jobs: int) -> void:
 					if _host and is_instance_valid(_att[-who - 1].n): brawl.contact(i, _att[-who - 1].n)
 					continue
 				if _al[-who - 1] >= DB.tiers[tier[i]].height + 0.6: dm *= 0.5
-			if who > 0: attacked[who] = attacked.get(who, 0.0) + dm; crowd[who] = crowd.get(who, 0) + 1
+			if who > 0:
+				attacked[who] = attacked.get(who, 0.0) + dm; crowd[who] = crowd.get(who, 0) + 1
+				if who == hall: at_hall = i
 			else: hits[who] = hits.get(who, 0.0) + dm
 			if who > 0 and Boons.thorny: Boons.prick(self, i, who)
 	if Net.is_host():
 		if Game.build:
-			for id in attacked: Game.build.damage(id, attacked[id] * _front_rank(id, crowd[id]) * loud_fists(), &"zombie")
+			for id in attacked:
+				Game.build.striker = at_hall if id == hall else BuildSystem.NOBODY
+				Game.build.damage(id, attacked[id] * _front_rank(id, crowd[id]) * loud_fists(), &"zombie")
 		for k in hits:
 			var n = _att[-k - 1].n
 			# A player's own meter decides how much of a crowd gets through. In one packet it must never look like a single big blow.

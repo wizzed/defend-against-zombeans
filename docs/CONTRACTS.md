@@ -167,3 +167,13 @@ Use `tools/blender/omz.py` (read all of it) and copy `ref_shambler.py`. `image.p
 ## Look and mood
 
 Warm, soft, storybook toy box with something wrong in the woods. Relax Mode is a sunny picnic; high Siren volume is a burnt-orange storm with a red beacon sweeping it. UI: cream `#fbf5ea` on dark plum `#241b22`, siren red `#e8423a`, coin gold `#ffc93c`, calm green `#8fd14f`; tier colors from `data/zombies.json`.
+
+## Losing: HallFall
+
+`BuildSystem.damage()` on the Town Hall ends the run with `ev_defeat(star)`. `star` says who landed the last blow: `{i, t, b, s, p, n}` for a zombean (slot, tier, look bits, size, place, name), `{big, n}` for a big one, `{}` when nobody is left. Whoever calls `damage()` for an attacker sets `Game.build.striker` right before (a slot, or `-1 - uid`); acid, fire and bursts leave it, and the nearest zombean takes the credit.
+
+`HallFall.play(star)` runs on every machine for itself: drone, dive, dance, then the defeat card. The `pause` action skips. Automated runs skip it unless `--moments` is set, headless runs always.
+
+## Zombean levels of detail
+
+`HordeView` draws each tier at four levels (LENS, NEAR, LOW, FAR). The shared animation is `assets/shaders/zombie_body.gdshaderinc`; `zombie_near`, `zombie_ball`, `zombie_far` and `zombie_dance` include it with their own defines.
