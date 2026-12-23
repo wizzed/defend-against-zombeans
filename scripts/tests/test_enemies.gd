@@ -34,7 +34,7 @@ func _once() -> void:
 ## The towers' shots can be read: leave the disc and it misses, past the line it does not.
 func _fair() -> void:
 	await sweep(); wake(); var g: DreadGate = Game.dread; p.max_hp = 1e6; p.set_gear("boots", 0)
-	p.teleport(ground(9, -131)); await secs(3.0); p.hp = 1e6; var known: Array = g._bolts.duplicate(); var n := 0; var hit := 0
+	p.teleport(ground(9, -131)); await secs(3.0); p.hp = 1e6; var known: Array = g._bolts.duplicate(); var n := 0; var hit := 0; var side := 0
 	for k in 60 * 16:
 		await get_tree().physics_frame
 		for o in known: if not g._bolts.has(o): hit += int((o.b as Vector3).distance_to(p.global_position) < DreadGate.BLAST)
@@ -47,6 +47,9 @@ func _fair() -> void:
 			if off.length() < DreadGate.BLAST + 1.2 and left < soon: soon = left; run = off.normalized() if off.length() > 0.2 else Vector2(1, 0)
 		if run == Vector2.ZERO and absf(p.global_position.x - 9.0) > 8.0: run = Vector2(-signf(p.global_position.x - 9.0), 0)
 		if run == Vector2.ZERO: idle(); continue
+		# Against a rock: along it, like anybody would.
+		if p.is_on_wall(): side = 40
+		side -= 1; if side > 0: run = Vector2(-run.y, run.x) if absf(run.y) > 0.5 else Vector2(run.x * -0.2, 1.0).normalized()
 		if p.global_position.z < -140.0: run.y = absf(run.y)
 		p.bot_look(atan2(-run.x, -run.y), 0.0); p.bot_hold("sprint", true); p.bot_move(Vector2(0, -1))
 	idle(); check(n > 6 and hit < n * 0.35, "at (9, -131) stepping out of the disc saves you: %d bolts, %d hit" % [n, hit])
@@ -266,7 +269,8 @@ func _perch() -> void:
 ## They run at their own end and walk at yours, whether they hunt or not, and the slope moves along with the line.
 func _run_and_walk() -> void:
 	await sweep(); wake(); _guns_off(); hall().hp = 1e9
-	Game.objectives.process_mode = PROCESS_MODE_DISABLED; Game.objectives.driven.clear()  # Nobody runs faster for a Dread Banner here.
+	Game.objectives.process_mode = PROCESS_MODE_DISABLED; for q: int in Game.objectives.items.keys(): if Game.objectives.items[q].kind == "raid": Game.objectives.items.erase(q)
+	Game.objectives.driven.clear()  # Nobody runs faster for a Dread Banner here.
 	for moved: bool in [false, true]:
 		if moved:
 			b.place_free("relay", ground(11, -37)); b.place_free("relay", ground(-9, -57)); await steps(6)

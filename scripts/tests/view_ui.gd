@@ -42,7 +42,7 @@ func _perf(n: String) -> void:
 			print("PERF    without ", c.get_script().get_global_name(), " saves %.2f ms" % (base - (Time.get_ticks_usec() - t) / 80000.0)); c.visible = true; c.process_mode = Node.PROCESS_MODE_INHERIT
 	print("PERF %s with %.2f / %.2f ms, without %.2f / %.2f ms" % [n, r[0], r[2], r[1], r[3]])
 func _records() -> void:
-	Records._data().runs = {}; Records.set_flag("guide_done", false)
+	Records._data().runs = {}; Records.set_flag(Guide.FLAG, false)
 	var sp := []; for i in 6: sp.append({"kills": GameState.MINIBOSS_AT[i], "time": 1500.0 + i * 520})
 	Records._d.runs["1p_1000000"] = {"time": 4712.4, "relax": 372.0, "kps": 1284.0, "volume": 640.0, "built": 214, "usd": 1843220, "seed": 48213, "splits": sp}
 	Records._d.runs["1p_10000"] = {"time": 312.8, "relax": 41.0, "kps": 61.0, "volume": 120.0, "built": 18, "usd": 12220, "seed": 7, "splits": []}

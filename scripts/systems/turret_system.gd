@@ -231,7 +231,7 @@ func _idle(r: TurretRig, dt: float) -> void:
 func _pose(r: TurretRig, dt: float) -> void:
 	if r.yaw_n == null and r.pitch_n == null: return
 	# Moving a barrel is dear: every piece of the model hears of it. Far off every other step will do, out of sight none.
-	if (not r.near and (_tick >> 1) + r.barrel & 1) or _hidden(r.eye): r.kick = maxf(0.0, r.kick - dt / r.kick_time); return
+	if ((not r.near or not _ease_on) and (_tick >> 1) + r.barrel & 1) or _hidden(r.eye): r.kick = maxf(0.0, r.kick - dt / r.kick_time); return
 	if absf(r.yaw - r.shown_yaw) > 0.002:
 		var y := (r.yaw + r.shown_yaw) * 0.5 if r.near and r.shown_yaw < 90.0 else r.yaw
 		r.shown_yaw = y

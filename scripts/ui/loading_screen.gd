@@ -4,8 +4,8 @@ class_name LoadingScreen extends Node
 ## Loading blocks: a world is built in one go, and no system ever sees a half finished one. Long work calls beat() between its
 ## steps, and beat() draws this screen and nothing else. Without a screen up it does nothing, which is what tests get.
 ## --boot prints where the time goes, --boot=all every step. --loading shows it in scripted runs too, --frames=C:/.../x saves every picture of it.
-const PLUM := Color("241b22"); const PLUM_2 := Color("3a2a35"); const INK := Color("1a1117"); const CREAM := Color("fbf5ea"); const MUTE := Color("c4b3a8"); const GOLD := Color("ffc93c"); const GOLD_2 := Color("c4841a")
-const TIERS: Array[Color] = [Color("7ec850"), Color("7ec850"), Color("7ec850")]
+const PLUM := Color("241b22"); const PLUM_2 := Color("3a2a35"); const INK := Color("1a1117"); const CREAM := Color("fbf5ea"); const GOLD := Color("ffc93c"); const GOLD_2 := Color("c4841a")
+const ZED := Color("7ec850"); const BEAN := Color("f3cf9e")
 const TIPS: Array[String] = ["Go for the head.", "Too many zombeans? Turn the Siren to 0% and they sleep.", "Zombeans drop coins. Coins buy guns and towers.", "Keep the Town Hall standing. If it falls, the run is over.",
 	"Pistols never run dry.", "The louder the Siren, the more zombeans come, and the more they pay.", "Put walls in front of your turrets.", "A Forward Relay makes your base bigger.", "Watchtowers are cheap. Build one early."]
 ## What the village behind the title is made of. All other buildings and effects are read while the menu is up.
@@ -69,7 +69,8 @@ static func mark(what: String) -> void:
 ## Reads files on worker threads, a few at a time, and keeps them. finish() waits for them.
 ## Never as many at once as the engine has workers: a shader being compiled on the main thread waits for a free worker, and a
 ## worker with a mesh waits for the main thread. With all of them taken the game stands still for good.
-static func fetch(paths: Array) -> void: _queue.append_array(paths); _pump()
+static func fetch(paths: Array) -> void: if _lanes() > 0: _queue.append_array(paths); _pump()
+static func _lanes() -> int: return clampi(OS.get_processor_count() - 2, 0, 3)
 static func finish() -> void:
 	while up and not (_queue.is_empty() and _asked.is_empty()): beat("files"); _pump(); OS.delay_msec(2)
 static func _pump() -> void:
@@ -79,7 +80,7 @@ static func _pump() -> void:
 			var r := ResourceLoader.load_threaded_get(p); _kept[p] = r; _asked.remove_at(i)
 			# The engine only unpacks a shader once a material wants it, 10 to 25 ms for each.
 			if r is Shader: var m := ShaderMaterial.new(); m.shader = r; _kept[p + "+"] = m
-	while not _queue.is_empty() and _asked.size() < clampi(OS.get_processor_count() - 2, 0, 3):
+	while not _queue.is_empty() and _asked.size() < _lanes():
 		var p: String = _queue.pop_front()
 		if _kept.has(p): continue
 		_kept[p] = null
@@ -103,7 +104,7 @@ func _init() -> void:
 	_ci = RenderingServer.canvas_item_create(); RenderingServer.canvas_item_set_parent(_ci, _canvas)
 	_picture(); mark("first picture")
 	# Every script hangs on every other, so one request reads them all. That takes one worker, see fetch().
-	if OS.get_processor_count() < 3: return
+	if _lanes() == 0: return
 	var game := "res://scenes/main.tscn"; ResourceLoader.load_threaded_request(game)
 	fetch(folder("res://assets/textures", ".png")); fetch(SHADERS.map(func(n: String) -> String: return "res://assets/shaders/%s.gdshader" % n)); fetch(folder("res://assets/meshes/zombies"))
 	fetch(VILLAGE.map(func(n: String) -> String: return "res://assets/meshes/buildings/%s.glb" % n)); fetch(folder("res://assets/meshes/props")); fetch(folder("res://assets/meshes/characters"))
@@ -163,8 +164,8 @@ static func _paint(alpha := 1.0) -> void:
 	var bar := Rect2(460, 748, 1000, 30); var at := bar.position.x + 15.0 + (bar.size.x - 30.0) * _pct
 	_pill(bar.grow(8), INK); _pill(bar, PLUM_2); _pill(Rect2(bar.position, Vector2(at - bar.position.x + 15.0, 30)), GOLD_2); _pill(Rect2(bar.position, Vector2(at - bar.position.x + 15.0, 22)), GOLD)
 	# Three of them, always about to get there.
-	for i in 3: _hop(base, 3, Vector2(at - 128.0 - i * 84.0 + sin(t * 1.9 + i) * 9.0, 706), 92.0, TIERS[i], t * 7.0 + i * 1.1, 13.0)
-	_hop(base, 1, Vector2(at + 4.0, 704), 96.0, Color("f3cf9e"), t * 10.0, 20.0)
+	for i in 3: _hop(base, 3, Vector2(at - 128.0 - i * 84.0 + sin(t * 1.9 + i) * 9.0, 706), 92.0, ZED, t * 7.0 + i * 1.1, 13.0)
+	_hop(base, 1, Vector2(at + 4.0, 704), 96.0, BEAN, t * 10.0, 20.0)
 	rs.canvas_item_add_set_transform(_ci, base)
 	if _font:
 		var w := _font.get_string_size(_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x; _font.draw_string(_ci, Vector2(960 - w * 0.5, 866), _tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CREAM)
