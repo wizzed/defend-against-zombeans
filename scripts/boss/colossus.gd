@@ -69,9 +69,9 @@ const SMASH := Vector2(1.4, 0.55)
 ## It does not even bother to walk up to a village that is not ready: from this far away boulders go for the Town Hall, this many
 ## seconds apart for the worst and for the nearly ready. A shot at the Crown stops one.
 const SIEGE_REACH := 155.0
-const SIEGE_EVERY := Vector2(18.0, 40.0)
+const SIEGE_EVERY := Vector2(15.0, 30.0)
 ## Share of the Town Hall one of them takes, through domes and daylight.
-const SIEGE := Vector2(0.17, 0.06)
+const SIEGE := Vector2(0.2, 0.1)
 ## Share of its health per bite of a sweep, fifty bites to a whole one, unattended and by hand.
 const SUN := 0.0006
 const SUN_BY_HAND := 0.001

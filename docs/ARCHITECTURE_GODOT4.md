@@ -1,6 +1,6 @@
 # Godot 4 Technical Architecture
 
-This document defines the clean, scalable **Godot 4.x (GDScript)** architecture for **One Million Zombies** — built for fast solo/AI iteration, **thousands of simultaneous 3D zombies at 60 FPS**, and smooth **1–4 player co-op**.
+This document defines the clean, scalable **Godot 4.x (GDScript)** architecture for **Defend against Zombeans** — built for fast solo/AI iteration, **thousands of simultaneous 3D zombies at 60 FPS**, and smooth **1–4 player co-op**.
 
 ---
 

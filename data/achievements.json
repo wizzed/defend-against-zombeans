@@ -2,7 +2,7 @@
 {"id":"first_blood","name":"Sorry About That","desc":"Drop your first zombie.","when":[["my_kills",">=",1]]},
 {"id":"kills_1k","name":"Warming Up","desc":"1,000 kills in one run.","when":[["kills",">=",1000]]},
 {"id":"kills_100k","name":"Six Figures","desc":"100,000 kills in one run.","when":[["kills",">=",100000]]},
-{"id":"kills_1m","name":"One Million Zombies","desc":"Reach 1,000,000 kills in a run you were there for.","when":[["kills",">=",1000000],["present",">=",0.8]]},
+{"id":"kills_1m","name":"One Million Zombeans","desc":"Reach 1,000,000 kills in a run you were there for.","when":[["kills",">=",1000000],["present",">=",0.8]]},
 {"id":"life_5m","name":"Overqualified","desc":"5,000,000 kills across all runs.","when":[["life_kills",">=",5000000]]},
 {"id":"colossus","name":"Bigger They Are","desc":"Bring down The Colossus in a full run.","when":[["won","==",1],["goal",">=",1000000],["present",">=",0.8]]},
 {"id":"canyon_win","name":"The Canyon Is Yours","desc":"Win a full run in The Canyon.","when":[["won","==",1],["goal",">=",1000000],["present",">=",0.8],["canyon","==",1]]},

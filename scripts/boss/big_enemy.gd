@@ -76,7 +76,7 @@ var tread := 18.0
 var smash := 1.0
 ## Whoever is ready for a mini-boss has it down by now. Whoever is not meets it furious: from here on it hits this much harder, and
 ## every blow sends a ring through the village.
-const FURY_AT := 60.0
+const FURY_AT := 50.0
 const FURY := 2.5
 const QUAKE_R := 24.0
 const QUAKE_AFTER := 0.9

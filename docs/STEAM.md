@@ -58,7 +58,9 @@ The game sets `status`, `steam_display`, `steam_player_group` (the lobby) and `s
 
 ### Cloud (Auto-Cloud, no code)
 
-Godot keeps `user://` in `%APPDATA%/Godot/app_userdata/One Million Zombies/` unless *Use Custom User Dir* is on. **Turn that on before launch** (`application/config/use_custom_user_dir=true`, `custom_user_dir_name="OneMillionZombies"`): changing it later loses saves.
+Godot keeps `user://` in `%APPDATA%/Godot/app_userdata/Defend against Zombeans/` unless *Use Custom User Dir* is on. **Turn that on before launch** (`application/config/use_custom_user_dir=true`, `custom_user_dir_name="OneMillionZombies"`): changing it later loses saves.
+
+The folder keeps the game's first name on purpose, so nobody's records disappear.
 
 | Root | Subdirectory | Pattern | OS |
 | --- | --- | --- | --- |

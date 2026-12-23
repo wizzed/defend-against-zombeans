@@ -1,6 +1,6 @@
 # Design patterns
 
-What makes One Million Zombies feel loose, written so another game can borrow it. Each one: the idea, where it lives here, what it costs.
+What makes Defend against Zombeans feel loose, written so another game can borrow it. Each one: the idea, where it lives here, what it costs.
 
 ## The player always has a hand in it
 

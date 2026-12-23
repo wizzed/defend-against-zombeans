@@ -13,5 +13,5 @@ for t, w, s, c in rows:
     if x1 - x0 > 1680: f = F(w, int(s * 1680 / (x1 - x0)))
     d.text((60, y), t, font=f, fill=c); y += int(f.size * 1.32) + (0 if s > 40 else 6)
     if t.startswith("0") and w == "black": y += 40
-d.text((60, y + 30), "ONE MILLION ZOMBIES", font=F("black", 120), fill=GOLD, stroke_width=10, stroke_fill=RED)
+d.text((60, y + 30), "DEFEND AGAINST ZOMBEANS", font=F("black", 120), fill=GOLD, stroke_width=10, stroke_fill=RED)
 im = im.crop((0, 0, 1800, min(1500, y + 230))); im.save(os.path.join(root, "shots/font_sheet.png")); print(im.size)

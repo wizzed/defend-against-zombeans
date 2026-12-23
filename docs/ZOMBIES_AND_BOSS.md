@@ -50,8 +50,8 @@ Each gate of the count (`GameState.boss_at`) stops the score until somebody ring
 - **Painted attacks.** Red: leave. Gold: jump. Acid green: leave. Hulk: charge lane, bash disc, shock ring for whoever stands next to it. Broodmother: spit (three side by side from 60,000 kills), acid slice in front of her. Dreadnought: swat disc, slam disc, shock ring. `test_boss --only=moves` checks that each can be walked out of.
 - **They bring their own:** the Broodmother hatches crawlers all the time, the Dreadnought comes with 10 Heavies and its horn calls up to 5 more.
 - **Health** is the number in the file times `BossManager.GROWTH`, which follows the measured fire of a village on par: about half a minute of it, plus the way in. In a pair each has 75%, in a group of three 65%. Times the crew factor.
-- **Damage to buildings** by kills: `BossManager.MIGHT`, x1.0 at 5,000 up to x4.5 at 750,000.
-- **Furious:** after 60 s one hits x2.5 as hard, and every blow sends a ring through the village. On par it is dead by then.
+- **Damage to buildings** by kills: `BossManager.MIGHT`, x1.0 at 5,000 up to x6.5 at 750,000.
+- **Furious:** after 50 s one hits x2.5 as hard, and every blow sends a ring through the village. On par it is nearly dead by then.
 - **Town Hall:** one blow takes at most 25% of it, and all mini-bosses together need at least 45 s for a full one, longer once it is under 40%.
 - **Limits:** however strong the guns, the base alone needs at least 40, 44 and 48 s for a Hulk, Broodmother or Dreadnought; a player 90, 100 and 110 s on the hide and half that on a weak point. Both add up, and openings count x2.5.
 - **It strikes first:** until its first blow has landed, or a good shot has stopped it, a mini-boss braces: under 40% health only a tenth of the damage counts. Hurt it on the way in and it hurries.

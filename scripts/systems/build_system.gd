@@ -497,7 +497,8 @@ func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
 	elif b == town_hall and source != &"boss" and amount < b.max_hp() * 0.5:
 		amount = minf(amount, _hall_room); _hall_room -= amount
 		if amount <= 0.0: b.last_hurt = clock; return
-	b.hp -= amount; b.last_hurt = clock
+	# Nobody patches a hall while boulders keep coming.
+	b.hp -= amount; b.last_hurt = clock + (12.0 if source == &"siege" else 0.0)
 	_dirty[uid] = true
 	visuals.hurt(b, amount)
 	var k := b.data.kind

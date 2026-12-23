@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="One Million Zombies"
+config/name="Defend against Zombeans"
 config/description="Stylized 3D co-op FPS survival and automation. Crank the Siren. Kill one million."
 config/version="0.1.0"
 config/use_custom_user_dir=true

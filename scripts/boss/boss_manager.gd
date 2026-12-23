@@ -20,9 +20,9 @@ const CALLS: Array[Array] = [["hulk"], ["hulk", "hulk"], ["broodmother"], ["drea
 	["broodmother", "dreadnought"], ["dreadnought", "dreadnought", "hulk"], ["broodmother", "dreadnought", "dreadnought"]]
 ## Mini-boss health by kills, times the number in its own file. Measured: a village that is on par, and one player who knows how,
 ## need about half a minute of fire for whoever comes at a gate. Half the guns need twice that, and then it is furious.
-const GROWTH: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 1.5), Vector2(5000, 5.5), Vector2(25000, 8.0), Vector2(75000, 30.0), Vector2(200000, 80.0), Vector2(450000, 180.0), Vector2(750000, 300.0), Vector2(5000000, 780.0)]
+const GROWTH: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 1.5), Vector2(5000, 6.0), Vector2(25000, 8.0), Vector2(75000, 30.0), Vector2(200000, 80.0), Vector2(450000, 180.0), Vector2(750000, 330.0), Vector2(5000000, 780.0)]
 ## Their damage by kills: an early one dents a level 1 Town Hall, a late one opens a fortress.
-const MIGHT: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 0.25), Vector2(5000, 1.0), Vector2(25000, 1.2), Vector2(75000, 1.6), Vector2(200000, 2.4), Vector2(450000, 3.2), Vector2(750000, 4.5)]
+const MIGHT: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 0.25), Vector2(5000, 1.0), Vector2(25000, 1.2), Vector2(75000, 1.6), Vector2(200000, 2.4), Vector2(450000, 3.5), Vector2(750000, 6.5)]
 ## No blow of a mini-boss takes more than this share of the Town Hall, and all of them together need HALL_LASTS seconds for a
 ## full one. The Colossus is held to its own pair of numbers while no Dawn Engine shields the hall (see BuildSystem.SUN_LASTS).
 const HALL_BLOW := 0.25
@@ -171,8 +171,9 @@ func ev_gate_open() -> void: called = false; GameState.pass_gate()
 
 func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
-	var who := who_at(gate)
-	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [1.0, 0.75, 0.65][who.size() - 1], "purse": 1.0 / who.size()})
+	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
+	var who := who_at(gate); var lone := 1.35 if who == ["hulk"] and GameState.goal < GameState.GOAL else 1.0
+	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1], "purse": 1.0 / who.size()})
 
 ## kind: hulk | broodmother | dreadnought. fists: scale of its damage, as small as its health unless told otherwise. Host only.
 func spawn_miniboss(kind: String, pos := Vector3.INF, scale_hp := 1.0, purse := -1.0, fists := -1.0) -> void:
@@ -344,7 +345,7 @@ static func arms() -> float:
 	if Game.gadgets is GadgetSystem: for id: int in Game.gadgets.marks: for w: String in Game.gadgets.marks[id]: mark = maxi(mark, int(Game.gadgets.marks[id][w]))
 	return guns * (1.0 + STAGE * stage) * (1.0 + MARK * mark)
 ## 1: ready for The Colossus. Down to 0.3: nowhere near. It is settled when it stands up, so nothing lost in the fight counts twice.
-static func readiness() -> float: return clampf((arms() / WaveDirector.curve(PAR, GameState.goal) - 0.7) / 0.25, 0.3, 1.0)
+static func readiness() -> float: return clampf((arms() / WaveDirector.curve(PAR, GameState.goal) - 0.75) / 0.2, 0.3, 1.0)
 
 ## It roars and they come: a wave out of every gate, or from behind it on every side it can see. Host only.
 func surge_up() -> void:

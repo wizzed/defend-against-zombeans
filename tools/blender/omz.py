@@ -1,4 +1,4 @@
-"""Shared modelling kit for One Million Zombies. Run scripts with:
+"""Shared modelling kit for Defend against Zombeans. Run scripts with:
   blender -b --factory-startup -P tools/blender/<script>.py -- [args]
 
 Conventions: 1 unit = 1 m, Z up, models FACE +Y (Godot -Z), origin at ground center.

@@ -1,4 +1,4 @@
-# One Million Zombies
+# Defend against Zombeans
 
 > **Stylized 3D co-op FPS survival & automation roguelike.**  
 > Command a village, crank the **Siren** to summon bigger hordes and tougher zombie tiers, push your walls outward into the Dead Zone, kill **1,000,000 zombies** as fast as possible — and stop **The Colossus** before it crushes your Town Hall.

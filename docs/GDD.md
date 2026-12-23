@@ -1,4 +1,4 @@
-# Game Design Document — One Million Zombies
+# Game Design Document — Defend against Zombeans
 
 **Version:** 1.0 (Full Pre-Production Blueprint)  
 **Engine:** Godot 4.x (GDScript)  
