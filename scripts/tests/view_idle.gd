@@ -49,7 +49,7 @@ func overlaps(when: String) -> void:
 			Pad.use(mode == "pad"); p.set_build_mode(mode != "fight")
 			if mode != "fight": p.select_building("steel_wall")
 			await secs(0.6)
-			var r := {"tally": Rect2(u.counter.global_position, Vector2(650, 192)), "clock": u.status.get_global_rect(), "front": u.front.get_global_rect(), "vitals": u.vitals.get_global_rect(), "radar": u.radar.get_global_rect(), "goal": Rect2(u.goal.global_position, Vector2(392, 74)), "inspect": u.inspect.get_global_rect()}
+			var r := {"tally": Rect2(u.counter.global_position, Vector2(650, 192)), "clock": u.status.get_global_rect(), "vitals": u.vitals.get_global_rect(), "radar": u.radar.get_global_rect().merge(u.front.get_global_rect()), "goal": Rect2(u.goal.global_position, Vector2(392, 74)), "inspect": u.inspect.get_global_rect()}
 			if u.auto.visible: r.jobs = Rect2(u.auto.global_position + Vector2(u.auto.size.x - u.auto.plate_width(), 0), Vector2(u.auto.plate_width(), u.auto.list_height()))
 			if u.hype.visible: r.hype = Rect2(u.hype.global_position, Vector2(392, HudHype.H))
 			r.team = Rect2(u.team.global_position + Vector2(24, 8), Vector2(262, 202))

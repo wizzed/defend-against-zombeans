@@ -61,6 +61,18 @@ Transition from **manual FPS survivor** → **fortress engineer** → **high-vol
 
 ---
 
+## 2b. The Road (chapters)
+
+A player said: "We need a direction. For now it's all brawl." So every run is a road of chapters. Each stretch up to a boss is one
+chapter with a name, a reason and three jobs that get the village ready for that boss; the last one ends with The Colossus.
+50,000 has 4 chapters, 300,000 has 6, one million 7, five million 10. The arc is always the same: first you shoot, then you
+build, then you take land, and in the end the village runs itself.
+
+- The card under the count shows the chapter and one job at a time, never the whole list. The pause screen shows the whole road.
+- Nobody is forced: a chapter ends when its boss falls. All three jobs done pays a purse, once.
+- A job stays done even if what was built is lost later.
+- Words and numbers: `data/journey.json`. Rules: `scripts/systems/journey.gd`.
+
 ## 3. The Siren System & Relax Mode
 
 The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). It is both a **3D landmark** and an **interactive console** (press `E` standing beside it, or press `Tab`/`F` from inside any owned Relay ring for remote tactical access).
@@ -215,7 +227,8 @@ Audio is a **gameplay pillar** because of the Siren!
 - **Top-Right:** Run timer (`MM:SS.ms`), Town Hall HP bar, **Siren Status Pill** (`RELAX 0%` green / `SIREN 240%` pulsing red), **Overdrive** indicator.
 - **Bottom-Left:** Compact Resource bar (`$`, `SCR`, `COR`, `HRT`) + Player HP/Armor + Stamina sliver.
 - **Bottom-Center:** Active Weapon / Build Hotbar (`1–4` or build slots) + Ammo/Heat gauge.
-- **Bottom-Right:** Circular/Square **Minimap Radar** showing Rings, Build Border, Relays, Siren wave pulses, Barracks squads, breaches, and red enemy arcs.
+- **Bottom-Right:** The one **map** (`radar.gd`): build border coloured by how each side holds, relays, breaches, squads, and marks on the rim for how many come from which side. Below it a plate with the state (QUIET, HOLDING, UNDER PRESSURE, BREACHED) and the number alive, above it a chip while somebody is outside: how high the danger is and how fast it climbs (`hud_front.gd`).
+- **First run:** one line at the top says the one thing to do next (`guide.gd` decides, `hud_steps.gd` draws). Panels arrive when they first matter (`hud_show.gd`). Tests see everything at once unless they pass `--steps`.
 - **Siren Console (`F`/`Tab`):** Volume slider + `0% Relax` / `Max` / `Overdrive` buttons + Siren Tower Upgrade button + Live **Spawn Mix Bar** with `+10% / -10%` channel sliders.
 
 ---

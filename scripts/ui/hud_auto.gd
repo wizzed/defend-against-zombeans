@@ -95,7 +95,7 @@ func _process(dt: float) -> void:
 	var on := GameState.active() and _show()
 	if on and _s.x < 0.01 and not all and _once("list"): Game.hud.toast("A village can run itself. The list shows while you build", UI.GOLD)
 	_s = UI.spring(_s, 1.0 if on and _fresh(dt) else 0.0, dt, 170, 22); visible = _s.x > 0.02
-	# The front map swells when ground changes hands, and a wide banner needs the room.
+	# A wide banner needs the room.
 	_duck = move_toward(_duck, 1.0 if _crowded() else 0.0, dt * 5.0)
 	if visible: paint(dt, 30.0 if absf(_s.y) > 0.02 or absf(_open.y) > 0.02 or (_duck > 0.0 and _duck < 1.0) else 5.0)
 

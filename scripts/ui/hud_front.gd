@@ -14,7 +14,7 @@ const RING_SIDES: Array[String] = ["NORTH", "EAST", "SOUTH", "WEST"]
 const ZONES: Array[String] = ["starting line", "meadow", "pines", "scrap yard", "hilltop"]
 const PLATE := Vector2(290, 46)
 ## The top of the map above this plate.
-const CHIP_Y := -324.0
+const CHIP_Y := -330.0
 const DIRS := 24
 ## Seconds a worse state stays up, so the picture never flickers.
 const KEEP := 2.5
@@ -41,6 +41,8 @@ const COMING := 120.0
 var shown := 1.0
 ## How far out the boldest of the crew is, 0 at home to 1 at the portal: that sets how fast the danger climbs.
 var bold := 0.0
+## The word on the plate, as drawn last.
+var word := ""
 var _chip_s := Vector2.ZERO; var _chip_c := {}
 var _t := 0.0; var _settle := -1.0; var _hall_t := 0.0; var _hall_cool := 0.0
 var _moment := 0.0; var _won := true; var _grow := Vector2.ZERO
@@ -205,7 +207,7 @@ func _tell(won: bool, side: int) -> void:
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var calm := Game.siren == null or (Game.siren.relaxed and Game.horde != null and Game.horde.alive_count == 0)
-	var word := "HOLDING"; var g := "shield"; var face := UI.PLUM; var fg := UI.CREAM; var gc := UI.BLUE
+	word = "HOLDING"; var g := "shield"; var face := UI.PLUM; var fg := UI.CREAM; var gc := UI.BLUE
 	if GameState.phase == GameState.Phase.VICTORY: word = "SAVED"; g = "crown"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
 	elif _moment > 0.0: word = "GAINED" if _won else "LOST"; g = "flag"; face = UI.GREEN if _won else UI.RED; fg = UI.INK if _won else UI.CREAM; gc = UI.CREAM
 	elif state == BREAK: word = "BREACHED"; g = "skull"; face = UI.RED if int(clock * 5.0) % 2 == 0 else UI.RED_2; gc = UI.CREAM
@@ -240,17 +242,18 @@ func _chip_now() -> Dictionary:
 ## One arrow close to the base, three near the portal.
 static func speed(b: float) -> int: return 1 + int(b > 0.3) + int(b > 0.65)
 func _draw_chip(ci: RID) -> void:
-	var t: String = _chip_c.get("t", ""); var pay: float = _chip_c.get("pay", 0.0); var z := clampf(_chip_s.x, 0.0, 1.15); var tag := 106.0 if pay > 0.0 else 0.0; var w := 0.0; var fs := MIN_TEXT; var up: int = _chip_c.get("up", 0); var arrows := absi(up) * 20.0 + (8.0 if up != 0 else 0.0); var low := 16.0 if up != 0 else 0.0
+	var t: String = _chip_c.get("t", ""); var pay: float = _chip_c.get("pay", 0.0); var z := clampf(_chip_s.x, 0.0, 1.15); var tag := 106.0 if pay > 0.0 else 0.0; var w := 0.0; var fs := MIN_TEXT; var up: int = _chip_c.get("up", 0); var arrows := absi(up) * 22.0 + (8.0 if up != 0 else 0.0); var low := 16.0 if up != 0 else 0.0
 	if t != "":
-		while fs > 18 and UI.width(UI.steady(t), fs, UI.black) > 320.0 - 66.0 - tag - arrows: fs -= 1
+		while fs > 18 and UI.width(UI.steady(t), fs, UI.black) > 400.0 - 66.0 - tag - arrows: fs -= 1
 		w = UI.width(UI.steady(t), fs, UI.black) + 66.0 + arrows
-	var x := -(w + tag) * 0.5; UI.tilt(ci, Transform2D(0.0, Vector2(z, z), 0.0, Vector2(PLATE.x * 0.5, CHIP_Y + 21.0)))
+	# Never past the edge of the screen: what is longer than the map grows to the left.
+	var x := minf(-(w + tag) * 0.5, PLATE.x * 0.5 - w - tag + 4.0); UI.tilt(ci, Transform2D(0.0, Vector2(z, z), 0.0, Vector2(PLATE.x * 0.5, CHIP_Y + 21.0)))
 	if t != "":
 		UI.plate(ci, Rect2(x, -21.0 - low, w + (tag - 6.0 if tag > 0.0 else 0.0), 42.0 + low), UI.PLUM, {"r": 15, "lip": 5.0, "ink": 4.0, "wonk": 1.0, "seed": 12, "inset": _chip_c.c, "inset_gap": 4.0, "shine": false})
 		Glyphs.draw(ci, _chip_c.g, Vector2(x + 28, -3.0 - low), 30, _chip_c.c, 3); var tw := UI.text(ci, Vector2(x + 50, -2.0 - low), t, fs, (_chip_c.c as Color).lightened(0.25), 0, UI.black)
 		if up != 0:
 			# They run up one after the other, quicker the faster it climbs.
-			for i in absi(up): Glyphs.draw(ci, "arrow", Vector2(x + 68 + tw + i * 20, -2.0 - low), 18.0 + 7.0 * maxf(0.0, sin(clock * (3.0 + 2.5 * up) - i * 0.9)), _chip_c.c, 3, 0.0 if up > 0 else PI)
+			for i in absi(up): Glyphs.draw(ci, "arrow", Vector2(x + 70 + tw + i * 22, -2.0 - low), 22.0 + 8.0 * maxf(0.0, sin(clock * (3.0 + 2.5 * up) - i * 0.9)), _chip_c.c, 3, 0.0 if up > 0 else PI)
 			UI.bar(ci, Rect2(x + 16, -3, w - 32, 9), _chip_c.f, _chip_c.c)
 	if tag > 0.0:
 		var r := Rect2(x + w - (14.0 if w > 0.0 else 0.0), -20, 106, 36)

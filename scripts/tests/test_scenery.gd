@@ -61,7 +61,7 @@ func _edge() -> void:
 	check(far < 0.0 and gone.is_empty(), "thrown at the wall 12 times, still inside (%.1f m)" % far)
 	# Zombies cross the whole length too.
 	wake(); h.clear(); var ids: Array[int] = []; for k in 40: ids.append(h.spawn(1, lerpf(-44, 44, k / 39.0) if Terrain.canyon() else cos(k * TAU / 40) * 225.0, Terrain.DREAD - 4.0 if Terrain.canyon() else sin(k * TAU / 40) * 225.0))
-	await secs(9.0); var idle_n := 0; for i in ids: if h.alive(i) and Vector2(h.vx[i], h.vz[i]).length() < 0.15: idle_n += 1
+	await secs(9.0); var idle_n := 0; for i in ids: if h.alive(i) and h.bits[i] & HordeManager.S_ATTACK == 0 and Vector2(h.vx[i], h.vz[i]).length() < 0.15: idle_n += 1
 	check(idle_n <= 2, "zombies along the edge keep moving (%d of 40 stand still)" % idle_n)
 
 func _town() -> void:

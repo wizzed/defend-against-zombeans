@@ -44,14 +44,15 @@ func _carry() -> void:
 
 ## A whole run of them: legal places, further out as you go, better near the enemy.
 func _spots() -> void:
-	var bad: Array[String] = []; var near := 0.0; var far := 0.0
+	# A draw may find nothing, then the game just tries again later (half of all seeds have one or more in 60).
+	var bad: Array[String] = []; var none := 0; var near := 0.0; var far := 0.0
 	for k in 60:
 		var kind: String = Objectives.ROVING[k % 5]; o.done = 0 if k < 30 else 20; var q := o.find_spot(kind)
-		if q == Vector3.INF: bad.append("none for " + kind); continue
+		if q == Vector3.INF: none += 1; continue
 		o._last_pos = q; var d := b.border_distance(q); if k < 30: near += d / 30.0
 		else: far += d / 30.0
 		if d < 10.0 or not Terrain.inside(q.x, q.z, 5.0) or Terrain.on_spur(q.x, q.z) or (Terrain.canyon() and q.z < Terrain.DREAD): bad.append("%s at %s" % [kind, q])
-	check(bad.is_empty(), "60 places, all legal %s" % str(bad.slice(0, 4))); check(far > near + 15.0, "each one done sends the next further out (%.0f m, later %.0f m)" % [near, far])
+	check(bad.is_empty() and none <= 6, "60 places, all legal %s, %d draws without one" % [str(bad.slice(0, 4)), none]); check(far > near + 15.0, "each one done sends the next further out (%.0f m, later %.0f m)" % [near, far])
 	check(Objectives.prize("raid", 1.0, 4).hrt > Objectives.prize("raid", 0.0, 4).hrt and Objectives.prize("wreck", 0.5, 6).scr > Objectives.prize("wreck", 0.5, 1).scr, "more near the enemy, more later in the run")
 	o._next_at = 0.0; await secs(1.0); check(o.roving() == 1, "they open by themselves"); for k in 6: o._next_at = 0.0; await secs(0.5)
 	check(o.roving() == o.want(), "and never more than %d at once" % o.want())

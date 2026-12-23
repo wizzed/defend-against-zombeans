@@ -344,12 +344,12 @@ func _draw_bottom(ci: RID, s: SirenController) -> void:
 	for t in 5: usd += s.mix[t] / 100.0 * DB.tiers[t].usd
 	UI.text(ci, r.position + Vector2(82, 49), "$%s a minute" % Economy.short(roundi(_rate * 60.0 * usd * s.usd_mult())), 21, UI.PLUM_3)
 	var left := maxf(0.0, GameState.goal - GameState.kills) / maxf(_rate, 0.001)
-	UI.text(ci, r.position + Vector2(82, 73), "%s in %s" % [GameState.goal_words(), HudAuto.span(left)] if _rate > 0.05 and left < 360000.0 and not GameState.full() else "not counted right now" if GameState.full() else "nobody is coming", 21, UI.PLUM_3)
+	UI.text(ci, r.position + Vector2(82, 73), "%s in %s" % [GameState.goal_words(), HudAuto.span(left)] if _rate > 0.05 and left < 360000.0 and not GameState.full() else "not counted right now" if GameState.full() else "nobody is coming" if _rate < 0.05 else "turn it up for more", 21, UI.PLUM_3)
 	if _why_t > 0.0:
 		# Refusals land here: the toasts are dimmed behind the console.
 		var ww := UI.rich(RID(), Vector2.ZERO, _why, 28, Color.TRANSPARENT) + 120; UI.plate(ci, Rect2(960 - ww * 0.5, 974, ww, 66), UI.CREAM, {"r": 18, "lip": 8.0, "seed": 4, "inset": UI.RED, "inset_gap": 6.0, "shine": false})
 		Glyphs.draw(ci, "warn", Vector2(1002 - ww * 0.5, 1003), 40, UI.RED, 4, sin(_why_t * 30.0) * 0.2 * clampf(_why_t - 2.0, 0, 1)); UI.rich(ci, Vector2(984, 1004), _why, 28, UI.INK, 1)
-	else:
+	elif Game.hud == null or not Game.hud.steps.over():
 		var od := "Overdrive" if Game.bosses == null else {"hulk": "Overdrive: calls a Siege Hulk", "broodmother": "Overdrive: calls a Broodmother", "dreadnought": "Overdrive: calls a Dreadnought"}.get(Game.bosses.overdrive_kind(), "Overdrive") as String
 		if s.level < int(DB.siren.overdrive.min_level): od = "Overdrive"
 		UI.rich(ci, Vector2(960, 1004), "[D-pad left] [D-pad right] or spin [RS]: turn the dial    [X] %s    [Y] Upgrade    Hold [siren_console]: emergency stop    [B] Close" % od if Pad.active else "Turn the dial, or [\u2190] [\u2192]    [O] %s    [U] Upgrade    [siren_cut] Emergency stop    [Esc] Close" % od, 24, UI.CREAM, 1, 5)

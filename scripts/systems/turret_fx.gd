@@ -81,6 +81,7 @@ func brass(p: Vector3, side: Vector3) -> void:
 
 ## Every shot warms the light of its stretch of the line. One gun barely shows, thirty light up the yard.
 func roar(p: Vector3, amount: float) -> void:
+	if FXManager.lamps <= 2: return
 	var out := TurretSystem.outward(p); var side := p.x * -out.z + p.z * out.x
 	var k := 1
 	# On a straight front this is left, middle, right; around a village it follows the bearing.

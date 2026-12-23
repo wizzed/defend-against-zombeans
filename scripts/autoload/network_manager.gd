@@ -27,7 +27,7 @@ const MAX_PLAYERS := 4
 const PROTOCOL := 8
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
-const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype", &"objectives"]
+const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
 ## Systems that already had a snapshot pair under their own names.
 const SNAPSHOT_ALT := {&"siren": [&"snapshot", &"ev_snapshot"], &"terrain": [&"nodes_state", &"ev_nodes_state"]}
 const CMD_RATE := 240.0
@@ -583,6 +583,7 @@ func apply_snapshot(data: Dictionary) -> void:
 	for k in SNAPSHOT_ORDER:
 		var o := _snap_system(k)
 		if o == null or not data.sys.has(k): continue
+		LoadingScreen.beat("saved run")
 		if o.has_method("net_apply"): o.net_apply(data.sys[k])
 		elif SNAPSHOT_ALT.has(k) and o.has_method(SNAPSHOT_ALT[k][1]): o.call(SNAPSHOT_ALT[k][1], data.sys[k])
 	# After the systems: their setters may touch the phase or the bank.

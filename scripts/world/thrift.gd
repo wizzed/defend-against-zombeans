@@ -65,16 +65,20 @@ func _process(dt: float) -> void:
 	if _t > 0.0: return
 	_t = 0.5
 	if not GameState.active() or get_tree().paused or Engine.get_process_frames() < 200: _bad = 0.0; return
-	var frame := 1000.0 / limit(); var was := scale
+	judge(0.5, gpu_ms, Engine.get_frames_per_second())
+
+## Every half second: busy is what the graphics chip needed for a frame, fps what came of it.
+func judge(sec: float, busy: float, fps: float) -> void:
+	var vp := get_viewport(); var frame := 1000.0 / limit(); var was := scale
 	# Where the chip cannot say how busy it was, the frame rate has to do.
-	var load := gpu_ms / frame if gpu_ms > 0.05 else (1.0 if Engine.get_frames_per_second() < limit() * 0.9 else 0.7)
+	var load := busy / frame if busy > 0.05 else (1.0 if fps < limit() * 0.9 else 0.7)
 	if load > BUSY: scale = maxf(FLOOR, scale - STEP * clampf((load - BUSY) * 6.0, 1.0, 3.0)); _good = 0.0
 	elif load < EASY:
-		_good += 0.5
+		_good += sec
 		if _good >= 3.0: scale = minf(1.0, scale + STEP); _good = 1.5
 	if not is_equal_approx(was, scale): show_scale(vp)
 	# Still a slide show with the fewest pixels: a lower quality, once, with a word about it.
-	_bad = _bad + 0.5 if Engine.get_frames_per_second() < limit() * POOR and scale <= FLOOR + 0.01 else maxf(0.0, _bad - 0.25)
+	_bad = _bad + sec if fps < limit() * POOR and scale <= FLOOR + 0.01 else maxf(0.0, _bad - 0.25)
 	if _bad < PATIENCE or not bool(Settings.get_v("auto_quality")): return
 	_bad = 0.0; var now := DisplayOptions.preset()
 	if now <= DisplayOptions.POTATO: return

@@ -645,6 +645,7 @@ func net_apply(state: Variant) -> void:
 		if is_.is_empty() or is_[1] != buildings[uid].data.id or at.distance_to(buildings[uid].position) > 0.1:
 			var old := buildings[uid]; _forget(old); removed.emit(old, false); old.queue_free()
 	for r: Array in state:
+		LoadingScreen.beat("buildings")
 		var b: Building = buildings.get(r[0]); var fresh := b == null
 		if fresh: b = _create(r[0], r[1], r[2], r[3], r[6])
 		if b == null: continue

@@ -1,0 +1,22 @@
+{
+"_": "The road of a run, see scripts/systems/journey.gd. Every stretch up to a boss is a chapter: a name, why it matters, and three jobs [kind, amount]. The last chapter ends with The Colossus. Shorter games skip some chapters.",
+"chapters": {
+ "wake":   {"g": "horn",   "t": "Wake the village",     "why": "One gun will not stop what is coming. Build eight.",            "jobs": [["guns", 8], ["tier", 2], ["siren", 2]]},
+ "land":   {"g": "flag",   "t": "Take back the land",   "why": "A bigger base means more guns, more loot and more room.",         "jobs": [["ground", 2], ["tier", 3], ["siren", 3]]},
+ "work":   {"g": "hammer", "t": "Put it to work",       "why": "Let machines pick up the loot and mend the walls.",               "jobs": [["auto", "collect"], ["auto", "repair"], ["siren", 4]]},
+ "big":    {"g": "cat5",   "t": "Bring the big guns",   "why": "The horde got tougher. Hit it harder.",                           "jobs": [["big", 8], ["hall", 3], ["ground", 3]]},
+ "self":   {"g": "gear",   "t": "Let it run itself",    "why": "A village that rebuilds and upgrades alone frees your hands.",    "jobs": [["auto", "rebuild"], ["auto", "upgrade"], ["tier", 5]]},
+ "sun":    {"g": "star",   "t": "Raise the sun",        "why": "Only the Dawn Engine can break The Colossus.",                    "jobs": [["siren", 5], ["ground", 4], ["dawn", 1]]},
+ "wall":   {"g": "house",  "t": "Stand against giants", "why": "They come bigger from here on. So must you.",                     "jobs": [["guns", 70], ["big", 25], ["build", "aegis"]]},
+ "sky":    {"g": "bolt",   "t": "Own the sky",          "why": "What walks below cannot dodge what falls from above.",            "jobs": [["build", "orbital_beacon"], ["hall", 4], ["siren", 6]]},
+ "storm":  {"g": "skull",  "t": "Be the storm",         "why": "Now they should be afraid of you.",                               "jobs": [["guns", 110], ["build", "mega_grinder"], ["auto", "siren"]]},
+ "last":   {"g": "crown",  "t": "The last bell",        "why": "Light the sun, let the village run itself, and call The Colossus.", "jobs": [["dawn", 5], ["hall", 4], ["jobs", 6]]}
+},
+"taste": ["wake", "land", "self", "last"],
+"short": ["wake", "land", "work", "self", "sun", "last"],
+"full":  ["wake", "land", "work", "big", "self", "sun", "last"],
+"long":  ["wake", "land", "work", "big", "self", "sun", "wall", "sky", "storm", "last"],
+"relays": [0, 1, 3, 5, 7],
+"big": ["railsniper", "tesla", "mortar", "artillery", "laser", "rocket_bay"],
+"purse": 0.5, "least": [400, 2000, 5000, 20000, 60000, 150000, 300000]
+}

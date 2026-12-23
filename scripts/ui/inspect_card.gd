@@ -35,7 +35,7 @@ func _draw() -> void:
 		if then != now: UI.text(ci, Vector2(x + 184 + nw, fy), "then " + then, 19, UI.GREEN, 0, UI.black)
 	var f := _b.hp / _b.max_hp()
 	UI.bar(ci, Rect2(x + 134, 90, w - 162, 18), f, UI.GREEN if f > 0.6 else (UI.GOLD if f > 0.3 else UI.RED))
-	UI.text(ci, Vector2(x + 134 + (w - 162) * 0.5, 99), "%s / %s" % [UI.commas(ceili(_b.hp)), UI.commas(int(_b.max_hp()))], 18, UI.CREAM, 1, UI.black, 4)
+	UI.text(ci, Vector2(x + 134 + (w - 162) * 0.5, 99), ("%s / %s" % [UI.commas(ceili(_b.hp)), UI.commas(int(_b.max_hp()))] if _b.data.id != "town_hall" else "%d%%" % ceili(f * 100.0)), 18, UI.CREAM, 1, UI.black, 4)
 	var wrench := Game.player != null and not Game.player.build_mode; var hold := "Hold " if Pad.active else ""
 	var a := "" if up.is_empty() else hold + "[interact] Upgrade" if wrench else "[build_upgrade] Upgrade"
 	var c := "" if d.preplaced else "Sell value" if wrench else hold + "[sell] Sell"

@@ -101,7 +101,7 @@ var _head := PackedInt32Array(); var _next := PackedInt32Array(); var _count := 
 var _dens := PackedFloat32Array(); var _haste := PackedFloat32Array()
 var _stamp := PackedInt32Array(); var _stamp_id := 0
 var view: HordeView
-## By id: the level it is drawn at (HordeView), and whether it is marching with nothing on its mind: 0 think every tick, 2 or 3 every so many (see _sim).
+## By id: the level it is drawn at (HordeView), and whether it is marching with nothing on its mind: 0 think every tick, 2 to 4 every so many (see _sim).
 var _lod := PackedByteArray(); var _cruise := PackedByteArray()
 var _beat := 0; var _far_due := 0
 var _jobs := PackedInt32Array(); var _out_dead: Array = []; var _out_atk: Array = []; var _out_up := PackedInt32Array()
@@ -340,17 +340,18 @@ func find_target(from: Vector3, max_r: float, min_r := 0.0, mode := Mode.NEAREST
 
 ## Zombie ids within a circle (bigs excluded).
 func in_radius(p: Vector3, r: float, limit := 100000) -> PackedInt32Array:
-	var out := PackedInt32Array(); var r2 := r * r
+	var out := PackedInt32Array(); var r2 := r * r; var x0 := p.x; var z0 := p.z
+	var live := self.live; var px := self.px; var pz := self.pz; var next := _next
 	for z in range(maxi(0, int((p.z - r + HALF) * 0.125)), mini(HN - 1, int((p.z + r + HALF) * 0.125)) + 1):
 		for x in range(maxi(0, int((p.x - r + HALF) * 0.125)), mini(HN - 1, int((p.x + r + HALF) * 0.125)) + 1):
 			var i := _head[z * HN + x]
 			while i >= 0:
 				if live[i] == 1:
-					var dx := px[i] - p.x; var dz := pz[i] - p.z
+					var dx := px[i] - x0; var dz := pz[i] - z0
 					if dx * dx + dz * dz <= r2:
 						out.append(i)
 						if out.size() >= limit: return out
-				i = _next[i]
+				i = next[i]
 	return out
 
 func count_in_radius(p: Vector3, r: float) -> int: return in_radius(p, r).size()
@@ -789,7 +790,7 @@ func look_again() -> void:
 			var lv := 0 if e2 < h.cut[t][g] else 1 if e2 < h.cut[t][g + 1] else 2 if e2 < h.cut[t][g + 2] else 3
 			_lod[i] = lv
 			if ahead < 0.0 and e2 > HordeView.BACK * HordeView.BACK and ahead * ahead > 0.25 * e2 and rise[i] <= 0.0: continue
-			var o := at[lv]; at[lv] = o + 12; var sc := scl[i]; var step := DT * (2.0 if lv == 3 else 1.0); var dead := live[i] == 0
+			var o := at[lv]; at[lv] = o + 12; var sc := scl[i]; var step := DT * (2.0 if lv >= 2 else 1.0); var dead := live[i] == 0
 			pic[o] = fcos[i] * sc; pic[o + 1] = minf(phase[i], 0.999) + ceilf(rise[i] / RISE * 1000.0); pic[o + 2] = fsin[i] * sc; pic[o + 3] = px[i]; pic[o + 4] = vx[i] * step; pic[o + 5] = sc * pose[i]
 			pic[o + 6] = vz[i] * step; pic[o + 7] = py[i] + hop[i]; pic[o + 9] = float((bits[i] & 0x670) | S_DYING) + clampf(1.0 - die_t[i] / DIE_TIME, 0.01, 0.98) if dead else float(bits[i]) + minf(flash[i], 0.98); pic[o + 11] = pz[i]
 		for v in 4: h.wrote[j * 4 + v] = at[v] - v * HordeView.SPAN
@@ -886,7 +887,7 @@ func _front_rank(uid: int, n: int) -> float:
 	return ATTACK_RATE * (1.0 if n <= room else (room + (n - room) * 0.08) / n)
 
 ## One job: moves everybody in it and writes down how they look.
-## Out in the open, with nobody near and nothing burning, a body thinks every second or third tick only and just walks on in between
+## Out in the open, with nobody near and nothing burning, a body thinks every second to fourth tick only and just walks on in between
 ## (_cruise). Who does is decided by the distance to the base's edge and the slot, both the same on every machine; never by the camera.
 func _sim(j: int) -> void:
 	var t := _jobs[j * 3]; var from := _jobs[j * 3 + 1]; var to := _jobs[j * 3 + 2]
@@ -907,10 +908,10 @@ func _sim(j: int) -> void:
 	var grab: float = [1.1, 1.1, 1.3, 1.5, 2.1][t]
 	# A Heavy turns like a barn door, so it can be flanked.
 	var turn: float = [0.3, 0.3, 0.2, 0.07, 0.12][t]
-	# The picture: see HordeView. Twelve floats a body; dolls far off come every other tick and carry two ticks of way.
+	# The picture: see HordeView. Twelve floats a body; from LOW on they come every other tick and carry two ticks of way.
 	var vw := view; var pic := vw.pics[j]; var lod := _lod; var due := _far_due >> t & 1 == 1; var lo := vw.lo[t]; var hi := vw.hi[t]; var cut := vw.cut[t]
 	var eye_x := vw.eye.x; var eye_y := vw.eye.y; var eye_z := vw.eye.z; var look_x := vw.look.x; var look_y := vw.look.y; var look_z := vw.look.z
-	const FAR := HordeView.FAR; const SPAN := HordeView.SPAN; const BACK2 := HordeView.BACK * HordeView.BACK
+	const FAR := HordeView.FAR; const LOW := HordeView.LOW; const SPAN := HordeView.SPAN; const BACK2 := HordeView.BACK * HordeView.BACK
 	var at := PackedInt32Array([0, SPAN, SPAN * 2, SPAN * 3])
 	for k in range(from, to):
 		var i := l[k]
@@ -1023,7 +1024,7 @@ func _sim(j: int) -> void:
 			var tz := (fz + fx * wob) * s + clampf(gz * 0.32, -1.8, 1.8)
 			var ux := vx[i]; var uz := vz[i]
 			# Whoever thinks less often catches up on it.
-			if m > 1: ag = 1.0 - (1.0 - ag) * (1.0 - ag) * (1.0 if m == 2 else 1.0 - ag)
+			if m > 1: ag = 1.0 - pow(1.0 - ag, m)
 			ux += (tx - ux) * ag; uz += (tz - uz) * ag
 			var mx := ux * DT; var mz := uz * DT
 			if fixing: mx += _net_ex[i] * 0.14; mz += _net_ez[i] * 0.14; _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
@@ -1063,30 +1064,30 @@ func _sim(j: int) -> void:
 			var pull := sqrt(hx * hx + hz * hz)
 			if pull > 0.15:
 				var sn := fsin[i]; var cs := fcos[i]; var tn := turn
-				if m > 1: tn = 1.0 - (1.0 - tn) * (1.0 - tn) * (1.0 if m == 2 else 1.0 - tn)
+				if m > 1: tn = 1.0 - pow(1.0 - tn, m)
 				sn += (-hx / pull - sn) * tn; cs += (-hz / pull - cs) * tn
 				var q := 1.0 / maxf(sqrt(cs * cs + sn * sn), 0.01); cs *= q; sn *= q
 				fsin[i] = sn; fcos[i] = cs
 			# Next tick: nothing near, nothing burning, no trick, far from the edge. Then the way will still be right in a moment.
-			cruise[i] = 0 if a >= 0 or busy or b & (S_SLOW | S_ACID | S_BURN) or target != 0 or bl > 0 or ac > 0 or hop[i] > 0.0 or hz_s[nc] > 0.0 or hz_d[nc] > 0.0 else 3 if pace[hc] > 1.2 else 2 if pace[hc] > 1.08 else 0
+			cruise[i] = 0 if a >= 0 or busy or b & (S_SLOW | S_ACID | S_BURN) or target != 0 or bl > 0 or ac > 0 or hop[i] > 0.0 or hz_s[nc] > 0.0 or hz_d[nc] > 0.0 else 4 if pace[hc] > 1.3 else 3 if pace[hc] > 1.2 else 2 if pace[hc] > 1.08 else 0
 			# Whoever hunts a player has a rim of light.
 			if chase or ac > 0: b |= S_MARK
 		# ---- the picture
 		var lv := lod[i]
-		if lv == FAR and not due: continue
+		if lv >= LOW and not due: continue
 		var y := py[i]; var ex := nx - eye_x; var ey := y - eye_y; var ez := nz - eye_z; var e2 := ex * ex + ey * ey + ez * ez
 		var ahead := ex * look_x + ey * look_y + ez * look_z
 		if ahead < 0.0 and e2 > BACK2 and stage == 0.0 and ahead * ahead > 0.25 * e2: continue
 		var g := (b >> S_GRADE & 3) * 4
 		if e2 < lo[g + lv] or e2 > hi[g + lv]:
-			lv = 0 if e2 < cut[g] else 1 if e2 < cut[g + 1] else 2 if e2 < cut[g + 2] or not due else FAR
+			lv = 0 if e2 < cut[g] else 1 if e2 < cut[g + 1] or not due else LOW if e2 < cut[g + 2] else FAR
 			lod[i] = lv
 		var sc := scl[i]; var o := at[lv]; at[lv] = o + 12; pic[o + 5] = sc
 		# Winding up, crouching, reeling: a stretch or a squash.
 		if ac > 0: pic[o + 5] = sc * pose[i]; sc /= sqrt(pose[i])
 		pic[o] = fcos[i] * sc; pic[o + 1] = minf(phase[i], 0.999) + stage; pic[o + 2] = fsin[i] * sc; pic[o + 3] = nx
 		pic[o + 6] = nz - z; pic[o + 7] = y + hop[i]; pic[o + 9] = float(b) + minf(fl, 0.98); pic[o + 11] = nz
-		if lv == FAR: pic[o + 4] = (nx - x) * 2.0; pic[o + 6] = (nz - z) * 2.0
+		if lv >= LOW: pic[o + 4] = (nx - x) * 2.0; pic[o + 6] = (nz - z) * 2.0
 		else: pic[o + 4] = nx - x
 	for v in 4: vw.wrote[j * 4 + v] = at[v] - v * SPAN
 	_out_dead[j] = dead; _out_atk[j] = atk; _out_up[j] = up; _out_wake[j] = woken; _out_bark[j] = barks; _out_hunt[j] = tally
@@ -1188,6 +1189,7 @@ func net_kill(i: int, peer: int) -> void:
 ## Host position for a slot: blend when close, jump when hopeless.
 func net_correct(i: int, x: float, z: float, status: int) -> void:
 	if i >= MAX or live[i] == 0: return
+	if status: _cruise[i] = 0
 	var dx := x - px[i]; var dz := z - pz[i]; var d2 := dx * dx + dz * dz
 	if d2 > SNAP * SNAP:
 		px[i] = x; pz[i] = z; cell[i] = FlowField.cell_of(x, z); hcell[i] = _hc(x, z)

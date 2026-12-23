@@ -2,9 +2,10 @@
 // Parts: 0 body, 1 arm L, 2 arm R, 3 foot L, 4 foot R, 5 angry face, 6 calm face, 7 always glowing,
 //        8 variant A gear, 9 variant B gear.
 // Per instance, twelve floats and nothing else (HordeView.pack): OpenGL squeezes INSTANCE_CUSTOM into half floats, which cannot hold the status.
-//   They sit where a body that only turns about Y has zeros in its matrix: basis x.y and z.y = movement during the last tick,
+//   They sit where a body that only turns about Y has zeros in its matrix: basis x.y and z.y = movement since the last picture,
 //   y.x = phase + 1..1000 while arriving, y.z = status bits + flash (0..0.99). The menu uses a plain matrix and INSTANCE_CUSTOM; both are added up.
 uniform float alpha = 1.0;       // 0..1 between the last two horde ticks
+uniform float ticks = 1.0;         // how many ticks the movement below covers
 uniform float asleep = 0.0;        // 1 = Relax Mode faces
 uniform float height = 1.7;
 uniform vec2 shoulder = vec2(0.5, 0.85);
@@ -21,6 +22,7 @@ uniform float rise_step = 0.03;
 uniform bool burrow = false;          // no portals on this map: dig out of the ground
 uniform float gloom = 0.0;            // 0 bright sky, 1 storm or boss sky: outlines glow more
 uniform float blink = 1.0;            // how strong the hit flash is (the flash setting)
+uniform float chill = 0.65;          // how white the cold turns them: less where colour is all that tells the tiers apart
 uniform float repaint = 0.0;          // 1 = colourblind set: the whole skin takes tier_color
 const float PORTAL_Z = -191.0;
 varying vec3 glow;          // light of its own, and how much of it hugs the outline
@@ -44,7 +46,7 @@ void vertex() {
 	float ph = fract(inst.z) * 6.2831;
 	float left = floor(inst.z) / 1000.0;
 	float k = left > 0.0 ? clamp(1.0 - left - (1.0 - alpha) * rise_step, 0.0, 1.0) : 1.0;
-	float step_len = length(inst.xy);
+	float step_len = length(inst.xy) / ticks;
 	float moving = clamp(step_len * 14.0, 0.0, 1.0) * (1.0 - 0.5 * calm);
 	float rush = smoothstep(1.12, 1.42, step_len / pace) * (1.0 - calm);
 	float far = smoothstep(16.0, 60.0, distance(CAMERA_POSITION_WORLD, base));  // 0 close, 1 from 60 m: tiers must read as flat colour there
@@ -149,7 +151,7 @@ void vertex() {
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * sleepy) * (1.0 - 0.52 * sleepy); em *= 1.0 - 0.9 * sleepy;
 	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.45 + 0.2 * far); em += vec3(1.0, 0.22, 0.02) * p * (0.7 + 0.8 * far); }
 	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + VERTEX.y * 9.0)); }
-	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), 0.65); em += vec3(0.1, 0.25, 0.35); }
+	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), chill); em += vec3(0.1, 0.25, 0.35) * chill * 1.54; }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	// Everything that hugs the outline is gathered in edge; the pixel only has to know how close to the outline it is.
 	vec3 rim = flat_c * (0.22 + 0.5 * far + 0.45 * gloom) * (1.0 - sleepy) + vec3(2.2, 0.264, 1.21) * fresh;

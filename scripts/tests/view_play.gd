@@ -33,7 +33,7 @@ func play() -> void:
 		for pad: bool in [false, true]:
 			Pad.use(pad)
 			for k in Guide.STEPS.size():
-				var g: Guide = Game.hud.guide; g.off = false; g.step = k; g._done = 0.0; g._s = Vector2(1, 0); g.set_process(false); g.visible = true; g.queue_redraw(); await secs(0.05); await snap("guide_%s_%s" % [Guide.STEPS[k].id, "pad" if pad else "key"])
+				var g: Guide = Game.hud.guide; g.off = false; g._begun = true; g.step = k; g._done = 0.0; await secs(0.7); await snap("guide_%s_%s" % [Guide.STEPS[k].id, "pad" if pad else "key"])
 		Pad.use(false); Game.hud.guide.set_process(true)
 	if want("map"):
 		await fresh(); rich(); p.teleport(ground(0, -7.5)); p.bot_look(0, 0.0); await secs(1.0); await snap("spawn")

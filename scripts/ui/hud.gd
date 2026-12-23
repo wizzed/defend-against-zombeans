@@ -42,7 +42,7 @@ func _ready() -> void:
 	orders = BuildOrders.new().pin(0, 1, Vector2(26, -478), Vector2(500, 208)); orders.pivot_offset = Vector2(-26, 478); _board.add_child(orders)
 	team = HudTeam.new().pin(0, 0, Vector2(28, 376), Vector2(300, 260)); _tl.add_child(team)
 	guide = Guide.new().pin(0, 0, Vector2(30, 236), Vector2(470, 140)); _tl.add_child(guide)
-	goal = HudGoal.new().pin(0, 0, Vector2(30, 222), Vector2(400, 80)); _tl.add_child(goal)
+	goal = HudGoal.new().pin(0, 0, Vector2(30, 222), Vector2(400, 110)); _tl.add_child(goal)
 	_tl.add_child(HudDawn.new().pin(0, 0, Vector2(30, 306), Vector2(400, 60)))
 	hype = HudHype.new().pin(0, 0, Vector2(30, 372), Vector2(400, 76)); _tl.add_child(hype)
 	auto = HudAuto.new().pin(1, 0, Vector2(-612, 222), Vector2(240, 312)); _tr.add_child(auto)

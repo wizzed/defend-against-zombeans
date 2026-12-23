@@ -20,17 +20,17 @@ func snap(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png("%s_%s_%d%s.png" % [out, n, get_window().size.x, Game.arg("tag")]); print("SHOT ", n)
 func secs(t: float) -> void: await get_tree().create_timer(t).timeout
 
-## Every step of the guide fits its card: two lines at most.
+## Every tip fits its card: two lines at most. The first steps have their own pictures, see view_first.
 func _guide() -> void:
 	await _start()
 	for pad in [false, true]:
 		Pad.use(pad)
-		for c: Dictionary in Guide.STEPS + Guide.TIPS:
+		for c: Dictionary in Guide.TIPS:
 			for t: String in [c.d, c.get("pad", c.d), c.get("ring", c.d)]:
 				var n := UI.rich_lines(t, HudPart.MIN_TEXT, Guide.ROOM).size()
 				if n > 2: print("LONG %s (%s): %d lines" % [c.id, "pad" if pad else "keys", n])
 			if UI.width(c.t, 30, UI.black) > 356.0: print("WIDE %s" % c.t)
-	Pad.use(Game.flag("pad")); hud.guide.step = 4; await secs(1.0); await snap("guide")
+	Pad.use(Game.flag("pad")); hud.guide.off = false; hud.guide._begun = true; hud.guide.step = 4; await secs(1.0); await snap("guide")
 
 func _tips() -> void:
 	await _mid(); hud.guide.off = true
@@ -62,8 +62,9 @@ func _scale() -> void:
 	await _mid(); hud.guide.off = true
 	for k: float in [0.8, 1.0, 1.25, 1.5]:
 		Settings.values["hud_scale"] = k
-		for mode in ["fight", "build", "tip"]:
-			Game.player.set_build_mode(mode == "build")
+		for mode in ["fight", "build", "tip", "steps", "steps_build"]:
+			hud.guide.off = not mode.begins_with("steps"); hud.guide._begun = true; hud.guide.step = 3 if mode == "steps" else 2; hud.guide._done = 0.0; Economy.bank.usd = 60 if mode == "steps" else 5000
+			Game.player.set_build_mode(mode.ends_with("build"))
 			if mode == "build": hud.build_bar.select_id("tesla")
 			if mode == "tip": hud.guide.show_tip("edge")
 			hud.toast("The Dread Towers can see you", UI.RED); await secs(1.2); await snap("scale%d_%s" % [roundi(k * 100), mode]); _touching("%s %.2f %s" % [get_window().size, k, mode])
@@ -72,11 +73,13 @@ func _scale() -> void:
 
 func _box(c: Control, r: Rect2) -> Rect2: return c.get_global_transform() * r
 func _touching(when: String) -> void:
-	var u := hud; var r := {"tally": _box(u.counter, Rect2(0, 0, 650, 190)), "status": _box(u.status, Rect2(u.status.size.x - 330, 0, 330, HudStatus.H)), "front": _box(u.front, Rect2(Vector2.ZERO, u.front.size)), "vitals": _box(u.vitals, Rect2(0, 0, u.vitals.purse().w, 240)), "radar": _box(u.radar, Rect2(4, 4, 312, 312))}
-	if u.status.stop_shown(): r.stop = _box(u.status, Rect2(u.status.size.x - 330 - 14 - u.status.stop_width(), 134, u.status.stop_width(), 52))
+	var u := hud; var r := {"tally": _box(u.counter, Rect2(0, 0, 650, 190)), "status": _box(u.status, Rect2(u.status.size.x - 330, 0, 330, HudStatus.H)), "vitals": _box(u.vitals, Rect2(0, 0, u.vitals.purse().w, 240)), "radar": _box(u.radar, Rect2(4, 4, 312, 312)).merge(_box(u.front, Rect2(Vector2.ZERO, u.front.size)))}
+	if u.status.stop_shown(): r.stop = _box(u.status, u.status.side_rect())
 	if u.auto.visible: r.jobs = _box(u.auto, Rect2(u.auto.size.x - u.auto.plate_width(), 0, u.auto.plate_width(), u.auto.list_height()))
 	if u.inspect.visible: r.inspect = _box(u.inspect, Rect2(Vector2.ZERO, u.inspect.size))
 	if u.goal.visible: r.goal = _box(u.goal, Rect2(0, 0, 392, 74))
+	if u.steps.visible: r.steps = u.steps.box
+	if u.front._chip_s.x > 0.5: r.chip = _box(u.front, Rect2(-90, HudFront.CHIP_Y - 16.0, HudFront.PLATE.x + 90.0, 40))
 	if u.guide.visible: r.guide = _box(u.guide, Rect2(0, 0, 460, u.guide._height()))
 	if u.hype.visible: r.hype = _box(u.hype, Rect2(0, 0, 392, HudHype.H))
 	if u.build_bar._s.x > 0.5: r.tray = _box(u.build_bar, Rect2(114, 200, 996, 246)); r.erase("hotbar")

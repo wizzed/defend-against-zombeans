@@ -126,8 +126,9 @@ func _draw() -> void:
 
 ## Who comes from where, along the rim: the thicker the more, with the number inside. A side under pressure has an arrow that
 ## pushes in, a broken one a bigger, red one that is already through.
+var _rim: Array[float] = []
 func _draw_sides(ci: RID) -> void:
-	var f := Game.hud.front if Game.hud else null; var p := Game.player
+	_rim.clear(); var f := Game.hud.front if Game.hud else null; var p := Game.player
 	if f == null: return
 	var out: Array[float] = []; var c := _mid()
 	for s in f.sides.size():
@@ -139,12 +140,13 @@ func _draw_sides(ci: RID) -> void:
 	for s in f.sides.size():
 		var st := f.sides[s]; var n := f.coming[s]; var a := out[s]; var half := 0.27 if not f.ring else 0.5; var dir := Vector2.from_angle(a)
 		if n > 0 or st != HudFront.HOLD:
+			_rim.append(a)
 			var w := 5.0 + minf(9.0, 2.6 * log(1.0 + n) / log(10.0) * 1.4); var col := UI.tier_color(0) if st == HudFront.HOLD else UI.GOLD if st == HudFront.PUSHED else UI.RED.lightened(0.15 + 0.15 * sin(clock * 14.0))
 			UI.band(ci, c, R - 2.0 - w * 0.5, w + 5.0, a - half - 0.02, a + half + 0.02, UI.INK); UI.band(ci, c, R - 2.0 - w * 0.5, w, a - half, a + half, col)
 		if st != HudFront.HOLD:
 			var bob := sin(clock * (13.0 if st == HudFront.BREAK else 7.0)) * 2.0
 			Glyphs.draw(ci, "arrow", c + dir * (R - (12.0 if st == HudFront.PUSHED else 22.0) + bob), 26.0 if st == HudFront.PUSHED else 38.0, UI.GOLD if st == HudFront.PUSHED else UI.RED, 4.0, a - PI * 0.5)
-		if n > 0: UI.text(ci, c + dir * (R - (30.0 if st == HudFront.HOLD else 46.0)), Economy.short(n) if n >= 10_000 else str(n), 20, UI.CREAM, 1, UI.black, 5)
+		if n > 0: UI.text(ci, c + dir * (R - (26.0 if st == HudFront.HOLD else 44.0)), Economy.short(n) if n >= 10_000 else str(n), 20, UI.CREAM, 1, UI.black, 5)
 
 func _to_dial(w: Vector3, clamp_edge := false) -> Vector2:
 	var p := Game.player; var d := Vector2(w.x - p.global_position.x, w.z - p.global_position.z).rotated(p.rotation.y) / range_m
@@ -183,9 +185,11 @@ func _draw_marks() -> void:
 			if not Game.objectives.view.listed(o): continue
 			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _to_dial(o.pos, o.zone < 0)
 			if q != Vector2.INF: UI.circle(ci, q, 13.0 + 1.5 * sin(clock * 4.0), Color(look.color, 0.3)); Glyphs.draw(ci, look.glyph, q, 22, look.color, 3)
-	# Which way is north. The enemy's gates in the canyon, a name for a side in the valley.
+	_draw_sides(ci)
+	# Which way is north. The enemy's gates in the canyon, a name for a side in the valley. The marks on the rim go first.
 	for k in 4:
 		var d := Vector2(sin(k * PI * 0.5), -cos(k * PI * 0.5)).rotated(p.rotation.y)
+		if _rim.any(func(a: float) -> bool: return absf(angle_difference(a, d.angle())) < 0.36): continue
 		UI.circle(ci, _mid() + d * (R - 13.0), 12.0, Color(UI.INK, 0.7)); UI.text(ci, _mid() + d * (R - 13.0), "NESW"[k], 20, UI.RED if k == 0 else UI.CREAM, 1, UI.black, 4)
 	if Game.units:
 		for v in Game.units.soldier_positions():

@@ -108,9 +108,9 @@ func _draw() -> void:
 		var fg := UI.INK if l > 0.5 else UI.CREAM
 		UI.cost(ci, Vector2(r.get_center().x, r.end.y - 23), {"usd": usd}, 21, fg, 1)
 		if not ok and not short: Glyphs.draw(ci, "lock", r.position + Vector2(r.size.x - 18, 18), 26, UI.GOLD, 3)
-	# What walks along the shelf stands left and right of the card.
+	# What walks along the shelf stands left and right of the card. The wheel does without in a very large HUD, where the orders need the room.
 	var ch := 46.0 if Pad.active else 32.0
-	UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev" if Pad.active else "prev_item"), ch, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next" if Pad.active else "next_item"), ch)
+	if Pad.active or HUD.zoom < 1.1: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev" if Pad.active else "prev_item"), ch, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next" if Pad.active else "next_item"), ch)
 	_card(ci, Vector2(cx, y - 246), current())
 
 ## What one more of these costs now. Coin prices climb with every copy owned.
@@ -128,7 +128,7 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 	var x := r.position.x + 168; var y := r.position.y
 	UI.text(ci, Vector2(x, y + 36), d.name, 32, UI.INK, 0, UI.black)
 	UI.cost(ci, Vector2(r.end.x - 26, y + 36), price(id), 24, UI.INK, 2)
-	UI.para(ci, Vector2(x, y + 56), d.p("desc", ""), 326, 21, UI.PLUM_3)
+	UI.para(ci, Vector2(x, y + 56), d.p("desc", ""), 312, 21, UI.PLUM_3)
 	# Level table: only what this building actually has.
 	var tx := r.end.x - 214
 	for k in mini(8, rows.size()):
@@ -139,7 +139,7 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The pad's words are longer: they take two lines, or they would run into the table.
 	var drag := "[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place   "
-	if Pad.active: UI.rich(ci, Vector2(x, y + h - 60.0), drag + "[rotate_build] Turn   Hold [sell] Sell", 20, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] Overhead   [dash] Done", 20, UI.PLUM_3)
+	if Pad.active: UI.rich(ci, Vector2(x, y + h - 60.0), drag.replace("   ", "  ") + "[rotate_build] Turn  Hold [sell] Sell", 19, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] Overhead   [dash] Done", 20, UI.PLUM_3)
 	else: UI.rich(ci, Vector2(x, y + h - 60.0), drag + "[rotate_build] Turn   [sell] Sell", 20, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] %s   [build_mode] Done" % ("On foot" if Game.player and Game.player.overhead else "Overhead"), 20, UI.PLUM_3)
 
 ## [[label, [value per level]]...]. Shared with the inspect card.

@@ -10,6 +10,7 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	seed(5); GameState.reset(5); add_child(GameWorld.new())
 	for k in 10: await get_tree().process_frame
+	while not Audio._warm.is_empty(): await get_tree().process_frame  # Sounds load bit by bit after the start: not part of a siege.
 	Game.hud.guide.off = true; Game.player.max_hp = 1e9; Game.player.hp = 1e9; _village("late")
 	var only := Game.arg("only", "")
 	for k in int(float(Game.arg("warm", "6")) * 60.0): await get_tree().physics_frame
@@ -17,13 +18,15 @@ func _ready() -> void:
 	if only != "sim": await _gpu_cost()
 	get_tree().quit()
 
-func _walk(n: Node, out: Array[Node]) -> void:
+func _walk(n: Node, out: Array[Node], drawn: Array[Node]) -> void:
 	if n != self and n.is_physics_processing() and n.get_script() and n.has_method("_physics_process"): out.append(n)
-	for c in n.get_children(): _walk(c, out)
+	if n != self and n.is_processing() and n.get_script() and n.has_method("_process"): drawn.append(n)
+	for c in n.get_children(): _walk(c, out, drawn)
 
 func _sim_cost() -> void:
-	var all: Array[Node] = []; _walk(get_tree().root, all)
+	var all: Array[Node] = []; var drawn: Array[Node] = []; _walk(get_tree().root, all, drawn); var look := {}
 	for n in all: n.set_physics_process(false)
+	for n in drawn: n.set_process(false)
 	var h := Game.horde; var steps := int(Game.arg("steps", "240")); var most := 0.0; var worst := 0.0; var sum := 0.0
 	for s in steps:
 		await get_tree().physics_frame; var step := 0.0
@@ -32,9 +35,16 @@ func _sim_cost() -> void:
 			var key: String = (n.get_script() as Script).resource_path.get_file(); var t := Time.get_ticks_usec(); n._physics_process(1.0 / 60.0); var c := Time.get_ticks_usec() - t
 			_cost[key] = float(_cost.get(key, 0.0)) + c; step += c
 		worst = maxf(worst, step); sum += step
+		# One frame for each step, as at 60 fps.
+		for n in drawn:
+			if not is_instance_valid(n): continue
+			var key: String = (n.get_script() as Script).resource_path.get_file(); var t := Time.get_ticks_usec(); n._process(1.0 / 60.0); look[key] = float(look.get(key, 0.0)) + Time.get_ticks_usec() - t
 	most = sum / steps / 1000.0; var keys := _cost.keys(); keys.sort_custom(func(a: String, b: String) -> bool: return _cost[a] > _cost[b])
 	print("BENCH sim %s: %.2f ms a step, worst %.2f, live %d, kills %d" % ["canyon" if Terrain.canyon() else "ring", most, worst / 1000.0, h.alive_count, GameState.kills])
 	for k: String in keys.slice(0, 9): print("BENCH   %-24s %6.3f ms" % [k, _cost[k] / steps / 1000.0])
+	var most2 := 0.0; for k: String in look: most2 += look[k]
+	var top := look.keys(); top.sort_custom(func(a: String, b: String) -> bool: return look[a] > look[b])
+	print("BENCH drawing side: %.2f ms a frame: %s" % [most2 / steps / 1000.0, ", ".join(top.slice(0, 8).map(func(k: String) -> String: return "%s %.3f" % [k.trim_suffix(".gd"), look[k] / steps / 1000.0]))])
 	if h.get("cost"): print("BENCH   one horde tick: before %.2f, workers %.2f, pictures %.2f, grid %.2f, results %.2f ms" % Array(h.cost.slice(0, 5)))
 	# The workers' jobs one after the other on this thread: what they cost together.
 	var sum1 := 0; var jobs := 0
@@ -45,6 +55,7 @@ func _sim_cost() -> void:
 	print("BENCH   the workers' part, one core: %.2f ms for %d jobs" % [sum1 / 12000.0, jobs])
 	if h.get("view"): print("BENCH   drawn: lens %d, near %d, low %d, far %d" % Array(h.view.drawn))
 	for n in all: if is_instance_valid(n): n.set_physics_process(true)
+	for n in drawn: if is_instance_valid(n): n.set_process(true)
 
 func _gpu_ms(secs: float) -> float:
 	var rid := get_viewport().get_viewport_rid(); for k in 4: await get_tree().process_frame

@@ -62,6 +62,7 @@ func _draw_keys(ci: RID) -> void:
 	var list: Array = SettingsPanel.PAD_ACTIONS if Pad.active else SettingsPanel.ACTIONS; var r := Rect2(780, 196, 1100, 836)
 	UI.plate(ci, r, UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.RED, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
 	UI.text(ci, Vector2(r.get_center().x, 250), "All buttons" if Pad.active else "All keys", 44, UI.INK, 1, UI.black)
+	if Pad.active: list = list.filter(func(a: Array) -> bool: return Settings.key_text(a[0]) != "" or a[0] in ["emote", "siren_cut"])
 	var rows := ceili(list.size() / 2.0); var gap := minf(42.0, 690.0 / rows)
 	for i in list.size():
 		var a: String = list[i][0]; var at := Vector2(r.position.x + 196 + (i / rows) * 530, 306 + (i % rows) * gap); var k := Settings.key_text(a); var pre := ""
@@ -99,28 +100,9 @@ func _draw_stage() -> void:
 	if _settings == null and Net.online: _draw_crew(ci)
 	elif _settings == null and RunSave.fresh: _draw_next(ci)
 	elif _settings == null:
-		# Something to read while the kettle boils: the state of the village.
-		UI.plate(ci, Rect2(940, 270, 720, 560), UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.RED, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
-		UI.text(ci, Vector2(1300, 336), "Village report", 46, UI.INK, 1, UI.black)
-		var s := Game.siren; var rows := [["skull", "Best pace", "%s kills/s" % UI.commas(roundi(GameState.peak_kps))], ["horn", "Loudest siren", "%d%%" % roundi(GameState.peak_volume)], ["hammer", "Buildings raised", UI.commas(GameState.buildings_built)], ["usd", "Coins earned", "$" + UI.commas(int(Economy.total_earned.usd))], ["bean", "Time relaxing", GameState.clock(GameState.relax_time, false)], ["flag", "World", GameState.seed_text()]]
-		if s == null: rows.remove_at(1)
-		for i in rows.size():
-			var y := 412.0 + i * 64
-			Glyphs.draw(ci, rows[i][0], Vector2(1024, y), 46, UI.RED if rows[i][0] != "usd" else UI.GOLD, 4); UI.text(ci, Vector2(1064, y), rows[i][1], 29, UI.PLUM_3); UI.text(ci, Vector2(1588, y), rows[i][2], 32, UI.INK, 2, UI.black)
+		RoadPage.draw(ci, Rect2(940, 270, 720, 560))
 ## A saved run was just opened: what was I doing?
-func _draw_next(ci: RID) -> void:
-	UI.plate(ci, Rect2(940, 270, 720, 560), UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.GREEN_2, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
-	UI.text(ci, Vector2(1300, 336), "Where you were", 46, UI.INK, 1, UI.black)
-	var g := HudGoal.pick(); var rows := []
-	if not g.is_empty(): rows.append([g.g, "Next", g.t]); if not g.cost.is_empty(): rows.append(["usd", "It costs", "$%s of $%s" % [Economy.short(minf(Economy.bank.usd, g.cost.get("usd", 0))), Economy.short(g.cost.get("usd", 0))]])
-	rows.append(["skull", "Kills", "%s of %s" % [Economy.short(GameState.kills), Economy.short(GameState.goal)]])
-	if Game.siren: rows.append(["horn", "Siren", "Level %d at %d%%" % [Game.siren.level, Game.siren.volume]])
-	if Game.auto: rows.append(["gear", "Jobs that run themselves", "%d of %d" % [Automation.JOBS.filter(func(j: StringName) -> bool: return Game.auto.on(j)).size(), Automation.JOBS.size()]])
-	if Game.build:
-		var sun := Game.build.of_kind("dawn"); rows.append(["star", "Dawn Engine", "Not built" if sun.is_empty() else "Lit" if sun[0].level >= DawnEngine.LIT else "Stage %d of %d" % [sun[0].level, DawnEngine.LIT]])
-	for i in rows.size():
-		var y := 412.0 + i * 64
-		Glyphs.draw(ci, rows[i][0], Vector2(1024, y), 46, UI.RED if rows[i][0] != "usd" else UI.GOLD, 4); UI.text(ci, Vector2(1064, y), rows[i][1], 27, UI.PLUM_3); UI.text(ci, Vector2(1612, y), rows[i][2], 27, UI.INK, 2, UI.black)
+func _draw_next(ci: RID) -> void: RoadPage.draw(ci, Rect2(940, 270, 720, 560))
 
 ## The last few messages, for whoever was busy when they came by. The HUD keeps them: [text, color], newest last.
 func _draw_recent(ci: RID) -> void:

@@ -21,6 +21,7 @@ var hype: Hype
 var boons: Boons
 ## Reasons to go outside, and the zones of the canyon.
 var objectives: Objectives
+var journey: Journey
 var fx: FXManager
 ## GadgetSystem, owned by the player scripts: gadgets, purchases, loadouts.
 var gadgets: Node
@@ -62,6 +63,7 @@ func sys(n: StringName) -> Object:
 		&"auto": return auto
 		&"hype": return hype
 		&"objectives": return objectives
+		&"journey": return journey
 		&"boons": return boons
 		&"fx": return fx
 		&"gadgets": return gadgets

@@ -4,6 +4,7 @@ render_mode diffuse_lambert_wrap, specular_disabled, skip_vertex_transform, vert
 // Same data per instance, colours and signals as zombie_body.gdshaderinc; keep the two in step. Only moves one can see at five pixels are left:
 // hopping, waddling, leaping, flying out of the portal, falling over.
 uniform float alpha = 1.0;
+uniform float ticks = 1.0;
 uniform float asleep = 0.0;
 uniform float height = 1.7;
 uniform float wide = 0.5;             // half the body's width
@@ -17,6 +18,7 @@ uniform float rise_step = 0.03;
 uniform bool burrow = false;
 uniform float gloom = 0.0;
 uniform float blink = 1.0;
+uniform float chill = 0.65;
 uniform float repaint = 0.0;
 const float PORTAL_Z = -191.0;
 varying vec3 glow;
@@ -29,12 +31,12 @@ void vertex() {
 	float flash = fract(inst.w); float ph = fract(inst.z) * 6.2831; float left = floor(inst.z) / 1000.0;
 	float dying = (bits & 128) != 0 ? flash : 0.0;
 	float k = left > 0.0 ? clamp(1.0 - left - (1.0 - alpha) * rise_step, 0.0, 1.0) : 1.0;
-	float step_len = length(inst.xy); float moving = clamp(step_len * 7.0, 0.0, 1.0) * (1.0 - 0.5 * calm); float rush = smoothstep(1.12, 1.42, step_len / pace) * (1.0 - calm);
+	float step_len = length(inst.xy) / ticks; float moving = clamp(step_len * 14.0, 0.0, 1.0) * (1.0 - 0.5 * calm); float rush = smoothstep(1.12, 1.42, step_len / pace) * (1.0 - calm);
 	float w = mix(TIME * stride + ph, TIME * stride * 1.7 + ph * 3.0, step(0.5, rush)); float sw = sin(w);
 	vec3 v = VERTEX; float gear = (part == 8 || part == 9) ? 1.0 : 0.0;
 	if (part == 8 && (bits & 32) == 0 || part == 9 && (bits & 64) == 0) v = vec3(0.0, height * 0.5, 0.0);
-	// Arms: up in a stampede, hanging while asleep.
-	if (part == 1 || part == 2) v.y += (v.y < height * 0.5 ? 0.9 : 0.0) * height * 0.5 * mix(rush, 1.0, k < 1.0 ? 1.0 : 0.0) * (1.0 - calm);
+	// Arms: up in a stampede, half up on a march, hanging while asleep.
+	if (part == 1 || part == 2) v.y += height * mix(0.1, 0.32, k < 1.0 ? 1.0 : rush) * (1.0 - calm);
 	v *= 1.0 + 0.45 * gear;
 	vec3 n = normalize(vec3(v.x / wide * 0.8, v.y / height * 1.3 - 0.5, 0.75));
 	v.x += v.y * sw * mix(0.11, 0.17, rush) * moving; v.y *= 1.0 - 0.13 * calm;
@@ -55,8 +57,8 @@ void vertex() {
 	// Upright and turned to the camera; seen from above it leans back, so there is always a body to see.
 	base.xz += inst.xy * (alpha - 1.0); base += shift;
 	vec3 to = CAMERA_POSITION_WORLD - base; float flat_d = max(length(to.xz), 0.001); vec2 f = to.xz / flat_d; float steep = clamp(to.y / length(to), 0.0, 1.0);
-	vec3 side = vec3(f.y, 0.0, -f.x); vec3 face = vec3(f.x, 0.0, f.y);
-	vec3 wp = base + side * (v.x * size) + vec3(0.0, v.y * tall, 0.0) + face * (v.z * size - (v.y / height - 0.5) * 2.0 * wide * size * steep);
+	vec3 side = vec3(-f.y, 0.0, f.x); vec3 face = vec3(f.x, 0.0, f.y);
+	vec3 wp = base + side * (v.x * size) + vec3(0.0, v.y * tall, 0.0) - face * (v.z * size + (v.y / height - 0.5) * 2.0 * wide * size * steep);
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (side * n.x + vec3(0.0, n.y + steep * 0.6, 0.0) + face * n.z));
 
@@ -66,7 +68,7 @@ void vertex() {
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * calm) * (1.0 - 0.52 * calm); em *= 1.0 - 0.9 * calm;
 	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.65); em += vec3(1.0, 0.22, 0.02) * p * 1.5; }
 	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + ph)); }
-	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), 0.65); em += vec3(0.1, 0.25, 0.35); }
+	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), chill); em += vec3(0.1, 0.25, 0.35) * chill * 1.54; }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	// The outline's light, spread over the whole body: on a ball it covers an eighth.
 	vec3 rim = flat_c * (0.72 + 0.45 * gloom) * (1.0 - calm) + vec3(2.2, 0.264, 1.21) * fresh;

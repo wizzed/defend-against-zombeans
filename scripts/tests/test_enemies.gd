@@ -100,11 +100,12 @@ func _hunt() -> void:
 	for k in 5: var j := h.spawn(0, t.position.x - 1.0 + k * 0.5, t.position.z - 14.0); h.stun_t[j] = 0.0; h.rise[j] = 0.0; h.spd[j] = 4.0; h.hp[j] = 1e9
 	Game.turrets.process_mode = Node.PROCESS_MODE_DISABLED; await secs(6.0); check(t.hp < hp - 20.0, "hiding behind a tower: they hit the tower first (%.0f damage)" % (hp - t.hp)); Game.turrets.process_mode = Node.PROCESS_MODE_INHERIT
 	h.clear(); b.ev_removed(t.uid, false)
-	# The closer to the portal, the louder.
+	# The longer outside, the louder, and the closer to the portal, the faster.
 	var s := Game.siren; s.ev_level(2); cmd(&"siren", &"cmd_set_volume", [100]); await secs(0.3); var got: Array[float] = []
-	for q: Vector3 in ([ground(0, 0), ground(0, -90), ground(0, -147)] if Terrain.canyon() else [ground(0, 0), ground(0, -73), ground(0, -125)]): p.teleport(q); p.hp = 1e6; await secs(2.6); p.hp = 1e6; got.append(s.effective())
-	check(is_equal_approx(got[0], 100.0) and got[1] > 115.0 and got[1] < 140.0 and got[2] > 148.0 and got[2] <= 150.01, "a Siren at 100%% calls like %s at home, halfway and at the portal" % str(got))
-	p.teleport(ground(0, 0)); await secs(2.6); check(is_equal_approx(s.effective(), 100.0), "and calms down when they come home"); await sweep()
+	for q: Vector3 in ([ground(0, 0), ground(0, -90), ground(0, -147)] if Terrain.canyon() else [ground(0, 0), ground(0, -73), ground(0, -125)]): p.teleport(q); p.hp = 1e6; s.danger = 0.0; await secs(4.0); p.hp = 1e6; got.append(s.danger)
+	check(got[0] == 0.0 and got[1] > 0.02 and got[2] > got[1] * 1.3, "the danger after 4 s at home, halfway and at the portal: %s" % str(got))
+	s.danger = 0.97; await secs(1.0); p.hp = 1e6; check(absf(s.effective() - 150.0) < 0.1, "in the end a Siren at 100%% calls like %.0f%%" % s.effective())
+	p.teleport(ground(0, 0)); await secs(SirenController.CALM * 0.5); check(s.danger > 0.3 and s.danger < 0.7, "it calms down bit by bit when they come home"); await secs(SirenController.CALM * 0.6); check(is_equal_approx(s.effective(), 100.0), "and is calm again"); cmd(&"siren", &"cmd_set_volume", [0]); Game.director.known = 0.0; Game.director.heard = 0.0; await sweep()
 
 func _coins() -> float:
 	var n: float = Game.loot._bank[0]

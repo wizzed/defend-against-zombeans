@@ -45,12 +45,14 @@ static func knows() -> bool:
 	return not Records.flag("steps_again") and (not Records._data().runs.is_empty() or not (Records._data().get("furthest", {}) as Dictionary).is_empty())
 
 func _ready() -> void: off = knows() or not allowed(); name = "Guide"; add_to_group(RunSave.GROUP)
-func save_state() -> Dictionary: return {"at": String(STEPS[step].id) if step < STEPS.size() else "", "_base": _base}
-## Saves from before have a number here that means something else: what is done by now is skipped anyway.
+func save_state() -> Dictionary: return {"at": "" if off or step >= STEPS.size() else String(STEPS[step].id), "_base": _base}
+## A continued run goes on at the step it was at. Was it through, or is the save from before these steps, it does not start them
+## again, unless the player asked for them in the settings.
 func save_apply(s: Dictionary) -> void:
-	if not s.has("at"): return
-	var k := STEPS.find_custom(func(t: Dictionary) -> bool: return t.id == s.at)
-	step = k if k >= 0 else STEPS.size(); _base = float(s.get("_base", 0.0)); _begun = true
+	if off: return
+	var k := STEPS.find_custom(func(t: Dictionary) -> bool: return t.id == str(s.get("at", "")))
+	if k >= 0: step = k; _base = float(s.get("_base", 0.0)); _begun = true
+	else: off = not Records.flag("steps_again")
 ## Holding H puts away what is up: a tip, or the first steps.
 func skip() -> void:
 	if tip_on(): _tip_t = TIP_MOST; return
@@ -102,7 +104,7 @@ func _walk(dt: float) -> void:
 		return
 	if _done > 0.0:
 		_done += dt
-		if _done > 1.3: _next()
+		if _done > 1.3: step += 1; _next()
 		if step >= STEPS.size(): skip(); bye = 6.0
 	elif step >= STEPS.size(): skip()
 	elif _met(STEPS[step].id, false): _done = 0.01; Audio.ui(&"ui_unlock")
@@ -136,6 +138,19 @@ func _target() -> Vector3:
 	if t - _near_at > 200 or not h.alive(_near): _near_at = t; _near = h.find_target(Game.player.global_position, 200.0)
 	return h.pos_of(_near) + Vector3.UP * 2.4 if h.alive(_near) else Vector3.INF
 
+## The nearest gold on the ground, INF for none, and how much lies there. Zombeans fall far out, and what they drop stays there.
+var _lies := 0.0; var _gold := Vector3.INF; var _gold_at := -1000
+func _coins() -> Vector3:
+	var l := Game.loot; var t := Time.get_ticks_msec()
+	if l == null or t - _gold_at < 300: return _gold
+	_gold_at = t; _lies = 0.0; _gold = Vector3.INF; var from := Game.player.global_position
+	for i in LootManager.MAX:
+		if l.state[i] != LootManager.REST or l.res[i] != 0: continue
+		_lies += l.amount[i]
+		if _gold == Vector3.INF or from.distance_squared_to(l.pos[i]) < from.distance_squared_to(_gold): _gold = l.pos[i]
+	if _gold != Vector3.INF: _gold += Vector3.UP * 0.9
+	return _gold
+
 ## What to show right now: {g, t: the line, key: action or raw key drawn behind it, d: small line, n, of: progress, at: place in the world, far: also when it is out of view}
 func now() -> Dictionary:
 	if bye > 0.0: return {"g": "crown", "t": "You know it all!", "d": "Kill %s zombeans. Keep the Town Hall standing." % UI.commas(GameState.goal)}
@@ -166,7 +181,7 @@ func now() -> Dictionary:
 		"gun":
 			var w := first_gun(); var arm: Building = Game.build.of_kind("armory")[0] if not Game.build.of_kind("armory").is_empty() else null
 			if w == null or arm == null: return {}
-			if on == "armory": return {"g": "bag", "t": "Buy the %s" % w.name, "d": "Pick it on the board, then Buy and equip."} if Economy.can_afford(w.cost) else {"g": "bag", "t": "Close the Armory", "key": "B" if Pad.active else "pause", "d": "You need %d gold for the first gun." % int(w.cost.usd)}
+			if on == "armory": return {"g": "bag", "t": "Buy a gun", "d": "Pick one you can pay for, then Buy and equip."} if Economy.can_afford(w.cost) else {"g": "bag", "t": "Close the Armory", "key": "B" if Pad.active else "pause", "d": "You need %d gold for the first gun." % int(w.cost.usd)}
 			if not Economy.can_afford(w.cost): return _save(int(w.cost.usd), "%d gold buys a better gun." % int(w.cost.usd))
 			var out := {"g": "bag", "t": "Buy a gun at the Armory", "d": "Follow the arrow. You have the gold.", "at": arm.center() + Vector3.UP * (arm.height() * 0.5 + 1.0), "far": true}
 			if p._target.get("kind", "") == "armory": out.t = "Open the Armory"; out.key = "interact"; out.d = "A better gun waits inside."
@@ -179,6 +194,9 @@ func _dial(to: int, t: String, d: String) -> Dictionary:
 ## Not enough gold for the step: that is a thing to do as well.
 func _save(price: int, d: String) -> Dictionary:
 	var out := {"g": "usd", "t": "Shoot for gold", "key": "fire", "d": d, "n": mini(price, int(Economy.bank.usd)), "of": price, "far": true}
+	# Enough of it on the grass, or it is all that is left to do: go and get it.
+	var coin := _coins()
+	if coin != Vector3.INF and (_lies >= 40.0 or Economy.bank.usd + _lies >= price): out.t = "Pick up the gold"; out.d = "Walk over it. " + d; out.at = coin; out.erase("key"); return out
 	out.at = _target()
 	if out.at == Vector3.INF and Game.siren.volume == 0 and may_dial(): return _dial(FIRST_DIAL, "Ring the Siren", "Zombeans bring gold. " + d)
 	return out

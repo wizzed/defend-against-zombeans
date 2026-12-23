@@ -2,7 +2,7 @@ class_name HordeView extends Node3D
 ## How the horde is drawn: three meshes per tier, by how large a body is on the screen, and nothing behind the camera's back.
 ## The simulation's workers (HordeManager._sim) pick a level for each body and write its twelve floats into their own scrap of paper (pics);
 ## deal() glues those together per tier and level. Local and only looks: two players see the same horde from different distances.
-## LENS touches the camera (screen door, needs a discard), NEAR is the full mesh, LOW about 100 triangles, FAR a paper doll of a dozen, updated every other tick.
+## LENS touches the camera (screen door, needs a discard), NEAR is the full mesh, LOW about 100 triangles, FAR a paper doll of a dozen. LOW and FAR are updated every other tick.
 enum { LENS, NEAR, LOW, FAR }
 const LEVELS := 4
 const FLOATS := 12
@@ -19,7 +19,7 @@ const BACK := 14.0
 ## By the detail setting: how the meshes are called, the shaders and the two borders above. At 0 everybody is a ball with two hands, near ones too.
 const SHADERS: Array[Array] = [["zombie_ball", "zombie_ball", "zombie_ball", "zombie_far"], ["zombie", "zombie_near", "zombie_near", "zombie_far"]]
 const MESHES: Array[Array] = [["_ball", "_ball", "_ball", "_ball_far"], ["", "", "_low", "_far"]]
-const NEARER: Array[Array] = [[0.0, 0.7], [0.65, 0.8], [1.0, 1.0], [1.3, 1.3]]
+const NEARER: Array[Array] = [[0.8, 0.7], [0.65, 0.8], [1.0, 1.0], [1.3, 1.3]]
 
 var horde: HordeManager
 ## [tier][level]
@@ -60,6 +60,7 @@ func _dress() -> void:
 	if d == _detail: return
 	var style := mini(d, 1); var other := _detail < 0 or style != mini(_detail, 1); _detail = d; _measure(maxf(_lines, 540.0))
 	if not other: return
+	tell(&"chill", 0.38 if d == 0 else 0.65)
 	for t in 5:
 		for l in LEVELS:
 			var path := "zombies/" + DB.tiers[t].id + String(MESHES[style][l]); var mesh := _mesh(t) if MESHES[style][l] == "" or not ModelLib.has_model(path) else _plain(ModelLib.mesh(path))
@@ -108,22 +109,23 @@ func aim(jobs: int) -> void:
 	while pics.size() < jobs: var p := PackedFloat32Array(); p.resize(SPAN * LEVELS); pics.append(p)
 	wrote.resize(jobs * LEVELS); wrote.fill(0)
 
-## After the workers: jobs lists [tier, from, to] of each. far: the tiers whose dolls are due, one bit each.
+## After the workers: jobs lists [tier, from, to] of each. far: the tiers whose LOW and FAR are due, one bit each.
 func deal(jobs: PackedInt32Array, far: int) -> void:
-	var j := 0; var n := jobs.size() / 3; drawn[0] = 0; drawn[1] = 0; drawn[2] = 0
+	var j := 0; var n := jobs.size() / 3; drawn[0] = 0; drawn[1] = 0
 	for t in 5:
 		var first := j
 		while j < n and jobs[j * 3] == t: j += 1
 		for l in LEVELS:
-			if l == FAR and far >> t & 1 == 0: continue
+			if l >= LOW and far >> t & 1 == 0: continue
 			var all := PackedFloat32Array()
 			for k in range(first, j):
 				var w := wrote[k * LEVELS + l]
 				if w > 0: all.append_array(pics[k].slice(l * SPAN, l * SPAN + w))
 			_put(t * LEVELS + l, all)
-			if l < FAR: drawn[l] += all.size() / FLOATS
-	drawn[FAR] = 0
-	for t in 5: if _mi[t * LEVELS + FAR].visible: drawn[FAR] += _mm[t * LEVELS + FAR].visible_instance_count
+			if l < LOW: drawn[l] += all.size() / FLOATS
+	for l in [LOW, FAR]:
+		drawn[l] = 0
+		for t in 5: if _mi[t * LEVELS + l].visible: drawn[l] += _mm[t * LEVELS + l].visible_instance_count
 
 func _put(k: int, all: PackedFloat32Array) -> void:
 	var mm := _mm[k]; var mi := _mi[k]; var n := all.size() / FLOATS
@@ -143,8 +145,8 @@ func tell(key: StringName, v: float) -> void:
 	_set[key] = v
 	for l in mats: for m: ShaderMaterial in l: m.set_shader_parameter(key, v)
 
-## a: how far we are between the last two horde ticks. far: which tiers' dolls came with the last one; the others are one tick further on their way.
+## a: how far we are between the last two horde ticks. far: which tiers' LOW and FAR came with the last one; the others are one tick further on their way.
 func blend(a: float, far: int) -> void:
 	for t in 5:
 		for l in LEVELS:
-			if _mi[t * LEVELS + l].visible: mats[t][l].set_shader_parameter(&"alpha", a if l < FAR else a * 0.5 + (0.0 if far >> t & 1 else 0.5))
+			if _mi[t * LEVELS + l].visible: mats[t][l].set_shader_parameter(&"alpha", a if l < LOW else a * 0.5 + (0.0 if far >> t & 1 else 0.5))

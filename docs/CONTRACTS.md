@@ -160,6 +160,10 @@ Use `tools/blender/omz.py` (read all of it) and copy `ref_shambler.py`. `image.p
 
 `ModelLib.make("weapons/pump")`, `ModelLib.building(id, level, size)` and `ModelLib.mesh(path)` load art with shared materials and fall back to a box while a model is missing.
 
+## Loading
+
+`LoadingScreen` (`scripts/ui/loading_screen.gd`, the first autoload, "Boot") is on screen before any other script is read, so it names no other class of ours. Building a world stays one blocking call. Work in it that takes longer than about 50 ms calls `LoadingScreen.beat("what")` between its steps; without a loading screen (tests, headless) that does nothing. `scripts/main.gd` opens and closes it. Closing draws the new scene once behind the screen, so every material that hangs in the tree by then is ready for the first fight. `--boot` prints where the time goes, `--boot=all` every step, `--loading` shows it in scripted runs. Anything kept in a static variable has to go in `_exit_tree`: a stored lambda crashed the game on quitting. After a change of the title: `scripts/tests/bake_splash.tscn`.
+
 ## Look and mood
 
 Warm, soft, storybook toy box with something wrong in the woods. Relax Mode is a sunny picnic; high Siren volume is a burnt-orange storm with a red beacon sweeping it. UI: cream `#fbf5ea` on dark plum `#241b22`, siren red `#e8423a`, coin gold `#ffc93c`, calm green `#8fd14f`; tier colors from `data/zombies.json`.

@@ -29,7 +29,7 @@ var _hot_c := PackedInt32Array(); var _hot_n := PackedFloat32Array()
 var _beacons: Dictionary[int, float] = {}
 var _orbitals: Array[Dictionary] = []
 var _heard: Dictionary[StringName, float] = {}
-var _cam := Vector3(0, 1e6, 0)
+var _cam := Vector3(0, 1e6, 0); var _look := Vector3.ZERO; var _ease_on := true
 
 func _enter_tree() -> void: Game.turrets = self
 func _exit_tree() -> void:
@@ -96,7 +96,8 @@ func _physics_process(dt: float) -> void:
 	var h := Game.horde
 	if h == null: return
 	var cam := get_viewport().get_camera_3d()
-	if cam: _cam = cam.global_position
+	if cam: _cam = cam.global_position; _look = -cam.global_basis.z
+	_ease_on = force_near or int(Settings.get_v("detail")) > 0
 	if _tick % 15 == 1: _find_crowds(h)
 	if _tick % 600 == 0: _marks.clear()
 	beams.begin()
@@ -115,7 +116,7 @@ func _physics_process(dt: float) -> void:
 		# pose on the ticks they skip, so barrels still move at 60.
 		if (_tick + r.parity) & 1:
 			if r.near:
-				_ease(r)
+				if _ease_on: _ease(r)
 				if r.jet_t > 0.0: _jet(r, dt)
 			if r.beam_w > 0.0: beams.add(r.beam_a, r.beam_b, r.beam_w, r.beam_c)
 			continue
@@ -131,6 +132,9 @@ func _physics_process(dt: float) -> void:
 	_step_orbitals(dt, h)
 	_busy = false
 	ms = lerpf(ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+
+## Behind the camera's back and not close: nobody will see it. What a gun does there is worked out as always, only not shown.
+func _hidden(p: Vector3) -> bool: return (p - _cam).dot(_look) < -10.0 and not force_near
 
 func _refresh(r: TurretRig) -> void:
 	if not is_instance_valid(r.b): return
@@ -226,6 +230,8 @@ func _idle(r: TurretRig, dt: float) -> void:
 
 func _pose(r: TurretRig, dt: float) -> void:
 	if r.yaw_n == null and r.pitch_n == null: return
+	# Moving a barrel is dear: every piece of the model hears of it. Far off every other step will do, out of sight none.
+	if (not r.near and (_tick >> 1) + r.barrel & 1) or _hidden(r.eye): r.kick = maxf(0.0, r.kick - dt / r.kick_time); return
 	if absf(r.yaw - r.shown_yaw) > 0.002:
 		var y := (r.yaw + r.shown_yaw) * 0.5 if r.near and r.shown_yaw < 90.0 else r.yaw
 		r.shown_yaw = y
@@ -327,7 +333,8 @@ func _pick_near(r: TurretRig, h: HordeManager) -> int:
 	if big: best = big.horde_id; bs = maxf(0.0, Vector2(big.global_position.x - ex, big.global_position.z - ez).length() - big.radius) * 0.6
 	var out := outward(r.eye); var ox := out.x; var oz := out.z
 	var r2 := r.reach * r.reach; var m2 := r.min_reach * r.min_reach; var old := r.target; var seen := 0
-	var head := h._head; var next := h._next; var masked := not r.mask.is_empty()
+	var head := h._head; var next := h._next; var masked := not r.mask.is_empty(); var due := _due
+	var live := h.live; var px := h.px; var pz := h.pz; var hp := h.hp; var bits := h.bits
 	var cx := clampi(int((ex + 256.0) * 0.125), 0, HN - 1); var cz := clampi(int((ez + 256.0) * 0.125), 0, HN - 1)
 	for k in int(ceilf(r.reach * 0.125)) + 2:
 		if best != NONE and ((k - 1) * 8.0 > bs + 4.0 or seen > 36): break
@@ -338,13 +345,13 @@ func _pick_near(r: TurretRig, h: HordeManager) -> int:
 					var i := head[z * HN + x]; var left := 12
 					while i >= 0 and left > 0:
 						left -= 1
-						if h.live[i] == 1:
-							var dx := h.px[i] - ex; var dz := h.pz[i] - ez; var d2 := dx * dx + dz * dz
+						if live[i] == 1:
+							var dx := px[i] - ex; var dz := pz[i] - ez; var d2 := dx * dx + dz * dz
 							if d2 <= r2 and d2 >= m2 and not (masked and r.hides(dx, dz, d2)):
 								seen += 1
 								var s := sqrt(d2) + absf(dx * oz - dz * ox) * 0.35
-								if _due[i] >= h.hp[i]: s += 14.0
-								if h.bits[i] & HordeManager.S_ATTACK: s -= 5.0
+								if due[i] >= hp[i]: s += 14.0
+								if bits[i] & HordeManager.S_ATTACK: s -= 5.0
 								if i == old: s -= 4.0
 								if s < bs: bs = s; best = i
 						i = next[i]
@@ -401,16 +408,17 @@ func _behind(h: HordeManager, t: int, p: Vector3, ux: float, uz: float, before: 
 			if not c in cells: cells.append(c)
 		if s >= far: break
 		s = minf(s + 4.0, far)
+	var head := h._head; var next := h._next; var live := h.live; var px := h.px; var pz := h.pz
 	for c in cells:
-		var i := h._head[c]; var left := 24 if quick else 200
+		var i := head[c]; var left := 24 if quick else 200
 		while i >= 0 and left > 0:
 			left -= 1
-			if h.live[i] == 1 and i != t:
-				var dx := h.px[i] - p.x; var dz := h.pz[i] - p.z; var along := dx * ux + dz * uz
+			if live[i] == 1 and i != t:
+				var dx := px[i] - p.x; var dz := pz[i] - p.z; var along := dx * ux + dz * uz
 				if along >= -before and along <= far and absf(dx * uz - dz * ux) < 0.95 and (_line_i.size() < n or along < _line_d[-1]):
 					var at := _line_d.bsearch(along); _line_d.insert(at, along); _line_i.insert(at, i)
 					if _line_i.size() > n: _line_i.resize(n); _line_d.resize(n)
-			i = h._next[i]
+			i = next[i]
 	return _line_i
 
 ## Frost and lightning set up the other guns. Frost goes for warm, sturdy crowds that others are shooting at;
@@ -425,23 +433,24 @@ func _pick_cell(r: TurretRig, h: HordeManager) -> int:
 	const HN := HordeManager.HN
 	var ex := r.eye.x; var ez := r.eye.z; var r2 := r.reach * r.reach; var m2 := r.min_reach * r.min_reach
 	var enough := 26.0 if cold else r.jumps * 1.5
-	var best := NONE; var bs := 0.0; var bc := -1; var masked := not r.mask.is_empty()
+	var best := NONE; var bs := 0.0; var bc := -1; var masked := not r.mask.is_empty(); var due := _due
+	var head := h._head; var next := h._next; var count := h._count; var live := h.live; var px := h.px; var pz := h.pz; var hp := h.hp; var slow_t := h.slow_t; var slow_v := h.slow_v
 	for z in range(maxi(0, int((ez - r.reach + 256.0) * 0.125)), mini(HN - 1, int((ez + r.reach + 256.0) * 0.125)) + 1):
 		for x in range(maxi(0, int((ex - r.reach + 256.0) * 0.125)), mini(HN - 1, int((ex + r.reach + 256.0) * 0.125)) + 1):
-			var c := z * HN + x; var n := h._count[c]
+			var c := z * HN + x; var n := count[c]
 			if n == 0: continue
-			var i := h._head[c]; var left := 7; var sum := 0.0; var got := 0; var pick := NONE; var pv := -1.0; var pd := 0.0
+			var i := head[c]; var left := 7; var sum := 0.0; var got := 0; var pick := NONE; var pv := -1.0; var pd := 0.0
 			while i >= 0 and left > 0:
 				left -= 1
-				if h.live[i] == 1:
-					var dx := h.px[i] - ex; var dz := h.pz[i] - ez; var d2 := dx * dx + dz * dz
+				if live[i] == 1:
+					var dx := px[i] - ex; var dz := pz[i] - ez; var d2 := dx * dx + dz * dz
 					if d2 <= r2 and d2 >= m2 and not (masked and r.hides(dx, dz, d2)):
 						var v := 1.0
-						if cold: v = 0.1 if h.slow_t[i] > 0.7 and h.slow_v[i] >= r.slow else 1.0 + minf(h.hp[i] / 150.0, 2.0) + (0.8 if _due[i] > 0.0 else 0.0)
-						else: v = 1.0 + (0.8 if h.slow_t[i] > 0.0 and h.slow_v[i] >= 0.5 else 0.0) - (0.6 if _due[i] >= h.hp[i] else 0.0)
+						if cold: v = 0.1 if slow_t[i] > 0.7 and slow_v[i] >= r.slow else 1.0 + minf(hp[i] / 150.0, 2.0) + (0.8 if due[i] > 0.0 else 0.0)
+						else: v = 1.0 + (0.8 if slow_t[i] > 0.0 and slow_v[i] >= 0.5 else 0.0) - (0.6 if due[i] >= hp[i] else 0.0)
 						sum += v; got += 1
 						if v > pv: pv = v; pick = i; pd = d2
-				i = h._next[i]
+				i = next[i]
 			if got == 0: continue
 			var s := sum / got * minf(n, enough) * (1.3 - 0.3 * sqrt(pd) / r.reach)
 			# Someone of the same kind just chose this patch.
@@ -532,7 +541,7 @@ func _sfx(id: StringName, p: Vector3, cam_d: float, gap := 0.06, reach := 90.0) 
 	_heard[id] = _t; Audio.play_at(id, p, 0.0, randf_range(0.94, 1.07))
 
 func _fire(r: TurretRig, t: int, p: Vector3, h: HordeManager) -> void:
-	var fx := Game.fx; var see := fx != null and (r.cam_d < 130.0 or force_near)
+	var fx := Game.fx; var see := fx != null and (r.cam_d < 130.0 or force_near) and not (_hidden(r.eye) and _hidden(p))
 	r.barrel += 1; r.shots += 1; r.kick = 1.0
 	match r.fx:
 		Fx.BULLET:
@@ -620,7 +629,7 @@ func _show_bullet(r: TurretRig, p: Vector3, last: Vector3) -> void:
 ## Flames are drawn continuously between the bites of damage.
 func _jet(r: TurretRig, dt: float) -> void:
 	r.jet_t -= dt
-	if Game.fx == null or (r.cam_d > 130.0 and not force_near): return
+	if Game.fx == null or (r.cam_d > 130.0 and not force_near) or (_hidden(r.eye) and _hidden(r.eye + r.aim_dir() * r.reach)): return
 	# Thin at level 1, a wall of fire at level 3.
 	r.puffs += 1
 	if r.puffs % ((4 - r.level if r.level < 3 else 1) * (2 if r.cam_d > 60.0 else 1)) == 0:
@@ -682,7 +691,7 @@ func _rail(r: TurretRig, t: int, p: Vector3, h: HordeManager, see: bool) -> void
 func _laser(r: TurretRig, p: Vector3, dt: float, h: HordeManager) -> void:
 	r.heat = minf(1.0, r.heat + dt / r.ramp_time)
 	var dx := p.x - r.eye.x; var dz := p.z - r.eye.z; var d := sqrt(dx * dx + dz * dz) + 0.01
-	if r.cam_d < 200.0 or force_near:
+	if (r.cam_d < 200.0 or force_near) and not (_hidden(r.eye) and _hidden(p)):
 		r.beam_w = lerpf(0.10, 0.34, r.heat) * [0.75, 1.0, 1.35][clampi(r.level - 1, 0, 2)] * (1.0 + 0.12 * sin(_t * 40.0 + r.phase))
 		r.beam_a = r.muzzle_pos(); r.beam_b = p + Vector3(dx / d, 0, dz / d) * r.beam_far; r.beam_c = LASER.lerp(Color(1.0, 0.75, 0.3, 0.75), r.heat)
 		beams.add(r.beam_a, r.beam_b, r.beam_w, r.beam_c)

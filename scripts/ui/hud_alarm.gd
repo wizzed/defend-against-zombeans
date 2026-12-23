@@ -52,5 +52,6 @@ func _draw() -> void:
 	var ci := get_canvas_item(); var c := size * 0.5; var r := radius()
 	for x in pings:
 		var look: Array = LOOK[x.kind]; var w: float = look[1] * clampf(x.s.x, 0.0, 1.2); var beat := 0.5 + 0.5 * sin(x.t * 6.0)
+		if w < 1.0: continue
 		var d := Vector2.from_angle(angle_to_place(p, x.at)); var side := d.orthogonal() * w * 0.5; var q := c + d * (r + 6.0 * beat)
 		UI.poly(ci, PackedVector2Array([q + d * w * 0.866, q - side, q + side]), Color(look[0], clampf(x.s.x, 0.0, 1.0) * SEE * (0.75 + 0.25 * beat)))

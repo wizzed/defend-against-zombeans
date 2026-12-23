@@ -40,9 +40,9 @@ func _ready() -> void:
 	for t in 5:
 		var d := DB.tiers[t]
 		for l in HordeView.LEVELS:
-			# The dolls' ticks are twice as long.
-			var m: ShaderMaterial = horde.view.mats[t][l]; var two := 2.0 if l == HordeView.FAR else 1.0
-			m.set_shader_parameter("pace", d.speed / 30.0 * two); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
+			# From LOW on a step in the picture is two ticks long.
+			var m: ShaderMaterial = horde.view.mats[t][l]; var two := 2.0 if l >= HordeView.LOW else 1.0
+			m.set_shader_parameter("pace", d.speed / 30.0); m.set_shader_parameter("ticks", two); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
 			m.set_shader_parameter("var_a", VAR_A[t]); m.set_shader_parameter("leaps", 1.0 if t == 1 else 0.0)
 			m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE * two); m.set_shader_parameter("burrow", _burrow)
 	_dye(""); Settings.changed.connect(_dye)

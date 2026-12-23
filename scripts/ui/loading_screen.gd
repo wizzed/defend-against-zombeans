@@ -3,12 +3,13 @@ class_name LoadingScreen extends Node
 ## any other script of the game has been read, so this file must not name a single class or autoload of ours.
 ## Loading blocks: a world is built in one go, and no system ever sees a half finished one. Long work calls beat() between its
 ## steps, and beat() draws this screen and nothing else. Without a screen up it does nothing, which is what tests get.
-## --boot prints where the time goes. --loading shows it in scripted runs too.
+## --boot prints where the time goes, --boot=all every step. --loading shows it in scripted runs too, --frames=C:/.../x saves every picture of it.
 const PLUM := Color("241b22"); const PLUM_2 := Color("3a2a35"); const INK := Color("1a1117"); const CREAM := Color("fbf5ea"); const MUTE := Color("c4b3a8"); const GOLD := Color("ffc93c"); const GOLD_2 := Color("c4841a")
 const TIERS: Array[Color] = [Color("7ec850"), Color("7ec850"), Color("7ec850")]
 const TIPS: Array[String] = ["Go for the head.", "Too many zombeans? Turn the Siren to 0% and they sleep.", "Zombeans drop coins. Coins buy guns and towers.", "Keep the Town Hall standing. If it falls, the run is over.",
 	"Pistols never run dry.", "The louder the Siren, the more zombeans come, and the more they pay.", "Put walls in front of your turrets.", "A Forward Relay makes your base bigger.", "Watchtowers are cheap. Build one early."]
-## What stands in the village behind the title. All other buildings are read while the menu is up.
+## What the village behind the title is made of. All other buildings and effects are read while the menu is up.
+const SHADERS: Array[String] = ["ground_lite", "ground", "grass", "prop", "vcol", "zombie", "falls", "villager", "sky_dome", "sky_glint", "cloud"]
 const VILLAGE: Array[String] = ["town_hall_l2", "siren_l3", "armory_l1", "watchtower_l2", "watchtower_l1", "gatling_l1", "gate_l1", "steel_wall_l1", "wood_wall_l2"]
 ## Least time between two pictures, and how long the way out takes.
 const BEAT_US := 50000
@@ -25,7 +26,7 @@ static var filled := false
 static var talk := false
 static var _args := {}
 static var _kind := &""
-static var _t0 := 0; static var _last := 0; static var _what := ""; static var _worst := 0
+static var _t0 := 0; static var _last := 0; static var _what := ""; static var _worst := 0; static var _step := 0; static var _spent := 0; static var _count := 0
 static var _guess := 5.0
 static var _pct := 0.0
 static var _tip := ""
@@ -35,7 +36,7 @@ static var _vp := RID(); static var _canvas := RID(); static var _ci := RID()
 static var _layer: CanvasLayer
 static var _kept := {}
 static var _asked: Array[String] = []; static var _queue: Array = []; static var _later: Array = []
-static var _notes := ConfigFile.new()
+static var _notes: ConfigFile
 var _out := -1.0; var _wait := 0
 
 # ---------------------------------------------------------------- for everybody
@@ -44,8 +45,8 @@ static func able() -> bool: return DisplayServer.get_name() != "headless" and me
 static func open(kind: StringName) -> void:
 	if not able(): return
 	me._out = -1.0; me._wait = 0; hold = Callable()
-	if up and _layer: return
-	if not up: _begin(kind)
+	# At the start it is up already. It may also be on its way out when the next thing begins to load.
+	if not (up and (_kind == kind or _vp.is_valid())): _begin(kind)
 	me._stage(); mark("open"); _picture()
 	# Whatever is still under way first. The menu's reading list waits until the world stands.
 	if kind == &"world": _later = _queue + _later; _queue = []
@@ -53,7 +54,9 @@ static func open(kind: StringName) -> void:
 ## Call it often from long work. Says what just ended when --boot is on.
 static func beat(what := "") -> void:
 	if not up: return
-	if what != "": _what = what
+	if what != "":
+		_what = what
+		if _args.get("boot") == "all": print("BOOT        %5.1f ms  %s" % [(Time.get_ticks_usec() - _step) / 1000.0, what]); _step = Time.get_ticks_usec()
 	if Time.get_ticks_usec() - _last >= BEAT_US: _picture()
 ## Takes the screen away once everything has been drawn a first time behind it. Safe to call twice.
 static func close() -> void:
@@ -61,7 +64,7 @@ static func close() -> void:
 	mark("built"); me._warm(); mark("warm"); me._out = FADE; me._wait = 2
 static func mark(what: String) -> void:
 	_what = what
-	if talk: print("BOOT %6d ms  %s %s" % [Time.get_ticks_msec(), _kind, what])
+	if talk: print("BOOT %6d ms  %s %s   (%d pictures, %d ms)" % [Time.get_ticks_msec(), _kind, what, _count, _spent / 1000])
 
 ## Reads files on worker threads, a few at a time, and keeps them. finish() waits for them.
 ## Never as many at once as the engine has workers: a shader being compiled on the main thread waits for a free worker, and a
@@ -72,9 +75,14 @@ static func finish() -> void:
 static func _pump() -> void:
 	for i in range(_asked.size() - 1, -1, -1):
 		var p := _asked[i]
-		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS: _kept[p] = ResourceLoader.load_threaded_get(p); _asked.remove_at(i)
+		if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var r := ResourceLoader.load_threaded_get(p); _kept[p] = r; _asked.remove_at(i)
+			# The engine only unpacks a shader once a material wants it, 10 to 25 ms for each.
+			if r is Shader: var m := ShaderMaterial.new(); m.shader = r; _kept[p + "+"] = m
 	while not _queue.is_empty() and _asked.size() < clampi(OS.get_processor_count() - 2, 0, 3):
-		var p: String = _queue.pop_front(); _kept[p] = null
+		var p: String = _queue.pop_front()
+		if _kept.has(p): continue
+		_kept[p] = null
 		if ResourceLoader.exists(p) and not ResourceLoader.has_cached(p) and ResourceLoader.load_threaded_request(p) == OK: _asked.append(p)
 static func folder(dir: String, ends := ".glb") -> Array:
 	return Array(ResourceLoader.list_directory(dir)).filter(func(f: String) -> bool: return f.ends_with(ends)).map(func(f: String) -> String: return dir.path_join(f))
@@ -87,7 +95,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args(): var kv := a.trim_prefix("--").split("=", true, 1); _args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	talk = _args.has("boot"); mark("engine")
 	if not able(): return
-	_notes.load(NOTES); _fill(); _begin(&"start")
+	_notes = ConfigFile.new(); _notes.load(NOTES); _fill(); _begin(&"start")
 	# The window has no scene yet, so this one gets a picture of its own.
 	var size := DisplayServer.window_get_size(); RenderingServer.set_default_clear_color(PLUM)
 	_vp = RenderingServer.viewport_create(); RenderingServer.viewport_set_size(_vp, size.x, size.y); RenderingServer.viewport_set_disable_3d(_vp, true); RenderingServer.viewport_set_active(_vp, true)
@@ -97,11 +105,17 @@ func _init() -> void:
 	# Every script hangs on every other, so one request reads them all. That takes one worker, see fetch().
 	if OS.get_processor_count() < 3: return
 	var game := "res://scenes/main.tscn"; ResourceLoader.load_threaded_request(game)
-	for d: String in ["textures", "shaders", "meshes/zombies"]: fetch(folder("res://assets/" + d, {"shaders": ".gdshader", "textures": ".png"}.get(d, ".glb")))
+	fetch(folder("res://assets/textures", ".png")); fetch(SHADERS.map(func(n: String) -> String: return "res://assets/shaders/%s.gdshader" % n)); fetch(folder("res://assets/meshes/zombies"))
 	fetch(VILLAGE.map(func(n: String) -> String: return "res://assets/meshes/buildings/%s.glb" % n)); fetch(folder("res://assets/meshes/props")); fetch(folder("res://assets/meshes/characters"))
+	_later = folder("res://assets/shaders", ".gdshader")
 	for d: String in ["buildings", "weapons", "dread", "boss"]: _later.append_array(folder("res://assets/meshes/" + d))
 	while ResourceLoader.load_threaded_get_status(game) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: beat("scripts"); _pump(); OS.delay_msec(4)
 	_kept[game] = ResourceLoader.load_threaded_get(game); mark("scripts")
+## Statics live longer than the engine's servers. Whatever still hangs on one of those by then takes the game down with it.
+func _exit_tree() -> void:
+	if me != self: return
+	while not _asked.is_empty(): ResourceLoader.load_threaded_get(_asked.pop_back())
+	hold = Callable(); up = false; _queue.clear(); _later.clear(); _kept.clear(); _pics.clear(); _font = null; _notes = null; _layer = null; me = null
 ## The player's screen mode at once, or the picture would jump from a small window to the whole screen half way.
 static func _fill() -> void:
 	if _args.has("test") or _args.has("windowed") or DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED: return
@@ -125,15 +139,17 @@ static func _begin(kind: StringName) -> void:
 	_font = load("res://assets/ui/fonts/tinbean_bold.ttf")
 ## From here on it lies over the game's own window, and nothing below it is drawn in 3D or can be clicked.
 func _stage() -> void:
+	get_tree().root.disable_3d = true; get_tree().root.gui_disable_input = true
+	if _layer: return
 	_layer = CanvasLayer.new(); _layer.layer = 120; add_child(_layer); var n := Node2D.new(); _layer.add_child(n)
 	if _vp.is_valid(): for r: RID in [_ci, _canvas, _vp]: RenderingServer.free_rid(r)
 	_vp = RID(); _ci = n.get_canvas_item(); RenderingServer.canvas_item_set_default_texture_filter(_ci, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
-	get_tree().root.disable_3d = true; get_tree().root.gui_disable_input = true
 static func _picture() -> void:
 	_pump(); DisplayServer.process_events()
 	var now := Time.get_ticks_usec(); var gap := now - _last; _worst = maxi(_worst, gap)
 	if talk and gap > 100000: print("BOOT        %4d ms without a picture: %s" % [gap / 1000, _what])
-	_last = now; _paint(); RenderingServer.force_draw(true, gap / 1e6)
+	_last = now; _paint(); RenderingServer.force_draw(true, gap / 1e6); _spent += Time.get_ticks_usec() - now; _count += 1
+	if _args.has("frames"): RenderingServer.texture_2d_get(RenderingServer.viewport_get_texture(_vp if _vp.is_valid() else me.get_viewport().get_viewport_rid())).save_png("%s_%05d.png" % [_args.frames, Time.get_ticks_msec()]); _last = Time.get_ticks_usec()
 static func _paint(alpha := 1.0) -> void:
 	var size := Vector2(DisplayServer.window_get_size())
 	if _layer: size = me.get_viewport().get_visible_rect().size
@@ -164,33 +180,47 @@ static func _hop(base: Transform2D, pic: int, at: Vector2, size: float, col: Col
 
 # ---------------------------------------------------------------- the way out
 
-## Draws the finished scene behind the screen, a few new materials at a time. A graphics driver may need a while for each of
-## them, the very first time even seconds for all.
+## Draws the finished scene behind the screen. A graphics driver needs a while for every new material: a second for all of them
+## on a slow PC, far more on a Mac, and only the first time. The engine asks for them at the first picture in 3D and works on
+## them in the background, so that picture is an empty one, and the screen keeps moving until the workers have nothing left.
 func _warm() -> void:
-	var root := get_tree().root; root.disable_3d = false
-	if _args.has("nowarm"): return
-	var kinds := {}; var none: Array[MultiMesh] = []
+	var root := get_tree().root
+	var shown: Array[GeometryInstance3D] = []; var none: Array[MultiMesh] = []
 	for g: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
-		if not g.is_visible_in_tree(): continue
-		var key := _look(g)
-		if not kinds.has(key): kinds[key] = []
-		kinds[key].append(g); g.visible = false
+		# Zombeans, coins and sparks that are not there yet: one of each, or the first fight stutters.
 		if g is MultiMeshInstance3D and g.multimesh and g.multimesh.instance_count > 0 and g.multimesh.visible_instance_count == 0: none.append(g.multimesh); g.multimesh.visible_instance_count = 1
-	var list := kinds.values(); var n := 1; var i := 0
-	while i < list.size():
-		for k in mini(n, list.size() - i): for g: GeometryInstance3D in list[i + k]: g.visible = true
-		i += n; _what = "materials %d of %d" % [mini(i, list.size()), list.size()]; var t := Time.get_ticks_usec(); _picture()
-		var took := Time.get_ticks_usec() - t; n = maxi(1, n / 2) if took > 120000 else n * 2 if took < 60000 else n
+		if g.visible: shown.append(g); g.visible = false
+	# First the shaders, then what the driver makes of them.
+	root.disable_3d = true; _rest(); root.disable_3d = false; _what = "empty picture"; _picture(); root.disable_3d = true; _rest(); root.disable_3d = false
+	var n := ceili(shown.size() / 6.0)
+	for i in shown.size():
+		shown[i].visible = true
+		if i % n == n - 1 or i == shown.size() - 1: _what = "%d of %d things" % [i + 1, shown.size()]; _picture()
 	for m in none: m.visible_instance_count = 0
-static func _look(g: GeometryInstance3D) -> String:
-	var out := g.get_class(); var mesh: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
-	var mats: Array = [g.material_override]
-	if mesh and mats[0] == null: for s in mesh.get_surface_count(): mats.append(g.get_active_material(s) if g is MeshInstance3D else mesh.surface_get_material(s))
-	for m: Material in mats: if m: out += str(m.shader.get_rid().get_id()) if m is ShaderMaterial and m.shader else str(m.get_rid().get_id())
-	return out
+	if talk: mark("pipelines %s" % str(_pipes()))
+## Asked for so far: canvas, mesh, surface, draw, specialization. "draw" is one the picture had to wait for.
+static func _pipes() -> Array: return range(5).map(func(k: int) -> int: return RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS + k))
+var _seen: Array = []
+## Waits until every worker is free at the same moment, but not for ever.
+static func _rest(most := 45.0) -> void:
+	var end := Time.get_ticks_msec() + int(most * 1000.0); var all := OS.get_processor_count(); _what = "waiting for the driver"
+	while Time.get_ticks_msec() < end:
+		# Only for a moment: the picture itself may need one of them.
+		var here := [0]; var lock := Mutex.new(); var late := Time.get_ticks_msec() + 60
+		var g := WorkerThreadPool.add_group_task(func(_k: int) -> void:
+			lock.lock(); here[0] += 1; lock.unlock()
+			while here[0] < all and Time.get_ticks_msec() < late: OS.delay_msec(1)
+			, all, all, true)
+		while not WorkerThreadPool.is_group_task_completed(g): beat(); OS.delay_msec(2)
+		WorkerThreadPool.wait_for_group_task_completion(g)
+		if here[0] >= all: return
+		for k in 10: beat(); OS.delay_msec(4)
 
 func _process(dt: float) -> void:
 	if not (_queue.is_empty() and _asked.is_empty()): _pump()
+	if talk and not up:
+		var now := _pipes()
+		if now != _seen or dt > 0.09: print("BOOT %6d ms  frame %3d ms  new pipelines %s" % [Time.get_ticks_msec(), dt * 1000.0, range(5).map(func(k: int) -> int: return now[k] - (_seen[k] if _seen else 0))]); _seen = now
 	if not up or _layer == null: return
 	if _out < 0.0 or (hold.is_valid() and hold.call()): _last = Time.get_ticks_usec(); _paint(); return
 	if _wait > 0: _wait -= 1; _paint(); return

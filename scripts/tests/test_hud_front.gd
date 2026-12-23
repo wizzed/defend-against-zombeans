@@ -5,6 +5,7 @@ var heads: Array[String] = []
 
 func play() -> void:
 	await _new()
+	if want("map"): await _map()
 	if want("breach"): await _breach()
 	if want("ground"): await _ground()
 	if want("banner"): await _banner()
@@ -27,6 +28,32 @@ func listen(t: float) -> Array[String]:
 		if on and not call_was: out.append(m._call.text)
 		call_was = on
 	return out
+
+## One map, at the bottom right. It says how every side holds, how many come from there and what the state is called.
+func _map() -> void:
+	for sz: Vector2i in [Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
+		for z: float in [0.7, 1.0, 1.3]:
+			get_window().size = sz; Settings.values["hud_scale"] = z; await steps(8); var v: Vector2 = hud.radar.get_viewport_rect().size
+			var m: Rect2 = hud.radar.get_global_transform() * Rect2(4, 4, 312, 312); var pl := hud.front.get_global_rect(); var st: Rect2 = hud.status.get_global_rect()
+			check(m.get_center().x > v.x * 0.5 and m.get_center().y > v.y * 0.5 and pl.end.y <= v.y + 1.0 and pl.end.x <= v.x + 1.0 and m.end.x <= v.x + 1.0 and pl.position.y > m.get_center().y, "%s at %.1f: map %s, its plate %s, both on screen at the bottom right" % [sz, z, m, pl]); check(not m.merge(pl).intersects(st), "%s at %.1f: clear of clock, Town Hall and Siren" % [sz, z])
+	Settings.values["hud_scale"] = 1.0; get_window().size = Vector2i(1920, 1080); await _new(); await secs(0.5); check(hud.front.word in ["QUIET", "ASLEEP"], "quiet says so: %s" % hud.front.word)
+	wake(); await secs(1.0); check(hud.front.word == "HOLDING", "awake and holding: %s" % hud.front.word); var f := hud.front; var r := hud.radar; var out: Array[Vector3] = []
+	if Terrain.canyon(): for x: float in [-34.0, 0.0, 34.0]: out.append(Vector3(x, 0, b.front() - 40.0))
+	else: for d: Vector2 in [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)]: out.append(Vector3(d.x, 0, d.y) * 75.0)
+	for side in out.size():
+		h.clear(); for k in 30: still(0, out[side].x + k % 6 * 1.2 - 3.0, out[side].z + k / 6 * 1.2 - 3.0)
+		await secs(1.0); check(f.coming[side] >= 25 and range(out.size()).all(func(i: int) -> bool: return i == side or f.coming[i] <= 3), "%s: counted on the side they come from %s" % [HudFront.side_names()[side], f.coming])
+		p.teleport(ground(0, 6 if Terrain.canyon() else 0)); var e := f.edge(side) + (Vector3(0, 0, -24) if Terrain.canyon() else Vector3.ZERO); p.bot_look(atan2(-(e.x - p.global_position.x), -(e.z - p.global_position.z)), 0.0); await secs(0.4); check(r._rim.any(func(a: float) -> bool: return absf(angle_difference(a, -PI / 2)) < 0.2), "%s: its mark is up when you look there %s" % [HudFront.side_names()[side], r._rim])
+	h.clear(); await secs(1.0); check(r._rim.is_empty(), "nobody comes, no mark"); f.sides[0] = HudFront.BREAK; f._keep[0] = 99.0; f._core[0] = 99.0; await secs(0.5); var heat: Vector4 = r._mat.get_shader_parameter("heat"); check(heat.x == 1.0 and heat.y == 0.0, "the border is red on the broken side alone %s" % heat); check(f.word == "BREACHED" and r._rim.size() == 1, "%s, with one mark" % f.word); f._keep[0] = 0.0; f._core[0] = 0.0; await secs(4.0)
+	# Cheap while nothing moves.
+	var n := [0]; var on := func() -> void: n[0] += 1
+	r._marks.draw.connect(on); p.bot_look(0.0, 0.0); await secs(0.5); n[0] = 0; await secs(2.0); check(n[0] <= 16, "standing still: drawn %d times in 2 s" % n[0]); n[0] = 0
+	for k in 120: p.bot_look(k * 0.05, 0.0); await get_tree().physics_frame
+	check(n[0] >= 40, "turning: %d times" % n[0]); r._marks.draw.disconnect(on)
+	var was := r.range_m; lay("relay", Vector3(4, 0, Terrain.FRONT - 6.0) if Terrain.canyon() else Vector3(0, 0, -44)); await secs(4.0); check(r.range_m >= was and r.range_m >= minf(150.0, f.far() * 0.7), "the border stays on the dial: %.0f m to the edge, dial %.0f m" % [f.far(), r.range_m])
+	# Outside, it says how fast the danger climbs, and that it goes back at home.
+	cmd(&"siren", &"cmd_set_volume", [30]); s.danger = 0.0; p.teleport(ground(0, b.front() - 5.0) if Terrain.canyon() else ground(0, 50.0 if b.border_distance(Vector3(0, 0, 50)) > 0.0 else 62.0)); await secs(1.5); var c := f._chip_now(); check(c.get("up", 0) == 1 and String(c.t).begins_with("OUTSIDE"), "a step outside: one arrow %s" % str(c))
+	p.teleport(ground(4, Terrain.DREAD + 8.0) if Terrain.canyon() else ground(0, 125.0)); await secs(1.0); c = f._chip_now(); check(c.get("up", 0) == 3, "far out: three %s" % str(c)); p.teleport(ground(0, 10)); await secs(0.6); c = f._chip_now(); check(c.get("up", 0) == -1 and c.t == "CALMING DOWN", "home: %s" % str(c)); await secs(13.0); check(not f._chip_now().has("up"), "until it is calm")
 
 ## A wall falls with zombies inside: the alarm names that side, and does not nag.
 func _breach() -> void:
@@ -72,33 +99,15 @@ func _goal() -> void:
 	await _new(); var g := hud.goal
 	hud.guide.off = false; await secs(1.0); check(not g.visible, "hidden while the guide runs"); hud.guide.off = true; Economy.bank = {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
 	await secs(1.5); check(g.visible and not g.goal.is_empty(), "shown when it ends: %s" % g.goal.get("t", ""))
-	var seen: Array[String] = []; var bad: Array[String] = []
-	for k in 40:
-		var x := HudGoal.pick(); seen.append(x.t); var id: String = x.id
-		if id == "count": break
-		var c: Dictionary = x.cost; for q: String in c: if int(c[q]) < 0: bad.append(id)
-		if id.begins_with("tier"): if s.unlocked + 1 != int(id) and s.unlocked + 1 != int(id.trim_prefix("tier")): bad.append(id)
-		if id.begins_with("tier"): s.unlocked += 1
-		elif id.begins_with("siren"): if int(id.trim_prefix("siren")) != s.level + 1: bad.append(id)
-		if id.begins_with("hall"): (bad.append(id) if int(id.trim_prefix("hall")) != b.town_hall.level + 1 else null); b.town_hall.level += 1
-		if id.begins_with("siren"): s.level += 1
-		elif id.begins_with("ground"):
-			var had := b.front() if Terrain.canyon() else float(b.of_kind("relay").size()); rich()
-			if Terrain.canyon(): b.place_free("citadel", Vector3([-8.0, 8.0][k % 2], 0, b.front() - 6.0))
-			else: var a := k * 1.3; b.place_free("relay", b.snap(Vector3(sin(a), 0, cos(a)) * (40.0 + k * 2.0), "relay", 0))
-			await steps(2)
-			if had == (b.front() if Terrain.canyon() else float(b.of_kind("relay").size())): bad.append("no way to do " + id); break
-		elif id.begins_with("sun"): break
-	note("goals in order: %s" % " | ".join(seen)); check(bad.is_empty() and seen.size() > 5, "each one can be done and leads to the next %s" % str(bad))
-	GameState.kills = int(GameState.goal * 0.9); check(HudGoal.pick().id == "count", "near the end: finish the count"); GameState.kills = 0
+	var x := HudGoal.pick(); check(x.id == "job0_0" and x.cost is Dictionary, "the first job of the first chapter: %s, %s" % [x.t, x.d])
 	hud.front.sides[0] = HudFront.BREAK; hud.front._keep[0] = 99.0; hud.front._core[0] = 99.0; await secs(1.2); check(not g.visible, "hidden while the line breaks"); hud.front._core[0] = 0.0; hud.front._keep[0] = 0.0; await secs(3.5); check(g.visible, "and back afterwards")
 
-## The card about the building you look at stays clear of the front map, on a small laptop too.
+## The card about the building you look at stays clear of the map, on a small laptop too.
 func _card() -> void:
 	for sz: Vector2i in [Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
 		get_window().size = sz; await steps(6); var card: Control = hud.inspect; var f: Control = hud.front
 		var a := card.get_global_rect(); a.size.y = maxf(a.size.y, 240.0) if a.size.y < 1.0 else a.size.y; var q := f.get_global_rect()
-		check(not a.intersects(q), "%s: inspect card %s, front map %s" % [sz, a, q])
+		check(not a.intersects(q) and not a.intersects(hud.radar.get_global_transform() * Rect2(4, 4, 312, 312)), "%s: inspect card %s, map plate %s" % [sz, a, q])
 		# With the build card up and a pad in hand, the caps left and right of the card stay free.
 		var bar := hud.build_bar.get_global_rect(); var mid := bar.get_center().x + 52.0; var o := Rect2()
 		for x in hud._board.get_children(): if x is BuildOrders: o = (x as Control).get_global_rect()
@@ -108,7 +117,7 @@ func _card() -> void:
 		# The list of jobs at its tallest, and the Hype meter with the friends' list below it.
 		var auto: Control = hud.auto
 		var jobs := Rect2(auto.get_global_transform() * Vector2(auto.size.x - HudAuto.WIDE, 0), Vector2(HudAuto.WIDE, HudAuto.FULL) * auto.get_global_transform().get_scale()); var hype := Rect2(hud.hype.global_position, Vector2(392, HudHype.H))
-		check(not jobs.intersects(q) and not jobs.intersects(a) and not jobs.intersects(hud.status.get_global_rect()) and not jobs.intersects(hud.radar.get_global_rect()), "%s: job list %s clear of clock, front map, inspect card and radar" % [sz, jobs])
+		check(not jobs.intersects(q) and not jobs.intersects(a) and not jobs.intersects(hud.status.get_global_rect()) and not jobs.intersects(hud.radar.get_global_rect()), "%s: job list %s clear of clock, map plate, inspect card and radar" % [sz, jobs])
 		check(hype.end.y + 8.0 <= hype.position.y + 84.0 and hype.end.y < o.position.y and not hype.intersects(hud.goal.get_global_rect()), "%s: Hype meter %s clear of goal and orders" % [sz, hype])
 	# Prices in the inspect card never cover the words in front of them, whatever the device or the tool.
 	var card: InspectCard = hud.inspect; card.set_process(false); card._b = b.place_free("tesla", ground(10, 0)); card._s = Vector2(1, 0); card.visible = true

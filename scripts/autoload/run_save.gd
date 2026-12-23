@@ -305,7 +305,7 @@ func _apply(d: Dictionary) -> void:
 	Economy.total_earned = d.net.total.duplicate()
 	Net.apply_snapshot(d.net)
 	for k in ORDER:
-		var o := _system(k)
+		var o := _system(k); LoadingScreen.beat("saved run")
 		if o and d.own.has(k) and o.has_method("save_apply"): o.call("save_apply", d.own[k])
 	for n in get_tree().get_nodes_in_group(GROUP):
 		var k := "+" + String(n.name)

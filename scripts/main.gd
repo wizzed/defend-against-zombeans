@@ -26,12 +26,14 @@ func start_run(run_seed := 0) -> void:
 	if menu is CanvasLayer: menu.hide()
 	LoadingScreen.open(&"world")
 	# A friend's run is not here before the host has sent it.
-	LoadingScreen.hold = func() -> bool: return Net.online and not Net.synced
+	LoadingScreen.hold = _waiting
 	_drop_world()
 	if menu: menu.queue_free(); menu = null
 	GameState.reset(run_seed if run_seed else int(Game.arg("seed", "0")))
 	world = GameWorld.new(); world.name = "World"; add_child(world)
 	LoadingScreen.close.call_deferred()
+
+func _waiting() -> bool: return Net.online and not Net.synced
 
 func _drop_world() -> void:
 	if world: world.free(); world = null; LoadingScreen.beat("old world")

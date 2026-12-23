@@ -68,8 +68,7 @@ func _hall(ci: RID, bar: Rect2) -> void:
 	bar.position.x += sin(clock * 60.0) * f._hurt * 8.0
 	UI.bar(ci, bar, f._hall, UI.GREEN if f._hall > 0.6 else (UI.GOLD if not low else UI.RED), f._ghost, UI.CREAM)
 	Glyphs.draw(ci, "house", bar.position + Vector2(-12, 14), 54 + f._hurt * 14.0 + (absf(sin(clock * 5.0)) * 9.0 if low else 0.0), UI.RED, 5, -0.06)
-	var v := ceili(h.hp) if h else 0
-	UI.text(ci, bar.get_center() + Vector2(10, 0), "Town Hall  %s" % (UI.commas(v) if v < 1000000 else Economy.short(v)), MIN_TEXT, UI.CREAM, 1, UI.black, 5)
+	UI.text(ci, bar.get_center() + Vector2(10, 0), "Town Hall  %d%%" % (ceili(h.ratio() * 100.0) if h else 0), MIN_TEXT, UI.CREAM, 1, UI.black, 5)
 
 ## RELAX, SIREN, OVERDRIVE or STOPPING: what the Siren does. JAMMED only right after the dial refused.
 func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
