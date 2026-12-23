@@ -133,8 +133,11 @@ func waiting() -> bool: return full() and not (Game.siren and Game.siren.dead) a
 ## The boss of this gate is down: the count goes on. Every machine.
 ## Mini-bosses beaten so far.
 func gates() -> int: return clampi(_next_ms, 0, boss_count())
-## From 300,000 up every mini-boss that falls leaves the horde tougher: more health, harder fists. The 50,000 stays gentle.
+## From 300,000 up every mini-boss that falls leaves the horde tougher: more health, and fists that grow twice as fast. Not in the 50,000.
 const GRIT := 0.06
+## Every friend makes them hit harder too, in every length. Their health: coop_hp in data/zombies.json.
+const FRIEND_FISTS := 0.15
+func fists() -> float: return (1.0 + (grit() - 1.0) * 2.0) * (1.0 + FRIEND_FISTS * (Net.player_count() - 1))
 func grit() -> float: return 1.0 + GRIT * gates() if goal >= 300_000 and (Game.flag("grit") or not Game.flag("test")) else 1.0
 func pass_gate() -> void:
 	if _next_ms >= boss_count(): return

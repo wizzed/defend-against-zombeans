@@ -125,7 +125,7 @@ func spawn_rate() -> float:
 
 ## Share of the curve that this map sends, times the late answer of the gates.
 func supply() -> float: return share_of_map() * (1.0 + RISE * risen()) * crew() * Boons.mult(&"supply")
-## More players, more zombies and so more coins. Their health stays the same: a gun feels like the same gun in any crew.
+## More players, more zombies and so more coins. Tougher ones too, see coop_hp and GameState.fists().
 const CREW: Array[float] = [1.0, 1.35, 1.7, 2.0]
 static func crew() -> float: return CREW[clampi(Net.player_count() - 1, 0, 3)]
 const LIVE_MAX := 7400

@@ -13,6 +13,6 @@
   {"id":"sapper","name":"Sap-Bomb Carrier","tier":2,"chance":0.10,"ring":3,"speed":6.0,"blast_radius":5.0,"blast_damage":420,"fuse":0.8,"player_damage":60},
   {"id":"herald","name":"Banner Herald","tier":3,"chance":0.10,"ring":3,"aura":16.0,"haste":0.35}
  ],
- "coop_hp": [1.0,1.0,1.0,1.0],
- "coop_boss_hp": [1.0,1.6,2.2,2.8]
+ "coop_hp": [1.0,1.25,1.5,1.75],
+ "coop_boss_hp": [1.0,1.75,2.5,3.25]
 }

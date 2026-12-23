@@ -87,7 +87,7 @@ func _save() -> void:
 
 func _grit() -> void:
 	garden(0); await start(300_000); check(GameState.grit() == 1.0, "nobody has fallen yet"); var i := h.spawn(0, 0, -60); var hp := h.hp[i]
-	GameState._next_ms = 3; var j := h.spawn(0, 2, -60); check(is_equal_approx(h.hp[j] / hp, 1.18) and is_equal_approx(Boons.full(h, j), h.hp[j]), "three mini-bosses later: %d%% health" % roundi(h.hp[j] / hp * 100.0)); check(is_equal_approx(h.loud_fists(), 1.18 * h.loud_hp()) or not Terrain.canyon(), "and harder fists")
+	GameState._next_ms = 3; var j := h.spawn(0, 2, -60); check(is_equal_approx(h.hp[j] / hp, 1.18) and is_equal_approx(Boons.full(h, j), h.hp[j]), "three mini-bosses later: %d%% health" % roundi(h.hp[j] / hp * 100.0)); check(is_equal_approx(h.loud_fists(), 1.36 * h.loud_hp()) or not Terrain.canyon(), "and harder fists")
 	await start(50_000); GameState._next_ms = 3; check(GameState.grit() == 1.0, "the 50,000 stays gentle")
 
 func _page() -> void:

@@ -262,6 +262,8 @@ Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, m
 
 The number that decides a run's twists is called **World** in the game, so that "seeds" means one thing. In the code it is still `run_seed`.
 
-From 300,000 up the horde gets 6% tougher and hits 6% harder with every mini-boss that falls (`GameState.grit`). The 50,000 stays gentle.
+From 300,000 up the horde gets 6% tougher and hits 12% harder with every mini-boss that falls (`GameState.grit`, `fists`). The 50,000 leaves that out, but its bosses are as vicious as any (owner: "Be vicious. No need to cater for weak players").
+
+Every extra player makes the horde larger, 25% tougher and 15% harder hitting, and gives every boss 75% more health. When somebody leaves it eases again.
 
 Data: `data/talents.json`. Code: `scripts/systems/talents.gd`, `scripts/ui/talent_page.gd`. Tests: `test_talents` (needs `--talents --grit`), `test_talents_net` through `tools/pair_test.sh`.

@@ -166,7 +166,7 @@ func _land(id: int, a: Dictionary) -> void:
 			# Leapt clear of the slam, or stepped round behind the shield.
 			if disc and up > 1.0 and up < 2.4 and (not who.is_on_floor() if who is PlayerController else who.call(&"_airborne")): continue
 			if not disc and to.normalized().dot(-Vector2(h.fsin[id], h.fcos[id])) < -0.2: continue
-			who.take_damage(float(b.damage) * HordeManager.GRADE_FIST[h.grade(id)] * (0.5 if up > DB.tiers[t].height + 0.6 else 1.0), &"hit", p)
+			who.take_damage(GameState.fists() * float(b.damage) * HordeManager.GRADE_FIST[h.grade(id)] * (0.5 if up > DB.tiers[t].height + 0.6 else 1.0), &"hit", p)
 			var away := (_flat(who.global_position) - from).normalized() * float(b.shove)
 			if who is PlayerController: who.shoved(away)
 			else: Net.send_to(who.get("peer"), &"horde", &"ev_shove", [away.x, away.y])

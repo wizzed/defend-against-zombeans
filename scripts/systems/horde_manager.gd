@@ -129,7 +129,7 @@ static func loud_at(level: int) -> float: return LOUD_HP[&"canyon" if Terrain.ca
 func loud_hp() -> float: return loud_at(Game.siren.level) if Game.siren and not (Game.dawn and Game.dawn.lit) else 1.0
 ## They hit buildings as much harder as they are tougher. Players do not feel it. On the round map from Siren 3 on half as hard
 ## again: there a stampede meets one side of the base only, and more towers stand behind it.
-func loud_fists() -> float: return GameState.grit() * loud_hp() * (1.5 if not Terrain.canyon() and loud_hp() > 1.5 else 1.0)
+func loud_fists() -> float: return GameState.fists() * loud_hp() * (1.5 if not Terrain.canyon() and loud_hp() > 1.5 else 1.0)
 var _map_hp := 1.0 if Terrain.canyon() else RingDirector.TOUGH
 ## Kills by who dealt the last blow (Src). Host only, for tests and balance.
 var kills_by := PackedInt64Array([0, 0, 0, 0, 0, 0])
@@ -185,7 +185,9 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- spawning
 
-func set_player_count(n: int) -> void: _hp_mult = DB.coop_hp[clampi(n - 1, 0, 3)]
+func set_player_count(n: int) -> void:
+	var was := _hp_mult; _hp_mult = DB.coop_hp[clampi(n - 1, 0, 3)]
+	if _hp_mult > was and Game.hud and GameState.active(): Game.hud.toast("%d players: the zombeans are %d%% tougher now" % [n, roundi((_hp_mult - 1.0) * 100.0)], UI.RED)
 
 func capacity_left() -> int: return free_ids.size()
 
@@ -612,7 +614,7 @@ func _detonate(i: int, on_player := false) -> void:
 	if on_player:
 		_spent = true
 		for who in hunted:
-			if is_instance_valid(who) and who.global_position.distance_to(p) < float(v.blast_radius): who.take_damage(float(v.get("player_damage", 60.0)), &"hit", p)
+			if is_instance_valid(who) and who.global_position.distance_to(p) < float(v.blast_radius): who.take_damage(float(v.get("player_damage", 60.0)) * GameState.fists(), &"hit", p)
 	_kill(i, Src.CHEAT); _spent = false
 
 # ---------------------------------------------------------------- attractors
@@ -861,7 +863,7 @@ func _apply_results(jobs: int) -> void:
 		for k in hits:
 			var n = _att[-k - 1].n
 			# A player's own meter decides how much of a crowd gets through. In one packet it must never look like a single big blow.
-			if n and is_instance_valid(n): n.take_damage(minf(hits[k], 12.0) if _att_pl[-k - 1] == 1 else hits[k])
+			if n and is_instance_valid(n): n.take_damage(minf(hits[k], 12.0) * GameState.fists() if _att_pl[-k - 1] == 1 else hits[k])
 	for j in jobs:
 		var dead: PackedInt32Array = _out_dead[j]
 		for i in dead:

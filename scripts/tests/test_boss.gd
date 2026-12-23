@@ -292,7 +292,7 @@ func _sun() -> void:
 ## Its health follows the roster.
 func _crew() -> void:
 	world(); GameState.kills = 200000; m.spawn_miniboss("dreadnought", Vector3(0, 0, -90)); var x := m.active[0]; var top := x.max_hp; x.hp = top * 0.5
-	m.set_player_count(3); check(is_equal_approx(x.max_hp, top * 2.2) and is_equal_approx(x.hp / x.max_hp, 0.5), "two friends join: %.0f to %.0f HP, still half" % [top, x.max_hp])
+	m.set_player_count(3); check(is_equal_approx(x.max_hp, top * DB.coop_boss_hp[2]) and is_equal_approx(x.hp / x.max_hp, 0.5), "two friends join: %.0f to %.0f HP, still half" % [top, x.max_hp])
 	m.set_player_count(1); check(is_equal_approx(x.max_hp, top) and is_equal_approx(x.part("KneeL").hp, top * 0.13), "and leave again")
 
 func _defeat() -> void:
@@ -303,8 +303,8 @@ func _defeat() -> void:
 
 func _short() -> void:
 	world(); GameState.goal = 50000; GameState._next_ms = 0; GameState.kills = GameState.boss_at(0) - 1; GameState.add_kills(1); step(4.0)
-	check(m.active.size() == 1 and m.active[0].max_hp < 75000.0 and m.active[0].might < 1.1, "50K run: one Hulk at %d kills with %.0f HP, x%.2f" % [GameState.kills, m.active[0].max_hp, m.active[0].might])
-	GameState.add_kills(50000); step(8.0); check(is_equal_approx(m.colossus.max_hp, Colossus.HP * m.goal_scale()) and m.colossus.max_hp < Colossus.HP * 0.3 and m.colossus.might < 0.6, "50K run: Colossus has %.0f HP, x%.2f damage" % [m.colossus.max_hp, m.colossus.might])
+	check(m.active.size() == 1 and m.active[0].max_hp < 75000.0 and m.active[0].might < 1.5, "50K run: one Hulk at %d kills with %.0f HP, x%.2f" % [GameState.kills, m.active[0].max_hp, m.active[0].might])
+	GameState.add_kills(50000); step(8.0); check(is_equal_approx(m.colossus.max_hp, Colossus.HP * m.goal_scale()) and m.colossus.max_hp < Colossus.HP * 0.3 and m.colossus.might < 0.75, "50K run: Colossus has %.0f HP, x%.2f damage" % [m.colossus.max_hp, m.colossus.might])
 	# Late joiner gets the same picture.
 	for k: String in ["KneeL", "KneeR"]: m.colossus.break_part(k)
 	m.colossus.bare_heart(); var half = bytes_to_var(var_to_bytes(m.net_state())); m.net_apply(half); check(m.colossus.exposed("Heart") and not m.colossus.exposed("KneeL") and m.colossus.phase == 1, "a late joiner sees the heart")

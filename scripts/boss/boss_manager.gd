@@ -21,6 +21,8 @@ const CALLS: Array[Array] = [["hulk"], ["hulk", "hulk"], ["broodmother"], ["drea
 ## Mini-boss health by kills, times the number in its own file. Measured: a village that is on par, and one player who knows how,
 ## need about half a minute of fire for whoever comes at a gate. Half the guns need twice that, and then it is furious.
 const GROWTH: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 1.5), Vector2(5000, 6.0), Vector2(25000, 8.0), Vector2(75000, 30.0), Vector2(200000, 80.0), Vector2(450000, 180.0), Vector2(750000, 330.0), Vector2(5000000, 780.0)]
+## The owner wants them vicious, for everybody and in every length: nobody is catered for, talents are what makes up for it.
+const VICIOUS := 1.35
 ## Their damage by kills: an early one dents a level 1 Town Hall, a late one opens a fortress.
 const MIGHT: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 0.25), Vector2(5000, 1.0), Vector2(25000, 1.2), Vector2(75000, 1.6), Vector2(200000, 2.4), Vector2(450000, 3.5), Vector2(750000, 6.5)]
 ## No blow of a mini-boss takes more than this share of the Town Hall, and all of them together need HALL_LASTS seconds for a
@@ -39,7 +41,7 @@ const SUN_REST := 45.0
 ## What a village on par has when it rings for The Colossus, by goal: guns counted GUN by level, all of it worth STAGE more for
 ## each stage of the Dawn Engine and MARK more for each mark of the best gun in anybody's hands. Set a little under the weakest
 ## saves of runs that won: 1M 48 to 154 guns, 300K 40 to 91, 50K 30 to 40 and no engine yet.
-const PAR: Array[Vector2] = [Vector2(50000, 44), Vector2(300000, 250), Vector2(1000000, 440), Vector2(5000000, 550)]
+const PAR: Array[Vector2] = [Vector2(50000, 60), Vector2(300000, 330), Vector2(1000000, 440), Vector2(5000000, 550)]
 const GUN: Array[float] = [0.0, 1.0, 1.9, 3.3]
 const STAGE := 0.12
 const MARK := 0.03
@@ -95,10 +97,10 @@ func by_uid(uid: int) -> BigEnemy:
 static func _coop() -> float: return DB.coop_boss_hp[clampi(Net.player_count() - 1, 0, 3)]
 ## Short runs meet a smaller base: a 10k demo fights at about 13% health.
 static func goal_scale() -> float: return clampf(pow(GameState.goal / float(GameState.GOAL), 0.45), 0.04, 1.0)
-static func might_scale() -> float: return lerpf(0.25, 1.0, goal_scale())
+static func might_scale() -> float: return lerpf(0.35, 1.2, goal_scale())
 static func _progress() -> float: return GameState.kills / float(maxi(1, GameState.goal))
 static func mini_growth() -> float: return WaveDirector.curve(GROWTH, maxf(50.0, GameState.kills))
-static func mini_might() -> float: return WaveDirector.curve(MIGHT, maxf(50.0, GameState.kills))
+static func mini_might() -> float: return VICIOUS * WaveDirector.curve(MIGHT, maxf(50.0, GameState.kills))
 
 ## The roster changed: everything big keeps its share of health, out of what the crew that is left has to face. Host only.
 func set_player_count(n: int) -> void:
@@ -173,10 +175,9 @@ func ev_gate_open() -> void:
 
 func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
-	# The first gate of a short run comes late, to a village that has grown past a single Hulk. In the smallest game it is the
-	# first boss anybody ever meets: it still flattens part of the village, but somebody who learns as they go gets through.
-	var who := who_at(gate); var lone := (1.0 if GameState.goal < 100_000 else 1.7) if gate == 0 and GameState.goal < GameState.GOAL else 1.0
-	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * SeedTwist.boss_hp(who[k]), "purse": 1.0 / who.size(), "fists": 0.7 if gate == 0 and GameState.goal < 100_000 else 1.0})
+	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
+	var who := who_at(gate); var lone := (1.35 if GameState.goal < 100_000 else 1.7) if gate == 0 and GameState.goal < GameState.GOAL else 1.0
+	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * SeedTwist.boss_hp(who[k]), "purse": 1.0 / who.size()})
 
 ## kind: hulk | broodmother | dreadnought. fists: scale of its damage, as small as its health unless told otherwise. Host only.
 func spawn_miniboss(kind: String, pos := Vector3.INF, scale_hp := 1.0, purse := -1.0, fists := -1.0) -> void:
@@ -406,7 +407,7 @@ func _physics_process(dt: float) -> void:
 		if _fin_t <= 0.0 and GameState.phase == GameState.Phase.BOSS: host_event(&"ev_victory", [])
 	for i in range(_calls.size() - 1, -1, -1):
 		_calls[i].t -= dt
-		if _calls[i].t <= 0.0: var c := _calls[i]; _calls.remove_at(i); spawn_miniboss(c.kind, Vector3.INF, c.scale, c.purse, c.get("fists", 1.0))
+		if _calls[i].t <= 0.0: var c := _calls[i]; _calls.remove_at(i); spawn_miniboss(c.kind, Vector3.INF, c.scale, c.purse, 1.0)
 	if (finale == Finale.OVERLOAD or finale == Finale.SILENCE) and GameState.active():
 		_fin_t -= dt
 		if _fin_t <= 0.0:
