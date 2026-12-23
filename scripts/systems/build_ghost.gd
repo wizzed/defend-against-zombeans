@@ -122,9 +122,14 @@ func show_at(id: String, pos: Vector3, rot: int, ok: bool) -> void:
 func _draw_cover(d: BuildingData, pos: Vector3) -> void:
 	_cover.visible = false; cover_text = ""
 	if not d.raw.has("turret"): return
-	var far := float(d.raw.turret.range); var near := float(d.raw.turret.get("min_range", 0.0))
+	var far := TurretRig.reach_at(d.raw.turret, 1); var near := TurretRig.lv(d.raw.turret.get("min_range", 0.0), 1)
 	var past := sys.border_distance(pos + sys.outward(pos) * far)
-	cover_text = "Reaches %d m past %s" % [roundi(past), "the front line" if Terrain.canyon() else "the border"] if past >= 1.0 else "Does not reach past %s" % ("the front line" if Terrain.canyon() else "the border")
+	cover_text = "Reaches %d m past %s" % [roundi(past), "the front line" if Terrain.canyon() else "the base"] if past >= 1.0 else "Does not reach past %s" % ("the front line" if Terrain.canyon() else "the base")
+	# A low gun behind a tall wall: say so before it is bought.
+	if d.raw.turret.fx != "shell":
+		for k in 9:
+			var w := sys.building_at(pos + sys.outward(pos) * (d.size.y * 0.5 + k * 1.5))
+			if w and BuildSystem.is_wall(w.data) and w.height() > d.h + 0.05: cover_text = "The %s in front is too tall for it" % w.data.name; break
 	const RAYS := 72; const RINGS_N := 7
 	var v := PackedVector3Array(); var c := PackedColorArray(); var idx := PackedInt32Array(); var was := false
 	var step := maxf(1.5, far / 40.0)
@@ -165,9 +170,9 @@ static func reach_of(d: BuildingData, level := 1) -> Array:
 	var out := []
 	if d.raw.has("border"): out.append([float(d.p("border")), BORDER_COLOR])
 	if d.raw.has("turret"):
-		out.append([float(d.raw.turret.range), RANGE_COLOR])
-		if d.raw.turret.has("min_range"): out.append([float(d.raw.turret.min_range), Color("#ff5a4a")])
-	elif d.raw.has("radii") or d.raw.has("radius"): out.append([float(d.lv("radii", level, d.p("radius"))), AURA_COLOR])
+		out.append([TurretRig.reach_at(d.raw.turret, level), RANGE_COLOR])
+		if d.raw.turret.has("min_range"): out.append([TurretRig.lv(d.raw.turret.min_range, level), Color("#ff5a4a")])
+	elif d.raw.has("bounty_radii") or d.raw.has("radii") or d.raw.has("radius"): out.append([float(d.lv("bounty_radii" if d.raw.has("bounty_radii") else "radii", level, d.p("radius"))), AURA_COLOR])
 	elif d.raw.has("launch"): out.append([float(d.p("launch")), AURA_COLOR])
 	return out
 

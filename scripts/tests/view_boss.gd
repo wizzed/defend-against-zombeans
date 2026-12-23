@@ -1,6 +1,7 @@
 extends Node3D
 ## Look at the siren and the bosses in the real world.
 ## tools/gd.sh <box> res://scripts/tests/view_boss.tscn -- --view=colossus [--act=kneel] [--phase=2] [--dist=60] [--vol=700 --level=6]
+##   [--eye=26: seen by somebody standing that far in front of it, who is also what the act goes for]
 ##   [--cam=x,y,z --look=x,y,z] [--wave] --shot=C:/.../x.png --shot_at=4 [--shot_every=0.5 --shot_n=6]
 var big: BigEnemy
 
@@ -41,12 +42,17 @@ func _ready() -> void:
 		else: Game.bosses.spawn_miniboss(view, Vector3(0, 0, -dist)); big = Game.bosses.active[-1]
 		var h := big.height
 		cam.position = _v("cam", Vector3(maxf(14.0, h * 0.9), maxf(3.0, h * 0.18), -dist + maxf(18.0, h * 1.5))); cam.look_at(_v("look", Vector3(-1, h * 0.42, -dist)))
+		var eye := float(Game.arg("eye", "0"))
+		if eye > 0.0:
+			var foot := Vector3(3.0, 0, -dist + eye); foot.y = Game.terrain.height_at(foot.x, foot.z) + 1.7
+			cam.position = foot; cam.look_at(Vector3(0, Game.terrain.height_at(0, -dist) + h * float(Game.arg("tilt", "0.3")), -dist)); cam.fov = float(Game.arg("fov", "80"))
 		for p in range(2, int(Game.arg("phase", "1")) + 1): (big as Colossus).enter_phase(p); big.act_t = big.act_len
 		if Game.flag("act"):
 			await get_tree().create_timer(float(Game.arg("act_at", "1.5"))).timeout
 			var a := StringName(Game.arg("act"))
 			if a == &"break": big.break_part("KneeR")
 			elif a == &"die": Game.bosses.ev_die(big.uid)
+			elif eye > 0.0: big.do_act(a, Vector3(3.0, cam.position.y - 1.7, -dist + eye), Colossus.LONG.get(a, 0.0) if big.phase == 2 else 0.0)
 			else: big.do_act(a, big.global_position + big.forward() * (big.radius + 5.0) + big.global_basis.x * 3.0)
 			_seq()
 	cam.current = true
@@ -60,7 +66,19 @@ func _seq() -> void:
 		get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [Game.arg("seq"), k]); print("SHOT ", k, " fps=", Engine.get_frames_per_second())
 	get_tree().quit()
 
+## --truth: white posts where a ring strikes right now.
+var _posts: Array[MeshInstance3D] = []
+func _truth() -> void:
+	if big == null or not is_instance_valid(big) or big._rings.is_empty(): for m in _posts: m.visible = false
+	if big == null or not is_instance_valid(big) or big._rings.is_empty(): return
+	while _posts.size() < 24:
+		var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.12; c.bottom_radius = 0.12; c.height = 3.0; m.mesh = c; add_child(m); _posts.append(m)
+	var g: Dictionary = big._rings[-1]
+	for k in 24:
+		var at: Vector3 = g.at + Vector3(cos(k * TAU / 24.0), 0, sin(k * TAU / 24.0)) * float(g.r); at.y = Game.terrain.height_at(at.x, at.z) + 1.5; _posts[k].global_position = at; _posts[k].visible = true
+
 func _process(_dt: float) -> void:
+	if Game.flag("truth"): _truth()
 	var c := get_viewport().get_camera_3d()
 	if c and Game.flag("follow") and big and is_instance_valid(big): c.look_at(big.global_position + Vector3.UP * big.height * 0.42)
 	if c and c.get_parent() != self:

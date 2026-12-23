@@ -13,16 +13,21 @@
   - `Volume = 10% → MAX` → faster spawns, denser hordes, louder shockwave rings.
   - **5 Horn Frequency Channels** → unlock and blend zombie tiers (`100/0 → 90/10 → 80/20…`) right on the Siren console.
   - **Upgradeable (`Lv.1 → Lv.6`)** → physically grows taller with more megaphone cones, higher volume cap, and farther pull range.
+- **One zombie is one kill** — always. No packs, no multipliers: a million kills is a million bodies, with thousands on the field at once.
+- **They hunt you** — zombies go for the player before the village, tear down whatever you hide behind, and the closer you get to their portal, the more of them come.
+- **Emergency stop** — one key cuts the Siren. Clear your base and the rest fall asleep, until somebody steps outside.
 - **Two maps, your choice at the start:**
   - **The Canyon** — a rectangular base at the bottom, one enemy fortress at the top. Every zombie comes down one hill. **Evil Towers** guard the gates, so nobody camps the spawn.
   - **Surrounded** — a round village in the middle of a valley, attacked from every side.
 - **Physical base expansion** — place **Forward Relays** to take ground. On The Canyon they push one front line toward the fortress; on Surrounded they add ground on any side. Lose the relay and you lose the ground.
 - **Every gun upgrades** — five levels (**Mk I → Mk V**) with a new perk at Mk III and Mk V.
 - **The Dawn Engine** — a five-stage machine and the turning point of a run. Light it and the hunted become the hunters.
-- **Automation wins, effort wins faster** — get six jobs running (collect, repair, rebuild, upgrade, Siren, Dawn Engine) and the village finishes the run by itself, Colossus included. Shooting fills the **Hype** meter, which calls more zombies and wins in about half the time.
+- **Automation wins, effort wins faster** — get six jobs running (collect, repair, rebuild, upgrade, Siren, Dawn Engine) and the village finishes the count by itself, mini-bosses included. You only ring for The Colossus. Shooting fills the **Hype** meter, which calls more zombies and wins in about half the time.
 - **Exponential automation** — grow from shooting 2-hit Shamblers with a Pistol to Barracks armies, Scavenger drone networks, Tesla kill-boxes, Artillery batteries, and orbital markers melting **500+ zombies/sec**.
 - **Pure roguelike speedrun** — **zero outside-of-game meta-progression.** Every run starts fair and identical. A winning solo run is tuned for about **50–70 minutes**. Solo runs save, so you can stop and continue.
-- **1,000,000-kill finale** — the Siren overloads and explodes, the sky turns crimson, and **The Colossus** marches straight at your Town Hall.
+- **You call every boss** — at each milestone the count stops until somebody rings the Siren and beats what answers. Ring unprepared and it flattens the village.
+- **1,000,000-kill finale** — ring one last time: the Siren explodes, the sky turns crimson, and **The Colossus** marches slowly at your Town Hall.
+- **Four lengths** — 50,000, 300,000, 1,000,000, and 5,000,000 for those who have won the million, with giant versions of every zombie.
 
 ---
 

@@ -164,7 +164,7 @@ func _roll_bass(dt: float) -> void:
 		for l in h.lists:
 			for i in l:
 				var d := Vector2(h.px[i] - c.x, h.pz[i] - c.z).length()
-				if h.live[i] == 1 and d >= from and d < _bass: h.slow(i, 0.55, 3.0); h.stun_t[i] = maxf(h.stun_t[i], 0.35)
+				if h.live[i] == 1 and d >= from and d < _bass: h.slow(i, 0.55, 3.0); h.stun_for(i, 0.35)
 	if _bass > BASS_REACH: _bass = -1.0
 
 # ---------------------------------------------------------------- Satellite Siren: rings that say where the money dies
@@ -174,7 +174,7 @@ func _echo(dt: float) -> void:
 	if _wave_t > 0.0 or Game.fx == null: return
 	_wave_t = 2.4
 	for l in _sys().of_kind("lure"):
-		Game.fx.shockwave(l.position + Vector3.UP * 0.4, float(l.data.p("bounty_radius", 20.0)), Color("ffc93c"), 1.4); Game.fx.shockwave(l.top(), 12.0, Color("e8423a"), 1.0)
+		Game.fx.shockwave(l.position + Vector3.UP * 0.4, float(l.data.lv("bounty_radii", l.level, 20.0)), Color("ffc93c"), 1.4); Game.fx.shockwave(l.top(), 12.0, Color("e8423a"), 1.0)
 
 # ---------------------------------------------------------------- Auto-Upgrader: overtime
 
@@ -182,7 +182,8 @@ func _echo(dt: float) -> void:
 func overtime(b: Building) -> void:
 	if _overtime.has(b.uid) or Game.horde == null or Game.horde.relaxed or Economy.bank.usd < 100000: return
 	# Half a percent of the bank: always affordable, never the reason you cannot buy the next thing.
-	if Economy.spend({"usd": int(Economy.bank.usd * 0.005)}): _say("overtime", b.uid)
+	if not Treasury.may(&"upgrade") or int(Economy.bank.usd * 0.995) < Treasury.least(&"upgrade"): return
+	if Treasury.pay(&"upgrade", {"usd": int(Economy.bank.usd * 0.005)}): _say("overtime", b.uid)
 
 func _start_overtime(b: Building) -> void:
 	_overtime[b.uid] = float(b.data.p("overtime", 20.0)); Game.build.passives.refresh()

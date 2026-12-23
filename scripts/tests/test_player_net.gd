@@ -17,7 +17,7 @@ func _ready() -> void:
 		check(Net.host_game() == OK, "hosting")
 		var n := 0.0
 		while (Net.roster.size() < 2 or not Net.all_ready()) and n < 60.0: await wait(0.1); n += 0.1
-		Net.start_session(4242, 1_000_000, false)
+		Net.start_session(4242, 1_000_000)
 	else:
 		for k in 60:
 			Net.join_game("127.0.0.1")

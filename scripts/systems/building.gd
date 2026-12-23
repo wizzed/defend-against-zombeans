@@ -46,7 +46,7 @@ var shake := 0.0
 var spin_rate := 0.0
 var tween: Tween
 
-func max_hp() -> float: return data.max_hp(level)
+func max_hp() -> float: return data.max_hp(level) * Boons.wall_hp(data)
 func ratio() -> float: return clampf(hp / max_hp(), 0.0, 1.0)
 func yaw() -> float: return rot * PI * 0.25
 func height() -> float:

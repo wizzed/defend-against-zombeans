@@ -3,8 +3,10 @@ extends Node
 signal changed
 signal earned(res: String, amount: int)
 const KEYS: Array[String] = ["usd", "scr", "cor", "hrt"]
-const SYMBOL := {"usd": "$", "scr": "SCR", "cor": "COR", "hrt": "HRT"}
+const SYMBOL := {"usd": "$", "scr": "scrap", "cor": "cores", "hrt": "hearts"}
 const START_USD := 220
+## Every further player brings some, for a gun of their own.
+const START_MATE := 160
 var bank := {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
 var total_earned := {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
 var _frac := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
@@ -13,7 +15,7 @@ var _t := 0.0
 
 func reset() -> void:
 	for k in KEYS: bank[k] = 0; total_earned[k] = 0; _frac[k] = 0.0
-	bank.usd = START_USD
+	bank.usd = START_USD + START_MATE * maxi(0, Net.player_count() - 1)
 	changed.emit()
 
 func can_afford(cost: Dictionary) -> bool:
@@ -62,7 +64,7 @@ func ev_sync(b: Dictionary, total: Dictionary) -> void:
 
 static func short(n: float) -> String:
 	if n >= 1e9: return "%.2fB" % (n / 1e9)
-	if n >= 1e6: return "%.2fM" % (n / 1e6)
+	if n >= 999_950.0: return "%.2fM" % (n / 1e6)  # Never "1000.0K".
 	if n >= 1e4: return "%.1fK" % (n / 1e3)
 	return str(int(n))
 

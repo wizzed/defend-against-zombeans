@@ -201,6 +201,12 @@ static func _fill(ci: RID, rect: Rect2, frac: float, col: Color) -> void:
 
 static func width(t: String, size: int, f: Font = null) -> float: return (f if f else bold).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
+## The text with every digit as wide as the widest. Measure this, not the text, wherever a number that ticks has to fit:
+## a 1 is narrower than an 8, and the letters would grow and shrink with every coin.
+static func steady(t: String) -> String:
+	for d in "1234567890": t = t.replace(d, "8")
+	return t
+
 ## Draws text whose capitals are centred on y. align: 0 left, 1 centre, 2 right of x.
 static func text(ci: RID, pos: Vector2, t: String, size: int, col := CREAM, align := 0, f: Font = null, ink := 0, ink_col := INK) -> float:
 	if f == null: f = bold
@@ -257,6 +263,22 @@ static func rich(ci: RID, pos: Vector2, t: String, size: int, col := CREAM, alig
 			x += p[2]
 	return total
 
+## Breaks text with [action] tokens into lines no wider than w.
+static func rich_lines(t: String, size: int, w: float) -> PackedStringArray:
+	var out := PackedStringArray(); var line := ""
+	# A token holds no spaces, but the word after it belongs to it: "[siren_cut] stops" may still break there.
+	for word in t.split(" ", false):
+		var longer := word if line == "" else line + " " + word
+		if line != "" and rich(RID(), Vector2.ZERO, longer, size, Color.TRANSPARENT) > w: out.append(line); line = word
+		else: line = longer
+	if line != "": out.append(line)
+	return out
+## The same, drawn. Returns the number of lines.
+static func rich_para(ci: RID, pos: Vector2, t: String, w: float, size: int, col := CREAM, align := 0, ink := 0, gap := 1.3) -> int:
+	var lines := rich_lines(t, size, w)
+	for i in lines.size(): rich(ci, pos + Vector2(0, i * size * gap), lines[i], size, col, align, ink)
+	return lines.size()
+
 ## Costs as resource tokens. Unaffordable amounts turn red and get underlined, so colour is not the only cue.
 ## Gold coins vanish on gold buttons, so dark text gets a deeper one.
 const COIN_DARK := Color("f08a24")
@@ -282,9 +304,11 @@ static func _amt(v) -> String: return Economy.short(v) if int(v) >= 100000 else 
 ## Tier badge: a different shape per tier as well as a colour.
 static func tier(ci: RID, t: int, c: Vector2, size: float, ink := 3.0, dim := false) -> void:
 	Glyphs.draw(ci, "tier%d" % (t + 1), c, size, tier_color(t) if not dim else PLUM_3, ink)
-static func tier_color(t: int) -> Color:
-	if Settings.get_v("colorblind"): return [Color("5fd0a0"), Color("ffd23c"), Color("b06be0"), Color("4f93ff"), Color("ff6a2b")][t]
-	return DB.tiers[t].color
+## THE colour of a zombie tier (0 to 4), for everything that shows one: HUD, zombie material, sparks, splats.
+## Ask again when Settings.changed fires with "colorblind".
+static func tier_color(t: int) -> Color: return SAFE_TIERS[t] if Settings.get_v("colorblind") else DB.tiers[t].color
+## Picked by numbers: these five stay apart for red-blind, green-blind and blue-blind eyes, and step in brightness too. No blue: soldiers are blue.
+const SAFE_TIERS: Array[Color] = [Color("a8efe0"), Color("ffc21a"), Color("c98cff"), Color("5a616e"), Color("d8431f")]
 
 ## Rendered portrait of a building, weapon or gadget; a drawn glyph until the PNG exists.
 static var _icons := {}

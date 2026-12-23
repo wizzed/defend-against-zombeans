@@ -23,4 +23,5 @@ func _draw() -> void:
 		for i in 8: UI.circle(ci, c + Vector2.from_angle(TAU * i / 8.0 + 0.2) * (30.0 - step * 11.0) * k, 3.6 * k, UI.RED)
 	var x := 122.0; var one := h < 84.0
 	UI.text(ci, Vector2(x, h * 0.5 - 4 if one else h * 0.5 - 19), GameState.MAPS[map], 30 if not one else 27, UI.INK if selected else UI.CREAM, 0, UI.black)
+	if map == &"ring": UI.text(ci, Vector2(size.x - 26, h * 0.5 - 4 if one else h * 0.5 - 19), "Harder", 22, UI.RED_2 if selected else UI.GOLD, 2, UI.black)
 	if not one: UI.text(ci, Vector2(x, h * 0.5 + 15), WORDS[map], 19, UI.PLUM_3 if selected else UI.MUTE)

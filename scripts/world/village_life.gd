@@ -9,7 +9,7 @@ const CELL := 8.0
 const SWEEP := 5.0
 const CHEER := 7.0
 ## Where flags change hands on the canyon: a pair on each side, metres north of the hall.
-const MARKS: Array[float] = [44.0, 58.0, 74.0, 90.0, 106.0, 118.0]
+const MARKS: Array[float] = [44.0, 65.0, 73.0, 87.0, 109.0, 118.0]
 
 var terrain: Terrain
 ## Hall level to show when there is no game running (the menu).
@@ -44,6 +44,7 @@ func build(t: Terrain, seed_value: int) -> void:
 	level = _hall(); _paved = level - 1.0; _paint(); _refresh(true)
 	GameState.kills_milestone.connect(func(_k: int) -> void: party())
 	GameState.phase_changed.connect(func(p: GameState.Phase) -> void: if p == GameState.Phase.VICTORY: party(60.0))
+	PropLib.fly(); Settings.changed.connect(_flag)
 	_link.call_deferred()
 func _link() -> void:
 	if Game.build == null: return
@@ -80,6 +81,8 @@ func _bake() -> void:
 	for i in _new.size(): raw[i * 2] = _old[i]; raw[i * 2 + 1] = _new[i]
 	_img.set_data(CELLS, CELLS, false, Image.FORMAT_RGF, raw.to_byte_array()); _tex.update(_img)
 	terrain.paint("own_tex", _tex); terrain.paint("own_mix", _sweep)
+	# The same road from safe to worst that SirenController.danger_at measures.
+	terrain.paint("danger_span", maxf(1.0, (Game.build.front() if Game.build else Terrain.FRONT) - Terrain.DREAD - 4.0) if Terrain.canyon() else SirenController.WILD)
 ## The border as the ground shows it right now.
 func border(x: float, z: float) -> float:
 	var i := clampi(int((x + 256.0) / CELL), 0, CELLS - 1) + clampi(int((z + 256.0) / CELL), 0, CELLS - 1) * CELLS
@@ -226,7 +229,7 @@ func _land() -> void:
 			_put(Kind.BLOOM, id, x, z, _rng.randf() * TAU, _rng.randf_range(0.5, 6.0), _rng.randf_range(0.5, 0.8) if id.begins_with("tree") else _rng.randf_range(0.8, 1.3))
 	if canyon:
 		for m in MARKS:
-			for side: float in [-1.0, 1.0]: _flags(side * (24.5 + 2.0 * sin(m)), -m)
+			for side: float in [-1.0, 1.0]: _flags(side * (24.5 + 2.0 * sin(m) if not Terrain.on_spur(24.5, -m, 3.0) else 21.0), -m)
 	else:
 		for way in 4:
 			for m: float in [44.0, 66.0, 92.0, 124.0]: var p := terrain.road_point(way, m, 6.0); _flags(p.x, p.z)
@@ -256,3 +259,6 @@ func _pop(at: Vector3) -> void:
 	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var q := QuadMesh.new(); q.size = Vector2(0.2, 0.13); q.material = m; p.draw_pass_1 = q; p.visibility_aabb = AABB(Vector3(-14, -12, -14), Vector3(28, 28, 28)); p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p); _confetti.append(p)
+
+## A method, not a lambda: one that never mentions this node would stay connected after the run.
+func _flag(key: String) -> void: if key == "banner": PropLib.fly()

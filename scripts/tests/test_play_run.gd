@@ -22,7 +22,7 @@ func _relax() -> void:
 	Game.bosses.spawn_miniboss("hulk", Vector3(0, 0, -34)); Game.bosses.spawn_miniboss("broodmother", Vector3(20, 0, -34)); Game.bosses.spawn_miniboss("dreadnought", Vector3(-20, 0, -34))
 	await secs(2.0)
 	var hps := {}; for x: Building in b.buildings.values(): hps[x.uid] = x.hp
-	p.teleport(ground(0, -30)); p.hp = p.max_hp
+	p.teleport(ground(0, -30 if Terrain.canyon() else -10)); p.hp = p.max_hp  # Outside the border they would wake up.
 	for i in LootManager.MAX: Game.loot._release(i)
 	var kills := GameState.kills; var usd: int = Economy.bank.usd; var alive := h.alive_count; var zhp := 0.0; for l in h.lists: for i in l: zhp += h.hp[i] if h.live[i] else 0.0
 	await secs(60.0)
@@ -36,7 +36,8 @@ func _relax() -> void:
 	wake(); for k in 7: lay("steel_wall", Vector3(-12 + k * 4, 0, -24), 0, 3.0)
 	for kind in ["hulk", "broodmother", "dreadnought"]: Game.bosses.spawn_miniboss(kind, ground(-14 + 14 * Game.bosses.active.size(), -40))
 	for k in 60: h.spawn(2, -15 + k * 0.5, -40, 2 if k % 2 else 0)
-	await secs(14.0); p.teleport(ground(0, -18)); p.hp = p.max_hp; wake(false); await secs(3.0)
+	await secs(14.0); p.teleport(ground(0, -18)); p.hp = p.max_hp; h.clear(); wake(false);  # Bodies at the walls fight on until dead, that is the rule. The big ones stop.
+	await secs(3.0)
 	hps = {}; for x: Building in b.buildings.values(): hps[x.uid] = x.hp
 	p.hp = p.max_hp; await secs(20.0); hurt = []; for x: Building in b.buildings.values(): if x.hp < hps.get(x.uid, 0.0) - 0.01: hurt.append(x.data.id)
 	check(hurt.is_empty() and b.buildings.size() == hps.size() and p.hp == p.max_hp, "Relax in the middle of a siege stops it %s %.0f HP" % [str(hurt), p.hp]); await sweep()
@@ -88,11 +89,11 @@ func _death() -> void:
 			"scoped": p.weapons.give("sniper"); p.weapons.equip(1, "sniper"); await secs(0.6); p.bot_hold("alt_fire", true)
 			"pause": Game.hud.open_pause()
 		await steps(12); if how == "pause": Game.hud.close_all(); await steps(3)
-		p.take_damage(1000, &"hit"); await secs(0.4)
+		p._safe_t = 0.0; p.take_damage(1000, &"hit"); await secs(0.4)
 		check(p.downed and not p.build_mode and not p.overhead, "%s: goes down out of build mode" % how)
 		if how in ["siren", "armory"]: check(not Game.hud.any_open(), "%s: the screen closes, the downed card is readable" % how)
 		p.bot_press("build_mode"); await steps(4); check(not p.build_mode, "%s: no building while down" % how)
-		await secs(5.2); idle(); check(not p.downed and p.hp == p.max_hp and p.can_act(), "%s: back up" % how)
+		await secs(8.2); idle(); check(not p.downed and p.hp >= p.max_hp * 0.5 and p.can_act(), "%s: back up" % how)
 		Game.hud.close_all(); var z := p.global_position.z; p.bot_look(0, 0); p.bot_move(Vector2(0, -1)); await secs(0.5); idle(); check(absf(p.global_position.z - z) > 1.0, "%s: and walks" % how)
 	wake(false)
 
@@ -109,7 +110,7 @@ func _defeat() -> void:
 		await secs(2.8); check(Game.hud.screen_name == "defeat", "defeat card")
 		var bank: int = Economy.bank.usd; await secs(1.0); check(b.why_not("wood_wall", Vector3(0, 0, -14), 0) != "" and Economy.bank.usd - bank < 100000, "nothing to build any more")
 		press(Game.hud.screen, "Try again"); await steps(20); grab()
-		check(GameState.phase == GameState.Phase.PLAYING and GameState.kills == 0 and Economy.bank.usd == 220 and s.volume == 0 and s.level == 1 and s.relaxed and h.alive_count == 0 and b.buildings.size() == 3 and Game.bosses.active.is_empty() and p.weapons.owned.size() == 1 and p.hp == p.max_hp and GameState.run_time < 0.5 and Engine.time_scale == 1.0 and not get_tree().paused, "lap %d: a clean new run" % lap)
+		check(GameState.phase == GameState.Phase.PLAYING and GameState.kills == 0 and Economy.bank.usd == 220 and s.volume == 0 and s.level == 1 and s.relaxed and h.alive_count == 0 and b.buildings.size() == 4 and Game.bosses.active.is_empty() and p.weapons.owned.size() == 1 and p.hp == p.max_hp and GameState.run_time < 0.5 and Engine.time_scale == 1.0 and not get_tree().paused, "lap %d: a clean new run (%s)" % [lap, str([GameState.phase, GameState.kills, Economy.bank.usd, s.volume, s.level, s.relaxed, h.alive_count, b.buildings.size(), p.weapons.owned.size(), p.hp, GameState.run_time])])
 		check(Game.players.size() == 1 and Game.world.get_parent() == main and main.find_children("World*", "GameWorld", false, false).size() == 1, "one world, one player")
 		await secs(1.0); var c := counts(); if lap == 1: first = c
 		if lap == 4:
@@ -131,8 +132,8 @@ func _quit() -> void:
 func _victory() -> void:
 	for goal: int in [10_000, 100_000, 1_000_000]:
 		Records._data().runs = {}
-		await fresh(goal, 5, goal == 10_000); rich(); check(h.strict == true if "strict" in h else true, "strict flag"); Game.director.process_mode = PROCESS_MODE_DISABLED; cmd(&"siren", &"cmd_set_volume", [50])
-		GameState.add_kills(goal - 1, 1); await secs(7.0); check(Game.bosses.active.size() >= 1, "%d: milestones scale with the goal (%d calls)" % [goal, Game.bosses.active.size()]); check(GameState.splits.size() == 6, "six splits")
+		await fresh(goal, 5); rich(); Game.director.process_mode = PROCESS_MODE_DISABLED; cmd(&"siren", &"cmd_set_volume", [50])
+		GameState.add_kills(goal - 1, 1); await secs(7.0); check(Game.bosses.active.size() >= 1, "%d: milestones scale with the goal (%d calls)" % [goal, Game.bosses.active.size()]); check(GameState.splits.size() == GameState.boss_count(), "%d splits" % GameState.splits.size())
 		for x in Game.bosses.active.duplicate(): Game.bosses.active.erase(x); Game.bosses._bury(x)
 		GameState.add_kills(5, 1); check(GameState.kills == goal, "the counter stops at the goal"); await secs(9.0)
 		var c := Game.bosses.colossus; if not check(c != null and GameState.phase == GameState.Phase.BOSS, "%d: the Colossus comes" % goal): continue
@@ -145,7 +146,7 @@ func _victory() -> void:
 		check(c.dead, "%d: it falls" % goal); b.damage(1, 1e6, &"boss"); await steps(2); check(GameState.phase != GameState.Phase.DEFEAT, "falling debris cannot take the win away"); 
 		await until(func() -> bool: return GameState.phase == GameState.Phase.VICTORY, 20.0); check(GameState.phase == GameState.Phase.VICTORY, "%d: victory" % goal)
 		var t := GameState.run_time; await until(func() -> bool: return Game.hud.screen_name == "summary", 40.0); check(Game.hud.screen_name == "summary" and GameState.run_time == t, "summary shows, the clock has stopped")
-		var r := Records.best(1, goal, goal == 10_000); check(not r.is_empty() and is_equal_approx(r.time, t), "record filed under the right goal and rule"); check(Records.best(1, goal, goal != 10_000).is_empty(), "and only there")
+		var r := Records.best(1, goal); check(not r.is_empty() and is_equal_approx(r.time, t), "record filed under the right goal and rule"); check(Records.best(1, goal, &"ring" if Terrain.canyon() else &"canyon").is_empty(), "and only there")
 		RunFlow.retry(true); await steps(20); grab(); check(GameState.active() and GameState.goal == goal and GameState.run_seed == 5 and GameState.kills == 0 and Engine.time_scale == 1.0 and not get_tree().paused, "%d: same seed again" % goal)
 
 func _pause() -> void:

@@ -23,6 +23,7 @@ class Held:
 	var muzzle := Vector3(0, 0.1, -0.4); var hand_r := Vector3(0, -0.06, 0.01); var hand_l := Vector3(-0.03, -0.02, -0.3)
 	var top := 0.2; var length := 0.5
 	var pump: Node3D; var cylinder: Node3D; var barrels: Node3D; var glow: Node3D; var core: Node3D; var halo: Node3D
+	var lamp: ShaderMaterial; var lamp_e := 1.0
 	var pump_z := 0.0; var rockets: Array[Node3D] = []; var tubes: Array[Vector3] = []
 	var flash: MeshInstance3D
 	var kick := Spring.new(330.0, 24.0); var twist := Spring.new(270.0, 20.0)
@@ -39,8 +40,11 @@ const POSE := {
 	"dual": [Vector3(0.26, -0.24, -0.62), Vector3(1.0, 4.0, -3.0)],
 }
 ## Big silhouettes sit lower and further out so they never eat the view.
-const NUDGE := {"rocketpod": Vector3(0.05, -0.055, -0.10), "minigun": Vector3(0.02, -0.02, -0.06), "sniper": Vector3(0.02, -0.05, -0.07), "marksman": Vector3(0.01, -0.03, -0.04),
-	"railgun": Vector3(0.02, -0.035, -0.06), "arccannon": Vector3(0.02, -0.03, -0.06), "pulsedmr": Vector3(0.01, -0.03, -0.04), "flamethrower": Vector3(0.02, -0.02, -0.04)}
+const NUDGE := {"rocketpod": Vector3(0.075, -0.08, -0.10), "minigun": Vector3(0.02, -0.02, -0.06), "sniper": Vector3(0.02, -0.05, -0.07), "marksman": Vector3(0.01, -0.03, -0.04),
+	"railgun": Vector3(0.06, -0.075, -0.06), "arccannon": Vector3(0.02, -0.03, -0.06), "pulsedmr": Vector3(0.01, -0.03, -0.04), "flamethrower": Vector3(0.02, -0.02, -0.04),
+	"autoflak": Vector3(0.02, -0.03, -0.03), "grenadelauncher": Vector3(0.02, -0.035, -0.03)}
+## First person only: big guns are held smaller, so that they frame the target and do not stand in front of it.
+const SIZE := {"minigun": 0.70, "rocketpod": 0.66, "railgun": 0.78, "arccannon": 0.80, "plasmasmgs": 0.74, "revolvers": 0.9, "flamethrower": 0.88, "autoflak": 0.9, "grenadelauncher": 0.88}
 const GADGET_POSE := {
 	"wrench": [Vector3(0.27, -0.27, -0.58), Vector3(8, 14, -14)],
 	"frag": [Vector3(0.25, -0.13, -0.58), Vector3(10, -28, -6)],
@@ -225,7 +229,7 @@ func _mount() -> void:
 	_swapped = true; item = _next
 	for h: Held in [gun, off]:
 		if h.model: h.model.queue_free(); h.model = null
-		h.rockets.clear(); h.tubes.clear(); h.pump = null; h.cylinder = null; h.barrels = null; h.glow = null; h.core = null; h.halo = null
+		h.rockets.clear(); h.tubes.clear(); h.pump = null; h.cylinder = null; h.barrels = null; h.glow = null; h.core = null; h.halo = null; h.lamp = null
 	var w := DB.weapon(item)
 	is_gadget = w == null
 	dual = w != null and bool(w.p("dual", false))
@@ -253,7 +257,16 @@ func _load(h: Held) -> void:
 		var bb := mi.get_aabb(); h.top = maxf(h.top, bb.end.y + mi.position.y); h.length = maxf(h.length, -(bb.position.z + mi.position.z))
 	# Trim goes on last: aiming height is measured on the bare gun.
 	if not is_gadget: h.halo = WeaponKit.dress(h.model, item, player.weapons.level(item))
+	var k: float = SIZE.get(item, 1.0)
+	h.model.scale = Vector3.ONE * k; h.muzzle *= k; h.hand_r *= k; h.hand_l *= k; h.top *= k; h.length *= k
+	for i in h.tubes.size(): h.tubes[i] *= k
 	_dress(h.model)
+	# The burst pistol has three lights on its back that look like rounds left, and it never runs dry. They say "ready" instead.
+	if item == "autopistol":
+		for mi: MeshInstance3D in h.model.find_children("*", "MeshInstance3D", true, false):
+			for s in mi.mesh.get_surface_count():
+				if mi.get_active_material(s) == _twin(ModelLib.material("M_glow")):
+					h.lamp = mi.get_active_material(s).duplicate(); mi.set_surface_override_material(s, h.lamp)
 
 static func _spot(m: Node, n: String, fallback: Vector3) -> Vector3:
 	var x: Node3D = m.find_child(n, true, false)
@@ -310,10 +323,10 @@ func fire(id: String, f: Array, left: bool) -> void:
 	var col := WeaponController.shot_color(w); var big := 1.12 + 0.09 * (w.mk - 1)
 	if w.mode != "spray":
 		_flash_t = 0.05 + 0.02 * heft; h.flash.visible = true; h.flash.position = h.muzzle
-		h.flash.rotation = Vector3(0, 0, randf() * TAU); h.flash.scale = Vector3.ONE * 0.105 * float(f[4 + 1]) * randf_range(0.85, 1.2) * big
+		h.flash.rotation = Vector3(0, 0, randf() * TAU); h.flash.scale = Vector3.ONE * 0.105 * float(f[4 + 1]) * randf_range(0.85, 1.2) * big * FXManager.star()
 		h.flash.set_instance_shader_parameter("tint", col)
-		_light.light_color = col; _light.light_energy = (1.7 + 0.8 * heft) * float(f[5]) * big
-	else: _light.light_color = col; _light.light_energy = 1.4 + randf() * 0.7
+		_light.light_color = col; _light.light_energy = minf((1.7 + 0.8 * heft) * float(f[5]) * big, 4.0) * FXManager.soft()
+	else: _light.light_color = col; _light.light_energy = (1.7 + 0.25 * sin(Time.get_ticks_msec() * 0.015)) * FXManager.soft()
 
 # ---------------------------------------------------------------- reload
 
@@ -392,7 +405,7 @@ func update(dt: float) -> void:
 	pos += Vector3(cos(ph) * 0.020, -absf(sin(ph)) * 0.022 + 0.008, 0) * amt
 	rot += Vector3(-absf(sin(ph)) * 1.6, cos(ph) * 1.5, cos(ph) * 2.0) * amt
 	var sp := _blend_sprint
-	pos += Vector3(-0.05, -0.05, 0.05) * sp + Vector3(cos(ph) * 0.028, sin(ph * 2.0) * 0.012, 0) * sp
+	pos += Vector3(-0.05, -0.05, 0.05) * sp + Vector3(cos(ph) * 0.028, sin(ph * 2.0) * 0.012, 0) * sp * Settings.amount("camera_bob")
 	rot += Vector3(-9, 32, 14) * sp
 	pos += Vector3(0.01, -0.075, 0.03) * _blend_relax; rot += Vector3(-11 + sin(_t * 1.1) * 1.4, 9, 3) * _blend_relax
 	# Mouse lag, jumps, strafing lean.
@@ -506,18 +519,19 @@ func _apply(h: Held, pos: Vector3, rot: Vector3, dt: float, s: float) -> void:
 
 func _parts(dt: float, wc: WeaponController, w: WeaponData) -> void:
 	if w == null: return
-	var frac := (1.0 - wc.heat) if w.mag == 0 else clampf(float(wc.ammo.get(item, 0)) / maxf(1.0, wc.mag_size(item)), 0.0, 1.0)
-	if w.mag == 0: frac = wc.heat
+	var frac := 1.0 if w.endless else clampf(float(wc.ammo.get(item, 0)) / maxf(1.0, wc.mag_size(item)), 0.0, 1.0)
+	if w.heats(): frac = wc.heat
 	for h: Held in ([gun, off] if dual else [gun]):
 		if h.glow:
 			h.glow.scale.y = maxf(0.04, frac)
-			var hot := frac > 0.75 if w.mag == 0 else frac < 0.25
+			var hot := frac > 0.75 if w.heats() else frac < 0.25
 			var c := Color.WHITE
 			if hot: c = Color(1.0, 0.25, 0.2).lerp(Color.WHITE, 0.5 + 0.5 * sin(_t * 16.0)) if wc.overheated or frac <= 0.0 else Color(1.0, 0.4, 0.3)
 			if h.glow is MeshInstance3D: h.glow.set_instance_shader_parameter("tint", c)
 		if h.halo:
 			# Idles like a planet ring, whirls when the gun fires.
 			var rush := exp(-wc._since * 5.0); h.halo.rotation.z += dt * (1.3 + 22.0 * rush); h.halo.scale = Vector3.ONE * (1.0 + 0.22 * rush)
+		if h.lamp: h.lamp_e = clampf(wc._since * w.rate, 0.0, 1.0); h.lamp.set_shader_parameter("emission_strength", 2.2 * h.lamp_e * h.lamp_e)
 		if h.barrels: _bar += dt * 34.0 * wc.spin; h.barrels.rotation.z = _bar
 		if h.cylinder: _cyl = lerpf(_cyl, _cyl_to, 1.0 - exp(-22.0 * dt)); h.cylinder.rotation.z = deg_to_rad(_cyl)
 		if h.core:

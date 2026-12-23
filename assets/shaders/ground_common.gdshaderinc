@@ -13,6 +13,7 @@ uniform sampler2D own_tex : repeat_disable, filter_linear;    // Metres beyond t
 uniform float own_mix = 1.0;
 uniform float own_wave = 0.0;                                 // 1 while the border slides
 uniform float village = 1.0;                                  // Town Hall level - 1, eased
+uniform float danger_span = 90.0;                             // Metres from the border to the worst ground (SirenController.danger_at)
 uniform bool ring_map = false;                                // The round valley, see docs/MAPS.md
 
 float ground_h(vec2 p) { return textureLod(height_tex, ((p + 256.0) * 0.5 + 0.5) / 257.0, 0.0).r; }
@@ -33,7 +34,7 @@ float path_lat(vec2 p) {
 }
 vec3 grade(vec3 c) { return max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, mood_sat)) * mood_tint; }
 
-struct Zones { float r; float plaza; float path; float pine; float rust; float scorch; float needles; float big; float mid; float own; float home; float eaten; };
+struct Zones { float r; float plaza; float path; float pine; float rust; float scorch; float needles; float big; float mid; float own; float home; float eaten; float danger; };
 Zones zones(vec2 p, float big, float mid) {
 	Zones z; float r = length(p); float north = ring_map ? r : -p.y; z.r = north; z.big = big; z.mid = mid;
 	float w = (big - 0.5) * 26.0 + (mid - 0.5) * 9.0;
@@ -49,7 +50,7 @@ Zones zones(vec2 p, float big, float mid) {
 	z.rust = ring_map ? smoothstep(100.0, 117.0, rr) : smoothstep(82.0, 96.0, rr);
 	z.scorch = ring_map ? smoothstep(154.0, 172.0, rr) : smoothstep(112.0, 128.0, rr);
 	// Taken land heals; land beyond it is eaten by the blight, in fingers that reach for the village.
-	z.own = outside(p) + (mid - 0.5) * 7.0; z.home = 1.0 - smoothstep(1.0, 7.0, z.own);
+	z.own = outside(p) + (mid - 0.5) * 7.0; z.home = 1.0 - smoothstep(1.0, 7.0, z.own); z.danger = clamp(z.own / danger_span, 0.0, 1.0);
 	float finger = textureLod(paint_tex, ring_map ? p / 90.0 : vec2(p.x / 58.0, p.y / 150.0), 2.0).r * 0.7 + mid * 0.3;
 	float depth = ring_map ? smoothstep(34.0, 165.0, r) : smoothstep(24.0, 118.0, north);
 	float eaten = smoothstep(-0.03, 0.17, finger - mix(0.63, 0.40, depth)) * step(28.0, r);

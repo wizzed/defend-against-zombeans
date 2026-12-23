@@ -14,7 +14,7 @@ func _draw() -> void:
 		var col: Color = PlayerController.HAND_COLORS[posmod(int(info.get("color", 0)), PlayerController.HAND_COLORS.size())]
 		Glyphs.draw(ci, "bean_down" if down else "bean", Vector2(30, y + 32), 62, col, 4, sin(clock * 9.0) * 0.12 if down else -0.06)
 		UI.text(ci, Vector2(64, y + 23), str(info.name).left(14), 22, UI.CREAM, 0, UI.black)
-		if o == null: UI.text(ci, Vector2(64, y + 44), "Joining", 18, UI.MUTE)
-		elif down: UI.text(ci, Vector2(64, y + 44), "Needs a hand!", 18, UI.GOLD)
+		if o == null: UI.text(ci, Vector2(64, y + 44), "Joining", 20, UI.MUTE)
+		elif down: UI.text(ci, Vector2(64, y + 44), "Needs a hand!", 21, UI.GOLD)
 		else: UI.bar(ci, Rect2(66, y + 40, 206, 8), f, UI.GREEN if f > 0.4 else UI.RED)
 		y += 74

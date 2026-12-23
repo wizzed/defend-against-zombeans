@@ -10,7 +10,7 @@ bash tools/gd.sh "$B" --headless --quit-after 2 >"$L/import.log" 2>&1
 export NOIMPORT=1 NOMIRROR=1  # One copy of the game from the first part to the last.
 show() { echo "== $1"; grep -aE "^(NOTE|RESULT)|  DIFF" "$L/$1.log" | cut -c1-200; E=$(tr -d '\r' <"$L/$1.log" | errors | cut -c1-200); [ -n "$E" ] && { echo "$E"; BAD=$((BAD + 1)); return; }; grep -aq "^RESULT OK" "$L/$1.log" || BAD=$((BAD + 1)); }
 part() { local n="$1"; shift; bash tools/gd.sh "$B" "$@" $T -- --test --save --achievements --map="$M" --only="$n" --out="$O" >"$L/$n.log" 2>&1; show "$n"; }
-for n in one two late late2 files rules cheat defeat; do part $n --headless --fixed-fps 60; done
+for n in one two late late2 files rules cheat defeat levels; do part $n --headless --fixed-fps 60; done
 part menu --resolution 1280x800
 # The X of the window: the same message Windows sends for a click on it, to our own process only.
 bash tools/gd.sh "$B" --resolution 640x400 $T -- --test --save --map="$M" --only=closing >"$L/closing.log" 2>&1 & W=$!

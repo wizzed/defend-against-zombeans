@@ -104,16 +104,31 @@ func _unstick(here: Vector2, goal: Vector2, dt: float) -> void:
 	var hop := here + (goal - here).limit_length(9.0); _stuck = 0.0
 	Game.player.teleport(Game.build.open_spot(Vector3(hop.x, 0, hop.y)) + Vector3.UP * 0.2)
 
+var _gate_t := 0.0
 func _physics_process(dt: float) -> void:
 	if not GameState.active() or Game.player == null: return
+	# Somebody has to call The Colossus, also for a village that did all the rest alone.
+	# The bosses before it: at once when bold, else when the hall is whole again and the purse has gone into the village.
+	if not GameState.waiting(): _gate_t = 0.0
+	else:
+		_gate_t += dt; var hall := Game.build.town_hall; var last := GameState.kills >= GameState.goal
+		if (last and _gate_t > 8.0) or (not last and not _idle and (_gate_t > (4.0 if Game.flag("bold") else 25.0)) and (Game.flag("bold") or _gate_t > 120.0 or hall.ratio() > 0.8)):
+			_gate_t = -9.0; print("BOT RINGS for %s at %d kills, %.1f s, %d uncounted" % [BossManager.next_names(), GameState.kills, GameState.run_time, GameState.after]); _cmd(&"siren", &"cmd_ring")
 	if _afk(dt): return
 	_t_act -= dt; _t_log -= dt; _t_aim -= dt; _t_hand -= dt; _t_shop -= dt; _t_tower -= dt; _busy -= dt; _rest -= dt; _since_errand += dt
-	_fight(dt); _loose(dt)
+	_fight(dt); _loose(dt); _pick_boon()
 	if _t_act <= 0.0: _t_act = 1.0; _watch(); _dial()
 	if _t_hand <= 0.0: _hand()
 	if _t_log <= 0.0: _t_log = 10.0; _log()
 	if Game.flag("snap") and GameState.run_time >= (_snap_n + 1) * 300.0: _snap_n = int(GameState.run_time / 300.0); _save_snap("%s_%02d.snap" % [Game.arg("snap"), _snap_n * 5])
 	if Game.flag("quit_at") and GameState.run_time > float(Game.arg("quit_at")): _log(); get_tree().quit()
+
+## Any of the three cards, after a glance. The same seed picks the same ones.
+func _pick_boon() -> void:
+	var o := Game.boons
+	if o == null or o.offer.is_empty() or o.offer_t < 2.0 or o.votes.has(Net.my_id()): return
+	var dice := RandomNumberGenerator.new(); dice.seed = hash([GameState.run_seed, "bot", o.offer_n])
+	var k := dice.randi() % o.offer.size(); print("BOT boon %s at %d kills" % [o.offer[k], GameState.kills]); _cmd(&"boons", &"cmd_pick", [o.offer_n, k])
 
 ## Hands off the keys for good, see --afk_from. Logging and snapshots go on.
 var _idle := false; var _downs := 0; var _was_down := false
@@ -172,6 +187,7 @@ func _fight(dt: float) -> void:
 	var here := Vector2(p.global_position.x, p.global_position.z)
 	var goal := Vector2(sin(GameState.run_time * 0.13) * 7.0, Game.build.front() + 5.0 - _step_out()) if _canyon() else _hot_side()
 	if _errand == "armory": goal = Vector2(-11, 1)
+	elif _errand == "banner": goal = _raid(here, dt)
 	elif _alarmed() or (_hall_hp < 0.92 and _at_wall == 0 and _lost < 1.0): goal = Vector2(0, -9)
 	elif _dry(): goal = _ammo_near(here)
 	elif _coin != Vector3.INF: goal = Vector2(_coin.x, _coin.z)
@@ -204,6 +220,9 @@ func _ammo_near(at: Vector2) -> Vector2:
 ## chains or explodes is for. Better players see the crowd sooner and pick better.
 func _pick_target(at: Vector3, reach: float) -> int:
 	var h := Game.horde; var near := h.find_target(at, reach)
+	# The last fight: the giant, unless something is at our feet.
+	var giant: BigEnemy = Game.bosses.colossus if Game.bosses and is_instance_valid(Game.bosses.colossus) else null
+	if giant and not giant.dead and giant.global_position.distance_to(at) - giant.radius < reach and (near == HordeManager.NONE or h.pos_of(near).distance_to(at) > 9.0): return giant.horde_id
 	# A far Evil Tower soaks up a whole belt: shoot at it only when nothing else is about. A boss is different.
 	var tower := near <= -2 and GameState.phase != GameState.Phase.BOSS
 	if near == HordeManager.NONE or (near <= -2 and not tower) or (not tower and h.pos_of(near).distance_to(at) < 13.0) or (not tower and randf() > skill + 0.15) or Game.turrets == null: return near
@@ -244,7 +263,7 @@ func _hot_side() -> Vector2:
 			if h.live[i] == 0: continue
 			var gap := b.border_distance(Vector3(h.px[i], 0, h.pz[i]))
 			if gap < 60.0:
-				var k := int(fposmod(atan2(h.pz[i], h.px[i]), TAU) / TAU * 12.0) % 12; var worth: float = h.pack[i] * WaveDirector.COST[t] * (1.3 - maxf(gap, -10.0) / 60.0)
+				var k := int(fposmod(atan2(h.pz[i], h.px[i]), TAU) / TAU * 12.0) % 12; var worth: float = WaveDirector.COST[t] * (1.3 - maxf(gap, -10.0) / 60.0)
 				sum[k] += worth; far[k] += worth * gap
 	var was := int(fposmod(_side_a, TAU) / TAU * 12.0) % 12; var best := was
 	# Not worth running across the village for a little more.
@@ -334,7 +353,11 @@ func _dial() -> void:
 	var s := Game.siren; var now := GameState.run_time; var n := guns()
 	if GameState.phase != GameState.Phase.PLAYING or n < 1: return
 	var step := 10 if s.volume < 200 else 20
-	if s.volume > 10 and now > _calm_until - 4.0 and (_hall_hp < 0.35 or (_safe_t < 1.0 and _at_wall > _nerve() * 2.0)):
+	# --bold: keeps it as loud as it goes and only backs off when the hall is half gone. Shows what the horde does to somebody who dares.
+	if Game.flag("bold"):
+		if s.volume > 10 and now > _calm_until - 4.0 and _hall_hp < 0.5: _cmd(&"siren", &"cmd_set_volume", [maxi(10, int(s.volume * 0.5 / 10) * 10)]); _calm_until = now + 25; _note("panic")
+		elif now >= _calm_until and s.volume < s.cap() and _hall_hp > 0.7: _cmd(&"siren", &"cmd_set_volume", [s.volume + step]); _calm_until = now + 1.5; return
+	elif s.volume > 10 and now > _calm_until - 4.0 and (_hall_hp < 0.35 or (_safe_t < 1.0 and _at_wall > _nerve() * 2.0)):
 		_cmd(&"siren", &"cmd_set_volume", [maxi(10, int(s.volume * 0.5 / 10) * 10)]); _calm_until = now + 25; _note("panic")
 	elif now < _calm_until: pass
 	elif _at_wall > _nerve() * lerpf(3.5, 1.5, skill) and s.volume > 40: _cmd(&"siren", &"cmd_set_volume", [maxi(40, int(s.volume * 0.7 / 10) * 10)]); _calm_until = now + lerpf(12.0, 6.0, skill); _note("overrun")
@@ -348,7 +371,7 @@ func _dial() -> void:
 	_t_tower = lerpf(6.0, 3.0, skill)
 	var calm := not _crumbling and _safe_t > 20.0 and _at_wall < _nerve()
 	if s.unlocked < 5 and calm and n >= int([0, 4, 14, 24, 34][s.unlocked] * (1.0 - 0.6 * _green())) and s.volume >= s.cap() * 0.6 and Economy.can_afford(DB.tiers[s.unlocked].unlock): _cmd(&"siren", &"cmd_unlock"); return
-	if s.level < 6 and n >= int(s.level * 7 * (1.0 - 0.6 * _green())) and s.volume >= s.cap() - 20 and calm and _strength() >= _need() and Economy.can_afford(DB.siren.levels[s.level].cost): _cmd(&"siren", &"cmd_upgrade"); return
+	if s.level < 6 and n >= int(s.level * 7 * (1.0 - 0.6 * _green())) and s.volume >= s.cap() * 0.72 and calm and _strength() >= _need() and Economy.can_afford(DB.siren.levels[s.level].cost): _cmd(&"siren", &"cmd_upgrade"); return
 	if s.level >= 2 and s.overdrive_cd <= 0.0 and s.overdrive <= 0.0 and _hall_hp > 0.9 and ((calm and n > 15 and now - _push_t > 60.0 and _strength() > _need() * 0.7) if skill > 0.5 else (n >= 4 and randf() < 0.05)): _cmd(&"siren", &"cmd_overdrive"); return
 	var want: Array = [[100, 0, 0, 0, 0], [70, 30, 0, 0, 0], [50, 30, 20, 0, 0], [40, 30, 20, 10, 0], [30, 30, 20, 10, 10]][s.unlocked - 1]
 	for t in range(4, 0, -1):
@@ -377,7 +400,7 @@ func _need() -> float: return NEED[Game.siren.level - 1] * lerpf(0.0, 1.3, skill
 
 static func _power(d: BuildingData, level: int) -> float:
 	var t: Dictionary = d.raw.turret
-	return float(t.dps[clampi(level - 1, 0, t.dps.size() - 1)]) * (4.0 if t.has("aoe") or t.has("chain") else 1.0)
+	return float(t.dps[clampi(level - 1, 0, t.dps.size() - 1)]) * (4.0 if t.has("aoe") or t.has("chain") else 1.0 + 0.4 * (TurretRig.lv(t.get("pierce", 1), level) - 1.0))
 
 # ---------------------------------------------------------------- the base
 
@@ -385,7 +408,7 @@ static func _power(d: BuildingData, level: int) -> float:
 func _active(b: Building) -> bool:
 	if not _canyon(): return true
 	var back := b.position.z - Game.build.front()
-	if b.data.raw.has("turret"): return back < maxf(10.0, float(b.data.raw.turret.range) * 0.8)
+	if b.data.raw.has("turret"): return back < maxf(10.0, TurretRig.lv(b.data.raw.turret.range, b.level) * 0.8)
 	return back < (50.0 if b.data.kind in ["repair", "refinery", "orbital", "amplifier"] else 28.0)
 func guns() -> int:
 	var n := 0
@@ -407,6 +430,7 @@ func _green() -> float: return clampf((0.7 - skill) / 0.5, 0.0, 1.0)
 func _hand() -> void:
 	var beat := lerpf(1.6, 0.9, skill) + _green() * 1.8
 	_t_hand = beat
+	if _errand == "banner": return  # Both hands are busy out there.
 	if _errand != "" or _want_trip(): _shop(); return
 	if _rest > 0.0 and not _crumbling: return
 	if _build_one():
@@ -431,6 +455,7 @@ func _build_one() -> bool:
 	if n >= 14 and calm and _hall_up(): return true
 	if n >= 20 and minutes > 20.0 and _crew_up(): return true
 	if n >= 6 and randf() < 0.3 and _wall_up(): return true
+	if Game.flag("traps") and n >= 4 and randf() < 0.45 and _trap_one(): return true
 	var plan := ""
 	for step: Array in (RICH if bank.usd > 40000 and n >= 6 else ORDER):
 		if DB.building(step[0]) != null and _have(step[0]) < step[1] and _fails.get(step[0], 0) < 3: plan = step[0]; break
@@ -444,6 +469,35 @@ func _build_one() -> bool:
 		plan = _best_gun()
 		if plan != "": return _put(plan)
 	return n > 8 and _upgrade_one()
+
+## --traps: an apron in front of the wall, tar outside and teeth at its foot, from the middle outward. Surrounded has no
+## wall, so there it goes along the edge of the base on the side they press hardest. Two pieces for every gun or so.
+func _trap_one() -> bool:
+	var b := Game.build; var n := 0
+	for x: Building in b.of_kind("hazard"): if _active(x) and b.border_distance(x.position) > -8.0: n += 1
+	if n >= mini(36, guns() * 2) or _at_wall > _nerve(): return false
+	var teeth := "grinder" if Economy.bank.usd > 2500 and Economy.bank.cor > 6 else "spikes"
+	for k in 18:
+		for id: String in [teeth, "tar_pit"]:
+			var d := DB.building(id); var off := d.size.y * 0.5 + (4.0 if id == "tar_pit" else 0.0)
+			if not _spare(b.price(id)): continue
+			if _canyon():
+				if _try(id, Vector3((k / 2 + 0.5) * 4.0 * (1 if k % 2 == 0 else -1), 0, b.front() - off)): return true
+			else:
+				var dir := Vector2.from_angle(_side_a + (k / 2) * 0.12 * (1 if k % 2 == 0 else -1)); var r := 12.0
+				while r < 130.0 and b.border_distance(Vector3(dir.x * r, 0, dir.y * r)) < off - 1.0: r += 1.0
+				if _try(id, Vector3(dir.x * r, 0, dir.y * r)): return true
+	return false
+
+## Where the traps lie, seen from the edge of the base, and who stands on them right now.
+func _trap_note() -> void:
+	var b := Game.build; var h := Game.horde; var at := {}; var on := 0; var near := 0
+	for x: Building in b.of_kind("hazard"): var k := "%s %+d" % [x.data.id, roundi(b.border_distance(x.position))]; at[k] = at.get(k, 0) + 1
+	for i in h.live.size():
+		if h.live[i] != 1: continue
+		if h.nav.haz_dps[h.cell[i]] > 0.0: on += 1
+		if b.border_distance(Vector3(h.px[i], 0, h.pz[i])) < 8.0: near += 1
+	print("BOTTRAP ", at, " on teeth ", on, " within 8 m ", near)
 
 ## A Repair Bay at level 2 rebuilds what falls: one of them near the fight is worth it as soon as the money is there.
 func _crew_up() -> bool:
@@ -464,10 +518,10 @@ func _put(plan: String) -> bool:
 	if not _spare(b.price(plan)): return false
 	if _canyon() and d.kind == "hazard":
 		for x: float in [0.0, -12.0, 12.0, -24.0, 24.0]:
-			if _try(plan, Vector3(x, 0, b.front() - 1.0)): return true
+			if _try(plan, Vector3(x, 0, b.front() - d.size.y * 0.5)): return true  # Against the outside of the wall.
 	elif not _canyon() and plan != "amplifier":
 		# An outpost without guns is a gift: six for every relay before the village gets more.
-		if d.kind == "turret" and float(d.raw.turret.range) < 60.0:
+		if d.kind == "turret" and TurretRig.lv(d.raw.turret.range, 1) < 60.0:
 			for o: Building in b.of_kind("relay"):
 				if b.in_radius(o.position, 18.0, "turret").size() >= 6: continue
 				var out := b.outward(o.position)
@@ -484,7 +538,7 @@ func _put(plan: String) -> bool:
 		var list := _spots if d.kind == "turret" or ROW.has(plan) else _back; var from: int = ROW.get(plan, 0) * 20 if list == _spots else 0
 		for i in range(from, list.size()):
 			if _try(plan, list[i]): return true
-			if list == _spots and d.kind == "turret" and list[i].z - b.front() > float(d.raw.turret.range) * 0.7: break
+			if list == _spots and d.kind == "turret" and list[i].z - b.front() > TurretRig.lv(d.raw.turret.range, 1) * 0.7: break
 	_fails[plan] = _fails.get(plan, 0) + 1
 	return false
 
@@ -573,7 +627,9 @@ var _sun_wait := 0.0
 ## A full lens: walk over and pull the lever.
 var _was_lit := false
 func _loose(dt: float) -> void:
-	if _lit() != _was_lit: _was_lit = not _was_lit; print("BOT DAWN %s at %.1f s, kills %d" % ["lit" if _was_lit else "out", GameState.run_time, GameState.kills])
+	if _lit() != _was_lit:
+		_was_lit = not _was_lit; print("BOT DAWN %s at %.1f s, kills %d" % ["lit" if _was_lit else "out", GameState.run_time, GameState.kills])
+		if _was_lit and not Game.flag("no_feed"): _cmd(&"auto", &"cmd_treasury", ["feed", 1])
 	var d: Variant = Game.get("dawn")
 	if d == null or not d.ready_to_fire(): _sun_wait = 0.0; return
 	_sun_wait += dt
@@ -588,11 +644,32 @@ func _move_up() -> bool:
 			if not _active(x) and x.position.z > b.front() + 20.0: _cmd(&"build", &"cmd_sell", [x.uid]); return true
 	return false
 
+## Canyon: the next zone is held by enemy banners. Go out and tear them down, one after the other, then plant the relay.
+var _tear := 0.0; var _raid_rest := 0.0
+func _start_raid(line: float) -> bool:
+	var o: Objectives = Game.objectives
+	if o == null or o.held_line() < line - 6.0 or o.zone_locked() != "" or GameState.run_time < _raid_rest or not Game.player.can_act() or Game.player.hp < Game.player.max_hp * 0.8: return false
+	_errand = "banner"; _tear = 0.0; print("BOT RAID %s at %.0f s" % [o.zone_name(), GameState.run_time]); return true
+func _raid(here: Vector2, dt: float) -> Vector2:
+	var o: Objectives = Game.objectives; var best := {}; var bd := INF; var p := Game.player
+	for q: Dictionary in o.items.values():
+		var d := Vector2(q.pos.x, q.pos.z).distance_to(here)
+		if q.zone == o.taken and d < bd: bd = d; best = q
+	# Nothing left to do, or things go wrong: home again, and another try in a while.
+	if best.is_empty() or o.zone_locked() != "" or p.downed or p.hp < p.max_hp * 0.35 or _alarmed():
+		print("BOT RAID over at %.0f s, %d zones, %d banners left" % [GameState.run_time, o.taken, o.banners_left()])
+		_errand = ""; _raid_rest = GameState.run_time + (0.0 if best.is_empty() else 25.0); return here
+	_tear = _tear + dt if bd < 3.8 else 0.0
+	if _tear > float(Objectives.cfg().hold.banner): _tear = 0.0; _cmd(&"objectives", &"cmd_take", [best.uid])
+	return Vector2(best.pos.x, best.pos.z) if bd > 2.5 else here
+
 ## One relay just ahead of the line. A second one stands beside it, so losing one does not lose the ground.
 func _expand(push: bool) -> bool:
 	if not _canyon(): return _bubble()
 	var b := Game.build; var line := b.front()
 	if line <= Terrain.FRONT_MAX + 1.0 or not _spare(b.price("relay")): return false
+	if _start_raid(line): return false
+	if Game.objectives and Game.objectives.held_line() > line - 6.0: return false
 	for x: float in [7.0, -7.0, 12.0, -12.0, 18.0, -18.0, 24.0, -24.0]:
 		if _try("relay", Vector3(x, 0, line - 7.0)):
 			if push:
@@ -647,7 +724,7 @@ func _set_goal(n: int) -> void:
 	if _alarmed() or _lost > 1.0 or _at_wall > 6 or _strength() < _need(): return
 	_strong = _power_sum > _need() * 1.6
 	_goal_cost = _sun_cost()
-	if _goal_cost.is_empty() and _safe_t > 45.0 and s.volume >= s.cap() - 40 and n >= 10 + 5 * mini(4, _ground()):
+	if _goal_cost.is_empty() and _safe_t > 45.0 and s.volume >= s.cap() * 0.7 and n >= 10 + 5 * mini(4, _ground()):
 		if s.unlocked < 5 and s.level >= s.unlocked: _goal_cost = DB.tiers[s.unlocked].unlock
 		elif s.level < 6: _goal_cost = DB.siren.levels[s.level].cost
 		elif _lit() and "railgun" in Game.player.weapons.owned: _goal_cost = DB.weapon("railgun").upgrade_cost(Game.player.weapons.level("railgun"))
@@ -714,7 +791,7 @@ func _save_snap(path: String) -> void:
 	var s := Game.siren; var w := Game.player.weapons; var marks := {}
 	for id in w.owned: marks[id] = w.level(id) if w.has_method("level") else 1
 	var d := {"kills": GameState.kills, "time": GameState.run_time, "bank": Economy.bank, "earned": Economy.total_earned, "build": Game.build.net_state(),
-		"siren": [s.volume, s.level, s.mix, s.unlocked], "guns": w.owned, "gun": w.current_id(), "marks": marks, "gear": Game.player.gear, "pushes": _pushes}
+		"siren": [s.volume, s.level, s.mix, s.unlocked], "guns": w.owned, "gun": w.current_id(), "marks": marks, "gear": Game.player.gear, "pushes": _pushes, "boons": Game.boons.net_state()}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f: f.store_var(d)
 
@@ -723,8 +800,10 @@ func _load_snap(path: String) -> void:
 	if f == null: push_error("BOT cannot open " + path); return
 	var d: Dictionary = f.get_var(); var me := Net.my_id()
 	GameState.kills = d.kills; GameState.run_time = d.time; _snap_n = int(d.time / 300.0)
-	while GameState._next_ms < GameState.MINIBOSS_AT.size() and GameState.kills >= GameState.MINIBOSS_AT[GameState._next_ms]: GameState._next_ms += 1
+	while GameState._next_ms < GameState.boss_count() and GameState.kills >= GameState.boss_at(GameState._next_ms): GameState._next_ms += 1
 	Economy.bank = d.bank; Economy.total_earned = d.earned
+	if d.has("boons"): Game.boons.net_apply(d.boons)
+	else: while Game.boons.next < Boons.MILES.size() and GameState.kills >= Boons.at(Game.boons.next): Game.boons.next += 1
 	Game.siren.ev_level(d.siren[1]); Game.siren.ev_unlocked(d.siren[3]); Game.siren.ev_mix(d.siren[2])
 	Game.build.net_apply(d.build)
 	var l: Dictionary = Game.gadgets.loadout(me)
@@ -739,11 +818,8 @@ func _load_snap(path: String) -> void:
 	Game.player.teleport(Vector3(0, 1, Game.build.front() + 9.0 if _canyon() else -9.0))
 
 ## Kills that a player's own shot finished, over everything the horde has lost.
-func _gun_kills() -> int:
-	var by: Variant = Game.horde.get("kills_by"); var sum := 0.0
-	if by == null: return 0
-	for n: float in (by.values() if by is Dictionary else Array(by)): sum += n
-	return int(GameState.kills * float(by[HordeManager.Src.PLAYER]) / maxf(1.0, sum))
+## Exact: every kill is one zombie and knows who made it.
+func _gun_kills() -> int: return int(Game.horde.kills_by[HordeManager.Src.PLAYER])
 
 func _log() -> void:
 	var s := Game.siren; var bank := Economy.bank; var b := Game.build; var w := Game.player.weapons
@@ -758,4 +834,5 @@ func _log() -> void:
 		var have := {}; var lv := 0; var n := 0
 		for u in b.buildings: have[b.buildings[u].data.id] = have.get(b.buildings[u].data.id, 0) + 1
 		for t in b.of_kind("turret"): lv += t.level; n += 1
-		print("BOTBUY ", _tally, " HAVE ", have, " fails ", _fails, " save ", _goal_cost, " lost %.1f power %d guns %d avglv %.1f" % [_lost, _strength(), guns(), lv / maxf(1, n)]); _tally = {}
+		print("BOTBUY ", _tally, " HAVE ", have, " fails ", _fails, " save ", _goal_cost, " lost %.1f power %d guns %d avglv %.1f by %s" % [_lost, _strength(), guns(), lv / maxf(1, n), Game.horde.kills_by]); _tally = {}
+		if Game.flag("traps"): _trap_note()

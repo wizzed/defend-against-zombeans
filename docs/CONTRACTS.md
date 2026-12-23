@@ -50,12 +50,22 @@ A client loads its world, says it is ready, and gets one snapshot. Every `ev_` b
 - Handlers on the `Net` autoload itself are reached with the system name `&"net"`.
 - Host-only decisions (spawns, AI targets, random rolls that matter) sit behind `if Net.is_host()`. `horde.spawn()` returns `NONE` on clients: births, deaths and positions arrive through `scripts/net/horde_sync.gd`.
 - Players: `Game.players[peer]` is a `PlayerController` or a `RemotePlayer`; both have `peer`, `hp`, `max_hp`, `downed`, `take_damage(amount)`. Hurting a `RemotePlayer` on the host forwards to its owner.
-- Start a run with `Net.start_session(seed, goal, strict)` (also solo); it emits `session_started` or, with nobody connected, calls `start_run(seed)` on the main scene. `Net.end_session()` takes everyone back to the lobby, `Net.leave()` leaves.
-- Test it: `bash tools/net_test.sh 60 3000 3` (host, late joiner, quitter, cheater, restart; `MAP=ring` for the other map, `REJOIN=1` lets the quitter come back), and `[MAP=ring] bash tools/lost_test.sh` (players and a host whose process just ends, positions after jumps). A client sends its installation's random key (`user://install.key`) in the hello; only the host keeps it (`Net._keys`, never in the roster), to give a player who crashed their seat back at once. By hand: `-- --host=2` on one side, `-- --join=127.0.0.1` on the other, `--port=` for another port.
+- Start a run with `Net.start_session(seed, goal, map)` (also solo); it emits `session_started` or, with nobody connected, calls `start_run(seed)` on the main scene. `Net.end_session()` takes everyone back to the lobby, `Net.leave()` leaves.
+- Test it: `bash tools/net_test.sh 60 3000 3` (host, late joiner, quitter, cheater, restart; `MAP=ring` for the other map, `REJOIN=1` lets the quitter come back), and `[MAP=ring] bash tools/lost_test.sh` (players and a host whose process just ends, positions after jumps). Without `--save` nothing is written, without `--lan` no call goes out on the network. By hand: `-- --host=2` on one side, `-- --join=127.0.0.1` on the other, `--port=` for another port.
+
+### Coming back, and hosts that go (`scripts/net/host_move.gd`)
+
+- Who is who: a client sends its installation's random key (`user://install.key`) in the hello. The host only keeps `sha256(salt + key)` in `Net.people` (`{id, name, want, peer, out}`), never in the roster. Whoever comes back gets their seat, name, numbers, guns and gear. `out` is somebody the host removed: `Net.remove_player(peer)`, `Net.removed()`, `Net.let_in(one)`.
+- Peer ids change when somebody comes back or a host goes. If you keep something by peer id on the host, move it in `Net._is_back()` and in `HostMove.rekey()`, or keep it by name.
+- Newcomers appear at `Net.run_sync.landing()`: free ground inside the base, near the hall.
+- Every 20 s the host sends `RunSave.gather()` to the next in line (`Net.move.heir`; whoever was here first and can be reached). When the host leaves (`RunFlow.hand_over()`) or falls silent for 8 s, that player loads the copy, keeps their own body and becomes host; the others look for them by address and by `session.term`. So everything in `net_state` or `save_state` survives a host, and nothing else does. During the Colossus fight no copy is made: a host lost there means the fight starts again.
+- While somebody searches, `Net.move.busy` is true and the menu shows the page "moving".
+- `Net.crew` (`crew_log.gd`) tells the crew by name who sold, spent a lot or turned the dial. `Net.lobby.dial` is "all" or "host". `Net.lan` finds games on the local network.
+- Test it: `[MAP=ring] bash tools/move_test.sh`.
 
 ### Saves (`scripts/autoload/run_save.gd`)
 
-Solo runs are saved every 2 minutes, on pause, on quit and when the hall falls below 35%. One slot, `user://run.save`, deleted when the run ends or a new solo run starts. The save is `Net.snapshot()` (every `net_state` above) plus what only a host knows. Your lasting state has to be in one of the two:
+Solo runs are saved every 2 minutes, on pause, on quit and when the hall falls below 35%. One slot, `user://run.save`, deleted when the run ends or a new solo run starts. Co-op has its own slot, `RunSave.COOP`, written by the host and by the next in line, opened with `RunFlow.resume(RunSave.COOP)`. Solo runs also leave one checkpoint per Siren level for the defeat screen: `RunSave.back_points()` lists the levels, `RunFlow.back_to(level)` goes there. The save is `Net.snapshot()` (every `net_state` above) plus what only a host knows. Your lasting state has to be in one of the two:
 
 - Other players need it: `net_state` / `net_apply`. It is saved as well, nothing more to do.
 - Only the host or this player needs it (cooldowns, timers, what was paid, hidden counters): `save_state() -> Variant` and `save_apply(state)`. Plain values only, no Objects. `save_apply` runs after `net_apply`, on a freshly built world, before anything has ticked. No sounds or toasts.
@@ -74,19 +84,42 @@ Zombies are integers, not nodes. `NONE` is -1, ids <= -2 are `BigEnemy` nodes (b
 An id can be reused after death: check `alive(id)` every tick and never keep one across seconds without re-checking distance.
 Navigation is `horde.nav` (`FlowField`): `rect_cells`, `set_block(cells, building_uid, chew_cost, leapable)`, `clear_block`, `set_source(key, cells, offset)` (Town Hall offset 0; relays and lures compete with an offset), `add_hazard(cells, dps, slow)`, `add_cost`, and the `border` byte map. Zombies attacking a blocked cell call `Game.build.damage(uid, amount, &"zombie")` on their own.
 
+**Sleep and waking:** `awake(id)` and `dozing()` (Siren off, or the ten seconds in which it wakes them); `HordeManager.exposed(player)` is the one test for "out there and it counts", `outside(pos)` its line. Stun through `stun_for(id, seconds)` or `stun_area`, never by writing `stun_t`: big ones shrug it off and everybody gets 1.5 s of rest.
+**Hunting:** `hunting[peer]` is how many are after that player, `hunted` the players they can go for. Hunters follow `hunt` (`HuntField`), everybody else `nav`. `pace_at(x, z)` is how much faster than its own speed a zombie walks there: 1.5 at its end, 1 at the edge of the base.
+**Single zombies** (`horde_brawl.gd`): the host says `ev_act(id, kind, x, z)`, every machine plays windup, blow, fuse, pounce or stagger. `armor_from(id, eye)` is the share of armour a player's shot from there meets; `raycast` names the part `belly` on an Apex, hand it on to `damage`. Numbers: `blow`, `front_armor`, `belly`, `stagger` and the variants in `data/zombies.json`.
+
 Costs: zombie sim is about 2 ms per tick for 6,000. `raycast` ~20 us, `find_target` ~4 us. Budget your system in the same spirit: hundreds of turrets, 1,500 kills/s.
+
+## Boons (`scripts/systems/boons.gd`, `data/boons.json`)
+At kill milestones the crew picks one of three. Read them anywhere, they are neutral without boons: `Boons.mult(&"gun_rate")` (a factor, 1.0) and `Boons.plus(&"squad")` (a sum, 0.0). `Game.boons.taken` is the list of ids; `BoonScreen.shelf(...)` and `BoonScreen.pin_at(...)` draw them.
+- A new boon is a line in the data, a read where it matters and a line in `test_boons.gd`, which fails for a boon nobody tries.
+- Copies of a number (turret stats, health, squads) are read again in `Boons._spread()`.
+- Tests of other systems run without boons. `--boons=on` deals them, `--boons=all` or a list of ids takes them at the start, `--boons=none` turns them off (bot runs deal by default).
 
 ## Gun levels
 
-Every gun goes from Mk I to Mk V, per player, for the length of a run. Numbers live in `data/weapons.json`: `upgrade` is the curve all guns share, a gun's `up` holds its glow, perks and overrides (`mult`, `price_base`, `cost: {"5": {...}}` for a fixed price at one level).
+Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), per player, for the length of a run. Numbers live in `data/weapons.json`: `upgrade` is the curve all guns share, a gun's `up` holds its glow, perks and overrides (`mult`, `price_base`, `cost: {"5": {...}}` for a fixed price at one level).
 
-- `Game.player.weapons.upgrade(id: String) -> void` asks the host for the next level. Same rules as `buy`: owned, near an Armory, paid from the bank. `weapons.next_cost(id: String) -> Dictionary` is the price (`{}` when maxed or not owned), `weapons.level(id: String) -> int` is 1 to 5, and the `upgraded(id, mk)` signal fires on success.
+- `Game.player.weapons.upgrade(id: String) -> void` asks the host for the next level. Same rules as `buy`: owned, near an Armory, paid from the bank. `weapons.next_cost(id: String) -> Dictionary` is the price (`{}` when maxed or not owned), `weapons.level(id: String) -> int` is 1 to `WeaponData.top_level()` (`data(id).mk` stops at 5, `.plus` counts the endless ones, `WeaponData.roman(level)` writes "V+3"), and the `upgraded(id, mk)` signal fires on success.
 - `DB.weapon(id)` is the Mk I gun. `weapons.data(id)` is yours at its level, `Game.gadgets.gun_of(peer, id)` anybody's, `Game.gadgets.mk_of(peer, id)` just the level. Do not change these objects, they are shared.
 - The path is `GadgetSystem.cmd_upgrade_weapon` on the host, `ev_upgraded` on everyone, and `marks` in the gadgets snapshot for late joiners. A new world starts empty.
 - Perks are plain data in `WeaponData.fx`. Ricochet, wake, pierce, refund, frenzy and ramp run on the shooter's machine. Bursts, forks, claps and ground zones go through `cmd_burst`, `cmd_fork`, `cmd_clap` and `cmd_zone`, which check the gun's level on the host.
-- `horde.jolt(id, x, z, lift, stun)` shoves one zombie (host only). Clients send theirs as `effect.jolts` in `cmd_hits`. `horde.kills_by[Src.X]` counts last blows.
+- `horde.jolt(id, x, z, lift, stun)` shoves one zombie (host only). Clients send theirs as `effect.jolts` in `cmd_hits`. `horde.kills_by[Src.X]` counts last blows. `GameState.hand_kps` is what players kill by hand a second, `hand_kills` the total, `hand_share()` their part of the village's pace (host only).
+- The Dawn Engine's `horde.fury` counts double for `Src.PLAYER`: `horde.hand_fury()`. Damage dealt past `HordeManager.damage` (fire) has to multiply it in when it is lit.
+- `player.add_shake(0..1)` is for single events. `player.add_punch(degrees)` is a knock on the view for shots and blows: felt at any size, gone in a tenth of a second, bullets ignore it. Both follow the shake slider.
+- `player.take_damage(amount, source, from)`: pass where it came from, or the arrow round the crosshair stays away.
+- `hud.hitmarker(kill, head, n, cheap)`: n zombies died of it, cheap for a sleeper. Blasts report through `weapons.blast_kills(n)`.
 - Player shots pass village walls (kind `wall`): `GadgetSystem.shot_ray(space, from, to, skip)`. Terrain and every other building still stop them, and so are thrown gadgets stopped by walls.
 - Trim: `WeaponKit.dress(model, id, mk)` bolts on `weapons/<id>_mk3` and `_mk5`, built by `tools/blender/weapon_kits.py`. Run it again after changing a gun model or its glow. Extra sound layers: `tools/audio/gun_layers.py`.
+
+## Outside (`scripts/systems/objectives.gd`, `data/objectives.json`)
+- `Game.objectives.items` holds everything one can do out there: wrecks, fissures, Dread Banners, supply drops, craters, dropped bags and, in the Canyon, three banners per zone. Host opens, everybody sees; `cmd_take(uid)` finishes one.
+- Goods found outside go through `Game.objectives.carry(peer, loot)`: they bank at the base edge and drop where the carrier falls.
+- `Objectives.danger_pay(peer)` is 1.0 inside and up to 1.5 near the gates: what a kill by this player pays.
+- Canyon: the base does not grow past `held_line()` until the zone's banners are down (`taken`, `banners_left()`, `zone_locked()`). `claim_to(z)` hands zones over without a fight; `BuildSystem.place_free` does so for relays, so tests and old saves keep working.
+- A dead relay holds its ground for `Game.build.grace` seconds (20). Tests that want the land gone at once set it to 0.
+- `Objectives.relay_names(list)` and `Objectives.place(pos)` say where something is. No numbers on screen.
+- Valley: zombies only rise from `terrain.sources()`; a plugged one (`shut(x, z)`) stays quiet for a while.
 
 ## Sound (`scripts/autoload/audio_manager.gd`, sound agent)
 

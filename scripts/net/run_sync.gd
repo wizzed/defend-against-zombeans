@@ -17,7 +17,6 @@ var _shots := 0
 var _hooked: WeaponController
 var _states := {}                ## host: peer -> last raw state
 var _heard := {}                 ## host: peer -> msec of that state
-var _emote_i := -1
 var _ping_cd := {}
 var _pings: Array[PingMarker] = []
 var _weapon_ids: Array[String] = []
@@ -48,6 +47,21 @@ func welcome(peer: int) -> void:
 	Net.broadcast_others(&"net", &"ev_chat", [0, "%s joined" % Net.name_of(peer)])
 	Net.ev_chat(0, "%s joined" % Net.name_of(peer))
 
+## Where somebody who joins stands: inside the base, on free ground, as near to the usual doorstep as possible.
+static func landing() -> Vector3:
+	var at := Game.world.spawn_point(); var b := Game.build
+	if b == null: return at
+	# First with room to walk, then anywhere a body fits, last also outside the border.
+	for pass_n in 3:
+		for r in range(0, 90):
+			for k in maxi(1, r * 4):
+				var a := TAU * k / maxf(1.0, r * 4.0); var q := at + Vector3(cos(a), 0, sin(a)) * r
+				if Terrain.inside(q.x, q.z, 1.0) and (pass_n == 2 or b.inside_border(q)) and b._room_at(q, pass_n == 0) and not _on_pad(b, q): return b._ground(q)
+	return b.open_spot(at)
+## Portals and jump pads would send them away at once.
+static func _on_pad(b: BuildSystem, q: Vector3) -> bool:
+	return b.in_radius(q, 4.0).any(func(x: Building) -> bool: return x.data.kind in ["portal", "jump_pad", "spikes"] and x.edge_distance(q) < 0.6)
+
 ## Teammates in the world follow the roster.
 func _refresh() -> void:
 	if Game.world == null: return
@@ -66,13 +80,29 @@ func _refresh() -> void:
 			Game.players[id] = r
 		(Game.players[id] as RemotePlayer).dress_as(Net.name_of(id), Net.roster[id].color)
 
-func _physics_process(_dt: float) -> void:
+## Client: seconds without a word from the host, who otherwise speaks 20 times a second. ENet alone needs up to half a
+## minute to notice, because it doubles its waits. Counted in game time, so a hitch on this machine does not count.
+const SILENCE := 8.0
+var _quiet := 0.0
+func _physics_process(dt: float) -> void:
 	if Game.player == null: return
 	_f += 1
-	_watch_gun()
-	if not Net.online or not Net.synced: return
+	_watch_gun(); _watch_fall(dt)
+	if not Net.online or not Net.synced: _quiet = 0.0; return
+	if not Net.is_host():
+		_quiet += dt
+		if _quiet > SILENCE: _quiet = 0.0; Net.host_silent(); return
 	if _f % STATE_EVERY == 0: _send_states()
 	if _f % RUN_EVERY == 0 and Net.is_host(): _send_run()
+
+## Going down calls for help by itself. Holding Interact for a second gives up on it: up again at the Town Hall at once.
+var _fell := false; var _quit_t := 0.0
+func _watch_fall(dt: float) -> void:
+	var p := Game.player
+	if p.downed and not _fell and Net.player_count() > 1: Net.send_cmd(&"net", &"cmd_ping", ["help", p.global_position + Vector3.UP])
+	_fell = p.downed
+	_quit_t = _quit_t + dt if p.downed and not p.dead and Net.player_count() > 1 and not (Game.hud and Game.hud.any_open()) and Input.is_action_pressed("interact") else 0.0
+	if _quit_t >= 1.0: _quit_t = 0.0; p.dead = true; p.down_t = 0.0
 
 func _watch_gun() -> void:
 	if Game.player.weapons == null or Game.player.weapons == _hooked: return
@@ -125,8 +155,21 @@ func _rpc_state(b: PackedByteArray) -> void:
 	_states[peer] = b; _heard[peer] = Time.get_ticks_msec()
 	_take_state(b, 0)
 
+## The first word of a newcomer goes the safe way: on a bad line the quick packets may be held back for a while, and until
+## the first one arrives nobody sees them. Channel 0, behind the roster that brings their body.
+func arrive() -> void: _rpc_here.rpc_id(1, _my_state())
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_here(b: PackedByteArray) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if b.size() != PS or not Net.is_host() or not Net.in_run(peer): return
+	b.encode_u32(0, peer); _states[peer] = b; _heard[peer] = Time.get_ticks_msec(); _take_state(b, 0)
+	for p: int in Net.roster: if p != 1 and p != peer and Net.roster[p].in_run: _rpc_there.rpc_id(p, b)
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_there(b: PackedByteArray) -> void: if Net.synced and b.size() == PS: _take_state(b, 0)
+
 @rpc("authority", "call_remote", "unreliable_ordered", 4)
 func _rpc_states(b: PackedByteArray) -> void:
+	_quiet = 0.0
 	if not Net.synced: return
 	for o in range(0, b.size() - PS + 1, PS): _take_state(b, o)
 
@@ -145,10 +188,11 @@ func forward_heal(peer: int, amount: float) -> void: Net.send_to(peer, &"net", &
 
 # ---------------------------------------------------------------- run state
 
-const LIVE_KEYS: Array[String] = ["kills", "run_time", "relax_time", "kps", "peak_kps", "peak_volume", "overdrives", "buildings_built"]
+const LIVE_KEYS: Array[String] = ["kills", "run_time", "relax_time", "kps", "peak_kps", "peak_volume", "overdrives", "buildings_built", "after"]
 
 func full_state() -> Dictionary:
-	var d := {"phase": GameState.phase, "goal": GameState.goal, "strict": GameState.strict_bodies, "seed": GameState.run_seed, "map": GameState.map, "splits": GameState.splits, "stats": GameState.stats, "live": _live()}
+	var d := {"phase": GameState.phase, "goal": GameState.goal, "seed": GameState.run_seed, "map": GameState.map, "splits": GameState.splits, "stats": GameState.stats, "live": _live()}
+	if Game.siren: d.cut = Game.siren.cut
 	if Game.horde: d.horde = [Game.horde.relaxed, Game.horde.haste, Game.horde._t]
 	return d
 
@@ -158,12 +202,13 @@ func _live() -> Array:
 	return a
 
 func apply_full(d: Dictionary) -> void:
-	GameState.goal = d.goal; GameState.strict_bodies = d.strict; GameState.run_seed = d.seed
+	GameState.goal = d.goal; GameState.run_seed = d.seed
 	_apply_stats(d.stats, d.splits)
 	# Milestones that passed before we came are history, not news.
 	GameState._next_ms = d.splits.size()
 	_apply_live(d.live, false)
 	if d.has("horde"): _apply_horde(d.horde)
+	if Game.siren and d.has("cut"): Game.siren.cut = d.cut
 	GameState.set_phase(d.phase)
 	_refresh()
 
@@ -173,7 +218,7 @@ func _apply_live(a: Array, news := true) -> void:
 		if LIVE_KEYS[k] in ["run_time", "relax_time"] and news and absf(GameState.get(LIVE_KEYS[k]) - a[k]) < 0.25: continue
 		GameState.set(LIVE_KEYS[k], a[k])
 	if not news: GameState._hist.clear()  # A late joiner's first total is not a burst of kills.
-	while GameState._next_ms < GameState.MINIBOSS_AT.size() and GameState.kills >= int(GameState.MINIBOSS_AT[GameState._next_ms] * (GameState.goal / float(GameState.GOAL))):
+	while not GameState._gated and GameState._next_ms < GameState.boss_count() and GameState.kills >= GameState.boss_at(GameState._next_ms):
 		GameState._next_ms += 1
 		if news: GameState.kills_milestone.emit(GameState.kills)
 
@@ -193,7 +238,7 @@ func _send_run() -> void:
 	if multiplayer.get_peers().is_empty() or Game.horde == null: return
 	_rpc_run.rpc(GameState.phase, _live(), [Game.horde.relaxed, Game.horde.haste, Game.horde._t])
 	_stats_dirty += 1
-	if _stats_dirty % 4 == 1: _rpc_stats.rpc(_named_stats(), GameState.splits)
+	if _stats_dirty % 4 == 1: _rpc_stats.rpc(_named_stats(), GameState.splits, Game.horde.kills_kind)
 
 ## Names travel with the stats, so the summary still has them after someone leaves.
 func _named_stats() -> Dictionary:
@@ -210,14 +255,17 @@ func _rpc_run(phase: int, live: Array, horde: Array) -> void:
 	GameState.set_phase(phase as GameState.Phase)
 
 @rpc("authority", "call_remote", "reliable", 1)
-func _rpc_stats(st: Dictionary, splits: Array) -> void:
-	if Net.synced and Game.world: _apply_stats(st, splits)
+## kinds: who killed what, for the records.
+func _rpc_stats(st: Dictionary, splits: Array, kinds: PackedInt64Array) -> void:
+	if not Net.synced or Game.world == null: return
+	_apply_stats(st, splits)
+	if Game.horde and kinds.size() == Game.horde.kills_kind.size(): Game.horde.kills_kind = kinds
 
-## Phase changes should not wait for the next beat: final numbers go with them.
+## Phase changes should not wait for the next beat. The final numbers go first: a win is filed the moment it arrives.
 func _on_phase(_p: GameState.Phase) -> void:
 	if Net.online and Net.is_host() and not Net.session.is_empty() and Game.horde:
+		if not multiplayer.get_peers().is_empty(): _rpc_stats.rpc(_named_stats(), GameState.splits, Game.horde.kills_kind)
 		_send_run()
-		if not multiplayer.get_peers().is_empty(): _rpc_stats.rpc(_named_stats(), GameState.splits)
 
 # ---------------------------------------------------------------- revive
 
@@ -242,7 +290,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if Game.player.ui_open or (Game.hud and Game.hud.any_open()): return
 	if e is InputEventJoypadButton and e.is_action("ping"): _pad_ping(e.pressed)
 	elif e.is_action_pressed("ping"): ping_from_view()
-	elif e.is_action_pressed("emote"): cycle_emote()
+	elif e.is_action_pressed("emote") and not Game.player.build_mode: open_talk()  # The same key sells in build mode.
+	elif e is InputEventKey and e.pressed and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Net.player_count() > 1: get_viewport().set_input_as_handled(); open_talk(true)
 
 ## One pad button for both: a tap pings, a hold emotes.
 var _ping_n := 0; var _ping_down := false
@@ -252,7 +301,7 @@ func _pad_ping(down: bool) -> void:
 		return
 	_ping_down = true; _ping_n += 1; var n := _ping_n
 	await get_tree().create_timer(0.4).timeout
-	if _ping_down and n == _ping_n: _ping_down = false; cycle_emote()
+	if _ping_down and n == _ping_n: _ping_down = false; open_talk()
 
 ## Ping what the player looks at. The kind comes from what is there.
 func ping_from_view() -> void:
@@ -290,9 +339,10 @@ func show_ping(peer: int, kind: String, pos: Vector3) -> void:
 	Audio.play_at(&"ping", pos)
 	Net.pinged.emit(peer, kind, pos)
 
-func cycle_emote() -> void:
-	_emote_i = (_emote_i + 1) % EMOTES.size()
-	Net.send_cmd(&"net", &"cmd_emote", [_emote_i])
+## Faces and chat. Alone there is nobody to talk to.
+func open_talk(writing := false) -> void:
+	if Net.player_count() < 2 or Game.hud == null or Game.hud.any_open(): return
+	var t := CrewTalk.new(); t.writing = writing; Game.hud._open(t, "talk")
 func on_emote(peer: int, n: int) -> void:
 	if n >= 0 and n < EMOTES.size(): Net.broadcast(&"net", &"ev_emote", [peer, n])
 func show_emote(peer: int, n: int) -> void:

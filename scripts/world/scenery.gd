@@ -25,7 +25,7 @@ const CLASS := {
 	"lantern_post": "small", "signpost": "small", "road_sign": "small", "hay_bale": "small", "tombstone": "small",
 	"scrap_crate": "small", "crater_spike": "small", "well": "big", "cart": "big", "stone_ruin": "big", "car_wreck": "big",
 	"bus_wreck": "huge", "pipe_big": "big", "crane_wreck": "huge", "container": "big", "bridge_broken": "bridge", "bridge_ramp": "bridge",
-	"scrap_pile": "big", "bone_giant": "bones",
+	"scrap_pile": "big", "bone_giant": "bones", "guardian": "huge",
 }
 
 var terrain: Terrain
@@ -82,7 +82,7 @@ func _try(id: String, x: float, z: float, yaw := INF, s := 1.0, road := 4.0) -> 
 	var r: float = rules(id).r * s
 	if not Terrain.inside(x, z, r + 0.5) or (z < Terrain.DREAD and rules(id).hit != 0.0): return false
 	if z < Terrain.FRONT - 2.0 and (rules(id).hit != 0.0 or r > 1.2) and absf(x) < 21.0 + 5.0 * sin(z * 0.11) + r: return false
-	if terrain.path_dist(x, z) < road or not _free(x, z, r): return false
+	if terrain.path_dist(x, z) < road or not _free(x, z, r) or Terrain.on_spur(x, z, r * 0.7): return false
 	_put(id, x, z, yaw, s)
 	return true
 
@@ -131,7 +131,7 @@ func _salvage() -> void:
 			for attempt in 30:
 				# Left and right in turn, clear of the road.
 				var x := rng.randf_range(12.0, 43.0) * (1 if k % 2 == 0 else -1); var z := -rng.randf_range(spec[5], spec[6])
-				if attempt < 29 and (terrain.path_dist(x, z) < 6.0 or not _free(x, z, 3.0)): continue
+				if attempt < 29 and (terrain.path_dist(x, z) < 6.0 or not _free(x, z, 3.0) or Terrain.on_spur(x, z, 2.5)): continue
 				_node(spec[0], spec[1], spec[2], spec[3], x, z, spec[7])
 				break
 
@@ -221,6 +221,7 @@ func _crater() -> void:
 
 func _rim() -> void:
 	wall = CanyonWall.new(); wall.name = "Wall"; add_child(wall); wall.build(terrain, terrain.seed_value)
+	var rocks := CanyonSpurs.new(); rocks.name = "Spurs"; add_child(rocks); rocks.build(terrain, terrain.seed_value)
 
 ## Two rows of storybook peaks behind the cliffs, so the horizon always has a shape.
 func _mountains() -> void:
@@ -323,6 +324,7 @@ func register_nav(nav: FlowField) -> void:
 		if p.off or p.u.nav <= 0.0: continue
 		for c in _nav_cells(p):
 			if nav.block[c] == 0: nav.extra[c] = maxf(nav.extra[c], p.u.nav)
+	if Terrain.canyon(): CanyonSpurs.register_nav(nav)
 	nav.dirty = true
 
 ## True when no solid prop or salvage stands within r. Works after the build, unlike _free().

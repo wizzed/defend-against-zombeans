@@ -97,18 +97,20 @@ func _stand_in(r: int) -> Mesh:
 # ---------------------------------------------------------------- drops
 
 ## Host only. Called for every zombie death, up to 1,500 times a second.
-func on_kill(tier: int, at: Vector3, pack: int, _variant: int, _src: int, _peer: int) -> void:
+func on_kill(tier: int, at: Vector3, _variant: int, _src: int, _peer: int, share := 1.0, grade := 0) -> void:
 	if not Net.is_host(): return
 	var d := DB.tiers[tier]
-	var usd := d.usd * pack
+	var usd := float(d.usd) * HordeManager.GRADE_PAY[grade] * share * Boons.pay(_src)
 	var b := Game.build
 	if Game.siren: usd *= Game.siren.usd_mult()
 	if b: usd *= 1.0 + b.usd_bonus(at)
 	_spawn(at, 0, usd)
-	if d.mat_chance <= 0.0: return
-	# One roll for the whole pack: the expected count, with the fraction as luck.
-	var n := int(d.mat_chance * pack * (1.0 + (b.mat_bonus(at) if b else 0.0)) + randf())
-	if n > 0: _spawn(at, KEYS.find(d.mat), n)
+	# Coins always. Each of the other three has its own chance; a sleeper shot from inside gives its small share of those too.
+	var luck := Boons.mult(&"mats") * (1.0 + (b.mat_bonus(at) if b else 0.0)) * minf(share, 1.0) * HordeManager.GRADE_LUCK[grade]
+	for k in range(1, KEYS.size()):
+		# The expected count, with the fraction as luck.
+		var n := int(float(d.drops[KEYS[k]]) * luck + randf())
+		if n > 0: _spawn(at, k, n)
 
 ## Host only. Boss rewards, crates and the like.
 func drop(at: Vector3, r: String, n: int) -> void:
@@ -291,6 +293,7 @@ func _scan() -> void:
 			# A claim that was never delivered counts as lost after twice the time.
 			if age > (LIFE if st == REST else LIFE * 2.0):
 				amount[i] *= LATE
+				if res[i] == 0 and Game.auto: Game.auto.work.lost(amount[i])
 				_send(i, pos[i] + Vector3.UP * 2.5, 0)
 
 ## Coins climb a little scale while they keep coming, and never faster than 14 a second.

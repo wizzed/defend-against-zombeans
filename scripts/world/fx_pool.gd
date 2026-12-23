@@ -1,6 +1,12 @@
 class_name FXPool extends MultiMeshInstance3D
 ## A fixed ring of effect instances. emit() writes one instance; the shader does all the motion.
 ## When a frame asks for more than its share, or every slot is still alive, the call is dropped.
+## How full the view is, 0..1: many blasts and beams at once. FXManager keeps it, every pool passes it to its shader, which
+## then clears the space around the crosshair (fx_common, lane).
+static var crowd := 0.0
+## Pools add to this with every effect, by weight.
+static var load_n := 0.0
+var weight := 0.0
 var cap := 0
 var per_frame := 0
 var mat: ShaderMaterial
@@ -14,6 +20,7 @@ var _all_dead := 0.0
 
 func setup(mesh: Mesh, shader: String, capacity: int, frame_budget: int, params := {}) -> FXPool:
 	cap = capacity; per_frame = frame_budget; _dead_at.resize(cap); name = shader
+	weight = {"fx_line": 0.06, "fx_flash": 0.05}.get(shader, 0.0)
 	mat = ShaderMaterial.new(); mat.shader = load("res://assets/shaders/%s.gdshader" % shader)
 	for k: String in params: mat.set_shader_parameter(k, params[k])
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
@@ -25,13 +32,13 @@ func setup(mesh: Mesh, shader: String, capacity: int, frame_budget: int, params 
 
 func tick(now: float) -> void:
 	_used = 0
-	mat.set_shader_parameter("now", now)
+	mat.set_shader_parameter("now", now); mat.set_shader_parameter("aim", crowd)
 	# Once everything faded, start from slot 0 again so quiet moments draw nothing.
 	if _high > 0 and now > _all_dead: _high = 0; _head = 0; multimesh.visible_instance_count = 0
 
 func emit(now: float, t: Transform3D, color: Color, life: float, param := 0.0) -> bool:
 	if _used >= per_frame or _dead_at[_head] > now + life * 0.35: dropped += 1; return false
-	var i := _head; _head = (_head + 1) % cap; _used += 1; emitted += 1
+	var i := _head; _head = (_head + 1) % cap; _used += 1; emitted += 1; load_n += weight
 	_dead_at[i] = now + life; _all_dead = maxf(_all_dead, now + life)
 	multimesh.set_instance_transform(i, t)
 	multimesh.set_instance_color(i, color)

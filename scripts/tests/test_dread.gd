@@ -89,7 +89,7 @@ func _towers() -> void:
 	# Down players are left alone.
 	p.hp = 1e7; p.teleport(ground(0, -140)); await secs(0.5); p.max_hp = 100; p.hp = 100; p.take_damage(1e6, &"hit"); await secs(0.2); n = 0; var fell := p.downed; for k in 120: await get_tree().physics_frame; if p.downed and not p.dead: n = maxi(n, g.towers.filter(func(t: Dictionary) -> bool: return t.len > 0.0 and t.peer == 1).size())
 	check(fell and n == 0, "nobody shoots at the fallen (%d bolts)" % n)
-	await secs(4.0); p.max_hp = 1e7; p.hp = 1e7
+	await until(func() -> bool: return not p.downed and not p.dead, 30.0); await secs(4.0); p.max_hp = 1e7; p.hp = 1e7
 
 ## No legal place to farm from.
 func _camp() -> void:
@@ -113,5 +113,6 @@ func _camp() -> void:
 	await sweep()
 
 func _end() -> void:
+	Game.objectives.taken = 0  # The second guardian halves their fire once the canyon is won.
 	wake(); p.hp = 1e7; p.teleport(ground(0, -140)); await secs(3.0); var had := await bolts(3.0); GameState.set_phase(GameState.Phase.VICTORY); await steps(2); check(g.fallen, "the towers fall with the Colossus"); var hp := p.hp; var n := await bolts(5.0)
 	check(had > 0 and n == 0 and p.hp >= hp, "and never shoot again (%d before, %d after)" % [had, n])

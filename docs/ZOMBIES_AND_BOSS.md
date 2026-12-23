@@ -10,11 +10,11 @@ Players unlock higher channels on the **Master Siren Console** and shift the **1
 
 | Tier | Siren Channel & Sound | Name | HP (1P) | Speed | Damage | Drops (`$` + Mats) | Visual Silhouette & Combat Role |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **T1** | Ch.1 — *Low Hand-Crank Hum* | **Shambler** | `20` *(2 Pistol hits)* | `3.6 m/s` | `10` | **`$8`**, `4% SCR` | Lime-green round head, outstretched arms. Pure swarm fodder. |
-| **T2** | Ch.2 — *Air-Raid Wail* | **Runner** | `55` | `6.2 m/s` | `16` | **`$24`**, `35% SCR` | Lean amber silhouette, hunched sprint. Punishes slow turrets & unguarded flanks. |
-| **T3** | Ch.3 — *Deep Coastal Foghorn* | **Bloater** | `180` | `3.0 m/s` | `38` + burst | **`$75`**, `40% COR` | Huge toxic-purple belly. **Bursts in `4.5m` acid splash on death** (damages walls if stacked right on gates!). |
-| **T4** | Ch.4 — *Industrial Steel Klaxon* | **Armored Heavy** | `560` *(40% armor)* | `3.2 m/s` | `65` | **`$220`**, `70% COR` | Blue-steel helmet + shoulder plates. Shrugs off light guns; rewards Acid, Sniper, Tesla, Heavy Barracks. |
-| **T5** | Ch.5 — *Sub-Bass Doom Pulse* | **Apex Juggernaut** | `2,200` | `3.9 m/s` | `160` | **`$700`**, `55% HRT` | Towering horned crimson brute. Mini-boss energy — shakes ground & drops **Titan Hearts**. |
+| **T1** | Ch.1 — *Low Hand-Crank Hum* | **Shambler** | `20` *(2 Pistol hits)* | `3.6 m/s` | `10` | **`$8`**, 4% scrap, 0.2% core, 0.02% heart | Lime-green round head, outstretched arms. Pure swarm fodder. |
+| **T2** | Ch.2 — *Air-Raid Wail* | **Runner** | `55` | `6.2 m/s` | `16` | **`$24`**, 10% scrap, 1.5% core, 0.1% heart | Lean amber silhouette, hunched sprint. Punishes slow turrets & unguarded flanks. |
+| **T3** | Ch.3 — *Deep Coastal Foghorn* | **Bloater** | `180` | `3.0 m/s` | `38` + burst | **`$75`**, 12% scrap, 8% core, 0.4% heart | Huge toxic-purple belly. **Bursts in `4.5m` acid splash on death** (damages walls if stacked right on gates!). |
+| **T4** | Ch.4 — *Industrial Steel Klaxon* | **Armored Heavy** | `560` *(40% armor)* | `3.2 m/s` | `65` | **`$220`**, 15% scrap, 14% core, 1.2% heart | Blue-steel helmet + shoulder plates. Shrugs off light guns; rewards Acid, Sniper, Tesla, Heavy Barracks. |
+| **T5** | Ch.5 — *Sub-Bass Doom Pulse* | **Apex Juggernaut** | `2,200` | `3.9 m/s` | `160` | **`$700`**, 20% scrap, 20% core, 4% heart | Towering horned crimson brute. Mini-boss energy — shakes ground & drops **Titan Hearts**. |
 
 *(Each zombie always counts as **1 base kill** — keeping the 1,000,000 goal pure and transparent!)*
 
@@ -33,13 +33,31 @@ When **Siren Volume crosses `100%+`** (or inside Rings 3–4), a small percentag
 
 ---
 
-## 3. Siren Overload Mini-Bosses
+## 3. Mini-Bosses
 
-Triggered automatically every time a **player runs Siren Overdrive**, OR every **150,000 kills** milestone (`150k, 300k, 450k, 600k, 750k, 900k`):
+Each gate of the count (`GameState.boss_at`) stops the score until somebody rings the Siren and whoever comes is dead. The full million has six, at 5,000, 25,000, 75,000, 200,000, 450,000 and 750,000 kills. Numbers live in `boss_manager.gd` and the three files next to it.
 
-- **150k / 300k — Twin Siege Hulks:** Giant armored battering rams targeting the closest outer **Forward Relay**. Drop **`$2,500` + `12 COR` + `1 HRT`**.
-- **450k / 600k — Acid Broodmother:** Spawns endless mini-T1 crawlers until killed. Drop **`$5,000` + `20 COR` + `2 HRT`**.
-- **750k / 900k — War-Horn Dreadnought:** Mini-Colossus prototype (`35,000 HP`) with glowing weak-point knees — foreshadows the real final boss! Drop **`$12,000` + `3 HRT`**.
+| Kills | Who | What they are after |
+| --- | --- | --- |
+| 5,000 | Siege Hulk | One charge for a player, the next for walls and relays |
+| 25,000 | two Siege Hulks | the same |
+| 75,000 | Acid Broodmother | The nearest building and the nearest player, in turns |
+| 200,000 | War-Horn Dreadnought | The Dawn Engine, then the Town Hall; players within its arms |
+| 450,000 | Broodmother and two Hulks | |
+| 750,000 | two Dreadnoughts | |
+
+- **Pace:** none of them is ever faster than 3.4 m/s on foot (`BigEnemy.PACE`), a Shambler does 3.6. The Hulk's charge is faster, and its lane is painted.
+- **Painted attacks.** Red: leave. Gold: jump. Acid green: leave. Hulk: charge lane, bash disc, shock ring for whoever stands next to it. Broodmother: spit (three side by side from 60,000 kills), acid slice in front of her. Dreadnought: swat disc, slam disc, shock ring. `test_boss --only=moves` checks that each can be walked out of.
+- **They bring their own:** the Broodmother hatches crawlers all the time, the Dreadnought comes with 10 Heavies and its horn calls up to 5 more.
+- **Health** is the number in the file times `BossManager.GROWTH`, which follows the measured fire of a village on par: about half a minute of it, plus the way in. In a pair each has 75%, in a group of three 65%. Times the crew factor.
+- **Damage to buildings** by kills: `BossManager.MIGHT`, x1.0 at 5,000 up to x4.5 at 750,000.
+- **Furious:** after 60 s one hits x2.5 as hard, and every blow sends a ring through the village. On par it is dead by then.
+- **Town Hall:** one blow takes at most 25% of it, and all mini-bosses together need at least 45 s for a full one, longer once it is under 40%.
+- **Limits:** however strong the guns, the base alone needs at least 40, 44 and 48 s for a Hulk, Broodmother or Dreadnought; a player 90, 100 and 110 s on the hide and half that on a weak point. Both add up, and openings count x2.5.
+- **It strikes first:** until its first blow has landed, or a good shot has stopped it, a mini-boss braces: under 40% health only a tenth of the damage counts. Hurt it on the way in and it hurries.
+- **Stagger:** 4% of its health into the weak spot during a windup stops the attack, not more often than every 12 s. Stunned or kneeling, it takes x2.5 from everything.
+- **Purse:** 20 seconds of what the village earns, cores and hearts, and a full lens for a burning Dawn Engine. A group shares one purse.
+- **Overdrive** calls a smaller one (health, damage and purse x0.5 to x1).
 
 ---
 
@@ -64,11 +82,13 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 1. **GPU-Instanced `MultiMeshInstance3D` Horde Renderer:**
    - Individual zombies are pure lightweight data structs in a flat pool array (`pos, vel, hp, tier, anim_phase`) — **no `CharacterBody3D` node per zombie!**
    - Up to **`2,500` live 3D zombies** render simultaneously in **just 5 draw calls** (1 MultiMesh per tier T1–T5!).
-2. **Diegetic "Swarm Density" Compression (Ring 3–4 / High Siren Volume):**
-   - At `Lv.4+ Siren (250%+ vol)`, spawning waves can include **Clustered Horde Units** (visually slightly denser/glowing-aura pack with a tight micro-cluster silhouette — clearly worth **`5`, `10`, or `25` kills** when killed, with scaled HP and scaled `$` drops!).
-   - *Result:* At peak Phase 4 you see **2,000+ screaming 3D zombies rushing your walls simultaneously** AND the kill counter genuinely rips upward at **500–1,500+ kills/sec** at locked 60+ FPS on mid-range PCs!
+2. **One zombie is one kill. Always.** There are no packs and no option for them. The kill counter rips upward because thousands of real bodies are on the field: up to 7,400 alive at once, 500 to 1,000+ falling every second after the Dawn Engine lights.
+3. **They hunt you first.** A zombie notices a player from 40 m, or from 75 m once the player is outside the base, and goes for them before the village. Whatever stands in between, like a tower you hide behind, gets torn down first.
+   They run at 150% speed near their own portal and slow down evenly to a normal walk by the time they reach your base.
+4. **The portal smells you.** The closer a player is to the enemy gate, the more the Siren calls: up to +50%, so 100% becomes 150% right at the portal. On Surrounded it grows with the distance from the base.
+5. **Siren off means sleep, unless you leave.** With the Siren off every zombie sleeps. Step outside the base and those near you wake up and come. Go home and they lie down again. Shooting sleepers from inside the base pays only 20% gold, and the shooter is told; the kill still counts.
+6. **Emergency stop** (`X`, or STOP in the Siren console; on a controller hold the Siren button). Works even while the dial is jammed: nobody new comes. Once the base is clear the Siren winds down and the rest fall asleep.
 
-*(Note: Optional lobby rule **"Strict 1:1 Body Mode"** for ultra-beefy PCs disables compression if a player wants every single one of the 1,000,000 kills rendered individually!)*
 
 ---
 
@@ -77,24 +97,33 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 ### Trigger Sequence (`Kills == 1,000,000`)
 1. **Hard Stop on Siren:** The Master Siren pegs past redline, sparks violently, and **blows out its megaphone array** with a massive thunderclap.
 2. **Two Seconds of Dead Silence:** All background noise cuts cleanly. Sky dims into deep crimson storm clouds.
-3. **Earthshaking Horn:** The Colossus bellows from **Ring 4** (`~190m` from Town Hall), standing **`32m` tall** (4× taller than the Town Hall!).
-4. **Final March:** Any remaining regular zombies rally behind its ankles as an escort swarm. **Relax Mode is permanently locked out.**
+3. **Earthshaking Roar:** The Colossus stands up in front of the middle gate, or 125 m from the Town Hall on the round map, **`32m` tall**.
+4. **Final March:** Nobody comes but what it calls. It roars every 28 s, and about 200 answer (300 and a tier higher once it is enraged; fewer in shorter games). Those kills come on top of the count. **Relax Mode is permanently locked out.**
 
-### Boss Stats & Scaling
-- **Base HP (1P):** `280,000 HP`
-  - **2P:** `448,000 HP` (`1.6x`)
-  - **3P:** `616,000 HP` (`2.2x`)
-  - **4P:** `784,000 HP` (`2.8x`)
-- **March Speed:** `1.6 m/s` (slow, inexorable dread — reaches Town Hall in ~`2 min` if un-slowed; ~`4–5 min` with walls, leg breaks, and Cryo!).
-- **Demolition:** Automatically **crushes Walls** it touches and swats nearby Turrets (`1,500 dmg` slam).
+### Numbers (`colossus.gd`)
+- **Health (1P):** 600,000; 2P x1.6, 3P x2.2, 4P x2.8. It follows the roster when somebody joins or leaves. Less in shorter games (`goal_scale`).
+- **Walk:** about 2 m/s, never more than 3.4, 35% slower from 25 m before the first building on. Nothing pushes it back.
+- **How it is beaten:** the hide is thick. Players' raw damage has a limit per player, and weak points multiply what is left: aiming pays x4 to x6 against shooting the hide.
+- **Openings:** while it kneels or reels everything hurts it x2.5. That happens when a knee breaks (5.5 s, and 4% of its health at once), when its heart stops (4.5 s and 4%, again and again), and when a burst hits the Crown during any windup (3.5 s, not more often than every 20 s). Ordinary hits never make it flinch.
+- **Ready or not:** when it stands up it looks at the guns and the Dawn Engine of the village (`BossManager.arms`) and compares with par for this goal (`PAR`). From 95% of par on it fights as above. Below, down to 70%, the guns do up to x0.3 only, daylight does no more than they do, its fists hit the houses up to 2.5 times as hard, the engine no longer shelters the hall, and boulders go for the Town Hall from up to 155 m, every 10 to 30 s. A shot at the Crown stops one.
+- **What it wants:** the Dawn Engine first. Within 80 m it throws three boulders in a row at it, every 60 s at most. The crew relights it and it is left alone for 45 s. Then turrets, then the hall.
 
-### 3 Weak-Point Phases (Rewards FPS Skill + Base Defenses!)
+| Health | Phase | Weak points |
+| --- | --- | --- |
+| 100 - 50% | The Approach | Both knees x2, -20% speed for each broken one. Both gone: the ribs break open, Heart x2.5 |
+| 50 - 0% | Enraged | Eyes and Crown x3; +20% speed, shorter breaks (1.7 s instead of 3), most attacks come twice |
 
-| Boss HP | Phase | Mechanic & Weak Point | Reward for Breaking |
+Its attacks on players, one at a time, never one of the last two again if another fits. Shares are of a player's full health, before the vest.
+
+| Attack | Seen | Way out | Enraged |
 | --- | --- | --- | --- |
-| `100% – 66%` | **Phase 1 — The Approach** | Armored ankles/knees glow amber. | Breaking each **Knee** drops boss to one knee for **`7s` stun** + permanently slows march speed (`-20%` each)! |
-| `66% – 33%` | **Phase 2 — Chest Core Open** | Rips open chest ribs exposing pulsing crimson **Heart Core (`2.5x` crit!)**. Roars & summons escort `T2/T3` bursts. | **Cryo Turrets + Railguns + Orbital Ion Beams** shine here! |
-| `33% – 0%` | **Phase 3 — Final Rage** | Speeds up `+35%`, triggers ground shockwaves every `10s`, cracks final Town Hall walls. Glowing **Eyes/Crown (`3.0x` crit!)**. | Pure cinematic last stand — kill it before Town Hall HP hits `0`! |
+| Swat | disc 5 m, 1.5 s | walk out, 55% | the same |
+| Slam | disc 7 m, 1.7 s | walk out, 60% | a ring follows: jump |
+| Sweep | slice 19 m, 1.9 s | sideways or back, 55% | a second one, 5 m further, 1.3 s later |
+| Cracks | five lanes, 1.7 s | between them, 50% | four more in the gaps, 1.3 s later |
+| Barrage | seven discs of 4 m, 3.1 s | between them, 50% | six more in the gaps, 1.3 s later |
+| Boulder | disc 5.5 m, 2.8 s | walk out, 55% | the same |
+| Shock ring | gold, 1.7 s | jump, 45% | two, 1.3 s apart |
 
 ### Victory & Defeat Conditions
 - **Victory:** Colossus HP reaches `0` → dramatic slow-mo collapse explosion → **Run Complete Summary Card** (time, Relax time, peak KPS, Siren stats, co-op MVP badges).

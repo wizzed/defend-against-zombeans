@@ -30,9 +30,9 @@ func unlock(id: String) -> bool:
 	unlocked[id] = int(Time.get_unix_time_from_system()); save()
 	return true
 
-func submit_time(board: String, seconds: float, who: String) -> void:
+func submit_time(board: String, seconds: float, who: String, details := PackedInt32Array()) -> void:
 	var l: Array = boards.get_or_add(board, [])
-	l.append({"name": who, "seconds": seconds, "when": int(Time.get_unix_time_from_system())})
+	l.append({"name": who, "seconds": seconds, "when": int(Time.get_unix_time_from_system()), "details": Array(details)})
 	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.seconds < b.seconds)
 	if l.size() > KEEP: l.resize(KEEP)
 	save()
@@ -41,5 +41,5 @@ func best_time(board: String) -> float:
 	return l[0].seconds if not l.is_empty() else 0.0
 func entries(board: String) -> Array:
 	var out := []
-	for e: Dictionary in boards.get(board, []): out.append({"rank": out.size() + 1, "name": e.name, "seconds": e.seconds, "me": true})
+	for e: Dictionary in boards.get(board, []): out.append({"rank": out.size() + 1, "name": e.name, "seconds": e.seconds, "me": true, "details": PackedInt32Array(e.get("details", []))})
 	return out

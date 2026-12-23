@@ -26,11 +26,14 @@ func meet(n: String) -> void:
 func _mark(n: String) -> void: _stage[n] = true
 @rpc("any_peer", "call_remote", "reliable")
 func _tell(id: String, v: Array) -> void: _sent[id] = v
+## Health never travels, so the friend has to be told when these are made of sterner stuff than their kind.
+@rpc("any_peer", "call_remote", "reliable")
+func _health(v: float) -> void: for l in h.lists: for i in l: h.hp[i] = v
 
 func play() -> void:
 	seed(5); host = Game.arg("role", "host") == "host"; await wait(0.3)
 	if host:
-		check(Net.host_game() == OK, "hosting"); Net.start_session(4242, 1_000_000, false)
+		check(Net.host_game() == OK, "hosting"); Net.start_session(4242, 1_000_000)
 		check(await soon(func() -> bool: return Game.world != null and Game.player != null and GameState.active(), 40.0), "the host starts alone"); await wait(0.5); grab(); arm(); Game.hud.guide.off = true
 		p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4.5)); await wait(0.3); rich(); w.buy("pump"); await wait(0.1)
 		for k in 2: w.upgrade("pump"); w.upgrade("pistol")
@@ -107,13 +110,14 @@ func _perks_over_wire() -> void:
 		if host:
 			var got := []
 			for mk in [1, 5]:
-				_marks({id: mk}); _pack(35, DB.tiers[3].hp, 3); for i in ids: h.spd[i] = 0.0
-				await wait(0.4); var d0 := _dealt(); var k0 := GameState.kills; await meet("%s %d" % [id, mk]); await meet("%s %d off" % [id, mk]); await wait(1.0); got.append([_dealt() - d0, GameState.kills - k0])
+				var full := DB.tiers[3].hp * (40.0 if id in ["rocketpod", "arccannon", "railgun", "sniper"] else 4.0)
+				_marks({id: mk}); _pack(35, full, 3); for i in ids: h.spd[i] = 0.0
+				await wait(0.4); _health.rpc(full); await wait(0.1); var d0 := _dealt(); var k0 := GameState.kills; await meet("%s %d" % [id, mk]); await meet("%s %d off" % [id, mk]); await wait(1.0); got.append([_dealt() - d0, GameState.kills - k0])
 			check(got[1][0] > got[0][0] * 1.5 and got[1][1] >= got[0][1], "%s over the wire: %.0f damage and %d kills at Mk V, %.0f and %d at Mk I" % [id, got[1][0], got[1][1], got[0][0], got[0][1]])
 		else:
 			for mk in [1, 5]:
 				w.equip(DB.weapon(id).slot, id); await soon(func() -> bool: return w.level(id) == mk); await wait(0.4); w.refill_all(); await meet("%s %d" % [id, mk]); w.pops = 0; var d := w.current_data(); var e := 0.0; var back := 0; var was := int(w.ammo.get(id, 0)); var shot := w._nth; var k0 := _mine()
-				while e < 2.5:
+				while e < (7.0 if id == "grenadelauncher" else 2.5) or (mk == 5 and _mine() <= k0 and e < 12.0):  # Heavies wear 70% from the front: until the first one falls.
 					var i := h.find_target(p.global_position, 40.0); h.relaxed = false
 					if h.alive(i): face(h.pos_of(i))
 					p.bot_fire(d.mode in ["auto", "spray", "arc", "burst"] or int(e * 60) % 4 < 2); await get_tree().physics_frame; e += get_physics_process_delta_time()

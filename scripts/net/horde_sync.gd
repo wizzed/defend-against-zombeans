@@ -206,13 +206,13 @@ func _rpc_events(b: PackedByteArray) -> void:
 		var i := h.net_apply_birth(b, o); o += 8
 		if i >= 0: _born[i] = _seq
 	var dead := b.decode_u16(o); o += 2
-	var mine := false; var me := Net.slot_of(Net.my_id())
+	var mine := 0; var me := Net.slot_of(Net.my_id())
 	for k in dead:
 		var v := b.decode_u16(o); o += 2
 		var by := v >> 13
-		if by == me: mine = true
+		if by == me: mine += 1
 		h.net_kill(v & 8191, Net.peer_in_slot(by) if by > 0 else 0)
-	if mine and Game.hud: Game.hud.hitmarker(true, false)
+	if mine > 0 and Game.player: Game.player.weapons.confirmed(mine)
 
 ## Make this range exactly what the host lists, touching only what differs.
 func _repair(b: PackedByteArray, part: int, n: int) -> void:
@@ -223,7 +223,7 @@ func _repair(b: PackedByteArray, part: int, n: int) -> void:
 		if h.live[i] == 1 and not keep.has(i): h.net_drop(i)
 	for i: int in keep:
 		var o: int = keep[i]; var kv := b.decode_u32(o + 2) >> 24
-		var same: bool = h.live[i] == 1 and h.tier[i] == b.decode_u16(o) >> 13 and h.variant[i] == kv & 7 and h.pack[i] == [1, 5, 10, 25][kv >> 3 & 3]
+		var same: bool = h.live[i] == 1 and h.tier[i] == b.decode_u16(o) >> 13 and h.variant[i] == kv & 7
 		if not same and h.net_apply_birth(b, o) >= 0: _born[i] = _seq
 
 @rpc("authority", "call_remote", "unreliable", 3)

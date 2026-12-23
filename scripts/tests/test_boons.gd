@@ -1,0 +1,312 @@
+extends PlayKit
+## Boons: the deal, picking by hand, by itself, by vote and with real keys, rerolls, saving, and every single boon doing
+## what its card says.
+##   tools/gd.sh <box> --headless --fixed-fps 60 res://scripts/tests/test_boons.tscn -- --test [--map=ring] [--only=deal,pick,...]
+var o: Boons
+
+func _init() -> void: Boons.always = true
+
+func play() -> void:
+	if want("deal"): _deal()
+	if want("pick"): await _pick()
+	if want("afk"): await _afk()
+	if want("keys"): await _keys()
+	if want("vote"): await _vote()
+	if want("each"): await _each()
+	if Game.arg("only") == "thorns": await begin(5); o.next = 11; wake(); p.teleport(ground(10, 20)); await _thorns()
+	if want("save"): await _save()
+
+## The kit always starts in the canyon; this one goes where --map says.
+func fresh(goal := 1_000_000, seed_value := 77) -> void:
+	RunFlow.start(seed_value, goal, StringName(Game.arg("map", "canyon")))
+	await steps(4); grab(); Game.hud.guide.off = true; await steps(6)
+	if String(GameState.map) != Game.arg("map", "canyon"): check(false, "on the map asked for, not %s" % GameState.map)
+func begin(seed_value := 77) -> void:
+	RunSave.erase(); await fresh(1_000_000, seed_value); o = Game.boons; o._quiet = 0.0
+func bar(n: int) -> void: GameState.kills = Boons.at(n); GameState._next_ms = 99
+func near(a: float, b_: float, tol := 0.02) -> bool: return absf(a - b_) <= maxf(absf(b_) * tol, 0.0001)
+
+# ---------------------------------------------------------------- the deal
+
+func _deal() -> void:
+	Boons.load_data()
+	var ids := {}; var bad := []; var glyph := Glyphs._build("no such glyph").hash()
+	for d in Boons.all:
+		ids[d.id] = true
+		if not d.rarity in ["common", "rare", "epic"] or not (d.has("mul") or d.has("add")) or not String(d.text).ends_with(".") or RegEx.create_from_string("[0-9]").search(d.text) == null: bad.append(d.id)
+		for g: String in [d.icon, d.get("mark", "star")]: if Glyphs._build(g).hash() == glyph and g != "star": bad.append(g)
+	check(ids.size() == Boons.all.size() and ids.size() >= 45 and bad.is_empty(), "%d boons, each with a sentence, a number, an effect and a drawn icon %s" % [ids.size(), bad])
+	var a := Boons.deal(77); var hands := {}; var dup := 0; var early := 0; var same_cat := 0
+	check(a == Boons.deal(77), "seed 77 deals the same cards twice")
+	for sd in 60:
+		var r := Boons.deal(sd + 1); hands[str(r[0][0])] = true; var seen := {}
+		for n in r[0].size():
+			var cats := {}
+			for id: String in r[0][n]:
+				if seen.has(id): dup += 1
+				seen[id] = true; cats[Boons.by_id[id].cat] = true
+				if int(Boons.by_id[id].get("from", 0)) > n: early += 1
+			if cats.size() < 3: same_cat += 1
+	check(hands.size() > 50 and dup == 0 and early == 0 and same_cat == 0, "60 seeds: %d different first hands, %d repeats, %d too early, %d hands about one thing" % [hands.size(), dup, early, same_cat])
+	check(Boons.majority({1: 2, 2: 0}) == 0 and Boons.majority({1: 2, 2: 2, 3: 0}) == 2 and Boons.majority({1: 1}) == 1, "majority wins, a tie goes to the first card dealt")
+	var sup := 1.0
+	for d in Boons.all: sup *= float(d.get("mul", {}).get("supply", 1.0))
+	check(sup <= 1.4, "all boons together call %d%% more zombies" % roundi((sup - 1.0) * 100.0))
+
+# ---------------------------------------------------------------- picking
+
+func _pick() -> void:
+	await begin(); bar(0); GameState.kills -= 1; await secs(0.3)
+	check(o.offer.is_empty(), "nothing at %d kills" % GameState.kills)
+	bar(0); await secs(0.2); var first := o.offer.duplicate()
+	check(first.size() == 3 and first == Array(Boons.deal(77)[0][0]), "three cards at 1,000 kills: %s" % [first])
+	check(not get_tree().paused and not Game.hud.any_open() and p.can_act(), "and the fight goes on")
+	cmd(&"boons", &"cmd_pick", [3, 1]); cmd(&"boons", &"cmd_pick", [0, 7]); cmd(&"boons", &"cmd_pick", [0, -1]); await steps(2)
+	check(o.taken.is_empty() and o.offer == first, "a late click for another hand, or card 8, picks nothing")
+	Economy.bank.usd = 10; cmd(&"boons", &"cmd_reroll", [0]); await steps(2)
+	check(o.offer == first and Economy.bank.usd == 10, "no coins, no new cards")
+	Economy.bank.usd = 1000; cmd(&"boons", &"cmd_reroll", [0]); await steps(2); var second := o.offer.duplicate()
+	check(second.size() == 3 and not second.any(func(x: String) -> bool: return x in first) and Economy.bank.usd == 1000 - Boons.reroll_price(0), "new cards for $%d: %s" % [Boons.reroll_price(0), second])
+	cmd(&"boons", &"cmd_reroll", [0]); await steps(2)
+	check(o.offer == second and Economy.bank.usd == 1000 - Boons.reroll_price(0), "only once")
+	cmd(&"boons", &"cmd_pick", [0, 1]); await steps(2)
+	check(o.taken == [second[1]] and o.offer.is_empty(), "card 2 is taken: %s" % [o.taken])
+	bar(1); o._hush(); await secs(3.0); check(o.offer.is_empty(), "a boss or a Siren level goes first")
+	await secs(3.5); check(not o.offer.is_empty(), "then the next cards come")
+	cmd(&"boons", &"cmd_pick", [1, 0]); await steps(2)
+	o._quiet = 0.0; bar(2); s.ev_level(2); await secs(1.0); check(o.offer.is_empty(), "a real Siren level holds them back"); await secs(6.0); check(o.offer_n == 2 and not o.offer.is_empty(), "for a moment only")
+	cmd(&"boons", &"cmd_pick", [2, 0]); await steps(2); o._quiet = 0.0; bar(3); Game.bosses.spawn_miniboss("hulk"); await secs(1.0); check(o.offer.is_empty(), "and so does a mini-boss")
+	o._quiet = 0.0; await steps(3); o._quiet = 0.0; GameState.kills = 999_000
+	for n in range(3, 11):
+		await until(func() -> bool: return not o.offer.is_empty(), 8.0); cmd(&"boons", &"cmd_pick", [o.offer_n, 0]); await steps(2); o._quiet = 0.0
+	await secs(1.0); var u := {}
+	for id in o.taken: u[id] = true
+	check(o.taken.size() == 11 and u.size() == 11 and o.offer.is_empty(), "11 milestones, 11 different boons, then no more")
+	await fresh(10_000, 5); o = Game.boons; o._quiet = 0.0; GameState.kills = 9; await secs(0.2); var none := o.offer.is_empty(); GameState.kills = 10; await secs(0.2)
+	check(none and not o.offer.is_empty(), "a run to 10,000 offers the first at 10 kills"); check(Boons.mult(&"gun_rate") == 1.0 and o.taken.is_empty(), "a new run starts without boons")
+
+func _afk() -> void:
+	await begin(); bar(0); await secs(24.0); check(not o.offer.is_empty() and o.taken.is_empty(), "24 s without a touch: the cards still wait")
+	await secs(1.6); check(o.taken.size() == 1 and o.offer.is_empty(), "after 25 s they pick by themselves: %s" % [o.taken])
+	check(not o.taken.is_empty() and Boons.by_id[o.taken[0]].cat != "trade", "and never a risky one")
+	bar(1); await secs(20.0); var e := InputEventKey.new(); e.physical_keycode = KEY_W; e.pressed = true; o._input(e); await secs(20.0)
+	check(not o.offer.is_empty() and o.taken.size() == 1, "somebody at the keys: 40 s and still waiting"); await secs(6.0); check(o.taken.size() == 2, "25 s after the last touch it picks")
+
+func key(code: Key, on: bool, alt := false) -> void:
+	var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = on; e.alt_pressed = alt; Input.parse_input_event(e)
+func pad(bt: JoyButton, on: bool) -> void:
+	var e := InputEventJoypadButton.new(); e.button_index = bt; e.pressed = on; e.pressure = 1.0 if on else 0.0; Input.parse_input_event(e)
+func _keys() -> void:
+	await begin(); p.virtual_input = false; p.weapons.give("pump"); await secs(0.6); bar(0); await secs(0.2); var had := p.weapons.current_id(); var cards := o.offer.duplicate()
+	key(KEY_ALT, true); await steps(2); key(KEY_2, true, true); await steps(3); key(KEY_2, false, true); await steps(3); key(KEY_ALT, false); await secs(0.5)
+	check(o.taken == [cards[1]], "Alt and 2 take card 2: %s" % [o.taken]); check(p.weapons.current_id() == had, "and the gun in hand stays (%s)" % had)
+	o._quiet = 0.0; bar(1); await secs(0.2); var other := (KEY_0 + DB.weapon("pistol").slot) as Key
+	key(other, true); await steps(3); key(other, false); await secs(0.7)
+	check(o.taken.size() == 1 and not o.offer.is_empty(), "the number alone picks nothing"); check(p.weapons.current_id() != had, "it still changes the gun: %s to %s" % [had, p.weapons.current_id()])
+	Economy.bank.usd = 5000; cards = o.offer.duplicate(); key(KEY_ALT, true); await steps(2); key(KEY_4, true, true); await steps(3); key(KEY_4, false, true); key(KEY_ALT, false); await steps(3)
+	check(o.rerolled and o.offer != cards, "Alt and 4 deal new cards")
+	Pad.use(true); cards = o.offer.duplicate(); var building := p.build_mode
+	pad(JOY_BUTTON_BACK, true); await steps(3); pad(JOY_BUTTON_DPAD_UP, true); await steps(3); pad(JOY_BUTTON_DPAD_UP, false); await steps(2); pad(JOY_BUTTON_BACK, false); await steps(4)
+	check(o.taken.size() == 2 and o.taken[1] == cards[1] and p.build_mode == building, "controller: Back and D-pad up take card 2, and build mode stays shut")
+	Pad.use(false); p.virtual_input = true
+
+# ---------------------------------------------------------------- the crew
+
+func friend(on := true) -> void:
+	Net.online = on
+	if on: Net.roster[1] = Net._me(1); Net.roster[77] = {"name": "Friend", "color": 1, "ready": true, "slot": 2, "in_run": true}
+	else: Net.roster.erase(77)
+	Net.peers_changed.emit()
+func says(peer: int, n: int, k: int) -> void: var was := Net.cmd_sender; Net.cmd_sender = peer; o.cmd_pick(n, k); Net.cmd_sender = was
+func _vote() -> void:
+	await begin(); friend(); bar(0); await secs(0.2); var c := o.offer.duplicate()
+	says(1, 0, 2); await secs(1.0); check(o.taken.is_empty() and o.votes == {1: 2}, "two players: one vote waits for the other"); says(99, 0, 0); check(not o.votes.has(99), "a stranger has no vote")
+	says(77, 0, 2); await steps(2); check(o.taken == [c[2]], "both want card 3: taken at once")
+	o._quiet = 0.0; bar(1); await secs(0.2); c = o.offer.duplicate(); says(77, 1, 2); says(1, 1, 1); await steps(2)
+	check(o.taken.size() == 2 and o.taken[1] == c[1], "one each for 2 and 3: a tie, the seed's order gives card 2")
+	o._quiet = 0.0; bar(2); await secs(0.2); c = o.offer.duplicate(); says(77, 2, 1); await secs(14.0); check(o.taken.size() == 2, "14 s: still open")
+	says(77, 2, 2); await secs(1.5); check(o.taken.size() == 3 and o.taken[2] == c[2], "after 15 s the votes that came count, also a changed mind")
+	o._quiet = 0.0; bar(3); await secs(16.0); check(o.taken.size() == 3 and not o.offer.is_empty(), "nobody voted: the cards wait"); await secs(10.0); check(o.taken.size() == 4, "until everybody was idle for 25 s")
+	o._quiet = 0.0; bar(4); await secs(0.2); c = o.offer.duplicate(); says(1, 4, 0); friend(false); await steps(3); check(o.taken.size() == 5 and o.taken[4] == c[0], "a friend who leaves does not hold up the vote")
+
+# ---------------------------------------------------------------- saving
+
+func _save() -> void:
+	Game.args["save"] = "1"; RunSave.erase(); await begin(); bar(1); o.next = 1; o.ev_taken("glass_cannon", 0, "hand"); o.ev_taken("thick_planks", 0, "hand"); await steps(2); var w := lay_wall(); o._quiet = 0.0
+	await until(func() -> bool: return not o.offer.is_empty(), 3.0); Economy.bank.usd = 9000; cmd(&"boons", &"cmd_reroll", [1]); await secs(2.0)
+	var was := o.net_state(); var hp := p.max_hp; var wall := w.hp; var uid := w.uid
+	Game.hud.open_pause(); await steps(3); RunSave._join(); var ok := RunSave.save_now(); RunSave._join(); note("saved: %s %s" % [ok, RunSave.blocked()])
+	RunFlow.leave(); await secs(1.0); check(Boons.mult(&"gun_damage") == 1.0, "the menu knows no boons")
+	RunFlow.resume(); await steps(8); grab(); o = Game.boons; Game.hud.close_all(); var now := o.net_state(); was.t = now.t
+	check(now == was, "loaded: same boons, same cards, rerolled as before\n      %s\n      %s" % [was, now])
+	check(Boons.mult(&"gun_damage") == 1.5 and near(p.max_hp, hp) and near(b.buildings[uid].hp, wall) and near(b.buildings[uid].ratio(), 1.0), "and they work: %d health, wall %d of %d" % [p.max_hp, b.buildings[uid].hp, b.buildings[uid].max_hp()])
+	cmd(&"boons", &"cmd_pick", [1, 0]); await steps(2); check(o.taken.size() == 3, "the cards that waited can be picked"); var next_hand: Array = Boons.deal(77)[0][2]
+	o._quiet = 0.0; bar(2); await secs(0.3); check(Array(o.offer) == next_hand, "and the next ones are still the seed's"); RunSave.erase(); Game.args.erase("save")
+
+# ---------------------------------------------------------------- every boon
+
+const Z := -26.0
+func lay_wall() -> Building: return b.place_free("wood_wall", b.snap(Vector3(0, 0, -14), "wood_wall", 0))
+## Takes these boons and no others, the way the game does it.
+func have(ids: Array) -> void:
+	var walls := Boons.mult(&"wall_hp"); o.taken.assign(ids); o.times.resize(ids.size())
+	o._sum(); o._spread(Boons.mult(&"wall_hp") / walls); o._pops.clear(); o._shot = 0; o._jack = 0; await steps(3)
+## What fn says without and with a boon.
+func both(id: String, fn: Callable) -> Array:
+	await have([]); var x: Variant = await fn.call(); await have([id]); var y: Variant = await fn.call(); await have([]); return [x, y]
+func ratio(id: String, fn: Callable, want_: float, tol := 0.02) -> bool:
+	var r := await both(id, fn); var got := float(r[1]) / float(r[0]) if float(r[0]) != 0.0 else INF
+	return check(near(got, want_, tol), "%s: %s to %s, x%.2f" % [_say(id), snappedf(r[0], 0.01), snappedf(r[1], 0.01), got])
+func more(id: String, fn: Callable, want_: float, tol := 0.02) -> bool:
+	var r := await both(id, fn); return check(near(float(r[1]) - float(r[0]), want_, tol), "%s: %s to %s" % [_say(id), snappedf(r[0], 0.01), snappedf(r[1], 0.01)])
+func _say(id: String) -> String: _done[id] = true; return "%s (%s)" % [Boons.by_id[id].name, Boons.by_id[id].text]
+var _done := {}
+func clean() -> void: h.clear(); await steps(3)
+## Shoots once along a row of zombies. Health each of them lost.
+func shot(gun: String, at: Array[Vector3], t := 0) -> Array[float]:
+	h.clear(); await steps(2); p.teleport(ground(0, Z)); await steps(3); var ids: Array[int] = []; var out: Array[float] = []
+	for q in at: ids.append(still(t, q.x, Z + q.z))
+	await steps(4); var to := h.pos_of(ids[0]) + Vector3.UP * 0.4 - p.eye_pos(); p.bot_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length())); await steps(2)
+	p.weapons.aim = 1.0; p.weapons._bloom = 0.0; seed(3); p.weapons._hitscan(DB.weapon(gun), p.eye_pos(), Color.WHITE)
+	for i in ids: out.append(1e6 - h.hp[i])
+	_ids = ids; return out
+var _ids: Array[int] = []
+func sum(a: Array) -> float: return a.reduce(func(x: float, y: float) -> float: return x + y, 0.0)
+## Lying around right now: coins, or rare parts.
+func lying(gold: bool) -> float:
+	var l := Game.loot; var x := 0.0
+	for i in l.amount.size(): if l.state[i] != 0 and (l.res[i] == 0) == gold: x += l.amount[i]
+	return x
+func coins(what: Callable) -> float: var x := lying(true); what.call(); return lying(true) - x
+
+## A runner locked in a pen of walls bites its way out, for four seconds.
+func _thorns() -> void:
+	var pen: Array[Building] = []
+	for k in 6:
+		for side: int in [-1, 1]:
+			pen.append(b.place_free("wood_wall", b.snap(Vector3(-10.0 + k * 4.0, 0, -34.0 + side * 10.0), "wood_wall", 0)))
+			pen.append(b.place_free("wood_wall", b.snap(Vector3(side * 10.0, 0, -44.0 + k * 4.0), "wood_wall", 2), 2))
+	await secs(1.0)
+	var r := await both("rose_garden", func() -> float:
+		await clean(); var i := h.spawn(1, 0, -34); h.hp[i] = 9000.0
+		for x in pen: x.hp = 1e6
+		await until(func() -> bool: return not h.attacked.is_empty(), 15.0); h.hp[i] = 9000.0; var bites := 0
+		for k in 240:
+			await steps(1); bites += int(not h.attacked.is_empty())
+		note("%d bites at %s" % [bites, h.pos_of(i)])
+		return (9000.0 - h.hp[i]) / Boons.full(h, i) / 4.0 * 240.0 / maxf(bites, 1.0))
+	check(near(r[0], 0.0) and near(r[1], 0.08, 0.15), "%s: %.3f a second" % [_say("rose_garden"), r[1]])
+	for x in pen: cmd(&"build", &"cmd_sell", [x.uid])
+
+func _each() -> void:
+	await begin(5); o.next = Boons.MILES.size(); wake(); await clean(); p.max_hp = p._max_hp(); p.hp = p.max_hp; var row: Array[Vector3] = [Vector3(0, 0, -4), Vector3(0, 0, -5.2), Vector3(0, 0, -6.4), Vector3(0, 0, -7.6), Vector3(0, 0, -8.8)]
+	# Guns
+	await more("long_nails", func() -> float: return float((await shot("pistol", row)).filter(func(x: float) -> bool: return x > 0.5).size()), 2.0)
+	await ratio("hair_trigger", func() -> float: return p.weapons.fire_rate(DB.weapon("pistol")), 1.12)
+	await ratio("head_case", func() -> float: return p.weapons._dmg(DB.weapon("pistol"), 5, true), 1.5)
+	var close: Array[Vector3] = [Vector3(0, 0, -2.2)]; var n := DB.weapon("pump").pellets
+	await ratio("bird_shot", func() -> float: return sum(await shot("pump", close, 4)), (n + 3.0) / n, 0.08)
+	var side: Array[Vector3] = [Vector3(0, 0, -5), Vector3(4, 0, -6)]
+	var r := await both("rubber_bullets", func() -> Array: return await shot("pistol", side)); check(r[0][1] == 0.0 and r[1][1] > 0.0 and near(r[1][1], DB.weapon("pistol").dmg * 0.6, 0.05), "%s: the zombie beside loses %.1f, then %.1f" % [_say("rubber_bullets"), r[0][1], r[1][1]])
+	r = await both("hot_lead", func() -> float: await shot("pistol", close); return h.burn_t[_ids[0]]); check(r[0] == 0.0 and near(r[1], 4.0, 0.05), "%s: burns %.1f s" % [_say("hot_lead"), r[1]])
+	r = await both("cold_lead", func() -> Vector2: await shot("pistol", close); return Vector2(h.slow_v[_ids[0]] if h.slow_t[_ids[0]] > 0.0 else 0.0, h.slow_t[_ids[0]])); check(r[0].x == 0.0 and near(r[1].x, 0.3) and near(r[1].y, 2.0, 0.05), "%s: %.2f for %.1f s" % [_say("cold_lead"), r[1].x, r[1].y])
+	r = await both("party_poppers", func() -> Array:
+		var out := []
+		for k in 12:
+			await clean(); var i := still(0, 0, -40); var j := still(0, 1.5, -40); await steps(3)
+			h.damage(i, 1e9, 0, HordeManager.Src.PLAYER, 1); await steps(3); out.append(1e6 - h.hp[j] > 1.0)
+		return out)
+	check(r[0].count(true) == 0 and r[1].count(true) == 2 and r[1][5] and r[1][11], "%s: pops at %s" % [_say("party_poppers"), range(12).filter(func(k: int) -> bool: return r[1][k]).map(func(k: int) -> int: return k + 1)])
+	# Turrets
+	await clean(); var tw: Building = b.place_free("watchtower", b.snap(Vector3(10, 0, -8), "watchtower", 0)); var mo: Building = b.place_free("mortar", b.snap(Vector3(-10, 0, -8), "mortar", 0)); var te: Building = b.place_free("tesla", b.snap(Vector3(14, 0, 4), "tesla", 0)); await steps(3)
+	var rate := func(x: Building) -> float: var q: TurretRig = Game.turrets._by_uid[x.uid]; Game.turrets._refresh(q); return q.rate * q.boost
+	p.teleport(ground(10, 40)); await steps(3); await ratio("oiled_gears", rate.bind(tw), 1.1)
+	await ratio("stand_by_me", rate.bind(tw), 1.0); p.teleport(ground(10, 2)); await steps(3); await ratio("stand_by_me", rate.bind(tw), 1.25)
+	await ratio("tall_towers", func() -> float: return Game.turrets._by_uid[tw.uid].reach, 1.15)
+	r = await both("tall_towers", func() -> Array: return [Game.turrets._by_uid[tw.uid].reach, BuildGhost.reach_of(tw.data)[0][0], BuildBar.stats(tw.data).filter(func(l: Array) -> bool: return l[0] == "Range")[0][1][0]])
+	check(r.all(func(l: Array) -> bool: return near(l[0], l[1], 0.01) and l[2] == "%dm" % roundi(l[0])) and r[1][1] > r[0][1] * 1.14, "%s: gun, ring and card agree (%s, then %s)" % [_say("tall_towers"), r[0], r[1]])
+	await ratio("fat_shells", func() -> float: return Game.turrets._by_uid[mo.uid].aoe, 1.25)
+	await more("long_arcs", func() -> float: return float(Game.turrets._by_uid[te.uid].jumps), 4.0)
+	await ratio("last_stand", rate.bind(tw), 1.0); hall().hp = hall().max_hp() * 0.4; await ratio("last_stand", rate.bind(tw), 1.4); hall().hp = hall().max_hp()
+	await ratio("overclocked", rate.bind(tw), 1.25)
+	# Traps
+	for x: Building in [tw, mo, te]: cmd(&"build", &"cmd_sell", [x.uid])
+	var sp: Building = b.place_free("spikes", b.snap(Vector3(0, 0, -30), "spikes", 0)); await steps(3)
+	await ratio("sharp_spikes", func() -> float: await clean(); var i := still(4, sp.position.x, sp.position.z, 5000.0); await secs(1.0); return 5000.0 - h.hp[i], 1.5, 0.06)
+	cmd(&"build", &"cmd_sell", [sp.uid]); await steps(2)
+	var pays := func(src: int) -> float: return coins(func() -> void: Game.loot.on_kill(4, ground(30, -30), 0, src, 1))
+	await ratio("finders_fee", pays.bind(HordeManager.Src.HAZARD), 1.6); await ratio("finders_fee", pays.bind(HordeManager.Src.PLAYER), 1.0)
+	# Walls
+	var w := lay_wall(); await steps(2); await ratio("thick_planks", func() -> float: return w.hp, 1.5); await ratio("overclocked", func() -> float: return w.max_hp(), 0.7)
+	await _thorns()
+	r = await both("living_wood", func() -> float: await clean(); w.hp = w.max_hp() * 0.5; w.last_hurt = b.clock - 10.0; o._wall_t = 0.0; var x := w.hp; await secs(5.05); return (w.hp - x) / w.max_hp() / 5.0); check(near(r[0], 0.0) and near(r[1], 0.02, 0.05), "%s: %.3f a second" % [_say("living_wood"), r[1]])
+	# Soldiers
+	b.place_free("barracks", b.snap(Vector3(16, 0, 8), "wood_wall", 0)); await secs(8.0); var q := Game.units._squads[0]
+	var man := func() -> Soldier: return q.men.filter(func(x: Soldier) -> bool: return x != null)[0]
+	await ratio("big_lunch", func() -> float: return man.call().max_hp, 1.8); await ratio("drill_sergeant", func() -> float: return man.call().shot, 1.4); await more("extra_bunk", func() -> float: return float(q.men.size()), 1.0)
+	await have(["extra_bunk"]); check(await until(func() -> bool: return not q.men.has(null), 20.0), "and the extra bed fills: %d soldiers" % q.men.size())
+	for x: Building in b.of_kind("barracks").duplicate(): cmd(&"build", &"cmd_sell", [x.uid])
+	# Zombies
+	await more("popcorn", func() -> float: await clean(); var i := still(0, 0, -40); var j := still(1, 1.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], DB.tiers[0].hp * 0.4, 0.05)
+	await more("bad_lunch", func() -> float: await clean(); var i := still(2, 0, -40); var j := still(3, 2.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], 100.0, 0.05)
+	var ar := DB.tiers[3].armor; await ratio("rusty_armor", func() -> float: await clean(); var i := still(3, 0, -40); h.damage(i, 100.0); return 1e6 - h.hp[i], (1.0 - ar * 0.5) / (1.0 - ar), 0.05)
+	await ratio("wet_socks", func() -> float: await clean(); seed(9); return h.spd[h.spawn(1, 0, -40)], 0.8); await ratio("wet_socks", func() -> float: await clean(); seed(9); return h.spd[h.spawn(0, 0, -40)], 1.0)
+	var around := func(set_up: Callable, count: Callable) -> int:
+		await clean(); var i := still(0, 0, -40); var j: Array[int] = []
+		for k in 8: j.append(still(1, cos(k * 0.785) * 1.8, -40 + sin(k * 0.785) * 1.8))
+		await steps(3); set_up.call(i); h.damage(i, 1e9); await steps(3); return j.filter(count).size()
+	r = await both("wildfire", around.bind(func(i: int) -> void: h.burn(i, 20.0, 5.0), func(i: int) -> bool: return h.burn_t[i] > 0.0)); check(r == [0, 5], "%s: %s" % [_say("wildfire"), r])
+	r = await both("cold_shoulder", around.bind(func(i: int) -> void: h.slow(i, 0.3, 5.0), func(i: int) -> bool: return h.slow_t[i] > 0.0)); check(r == [0, 5], "%s: %s" % [_say("cold_shoulder"), r])
+	var hurt := func(fire: bool, ice: bool) -> float:
+		await clean(); var i := still(0, 0, -40)
+		if fire: h.burn(i, 1.0, 9.0)
+		if ice: h.slow(i, 0.3, 9.0)
+		h.damage(i, 100.0); return 1e6 - h.hp[i]
+	await ratio("thermal_shock", hurt.bind(true, true), 1.6); await ratio("thermal_shock", hurt.bind(true, false), 1.0); await ratio("thermal_shock", hurt.bind(false, true), 1.0)
+	# Siren and money
+	await ratio("louder_horn", func() -> float: return Game.director.supply(), 1.08); await ratio("group_rate", func() -> float: return float(s.upgrade_cost().usd), 0.85, 0.03)
+	await ratio("encore", func() -> float: s.ev_overdrive(true); var x := s.overdrive_cd; s.ev_overdrive(false); return x, 0.6)
+	await ratio("golden_touch", pays.bind(HordeManager.Src.PLAYER), 1.15); await ratio("bulk_buyer", func() -> float: return float(b.price("gatling").usd), 0.9, 0.03)
+	var hundred := func() -> void:
+		for k in 100: h.damage(h.spawn(0, 0, -40), 1e9, 0, HordeManager.Src.TURRET)
+	await ratio("jackpot", func() -> float: return coins(hundred), 1.2, 0.04)
+	var shop: Building = b.of_kind("armory")[0]; p.teleport(ground(shop.position.x, shop.position.z + 5.0)); await steps(3)
+	await ratio("loyalty_card", func() -> float: Economy.bank.usd = 5000; Game.gadgets._pay(1, {"usd": 1000}); return 5000.0 - Economy.bank.usd, 0.75)
+	var mats := func() -> float:
+		seed(4); var x := lying(false)
+		for k in 12000: Game.loot.on_kill(1, ground(30, -30), 0, 0, 1)
+		return lying(false) - x
+	await ratio("scrap_nose", mats, 1.3, 0.12)
+	# You
+	await clean(); await ratio("spring_heels", func() -> float:
+		p.teleport(ground(0, 14)); await secs(0.6); var y := p.global_position.y; var top := y; p.bot_press("jump")
+		for k in 80:
+			await steps(1); top = maxf(top, p.global_position.y)
+		return top - y, 1.45, 0.06)
+	await ratio("light_feet", func() -> float: return p.move_mult(), 1.12); await more("vacuum_pants", func() -> float: return p.magnet_radius(), 6.0)
+	await ratio("thick_skin", func() -> float: p.hp = p.max_hp; p.take_damage(20.0, &"hit"); return p.max_hp - p.hp, 0.75); p.hp = p.max_hp
+	r = await both("porcupine", func() -> float: await clean(); var i := still(0, p.global_position.x + 1.6, p.global_position.z); o._near_t = 0.0; await secs(2.02); p.hp = p.max_hp; return (1e6 - h.hp[i]) / Boons.full(h, i) / 2.0); check(near(r[0], 0.0) and near(r[1], 0.25, 0.15), "%s: %.3f a second" % [_say("porcupine"), r[1]])
+	await clean(); await ratio("full_belt", func() -> float:
+		Game.gadgets.loadout(1).cd.clear()
+		if not "frag" in p.weapons.gadgets: p.weapons.gadgets.append("frag")
+		p.weapons._cds.clear(); p.weapons.throw("frag"); return p.weapons.gadget_cd("frag"), 0.65, 0.03)
+	# The Dawn Engine
+	var sun: Building = b.place_free("dawn_engine", b.snap(Vector3(-24, 0, 14), "dawn_engine", 0), 0, DawnEngine.LIT); await until(func() -> bool: return Game.dawn.running() and Game.dawn._show < 0.0, 40.0); var d := Game.dawn
+	await ratio("quick_lens", func() -> float: d.sweeping = false; d.charge = 0.0; d._kills = GameState.kills; await secs(2.0); return d.charge, 1.3, 0.04)
+	await ratio("wide_dawn", func() -> float:
+		await clean(); d.sweeping = false
+		for k in 200: still(4, sun.position.x - 20.0 + k * 0.2, sun.position.z - 60.0)
+		await steps(3); d._burnt = 0; d._bite(0.0, 0.0); return float(d._burnt), 1.4, 0.06)
+	# Trades
+	await clean(); await ratio("rush_hour", pays.bind(HordeManager.Src.PLAYER), 1.4); await ratio("rush_hour", func() -> float: return Game.bosses._haste(), 1.15)
+	await ratio("glass_cannon", func() -> float: return p.weapons._dmg(DB.weapon("pistol"), 5, false), 1.5); await ratio("glass_cannon", func() -> float: return p.max_hp, 0.5)
+	await ratio("tough_crowd", pays.bind(HordeManager.Src.PLAYER), 1.35); await ratio("tough_crowd", func() -> float: return h.hp[h.spawn(0, 0, -40)], 1.2)
+	var boss := func() -> BigEnemy: Game.bosses.spawn_miniboss("hulk", Vector3(30, 0, -60)); await steps(2); return Game.bosses.active[-1]
+	await ratio("big_game", func() -> float: var g: BigEnemy = await boss.call(); return g.max_hp, 1.5); await ratio("big_game", func() -> float: var g: BigEnemy = Game.bosses.active[-1]; return coins(func() -> void: Game.bosses._pay(g)), 3.0, 0.03)
+	var missing := Boons.all.map(func(x: Dictionary) -> String: return x.id).filter(func(id: String) -> bool: return not _done.has(id)); check(missing.is_empty(), "every boon was tried %s" % [missing])
+	await have(Boons.by_id.keys()); await clean()
+	for k in 300: h.spawn(k % 5, randf_range(-20, 20), -60 + randf_range(-10, 10))
+	await secs(3.0); var kills := GameState.kills; var alive := h.alive_count
+	for i: int in h.lists[0].duplicate(): h.damage(i, 1e9, 0, HordeManager.Src.PLAYER, 1)
+	await secs(1.0); check(GameState.kills - kills <= alive and GameState.kills > kills, "all fifty at once: %d dead of %d, one kill each" % [GameState.kills - kills, alive])
+	await have([]); check(Boons.mult(&"coins") == 1.0 and Boons.plus(&"squad") == 0.0 and not Boons.thorny and not Boons.shocking, "without boons everything is neutral")

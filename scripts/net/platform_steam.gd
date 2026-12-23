@@ -72,7 +72,8 @@ func set_stat(key: String, v: float) -> void:
 
 # ---------------------------------------------------------------- leaderboards, one request at a time
 
-func submit_time(board: String, seconds: float) -> void: _push({"do": "put", "board": board, "ms": int(seconds * 1000.0)})
+const DETAILS := 6
+func submit_time(board: String, seconds: float, details := PackedInt32Array()) -> void: _push({"do": "put", "board": board, "ms": int(seconds * 1000.0), "details": details})
 func load_board(board: String, scope: String) -> void: _push({"do": "get", "board": board, "scope": scope})
 func _push(job: Dictionary) -> void:
 	_queue.append(job)
@@ -89,15 +90,17 @@ func _board_found(handle: int, found: int) -> void:
 	_boards[_busy.board] = handle; _run()
 func _run() -> void:
 	var h: int = _boards[_busy.board]
-	if _busy.do == "put": _s.call("uploadLeaderboardScore", _busy.ms, true, PackedInt32Array(), h)
+	if _busy.do == "put": _s.call("uploadLeaderboardScore", _busy.ms, true, _busy.details, h)
 	else:
 		var kind: int = {"global": 0, "around": 1, "friends": 2}.get(_busy.scope, 0)
+		# Steam leaves the details out unless it is told how many to fetch.
+		if _s.has_method("setLeaderboardDetailsMax"): _s.call("setLeaderboardDetailsMax", DETAILS)
 		_s.call("downloadLeaderboardEntries", -10 if kind == 1 else 1, 10 if kind == 1 else 50, kind, h)
 func _board_loaded(_msg: Variant, _handle: Variant, rows: Array) -> void:
 	var out := []; var me: int = _s.call("getSteamID")
 	for r: Dictionary in rows:
 		var who: int = r.get("steam_id", 0)
-		out.append({"rank": r.get("global_rank", 0), "name": _s.call("getFriendPersonaName", who), "seconds": r.get("score", 0) / 1000.0, "me": who == me})
+		out.append({"rank": r.get("global_rank", 0), "name": _s.call("getFriendPersonaName", who), "seconds": r.get("score", 0) / 1000.0, "me": who == me, "details": PackedInt32Array(r.get("details", []))})
 	var b: String = _busy.get("board", "")
 	_next()
 	_p.board_loaded.emit(b, out)

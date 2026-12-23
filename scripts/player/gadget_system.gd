@@ -8,6 +8,8 @@ const COLORS := {"frag": "7fb24a", "decoy": "ff7d9c", "flare": "e8423a", "cryomi
 
 ## Points of the last cmd_chain that ran on this machine, so the shooter can draw it.
 static var last_chain := PackedVector3Array()
+## How many that chain and what it set off killed, on the host.
+static var last_kills := 0
 
 ## Host only. peer -> {weapons: Array, gadgets: Array, gear: {slot: level}, cd: {id: time}}
 var loadouts := {}
@@ -18,6 +20,13 @@ var marks := {}
 var zones: Array[Dictionary] = []
 const MAX_ZONES := 40
 const ZONE_TICK := 0.25
+## How far from where the host sees a client a shot or a throw of theirs may start, and how much it may mend: twice a wrench.
+const ARM := 12.0
+const MEND := 90.0
+## Seconds after anybody's decoy before the crew can throw the next one.
+const DECOY_GAP := 14.0
+var _mend_bank := {}             ## host: peer -> [health left, time]
+var _decoy_at := -99.0
 var _bolts := {}                 ## host: peer -> Arc Cannon shots, for its Mk V perk
 var _burst_bank := {}            ## host: peer -> [blasts left, time]. Far above what any gun can ask for.
 var _shot_bank := {}             ## host: "peer gun" -> [shots left, time]
@@ -86,6 +95,7 @@ func can_shop(peer: int) -> bool:
 func _pay(peer: int, cost: Dictionary) -> bool:
 	if not can_shop(peer): _deny(peer, "Go to an Armory"); return false
 	if not Economy.spend(cost): _deny(peer, "Not enough. Needs %s" % Economy.cost_text(cost)); return false
+	Boons.cashback(cost)
 	return true
 
 func _deny(peer: int, why: String) -> void: Net.send_to(peer, &"gadgets", &"ev_denied", [why])
@@ -100,7 +110,7 @@ func cmd_buy_weapon(id: String) -> void:
 func cmd_buy_gadget(id: String) -> void:
 	var peer := Net.cmd_sender; var l := loadout(peer)
 	if not DB.gadgets.has(id) or id in l.gadgets: return
-	if not _unlocked(id): _deny(peer, "Needs a %s" % DB.building(DB.gadgets[id].needs).name); return
+	if not _unlocked(id): _deny(peer, "Build first: %s" % DB.building(DB.gadgets[id].needs).name); return
 	if not _pay(peer, DB.gadgets[id].cost): return
 	l.gadgets.append(id)
 	Net.send_to(peer, &"gadgets", &"ev_granted", ["gadget", id, 1])
@@ -119,7 +129,7 @@ func cmd_upgrade_weapon(id: String) -> void:
 	if w == null: return
 	if not id in l.weapons: _deny(peer, "Buy the %s first" % w.name); return
 	var to := mk_of(peer, id) + 1
-	if to > WeaponData.MAX_MK or not _pay(peer, w.upgrade_cost(to)): return
+	if to > WeaponData.top_level() or not _pay(peer, w.upgrade_cost(to)): return
 	_shout(&"ev_upgraded", [peer, id, to])
 
 func ev_upgraded(peer: int, id: String, mk: int) -> void:
@@ -148,7 +158,7 @@ func _lying() -> Array:
 	var out := []
 	for o in live:
 		if o.has("w"): continue
-		var c := o.duplicate(); c.erase("node"); out.append(c)
+		var c := o.duplicate(); c.erase("node"); c.erase("bait"); out.append(c)
 	return out
 func _put_back(s: Dictionary) -> void:
 	zones.assign(s.zones)
@@ -200,13 +210,31 @@ func _fired(peer: int, weapon: String, modes: Array) -> WeaponData:
 	b[0] -= 1.0
 	return w
 
+## Is this point within an arm's length of whoever sent it? The host's own player is taken at their word.
+func _at_hand(peer: int, pos: Vector3, reach := ARM) -> bool:
+	if peer == 1: return true
+	var who: Node3D = Game.players.get(peer) if is_instance_valid(Game.players.get(peer)) else null
+	return who != null and who.global_position.distance_to(pos) < reach
+## What a client may repair right now, of the amount it asks for. Called by BuildSystem.cmd_repair.
+func mend(peer: int, amount: float) -> float:
+	if peer == 1: return amount
+	var b: Array = _mend_bank.get_or_add(peer, [MEND, _time])
+	b[0] = minf(MEND, b[0] + (_time - b[1]) * MEND); b[1] = _time
+	var got := clampf(amount, 0.0, b[0]); b[0] -= got
+	return got
+static func _by_hand() -> int: return int(Game.horde.kills_by[HordeManager.Src.PLAYER])
+## Tell the shooter what their blast did. Clients hear it from the horde packets.
+func _score(peer: int, kills: int) -> void:
+	if kills > 0 and peer == Net.my_id() and Game.player: Game.player.weapons.blast_kills(kills)
+
 func cmd_chain(first: int, weapon: String) -> void:
-	last_chain = PackedVector3Array()
+	last_chain = PackedVector3Array(); last_kills = 0
 	if not Game.horde or not Game.horde.alive(first): return
 	var peer := Net.cmd_sender; var w := _fired(peer, weapon, ["arc"])
 	if w == null: return
-	var amount := w.dmg * _mult(peer)
+	var amount := w.dmg * _mult(peer); var was := _by_hand()
 	last_chain = Game.horde.chain(first, int(w.p("chain", 1)), float(w.p("chain_range", 5.0)), amount, HordeManager.Src.PLAYER, peer)
+	last_kills = _by_hand() - was
 	GameState.stat(peer, "damage", amount * last_chain.size())
 	if w.fx.has("concuss"): for q in last_chain: Game.horde.stun_area(q, 1.0, float(w.fx.concuss.time))
 	_bolts[peer] = int(_bolts.get(peer, 0)) + 1
@@ -216,9 +244,9 @@ func cmd_chain(first: int, weapon: String) -> void:
 func cmd_blast(weapon: String, pos: Vector3) -> void:
 	if not Game.horde or not pos.is_finite(): return
 	var peer := Net.cmd_sender; var w := _fired(peer, weapon, [])
-	if w == null or int(w.p("nth_aoe", 0)) <= 0 or not _afford_burst(peer, 1): return
+	if w == null or int(w.p("nth_aoe", 0)) <= 0 or not _at_hand(peer, pos, w.range + 25.0) or not _afford_burst(peer, 1): return
 	var r := float(w.p("aoe", 3.0))
-	_area(peer, pos, r, w.dmg * 0.6 * _mult(peer), 0.3, 0.5, 2.0)
+	_score(peer, _area(peer, pos, r, w.dmg * 0.6 * _mult(peer), 0.3, 0.5, 2.0))
 	Game.horde.stun_area(pos, r, float(w.p("stun", 1.0)))
 	_shout(&"ev_blast", [pos, r, "emp"])
 
@@ -240,25 +268,27 @@ func cmd_burst(weapon: String, tag: String, pts: PackedVector3Array) -> void:
 	var peer := Net.cmd_sender; var w := gun_of(peer, weapon)
 	if w == null or not Game.horde or not tag in ["boom", "headboom", "killboom"] or not w.fx.has(tag) or pts.is_empty(): return
 	pts = pts.slice(0, 4)
-	for q in pts: if not q.is_finite(): return
+	for q in pts: if not q.is_finite() or not _at_hand(peer, q, w.range + 25.0): return
 	if _afford_burst(peer, pts.size()): _burst(peer, w, w.fx[tag], pts, String(w.fx[tag].kind))
 
 func _burst(peer: int, w: WeaponData, b: Dictionary, pts: PackedVector3Array, kind: String) -> void:
-	var r := float(b.r); var amount := float(b.frac) * w.volley() * _mult(peer)
+	var r := float(b.r); var amount := float(b.frac) * w.volley() * _mult(peer); var kills := 0
 	for q in pts:
-		_area(peer, q, r, amount, 0.35, 0.4, 6.0)
+		kills += _area(peer, q, r, amount, 0.35, 0.4, 6.0)
 		if b.has("slow"): Game.horde.slow_area(q, r, float(w.p("slow", 0.5)), 2.0)
 		if b.has("burn") or b.has("acid"):
 			for i in Game.horde.in_radius(q, r, 40):
-				if b.has("burn"): Game.horde.burn(i, float(w.p("burn")) * _mult(peer), float(w.p("burn_time")))
+				if b.has("burn"): Game.horde.burn(i, float(w.p("burn")) * _mult(peer) * Game.horde.hand_fury(), float(w.p("burn_time")))
 				else: Game.horde.acid(i, float(w.p("acid")), float(w.p("acid_time")))
-	_shout(&"ev_burst", [pts, r, kind])
+	_shout(&"ev_burst", [pts, r, kind]); _score(peer, kills)
 
 func ev_burst(pts: PackedVector3Array, r: float, kind: String) -> void:
 	# Blasts that follow each other within half a second lose their white flash, or a fast gun hides what it shoots at.
 	var glare := clampf((_time - _flash_t) * 2.0, 0.15, 1.0); _flash_t = _time
+	var eye := Game.player.eye_pos() if Game.player else Vector3.INF
 	for q in pts:
-		if Game.fx: Game.fx.explosion(q, r, StringName(kind), glare)
+		# Right in front of the lens there is no flash at all, only the blast.
+		if Game.fx: Game.fx.explosion(q, r, StringName(kind), glare * smoothstep(5.0, 14.0, q.distance_to(eye)))
 	# A string of small pops is one crackle, not five booms.
 	Audio.play_at(StringName("explode_" + kind) if r > 4.3 else &"explosion_small", pts[0], 0.0 if r > 4.3 else -3.0)
 
@@ -267,7 +297,8 @@ func cmd_fork(weapon: String, first: int) -> void:
 	var peer := Net.cmd_sender; var w := gun_of(peer, weapon)
 	if w == null or not w.fx.has("arc") or not Game.horde or not Game.horde.alive(first) or not _afford_burst(peer, 2): return
 	var a: Dictionary = w.fx.arc; var amount := float(a.frac) * w.volley() * _mult(peer)
-	var pts := Game.horde.chain(first, int(a.jumps), float(a.range), amount, HordeManager.Src.PLAYER, peer)
+	var was := _by_hand(); var pts := Game.horde.chain(first, int(a.jumps), float(a.range), amount, HordeManager.Src.PLAYER, peer)
+	_score(peer, _by_hand() - was)
 	GameState.stat(peer, "damage", amount * pts.size())
 	if pts.size() > 0: _shout(&"ev_fork", [pts, w.glow])
 func ev_fork(pts: PackedVector3Array, color: Color) -> void:
@@ -278,11 +309,11 @@ func ev_fork(pts: PackedVector3Array, color: Color) -> void:
 ## Thunderclap: everything in front of the muzzle is stunned and shoved.
 func cmd_clap(weapon: String, pos: Vector3, dir: Vector3) -> void:
 	var w := gun_of(Net.cmd_sender, weapon)
-	if w == null or not w.fx.has("clap") or not Game.horde or not pos.is_finite() or not dir.is_finite() or not _afford_burst(Net.cmd_sender, 2): return
+	if w == null or not w.fx.has("clap") or not Game.horde or not pos.is_finite() or not dir.is_finite() or not _at_hand(Net.cmd_sender, pos) or not _afford_burst(Net.cmd_sender, 2): return
 	var c: Dictionary = w.fx.clap; var hd := Game.horde
 	for i in hd.in_cone(pos, dir, float(c.r), float(c.deg)):
 		if i < 0: continue
-		hd.stun_t[i] = maxf(hd.stun_t[i], float(c.time)); hd.push(i, dir.x * 7.0, dir.z * 7.0)
+		hd.stun_for(i, float(c.time)); hd.push(i, dir.x * 7.0, dir.z * 7.0)
 	_shout(&"ev_clap", [pos + dir * 2.2, float(c.r)])
 func ev_clap(pos: Vector3, r: float) -> void:
 	if Game.fx: Game.fx.shockwave(pos, r, Color("fff0b8"), 0.4)
@@ -291,7 +322,7 @@ func ev_clap(pos: Vector3, r: float) -> void:
 
 func cmd_zone(weapon: String, pos: Vector3) -> void:
 	var peer := Net.cmd_sender; var w := gun_of(peer, weapon)
-	if w == null or not w.fx.has("zone") or not pos.is_finite() or not _afford_burst(peer, 1): return
+	if w == null or not w.fx.has("zone") or not pos.is_finite() or not _at_hand(peer, pos, w.range + 25.0) or not _afford_burst(peer, 1): return
 	_lay(peer, w, pos)
 
 func _lay(peer: int, w: WeaponData, pos: Vector3) -> void:
@@ -320,9 +351,9 @@ func _step_zones(dt: float) -> void:
 					d = d.normalized() * minf(d.length() * 3.0, 11.0)
 					hd.push(i, d.x, d.y)
 			if Net.is_host():
-				_area(z.peer, z.p, z.r, z.dps * ZONE_TICK, 0.0, 0.5, 0.0)
+				_score(z.peer, _area(z.peer, z.p, z.r, z.dps * ZONE_TICK, 0.0, 0.5, 0.0))
 				if z.kind == "acid": for i in hd.in_radius(z.p, z.r, 60): hd.acid(i, 0.6, 1.0)
-				elif z.kind == "fire": for i in hd.in_radius(z.p, z.r, 60): hd.burn(i, z.dps * 0.25, 1.5); hd.last_hit[i] = z.peer
+				elif z.kind == "fire": for i in hd.in_radius(z.p, z.r, 60): hd.burn(i, z.dps * 0.25 * hd.hand_fury(), 1.5); hd.last_hit[i] = z.peer
 		if z.t <= 0.0:
 			if z.kind == "void" and Game.fx: Game.fx.explosion(z.p + Vector3.UP, z.r * 0.6, &"emp"); Audio.play_at(&"explode_emp", z.p)
 			zones.remove_at(k)
@@ -334,7 +365,7 @@ func ev_blast(pos: Vector3, r: float, kind: String) -> void:
 func _shout(method: StringName, args: Array) -> void: Net.broadcast(&"gadgets", method, args)
 
 func cmd_launch(weapon: String, pos: Vector3, vel: Vector3, delay: float) -> void:
-	if not pos.is_finite() or not vel.is_finite() or not is_finite(delay) or _fired(Net.cmd_sender, weapon, ["lob", "rocket"]) == null: return
+	if not pos.is_finite() or not vel.is_finite() or not is_finite(delay) or not _at_hand(Net.cmd_sender, pos) or _fired(Net.cmd_sender, weapon, ["lob", "rocket"]) == null: return
 	_uid += 1
 	_shout(&"ev_launch", [_uid, Net.cmd_sender, weapon, pos, vel.limit_length(120.0), clampf(delay, 0.0, 1.0), mk_of(Net.cmd_sender, weapon)])
 
@@ -343,18 +374,23 @@ func ev_launch(uid: int, peer: int, weapon: String, pos: Vector3, vel: Vector3, 
 
 func cmd_gadget(id: String, pos: Vector3, vel: Vector3) -> void:
 	var peer := Net.cmd_sender; var l := loadout(peer)
-	if not DB.gadgets.has(id) or id == "wrench": return
+	if not DB.gadgets.has(id) or id == "wrench" or not pos.is_finite() or not vel.is_finite() or not _at_hand(peer, pos): return
 	if not _unlocked(id): return
 	if not id in l.gadgets and DB.gadgets[id].get("needs", "") == "": return
 	# Half a second of grace for lag.
 	if _time < float(l.cd.get(id, -99.0)) - 0.5: return
-	l.cd[id] = _time + float(DB.gadgets[id].cd)
+	# One boombox at a time for the whole crew, or four friends keep the horde dancing for ever.
+	if id == "decoy":
+		if _time < _decoy_at - 0.5: return
+		_decoy_at = _time + DECOY_GAP
+	l.cd[id] = _time + float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait")
 	_uid += 1
 	_shout(&"ev_gadget", [_uid, peer, id, pos, vel.limit_length(40.0)])
 
 func ev_gadget(uid: int, peer: int, id: String, pos: Vector3, vel: Vector3) -> void:
 	var life: float = {"frag": 1.25, "decoy": float(DB.gadgets.decoy.time) + 0.8, "flare": 9.0, "cryomine": 120.0, "orbital": 9.0}.get(id, 5.0)
 	_add({"uid": uid, "peer": peer, "id": id, "kind": id, "p": pos, "v": vel, "t": 0.0, "wait": 0.0, "life": life, "rest": false, "bounce": 0})
+	if id == "decoy" and peer != Net.my_id() and Game.player: Game.player.weapons._cds[id] = maxf(Game.player.weapons.gadget_cd(id), DECOY_GAP)
 
 ## Host tells everyone where a thrown thing went off, so drifted copies end together.
 func ev_end(uid: int, pos: Vector3) -> void:
@@ -427,7 +463,10 @@ func _step(o: Dictionary, dt: float) -> bool:
 	match o.kind:
 		"decoy":
 			if o.rest:
-				if Game.horde: Game.horde.add_attractor(o.p, float(DB.gadgets.decoy.lure), null, 0.5)
+				# They bite it, and it goes off early when they have chewed it up.
+				if not is_instance_valid(o.get("bait")): o.bait = Bait.new(); o.bait.hp = float(DB.gadgets.decoy.hp); add_child(o.bait); o.bait.global_position = o.p
+				if host and o.bait.hp <= 0.0: return true
+				if Game.horde: Game.horde.add_attractor(o.p, float(DB.gadgets.decoy.lure), o.bait, 0.5)
 				n.scale = Vector3.ONE * (1.0 + absf(sin(o.t * 9.0)) * 0.14)
 				o.beep -= dt
 				if o.beep <= 0.0:
@@ -475,7 +514,7 @@ func _scatter(o: Dictionary) -> void:
 func _damage(o: Dictionary, p: Vector3) -> void:
 	var hd := Game.horde
 	if hd == null: return
-	var before := GameState.kills; var src := HordeManager.Src.PLAYER; var kills := 0
+	var src := HordeManager.Src.PLAYER; var kills := 0
 	match o.kind:
 		"shell", "rocket":
 			var w: WeaponData = o.w
@@ -487,7 +526,7 @@ func _damage(o: Dictionary, p: Vector3) -> void:
 			kills = hd.damage_area(p, float(DB.gadgets.decoy.radius), float(DB.gadgets.decoy.dmg) * _mult(o.peer), src, o.peer, 0.4, 0.2, 8.0)
 		"cryomine":
 			hd.slow_area(p, float(DB.gadgets.cryomine.radius), float(DB.gadgets.cryomine.slow), float(DB.gadgets.cryomine.time))
-	if o.peer == Net.my_id() and (kills > 0 or GameState.kills > before) and Game.hud: Game.hud.hitmarker(true, false)
+	_score(o.peer, kills)
 
 func _effects(o: Dictionary, p: Vector3) -> void:
 	var fx := Game.fx
@@ -535,7 +574,13 @@ func _take(id: String) -> Node3D:
 	n.visible = true; n.scale = Vector3.ONE; n.rotation = Vector3.ZERO
 	return n
 
+## What zombies bite when they fall for the boombox.
+class Bait extends Node3D:
+	var hp := 0.0
+	func take_damage(amount: float) -> void: hp -= amount
+
 func _free_node(o: Dictionary) -> void:
+	if is_instance_valid(o.get("bait")): o.bait.queue_free(); o.erase("bait")
 	o.node.visible = false
 	_pool.get_or_add(o.id, []).append(o.node)
 

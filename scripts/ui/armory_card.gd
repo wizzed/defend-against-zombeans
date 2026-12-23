@@ -22,11 +22,11 @@ func equipped() -> bool:
 ## Upgrade level of a gun you own, 0 for everything else.
 func mk() -> int: return Game.player.weapons.level(id) if kind == "weapon" and owned() else 0
 func locked() -> String:
-	if kind == "gear" and Game.player and int(Game.player.gear[id]) < level - 1: return "Needs tier %d" % (level - 1)
+	if kind == "gear" and Game.player and int(Game.player.gear[id]) < level - 1: return "Needs %s first" % DB.gear_item(id, level - 1).name
 	if kind == "gadget":
 		var n: String = DB.gadgets[id].get("needs", "")
-		if n == "artillery" and not (Game.turrets and Game.turrets.has_artillery()): return "Needs Artillery Battery"
-		if n == "orbital_beacon" and not (Game.turrets and Game.turrets.has_orbital()): return "Needs Orbital Beacon"
+		if n == "artillery" and not (Game.turrets and Game.turrets.has_artillery()): return "Build Artillery first"
+		if n == "orbital_beacon" and not (Game.turrets and Game.turrets.has_orbital()): return "Build the Orbital Beacon first"
 	return ""
 func _process(dt: float) -> void:
 	_s = UI.spring(_s, 1.0 if selected else (0.45 if Pad.hot(self) else 0.0), dt, 340, 20)
@@ -61,12 +61,15 @@ func _draw() -> void:
 	var y := size.y - 26.0; var al := 1 if tall else 0
 	if equipped(): UI.text(ci, Vector2(x, y), "In hand" if kind == "weapon" else ("In slot 4" if kind == "gadget" else "Worn"), 19, UI.GREEN_2, al, UI.black)
 	elif own: UI.text(ci, Vector2(x, y), "Owned", 19, UI.PLUM_3, al, UI.black)
-	elif lock != "": UI.text(ci, Vector2(x, y), lock, 18, UI.GOLD, al)
+	elif lock != "":
+		var ls := 20
+		while ls > 14 and UI.width(lock, ls) > (size.x - x - 12.0 if al == 0 else size.x - 20.0): ls -= 1
+		UI.text(ci, Vector2(x, y), lock, ls, UI.GOLD, al)
 	else: UI.cost(ci, Vector2(x, y), {"usd": c.get("usd", 0)} if not c.is_empty() else {}, 21, fg, al)
 	if not own and not Economy.can_afford(c) and lock == "" and int(Economy.bank.usd) >= int(c.get("usd", 0)): Glyphs.draw(ci, "scr", Vector2(size.x - 22, 22), 26, UI.RED, 3)
 	if mk() > 0:
 		# Five pips up the right edge: filled for every level bought.
 		for k in WeaponData.MAX_MK:
-			var q := Rect2(size.x - 21, size.y - 28 - k * 15, 11, 11); UI.rr(ci, q.grow(2.0), 5, UI.INK); UI.rr(ci, q, 4, (DB.weapon(id).glow if mk() == WeaponData.MAX_MK else UI.GOLD) if k < mk() else UI.CREAM_2)
+			var q := Rect2(size.x - 21, size.y - 28 - k * 15, 11, 11); UI.rr(ci, q.grow(2.0), 5, UI.INK); UI.rr(ci, q, 4, (DB.weapon(id).glow if mk() >= WeaponData.MAX_MK else UI.GOLD) if k < mk() else UI.CREAM_2)
 	if lock != "": Glyphs.draw(ci, "lock", Vector2(size.x - 24, 24), 30, UI.GOLD, 3)
 	elif own: Glyphs.draw(ci, "check", Vector2(18, 18), 26, UI.GREEN, 3.5)

@@ -22,7 +22,7 @@ func play() -> void:
 	host = Game.arg("role", "host") == "host"
 	await wait(0.3)
 	if host:
-		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 40.0), "a friend joins"); Net.start_session(4242, 1_000_000, false)
+		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 40.0), "a friend joins"); Net.start_session(4242, 1_000_000)
 	else:
 		for k in 40:
 			Net.join_game("127.0.0.1"); await wait(0.5)
@@ -38,7 +38,7 @@ func play() -> void:
 		p.teleport(ground(0, -24)); await wait(0.4); var usd: int = Economy.bank.usd; check(usd > 40000, "one purse for both (%d)" % usd)
 		var at := b.snap(Vector3(0, 0, -18), "watchtower", 0); check(b.why_not("watchtower", at, 0) == "", "client may build"); cmd(&"build", &"cmd_place", ["watchtower", at, 0]); check(await soon(func() -> bool: return b.count("watchtower") == 1), "client's tower stands")
 		var t := b.of_kind("turret")[0]; cmd(&"build", &"cmd_upgrade", [t.uid]); check(await soon(func() -> bool: return t.level == 2), "and grows")
-		cmd(&"build", &"cmd_place", ["wood_wall", b.snap(Vector3(8, 0, -20), "wood_wall", 0), 0]); await soon(func() -> bool: return b.count("wood_wall") == 1); cmd(&"build", &"cmd_sell", [b.of_kind("wall")[0].uid]); check(await soon(func() -> bool: return b.count("wood_wall") == 0), "a wall comes and goes")
+		var spot := b.snap(Vector3(-8, 0, -20), "wood_wall", 0); check(b.why_not("wood_wall", spot, 0) == "", "room for a wall: %s" % b.why_not("wood_wall", spot, 0)); cmd(&"build", &"cmd_place", ["wood_wall", spot, 0]); await soon(func() -> bool: return b.count("wood_wall") == 1); cmd(&"build", &"cmd_sell", [b.of_kind("wall")[0].uid]); check(await soon(func() -> bool: return b.count("wood_wall") == 0), "a wall comes and goes")
 		check(await soon(func() -> bool: return Economy.bank.usd < usd), "and the purse shrinks")
 		p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4.5)); await wait(0.5); p.weapons.buy("pump"); check(await soon(func() -> bool: return "pump" in p.weapons.owned), "client buys a gun")
 	await meet(2)
@@ -62,7 +62,8 @@ func play() -> void:
 	check(await soon(func() -> bool: return GameState.phase == GameState.Phase.DEFEAT), "both lose the hall"); check(await soon(func() -> bool: return Game.hud.screen_name == "defeat"), "both read the card")
 	await meet(6); if host: RunFlow.retry(false)
 	check(await soon(func() -> bool: return Game.world != null and GameState.active() and GameState.run_time < 5.0 and mate() != null, 20.0), "both are in the new run"); await wait(1.0); grab()
-	check(b.buildings.size() == 3 and Economy.bank.usd == 220 and s.volume == 0 and p.weapons.owned.size() == 1 and Game.players.size() == 2, "a clean one"); await meet(7)
+	var ids := b.buildings.values().map(func(x: Building) -> String: return x.data.id); ids.sort()
+	check(ids == ["ammo_crate", "armory", "siren", "town_hall"] and Economy.bank.usd == Economy.START_USD + Economy.START_MATE and s.volume == 0 and p.weapons.owned.size() == 1 and Game.players.size() == 2, "a clean one: %s, $%d, Siren %d, %s, %d players" % [ids, Economy.bank.usd, s.volume, p.weapons.owned, Game.players.size()]); await meet(7)
 	await _again()
 
 ## Leaves in the middle of the run and comes back under the same name: everything they had is still theirs.
@@ -102,9 +103,12 @@ func _tell(k: String, v: Variant) -> void: _said[k] = v
 
 ## Both see the same front line, and the same bolts.
 func _front() -> void:
+	b.grace = 0.0
+	if host: Game.objectives.claim_to(-51.0)
+	else: await soon(func() -> bool: return Game.objectives.taken > 0)
 	var first := Terrain.FRONT; var relays := 0 # The friend may be quicker than we can count.
 	if not host: cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(12, 0, first - 6.0), "relay", 0), 0])
-	check(await soon(func() -> bool: return b.count("relay") == relays + 1), "the client plants a relay"); await wait(0.3); check(b.front() < first - 10.0 and absf(Game.horde.rush_z - b.front() + 34.0) < 0.1, "both have the line at %.0f" % b.front()); await meet(50)
+	check(await soon(func() -> bool: return b.count("relay") == relays + 1), "the client plants a relay"); await wait(0.3); check(b.front() < first - 10.0 and absf(Game.horde.pace_at(0, b.front() + 4.0) - 1.0) < 0.03, "both have the line at %.0f" % b.front()); await meet(50)
 	if host: b.damage(b.of_kind("relay")[0].uid, 1e6)
 	check(await soon(func() -> bool: return b.count("relay") == relays), "it falls"); await wait(0.3); check(b.front() > first - 8.0, "and both fall back to %.0f" % b.front()); await meet(51)
 	if not host: p.max_hp = 1000; p.hp = 1000; p.teleport(ground(0, Terrain.DREAD + 14.0))

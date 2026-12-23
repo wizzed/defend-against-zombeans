@@ -18,6 +18,7 @@ void vertex() {
 	float rnd = INSTANCE_CUSTOM.z;
 	float keep = (1.0 - z.path) * (1.0 - smoothstep(0.30, 0.62, z.plaza)) * (1.0 - step(0.12, claimed(w)));
 	keep *= step(z.needles * 0.75, rnd) * step(z.rust * 0.86, rnd) * (1.0 - step(0.35, z.scorch));
+	keep *= step(z.danger * 0.9 - 0.12, rnd);
 	float patchy = smoothstep(0.25, 0.75, md.r * 0.6 + big * 0.4);
 	float size = keep;
 	if (flower) size *= step(0.56, textureLod(paint_tex, w / 31.0 + 0.6, 2.0).r) * (1.0 - z.pine * 0.8) * step(z.rust, 0.2);
@@ -41,6 +42,7 @@ void vertex() {
 	vec3 g = grass_color(z);
 	g = mix(g, vec3(0.40, 0.30, 0.13), smoothstep(0.3, 0.9, z.rust));
 	g = mix(g, vec3(0.30, 0.22, 0.10), tread * 0.6);
+	g = mix(g, vec3(0.150, 0.105, 0.075), smoothstep(0.02, 0.75, z.danger) * 0.8);
 	float up = clamp(VERTEX.y - ground_h(w), 0.0, 1.0) / 0.42;
 	tone = flower ? COLOR.rgb : g * mix(0.86, 1.65, clamp(up, 0.0, 1.0)) * mix(0.9, 1.12, INSTANCE_CUSTOM.w);
 	if (size < 0.02) VERTEX = vec3(0.0, -50.0, 0.0);

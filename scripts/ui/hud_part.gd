@@ -9,6 +9,8 @@ var _due := 0.0
 func paint(dt: float, hz := 30.0) -> void:
 	_due -= dt
 	if _due <= 0.0: _due = maxf(1.0 / hz, lazy) + minf(_due, 0.0) * 0.5; queue_redraw()
+## Smallest letters for a hint, warning or instruction: 16 px on a 1280x800 screen, where the 1920 wide board is drawn at two thirds.
+const MIN_TEXT := 24
 func _init() -> void: mouse_filter = MOUSE_FILTER_IGNORE
 func sig(v: Variant) -> void:
 	if v != _sig: _sig = v; queue_redraw()

@@ -3,6 +3,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, skip_vertex_transform;
 #include "res://assets/shaders/fx_common.gdshaderinc"
 // Hugs the terrain. Mesh: UV.x angle 0..1, UV.y radius 0..1. Basis x.x radius.
 uniform bool ring = true;   // shockwave ring, else scorch mark
+uniform bool steady = false; // a ring that hurts: even speed, its crest where the blow is, as wide and bright at the end as at the start
 varying vec4 tone;
 varying vec2 q;
 varying float rr;
@@ -13,9 +14,15 @@ void vertex() {
 	seed = INSTANCE_CUSTOM.y; rr = UV.y;
 	if (ring) {
 		float e = 1.0 - pow(1.0 - clamp(age, 0.0, 1.0), 2.2); float w = min(R * 0.22, 3.2) * (1.0 - age * 0.6);
-		r = max(0.0, R * e - w * (1.0 - UV.y));
-		lift += sin(UV.y * 3.1416) * w * 0.32 * (1.0 - age);
-		tone = vec4(COLOR.rgb, (1.0 - age) * smoothstep(0.0, 0.06, age));
+		if (steady) {
+			w = min(2.6, R * age); r = max(0.0, R * age + 0.35 - w * (1.0 - UV.y));
+			lift += sin(UV.y * 3.1416) * 0.65;
+			tone = vec4(COLOR.rgb, smoothstep(0.0, 0.05, age));
+		} else {
+			r = max(0.0, R * e - w * (1.0 - UV.y));
+			lift += sin(UV.y * 3.1416) * w * 0.32 * (1.0 - age);
+			tone = vec4(COLOR.rgb, (1.0 - age) * smoothstep(0.0, 0.06, age));
+		}
 	} else {
 		r = R * UV.y * (0.9 + 0.1 * smoothstep(0.0, 0.02, age));
 		tone = vec4(COLOR.rgb, (1.0 - smoothstep(0.55, 1.0, age))); lift = 0.03 + 0.02 * seed;

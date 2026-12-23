@@ -125,6 +125,8 @@ func _rest(t: Dictionary) -> void: t.len = 0.0; _drop(t, "line"); _drop(t, "ring
 func _physics_process(dt: float) -> void:
 	_fly(dt); _aim(dt)
 	if fallen or not Net.is_host() or not GameState.active(): return
+	# The Siren's blast blinded them, and the last fight belongs to one monster.
+	if Game.bosses and Game.bosses.finale != BossManager.Finale.NONE: return
 	for id: int in Game.players:
 		var p: Node3D = Game.players[id]
 		if is_instance_valid(p) and p.is_inside_tree(): _wrath[id] = clampf(_wrath.get(id, 0.0) + (dt if p.global_position.z < Terrain.DREAD and _target(id) else -dt * 2.0), 0.0, WRATH)
@@ -139,6 +141,7 @@ func _physics_process(dt: float) -> void:
 		if hit.is_empty(): t.cd = 0.25; continue
 		var w: float = _wrath.get(hit.peer, 0.0) / WRATH; var aim := lerpf(AIM, AIM_ANGRY, w)
 		t.cd = (lerpf(EVERY, EVERY_ANGRY, w) - aim) * randf_range(0.8, 1.3)
+		if Game.objectives and hit.pos.z > Terrain.DREAD: t.cd = (t.cd + aim) * Game.objectives.tower_rest() - aim
 		Net.broadcast(&"dread", &"ev_aim", [i, hit.pos, hit.peer, aim])
 
 static func _target(id: int) -> Node3D:
@@ -242,7 +245,7 @@ func _blame(o: Dictionary) -> void:
 	if Game.fx: Game.fx.beam(towers[o.i].muzzle.global_position, p.global_position + Vector3.UP * 0.9, RED, 0.16, 0.3)
 	if _told <= 0.0 and Game.hud:
 		_told = 5.0
-		Game.hud.toast("Evil Towers never miss up here" if p.global_position.z < Terrain.DREAD else "Evil Tower hit you. Leave the red circle", RED)
+		Game.hud.toast("Dread Towers never miss up here" if p.global_position.z < Terrain.DREAD else "A Dread Tower hit you. Leave the red circle", RED)
 
 func save_state() -> Array: return towers.map(func(t: Dictionary) -> float: return t.cd)
 func save_apply(s: Array) -> void:
@@ -267,7 +270,7 @@ func _process(dt: float) -> void:
 	var p := Game.player
 	if p and not fallen and _warn <= 0.0 and GameState.active() and p.global_position.z < Terrain.FRONT_MAX - 2.0 and not p.left_alone():
 		_warn = 14.0
-		if Game.hud: Game.hud.toast("The Evil Towers can see you" if p.global_position.z > Terrain.DREAD else "No camping. Get off the hill", RED)
+		if Game.hud: Game.hud.toast("The Dread Towers can see you" if p.global_position.z > Terrain.DREAD else "Too close to the gates. Fall back", RED)
 
 ## The skulls follow whoever is nearest long before they may shoot; bored ones sweep the hill.
 func _face(t: Dictionary, dt: float) -> void:

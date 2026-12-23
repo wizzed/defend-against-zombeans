@@ -2,6 +2,8 @@ class_name IdleCam extends Node
 ## Hands off for a while and the village runs itself: the camera leaves the player's head and flies slow rounds over the
 ## battle, one shot after another. Any key, mouse move or pad input brings it straight back, and is not also a shot.
 ## Local to each machine: in co-op everybody rests on their own.
+## The Watch key starts it at once, as soon as the village runs itself. Then left and right change the picture, a bump of the
+## mouse does nothing, and any other key brings the player back.
 ##
 ## A shot is a path and something to look at. Before it starts the whole path is checked: inside the cliffs, above every
 ## roof and treetop, no giant in the way, a clear view. A shot that does not fit is skipped. While it flies, the roof
@@ -19,6 +21,10 @@ const GAP := 5.0
 const AHEAD := 18.0
 
 var flying := false
+## Started with the Watch key.
+var watching := false
+## The Watch key is no way out of a bite: nobody leaves their body this soon after being hurt.
+const HURT := 3.0
 ## Seconds since this player last touched anything.
 var still := 0.0
 ## Tests shorten this.
@@ -40,6 +46,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.name = "View"; cam.fov = FOV; cam.near = 0.1; cam.far = 900.0; cam.current = false; add_child(cam)
 	_veil = ColorRect.new(); _veil.color = Color(0.05, 0.03, 0.05, 0.0); _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; _veil.visible = false
 	Game.hud.root.add_child(_veil); Game.hud.root.move_child(_veil, 0); _veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var strip := WatchStrip.new(); strip.name = "WatchStrip"; Game.hud.root.add_child(strip); Game.hud.root.move_child(strip, 1)
 	GameState.phase_changed.connect(func(p: GameState.Phase) -> void: if p == GameState.Phase.BOSS: _want = "giant")
 
 ## The player is letting the village do it.
@@ -49,7 +56,21 @@ func resting() -> bool: return flying or still >= wait
 
 func _input(e: InputEvent) -> void:
 	var p := Game.player
-	if p == null or p.virtual_input or (Game.hud.background and Game.hud.background.away) or not _means_it(e): return
+	if p == null or p.virtual_input or (Game.hud.background and Game.hud.background.away): return
+	if watching:
+		if e is InputEventMouseMotion or e is InputEventJoypadMotion or not e.is_pressed() or e.is_echo():
+			if not e is InputEventKey and not e is InputEventJoypadButton: get_viewport().set_input_as_handled()
+			return
+		p.eat(e); get_viewport().set_input_as_handled(); var d := _turn(e)
+		if d != 0: change(d)
+		else: stop()
+		return
+	if InputMap.has_action("watch") and e.is_action_pressed("watch") and _may():
+		p.eat(e); get_viewport().set_input_as_handled()
+		if flying: watching = true
+		else: watch()
+		return
+	if not _means_it(e): return
 	still = 0.0
 	if not flying: return
 	stop(); p.eat(e)
@@ -61,6 +82,29 @@ func _means_it(e: InputEvent) -> bool:
 	if e is InputEventJoypadMotion: return absf(e.axis_value) > maxf(0.3, float(Settings.get_v("pad_deadzone")) + 0.1)
 	if e is InputEventMouseMotion: _nudge += e.relative.length(); return _nudge > NUDGE
 	return false
+
+static func _turn(e: InputEvent) -> int:
+	if e is InputEventKey: return -1 if e.physical_keycode in [KEY_LEFT, KEY_A] else 1 if e.physical_keycode in [KEY_RIGHT, KEY_D] else 0
+	if e is InputEventJoypadButton: return -1 if e.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER] else 1 if e.button_index in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_RIGHT_SHOULDER] else 0
+	return 0
+
+## Sit back at once. Also a button on the Treasury card.
+func watch() -> void:
+	var p := Game.player; var no := ""
+	if p == null or not _may(): return
+	if not Game.hud.background.steady(): no = "You can watch as soon as the village runs itself"
+	elif p._clock - p._last_hit < HURT: no = "Not while they bite you"
+	if no == "": start()
+	if flying: watching = true
+	elif no == "": no = "Nothing to see right now"
+	if no != "": Audio.ui(&"ui_deny"); Game.hud.toast(no, UI.GOLD)
+
+## The next picture that fits, or the one before.
+func change(d: int) -> void:
+	var list: Array[String] = FINALE if GameState.phase == GameState.Phase.BOSS else ROUND
+	_want = ""
+	if d < 0: _next = posmod(_next - 2, list.size())
+	if _pick_shot(d): _swept = Game.dawn != null and Game.dawn.sweeping; _aim(0.0); Audio.ui(&"ui_click")
 
 ## The bot has no keyboard: read what it would press.
 func _bot_moves(p: PlayerController) -> bool:
@@ -83,7 +127,7 @@ func start() -> void:
 
 func stop() -> void:
 	if not flying: return
-	flying = false; still = 0.0; shot = ""; _veil.visible = false
+	flying = false; watching = false; still = 0.0; shot = ""; _veil.visible = false
 	var p := Game.player
 	if p and is_instance_valid(p) and p.camera: p.away = false; p.camera.make_current()
 	cam.current = false
@@ -105,7 +149,9 @@ func _process(dt: float) -> void:
 	_veil.color.a = clampf(maxf(1.0 - _t / FADE, (_t - _len) / FADE + 1.0), 0.0, 1.0)
 	_check_t -= dt
 	if _check_t <= 0.0: _check_t = 0.3; _watch()
-	if _t >= _len and not _pick_shot(): stop(); still = wait - 5.0
+	if _t >= _len and not _pick_shot():
+		if watching: _t = 0.0
+		else: stop(); still = wait - 5.0
 
 ## Things worth cutting to, and things worth getting out of the way of.
 func _watch() -> void:
@@ -218,12 +264,12 @@ func _plan() -> bool:
 const ROUND: Array[String] = ["line", "sun", "charge", "village", "high"]
 const FINALE: Array[String] = ["giant", "under", "line", "giant", "sun"]
 
-func _pick_shot() -> bool:
+func _pick_shot(way := 1) -> bool:
 	var boss := GameState.phase == GameState.Phase.BOSS
 	var list: Array[String] = FINALE if boss else ROUND
 	var tries: Array[String] = []
 	if _want != "": tries.append(_want); _want = ""
-	for k in list.size(): tries.append(list[(_next + k) % list.size()])
+	for k in list.size(): tries.append(list[posmod(_next + k * way, list.size())])
 	for k in tries.size():
 		for side: float in ([1.0, -1.0] if (_round + k) % 2 == 0 else [-1.0, 1.0]):
 			if not _fits(tries[k], side): continue

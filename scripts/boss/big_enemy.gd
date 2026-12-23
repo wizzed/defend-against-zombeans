@@ -11,16 +11,28 @@ signal part_broken(part_name: String)
 
 ## act -> [seconds, moment the blow lands (-1 none), how snappily limbs follow]
 const ACTS := {
-	&"walk": [0.0, -1.0, 9.0], &"roar": [3.4, 0.7, 6.0], &"swat": [2.6, 1.15, 13.0], &"slam": [2.8, 1.3, 13.0],
-	&"shock": [3.0, 1.45, 13.0], &"kneel": [7.0, 0.55, 7.0], &"rip": [3.8, 1.7, 8.0], &"rage": [3.2, 0.9, 7.0],
+	&"walk": [0.0, -1.0, 9.0], &"roar": [3.4, 0.7, 6.0], &"swat": [2.9, 1.5, 13.0], &"slam": [3.2, 1.7, 13.0],
+	&"shock": [3.4, 1.7, 13.0], &"kneel": [7.0, 0.55, 7.0], &"rip": [3.8, 1.7, 8.0], &"rage": [3.6, 1.6, 7.0],
 	&"horn": [4.2, 1.7, 6.0], &"enter": [4.4, 3.0, 9.0], &"windup": [1.4, -1.0, 7.0], &"charge": [4.0, -1.0, 12.0], &"dazed": [2.8, 0.05, 7.0],
-	&"bash": [1.7, 0.75, 14.0], &"spit": [1.9, 0.95, 9.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
+	&"hurl": [2.8, 1.3, 13.0], &"bash": [2.2, 1.2, 14.0], &"smash": [3.0, 1.5, 11.0], &"sweep": [3.4, 1.9, 11.0], &"barrage": [3.4, 1.5, 11.0], &"crack": [3.2, 1.7, 11.0], &"spray": [3.1, 1.7, 9.0], &"spit": [1.9, 0.95, 9.0], &"intro": [3.6, 0.9, 6.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
 const PART_NAMES: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "ShinL", "ShinR", "KneeL", "KneeR", "ForeL", "ForeR", "Chest", "Heart", "RibL", "RibR", "Eyes", "Crown", "Horn", "Sacs"]
 ## Who carries whom. Art may ship flat; this makes the limbs follow.
 const PARENT := {"Head": "Body", "ArmL": "Body", "ArmR": "Body", "Chest": "Body", "Heart": "Chest", "RibL": "Chest", "RibR": "Chest", "Eyes": "Head", "Crown": "Head", "KneeL": "LegL", "KneeR": "LegR", "ShinL": "LegL", "ShinR": "LegR", "ForeL": "ArmL", "ForeR": "ArmR", "Horn": "Body", "Sacs": "Body"}
 const STANCE := 0.6
-## A mini-boss drops its attack when its weak spot takes this share of its health during the wind-up.
-const STAGGER := 0.035
+## It drops its attack when its weak spot takes this share of its health during the wind-up.
+const STAGGER := 0.04
+## Everything hurts this much more while it kneels or sees stars. That is what weak points and staggers are for.
+const OPEN := 2.5
+## Until its first blow has fallen it braces: below this share of its health only a tenth gets through.
+const BRACE := 0.4
+## Fed up with being shot at, a braced one hurries: this much faster, and it gives up on bracing after so many seconds.
+const HURRY := 1.8
+const BRACE_TIME := 25.0
+## In the canyon one steps out of the dark in front of its gate: where it stands then, and how far that is.
+const ENTRY_Z := Terrain.DREAD + 2.0
+const ENTRY_WALK := 10.0
+## On foot none of them is ever as fast as a Shambler (3.6), not even in the middle of a step. Painted charges are.
+const PACE := 3.4
 
 var horde_id := 0
 var uid := 0
@@ -39,15 +51,40 @@ var base_speed := 2.0
 var broken := 0
 ## Share of ordinary damage the hide lets through. Weak points ignore it.
 var hide := 1.0
-## Automation needs at least about this many seconds to bring it down; past that rate
-## turret damage counts 12%. Players and their explosives are never throttled.
-var grit := 12.0
+## Automation needs at least about this many seconds to bring it down; of what comes past that rate leak gets through.
+var grit := 36.0
+## The players together need about this many on its hide. The limit is on the raw hit and a weak point multiplies what is
+## left, so aiming always pays in full. Each has a bucket of their own, player_deep seconds deep: nobody can fill a friend's.
+var player_grit := 12.0
+var player_deep := 1.5
+var leak := 0.03
+## Who did it: hands, base and sun, and "open" for the part that fell while it was down. Host only.
+var dealt := {"hands": 0.0, "base": 0.0, "sun": 0.0, "open": 0.0}
+## Its first blow has fallen, or somebody was good enough to stop it.
+var struck := false
 ## Damage scale for short runs with small bases.
 var might := 1.0
 var slow_take := 0.7
 ## Paid out on death.
 var loot := {}
 var final_boss := false
+## Seconds left on its mark, see hold(). _on_mark until it has been let go.
+var _hold := 0.0
+## What its feet do to whoever stands under them.
+var tread := 18.0
+## Its fists on buildings, times this.
+var smash := 1.0
+## Whoever is ready for a mini-boss has it down by now. Whoever is not meets it furious: from here on it hits this much harder, and
+## every blow sends a ring through the village.
+const FURY_AT := 60.0
+const FURY := 2.5
+const QUAKE_R := 24.0
+const QUAKE_AFTER := 0.9
+var furious := false
+var _alive := 0.0
+var _on_mark := false
+## Painted blows still to fall, on every machine: {t, marks, f}. Whatever brings it down takes them back.
+var _later: Array[Dictionary] = []
 
 var act: StringName = &"walk"
 var act_t := 0.0
@@ -81,6 +118,12 @@ var _flash := 0.0
 var _slow_v := 0.0
 var _slow_t := 0.0
 var _heat := 0.0
+## Peer -> raw damage in their bucket. _pain counts for everybody: always 0 in the game, tests set it far below for free hits.
+var _pains := {}
+var _pain := 0.0
+## Seconds until it can be staggered again, and since it began to hurry.
+var _steady_t := 0.0
+var _angry_t := 0.0
 ## This blow is the Dawn Engine's: no bucket holds it back.
 var _sunlit := false
 var _bump_t := 0.0
@@ -115,17 +158,42 @@ func _enter() -> void:
 	if Terrain.canyon():
 		if global_position.z >= Terrain.DREAD: return
 		_gate = clampi(roundi(global_position.x / 28.0), -1, 1)
-		global_position.x = _gate * 33.3; global_position.z = Terrain.GATE_Z - 11.0; rotation.y = PI
+		global_position.x = _gate * 33.3; global_position.z = ENTRY_Z - ENTRY_WALK; rotation.y = PI
 	elif hall_distance() < 80.0: return
 	else: _digs = true; _pos.Root = Vector3(0, -height * 1.15, 0)
 	begin_act(&"enter", global_position)
 
 ## Late joiners and loaded saves: it stands where it stood. entered: seconds into its entrance, -1 when that is behind it.
+## What a saved run needs besides plain numbers, and the way back.
+func keep() -> Dictionary: return {}
+func bring_back(_d: Dictionary) -> void: pass
+
 func put_back(pos: Vector3, yaw: float, entered := -1.0) -> void:
 	global_position = pos; rotation.y = yaw; _last = pos
 	if act != &"enter": return
 	if entered >= 0.0: act_t = entered; _landed = entered >= float(ACTS[act][1]); return
 	act = &"walk"; act_t = 0.0; _digs = false; _pos.Root = Vector3.ZERO
+
+## Its introduction. It stands in the open for this long from now on: the pose and the roar play, but no step, no attack, no
+## call, no timer, and nothing hurts it. 0 lets it go at once. The host decides, the others see it stand.
+func hold(seconds: float) -> void: _out(); _hold = maxf(0.0, seconds); _on_mark = true
+func held() -> bool: return _hold > 0.0
+## Held, or the game stands still for the scene (on every machine): nothing but its pose may go on.
+func standing() -> bool: return held() or get_tree().paused
+## Subclass hook: the introduction is over. Host only.
+func _released() -> void: pass
+## Every machine: up on its feet and roar, each in its own way.
+func intro_roar() -> void:
+	if dead: return
+	_out(); _queue.clear(); begin_act(&"intro", global_position, 5.5 if final_boss else 0.0)
+	Audio.play_at({"hulk": &"hulk_roar", "dreadnought": &"war_horn", "colossus": &"colossus_roar"}.get(kind, &"miniboss_roar"), aim_point(), 8.0, 0.8 if kind == "broodmother" else 1.0)
+## Skips the climb out of the ground or the walk out of the gate.
+func _out() -> void:
+	if act != &"enter": return
+	var at := global_position
+	if not _digs: at.z = ENTRY_Z
+	if Game.terrain: at.y = Game.terrain.height_at(at.x, at.z)
+	put_back(at, rotation.y); _landed = true
 
 func _entering(dt: float) -> void:
 	_puff_t -= dt
@@ -137,7 +205,7 @@ func _entering(dt: float) -> void:
 			Game.fx.puff(at, Vector3(cos(a), randf_range(1.5, 3.0), sin(a)) * 1.6, radius * randf_range(0.14, 0.3), Color("#5a4030"), 1.0)
 			Game.fx.shake(0.18, global_position)
 		return
-	if act_t < 3.2: global_position.z += dt * (Terrain.DREAD - 16.0 - (Terrain.GATE_Z - 11.0)) / 3.2
+	if act_t < 3.2: global_position.z += dt * ENTRY_WALK / 3.2
 	if beat and act_t < 2.0 and Game.dread: Game.dread.splash(_gate + 1, 1.0)
 
 ## The moment it stands in the open. Every machine.
@@ -255,6 +323,12 @@ func _shine(p: Dictionary, color: Color, on: bool) -> void:
 	q.material_override = m; q.visible = on
 	(p.node as Node3D).add_child(q)
 	p.halo = q
+	# And a mark that no smoke or beam can cover: the goal says "shoot the knees", so the knees must be seen.
+	var k := MeshInstance3D.new(); var km := QuadMesh.new(); km.size = Vector2.ONE; k.mesh = km; k.name = "Mark"; k.extra_cull_margin = 8.0
+	k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; k.sorting_offset = 60.0
+	var mat := ShaderMaterial.new(); mat.shader = preload("res://assets/shaders/weak_mark.gdshader"); mat.render_priority = 40
+	mat.set_shader_parameter("tint", color); mat.set_shader_parameter("size", r * 1.15); k.material_override = mat
+	q.add_child(k)
 
 static var _halo: Shader
 static func _halo_shader() -> Shader:
@@ -304,28 +378,37 @@ func hall_distance() -> float: return Vector2(global_position.x - _hall.x, globa
 
 ## part is "" for area and turret damage. Returns true when this killed it. Host only.
 func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer := 0) -> bool:
-	if dead or amount <= 0.0: return false
+	if dead or amount <= 0.0 or (held() and _src != HordeManager.Src.CHEAT): return false
 	var p := part(part_name) if part_name != "" else {}
 	var weak: bool = not p.is_empty() and p.weak and p.on
+	var sure := _src == HordeManager.Src.CHEAT
+	if not sure and not _sunlit: var who := "raw_hands" if peer > 0 else "raw_base"; dealt[who] = dealt.get(who, 0.0) + amount * (float(p.mult) if weak else hide)
+	if peer > 0 and not _sunlit and not sure:
+		var rate := max_hp / (player_grit * hide * maxi(1, Net.player_count())); var spent: float = _pains.get(peer, 0.0)
+		var got := minf(amount, maxf(0.0, rate * player_deep - spent - _pain))
+		_pains[peer] = spent + got; amount = got + (amount - got) * leak
 	if weak: amount *= p.mult
 	else: amount *= hide
 	if asleep: amount *= 0.1
-	if peer <= 0 and not _sunlit:
+	if peer <= 0 and not _sunlit and not sure:
 		# A leaky bucket, one second deep.
-		var room := maxf(0.0, max_hp / grit - _heat)
-		amount = minf(amount, room) + maxf(0.0, amount - room) * 0.12
-		_heat += amount
+		var got := minf(amount, maxf(0.0, max_hp / grit - _heat))
+		_heat += got; amount = got + (amount - got) * leak
+	if opened() and not _sunlit: amount *= OPEN
+	if not struck and not final_boss and not sure: amount = _brace(amount)
 	hp -= amount
+	dealt["sun" if _sunlit else "hands" if peer > 0 else "base"] += amount
+	if opened(): dealt.open += amount
 	_flash = maxf(_flash, 0.8 if weak else 0.35)
 	if hp > 0.0:
-		if weak and _open_guard():
+		if weak and _steady_t <= 0.0 and _open_guard():
 			_poise += amount
-			if _poise >= max_hp * STAGGER: _poise = 0.0; do_act(&"dazed", global_position)
+			if _poise >= max_hp * stagger_at(): _stagger()
 		if weak and p.hp > 0.0: _wear(p, amount)
-		elif not weak:
+		elif not weak and not _sunlit:
 			# Bases can break knees too, just far more slowly than a good shot.
 			for q in parts:
-				if q.weak and q.on and q.hp > 0.0: _wear(q, amount * 0.12)
+				if q.weak and q.on and q.hp > 0.0: _wear(q, amount * (0.2 if String(q.name).ends_with("L") else 0.14))
 		_hurt_check()
 		return false
 	hp = 0.0
@@ -337,6 +420,26 @@ func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer :=
 ## Daylight takes this share of its full health, whatever its hide. Host only.
 func scorch(share: float, peer := 0) -> void:
 	_sunlit = true; take_damage(max_hp * share / maxf(hide, 0.1), "", 0, HordeManager.Src.BLAST, peer); _sunlit = false
+
+## On its knees or seeing stars: hit it now. Every machine knows, the HUD may ask.
+func opened() -> bool: return act in [&"kneel", &"dazed"] and busy() and not dead
+
+## It never dies before it has done its one trick. Hurt enough on the way in, it stops strolling.
+func _brace(amount: float) -> float:
+	var free := maxf(0.0, hp - max_hp * BRACE); var over := maxf(0.0, amount - free)
+	amount = minf(minf(amount, free) + over * 0.1, maxf(0.0, hp - max_hp * 0.1))
+	if _angry_t <= 0.0 and hp - amount < max_hp * 0.7: _angry_t = 0.01; _provoked()
+	return amount
+## Subclass hook: somebody is shooting it to pieces before it got anywhere.
+func _provoked() -> void: pass
+
+func stagger_at() -> float: return STAGGER
+func stagger_time() -> float: return 0.0
+func _stagger() -> void:
+	_poise = 0.0; struck = true; _steady_t = 12.0; _staggered()
+	do_act(&"dazed", global_position, stagger_time())
+## Subclass hook: a good shot stopped the attack. Host only.
+func _staggered() -> void: pass
 
 func _wear(p: Dictionary, amount: float) -> void:
 	p.hp -= amount
@@ -372,7 +475,7 @@ func aim_point() -> Vector3: return global_position + Vector3.UP * height * 0.5
 
 func die() -> void:
 	if dead: return
-	dead = true; hp = 0.0; _queue.clear(); _rings.clear()
+	dead = true; hp = 0.0; _queue.clear(); _rings.clear(); _drop()
 	for p in parts: set_weak(p.name, false)
 	begin_act(&"die", global_position)
 	died.emit(self)
@@ -390,9 +493,43 @@ func begin_act(a: StringName, to := Vector3.ZERO, seconds := 0.0) -> void:
 	if dead and a != &"die" : return
 	if a != &"die" and busy() and act in [&"kneel", &"rip", &"rage"] and a in [&"kneel", &"rip", &"rage"]:
 		_queue.append([a, to, seconds]); return
+	if a in [&"kneel", &"dazed", &"rip", &"rage"]: _drop()
 	act = a; act_t = 0.0; act_to = to; _landed = false; _poise = 0.0
 	act_len = seconds if seconds > 0.0 else float(ACTS[a][0])
+	if a == &"rage" and not final_boss and not furious:
+		furious = true; might *= FURY; Audio.play_at(&"miniboss_roar", aim_point(), 8.0, 0.75)
+		if Game.hud: Game.hud.toast("%s is furious" % display_name, Color("#e8423a"))
 	_begin(a)
+
+## Something falls after so many seconds, and its marks have been on the ground since now. Call it on every machine, from _begin.
+func blow(after: float, marks: Array, f: Callable) -> void: _later.append({"t": after, "marks": marks, "f": f})
+func blow_disc(at: Vector3, r: float, after: float, amount: float, share: float) -> void:
+	blow(after, [GroundWarn.disc(get_parent(), at, r, after)], strike.bind(at, r, amount, share))
+## Gold: this one is jumped over.
+func blow_ring(at: Vector3, max_r: float, seconds: float, after: float, amount: float, share: float) -> void:
+	blow(after, [GroundWarn.disc(get_parent(), at, max_r, after, GroundWarn.GOLD)], ring.bind(at, max_r, seconds, amount, share))
+## A slice in front of it, from where it stands toward a spot.
+func blow_cone(to: Vector3, r: float, half: float, after: float, amount: float, share: float, tint := GroundWarn.RED) -> void:
+	var at := global_position; var dir := _flat(to - at); var mid := atan2(dir.z, dir.x); var me := Vector2(at.x, at.z)
+	blow(after, [GroundWarn.cone(get_parent(), at, dir, r, half, after, tint)], func() -> void:
+		var inside := func(q: Vector2) -> bool: return GroundWarn.in_cone(q, me, mid, r, half)
+		maul_if(inside, share); wreck_if(inside, r, amount)
+		if Game.fx:
+			Game.fx.shake(clampf(height * 0.03, 0.2, 1.0), at)
+			for k in 9:
+				var d := dir.rotated(Vector3.UP, (k / 4.0 - 1.0) * half); Game.fx.build_puff(at + d * r * (0.55 if k % 2 else 0.9), Vector2.ONE * r * 0.3))
+func _flat(v: Vector3) -> Vector3: v.y = 0.0; return v.normalized() if v.length() > 0.1 else forward()
+func _drop() -> void:
+	for o in _later: for m in o.marks: if is_instance_valid(m): m.queue_free()
+	_later.clear()
+func _tick_later(dt: float) -> void:
+	var due: Array[Callable] = []
+	for i in range(_later.size() - 1, -1, -1):
+		_later[i].t -= dt
+		if _later[i].t <= 0.0: due.append(_later[i].f); _later.remove_at(i)
+	due.reverse()
+	for f in due: f.call()
+
 func busy() -> bool: return act != &"walk" and act_t < act_len
 ## Hooks: act started, blow landed. Both run on every machine; only the host deals damage.
 func _begin(_a: StringName) -> void: pass
@@ -405,7 +542,14 @@ func _tick_act(dt: float) -> void:
 	if not _landed and hit >= 0.0 and act_t >= hit: 
 		_landed = true
 		if act == &"enter": _arrive()
-		else: _land(act)
+		elif act == &"intro":
+			if Game.fx:
+				Game.fx.shake(1.3, global_position)
+				for k in 3: Game.fx.shockwave(global_position + Vector3.UP * (1.0 + height * 0.28 * k), height * (1.8 + 0.7 * k), Color("#e8423a"), 1.4 + 0.3 * k)
+		else:
+			if not act in [&"dazed", &"kneel", &"horn", &"roar"]: struck = true
+			_land(act)
+			if furious and not dead and not act in [&"rage", &"intro"]: blow_ring(global_position + forward() * radius, QUAKE_R, 1.2, QUAKE_AFTER, 240.0, 0.35)
 	if act_t >= act_len and act != &"die":
 		act = &"walk"; act_t = 0.0
 		if not _queue.is_empty():
@@ -413,19 +557,31 @@ func _tick_act(dt: float) -> void:
 
 # ---------------------------------------------------------------- moving and thinking
 
-func speed() -> float: return base_speed * (1.0 - (_slow_v if _slow_t > 0.0 else 0.0))
+func speed() -> float: return base_speed * (1.0 - (_slow_v if _slow_t > 0.0 else 0.0)) * (HURRY if _angry_t > 0.0 and not struck else 1.0)
 func forward() -> Vector3: return -global_basis.z
 
 func _physics_process(dt: float) -> void:
 	_t += dt
+	if standing():
+		_hold = maxf(0.0, _hold - dt); _tick_act(dt); _last = global_position; _walk_w = lerpf(_walk_w, 0.0, 1.0 - exp(-dt * 5.0))
+		return
+	if _on_mark: _on_mark = false; if Net.is_host() and not dead: _released()
 	_heat = maxf(0.0, _heat - max_hp / grit * dt)
+	for id: int in _pains: _pains[id] = maxf(0.0, _pains[id] - max_hp / (player_grit * hide * maxi(1, Net.player_count())) * dt)
+	_steady_t = maxf(0.0, _steady_t - dt)
+	if _angry_t > 0.0 and not struck and not asleep:
+		_angry_t += dt
+		if _angry_t > BRACE_TIME: struck = true
 	_slow_t = maxf(0.0, _slow_t - dt)
 	asleep = not final_boss and Game.horde != null and Game.horde.relaxed
 	_tick_act(dt)
+	if not dead: _tick_later(dt)
 	if act == &"enter" and not dead: _entering(dt)
 	if not dead:
 		if Net.is_host():
 			_tick_rings(dt)
+			if not asleep and not final_boss: _alive += dt
+			if _alive > FURY_AT and not furious and not asleep and not busy(): do_act(&"rage", global_position)
 			if not asleep and GameState.active() and not busy(): _think(dt)
 			elif not asleep and act == &"charge": _think(dt)
 		elif _net_pos != Vector3.INF and act != &"enter":
@@ -455,7 +611,7 @@ func advance(to: Vector3, v: float, dt: float) -> void:
 	var surge := 1.0 + 0.45 * sin(_cycle * TAU * 2.0 + 0.6)
 	var d := to - global_position; d.y = 0.0
 	var dir := forward() if d.length() > radius * 2.0 else d.normalized()
-	global_position += dir * minf(v * surge * dt, d.length())
+	global_position += dir * minf(minf(v * surge, PACE) * dt, d.length())
 
 func _plant(side: float) -> void:
 	var at := global_position + global_basis.x * side * radius * 0.5 + forward() * _leg * 0.4
@@ -463,7 +619,7 @@ func _plant(side: float) -> void:
 		Game.fx.shake(clampf(height * 0.018, 0.08, 0.6), at)
 		Game.fx.build_puff(at, Vector2.ONE * radius * 0.9)
 	Audio.play_at(&"colossus_step", at, lerpf(-8.0, 2.0, clampf(height / 32.0, 0, 1)), clampf(1.3 - height * 0.015, 0.75, 1.2))
-	if Net.is_host() and Game.horde: Game.horde.hurt_attractors(at, radius * 0.6, 18.0 * might)
+	if Net.is_host() and Game.horde and tread > 0.0: Game.horde.hurt_attractors(at, radius * 0.6, tread * minf(might, 1.0))
 
 ## Push through whatever is touching us. wall_dps INF crushes walls outright; Titan walls always
 ## have to be chewed down. Returns true while something still stands in the way.
@@ -479,41 +635,109 @@ func bump(dt: float, wall_dps: float, other_dps: float) -> bool:
 		if wall:
 			# An Aegis dome can still hold a crushed wall for a moment, so this is not infinite.
 			if wall_dps == INF and b.data.id != "titan_wall": amount = b.max_hp() * 3.0
-			elif b.data.id == "titan_wall": amount = (900.0 if wall_dps == INF else wall_dps * 0.6) * EVERY * might
+			elif b.data.id == "titan_wall": amount = (1500.0 if wall_dps == INF else wall_dps * 0.6) * EVERY * might
 			else: amount = wall_dps * EVERY
 		if wall and Game.fx: Game.fx.impact(b.center(), Color("#c88a4e"), 6)
-		Game.build.damage(b.uid, amount, &"boss")
+		wreck(b, amount)
 		if not b.dead: _stalled = true
 	return _stalled
 
-## Best nearby thing to swat: turrets first. Walls are crushed by walking.
+# ---------------------------------------------------------------- what it is after
+
+## The burning Dawn Engine draws them while it lies ahead of them. Once put out it is left alone for a while, so a
+## village nobody minds always gets its sun back.
+func sun() -> Building:
+	var d := Game.dawn
+	if d == null or not d.running() or not is_instance_valid(d.b) or d.b.dead or (Game.bosses and Game.bosses.sun_spared()): return null
+	return d.b if Vector2(d.b.position.x - global_position.x, d.b.position.z - global_position.z).length() < hall_distance() + 6.0 else null
+
+## The nearest player worth its while: on their feet, and not leaving the village to itself.
+func prey(reach: float) -> Node3D:
+	var best: Node3D = null; var bd := reach
+	for id: int in Game.players:
+		var p := DreadGate._target(id)
+		if p == null: continue
+		var d := Vector2(p.global_position.x - global_position.x, p.global_position.z - global_position.z).length()
+		if d < bd: bd = d; best = p
+	return best
+
+## Smaller games and early bosses hit softer.
+func bite() -> float: return lerpf(0.7, 1.0, clampf(might, 0.0, 1.0))
+
+## Players in the circle lose this share of their full health, before their vest. once: those hit already, for blows that last.
+func maul(at: Vector3, r: float, share: float, once := {}) -> void:
+	if not Net.is_host() or share <= 0.0: return
+	for id: int in Game.players:
+		var p: Node3D = Game.players[id]
+		if once.has(id) or not is_instance_valid(p) or not p.is_inside_tree() or p.global_position.distance_to(at) > r: continue
+		once[id] = true; _punched(share); p.call(&"take_damage", float(p.get(&"max_hp")) * share * bite(), &"hit", at)
+	# Soldiers and lures are made of simpler stuff.
+	if Game.horde:
+		for a: Dictionary in Game.horde._att:
+			if a.n and is_instance_valid(a.n) and not a.n is PlayerController and not a.n is RemotePlayer and not once.has(a.n) and a.p.distance_to(at) < r + a.b: once[a.n] = true; a.n.take_damage(80.0 * share)
+
+## For test runs: how often it hit a player, and with how much of their health in all.
+func _punched(share: float) -> void: dealt["hits"] = dealt.get("hits", 0) + 1; dealt["hurt"] = dealt.get("hurt", 0.0) + share * bite()
+## Players inside a painted shape, and buildings that stand in it.
+func maul_if(inside: Callable, share: float) -> void:
+	if not Net.is_host(): return
+	for id: int in Game.players:
+		var p: Node3D = Game.players[id]
+		if not is_instance_valid(p) or not p.is_inside_tree() or not inside.call(Vector2(p.global_position.x, p.global_position.z)): continue
+		_punched(share); p.call(&"take_damage", float(p.get(&"max_hp")) * share * bite(), &"hit", global_position)
+	if Game.horde:
+		for a: Dictionary in Game.horde._att:
+			if a.n and is_instance_valid(a.n) and not a.n is PlayerController and not a.n is RemotePlayer and inside.call(Vector2(a.p.x, a.p.z)): a.n.take_damage(80.0 * share)
+func wreck_if(inside: Callable, reach: float, amount: float) -> void:
+	if Game.build == null or not Net.is_host(): return
+	for b: Building in Game.build.in_radius(global_position, reach + BuildSystem.REACH):
+		if not b.data.walkable and inside.call(Vector2(b.position.x, b.position.z)): wreck(b, amount * might, true)
+
+## Share of the Dawn Engine's health that one well-aimed blow takes.
+func sun_blow() -> float: return 0.2
+
+## All damage of ours to one building goes through here. aimed: a fist, not a footstep.
+func wreck(b: Building, amount: float, aimed := false) -> void:
+	if Game.build == null or b.dead: return
+	if b.data.kind == "dawn" and Game.dawn and Game.dawn.lit:
+		if Game.bosses and Game.bosses.sun_spared(): return
+		if aimed: amount = maxf(amount, b.max_hp() * sun_blow())
+	elif b == Game.build.town_hall and Game.bosses: amount = Game.bosses.hall_blow(amount, final_boss)
+	if amount > 0.0: Game.build.damage(b.uid, amount * (smash if b != Game.build.town_hall else 1.0), &"boss")
+func wreck_area(at: Vector3, r: float, amount: float, aimed := true) -> void:
+	if Game.build == null or amount <= 0.0: return
+	for b: Building in Game.build.in_radius(at, r + BuildSystem.REACH):
+		var d := b.edge_distance(at)
+		if d <= r: wreck(b, amount * (1.0 - 0.5 * d / maxf(r, 0.01)), aimed)
+
+## Best nearby thing to swat: the sun, then turrets. Walls are crushed by walking.
 func swat_target(reach: float) -> Building:
 	if Game.build == null: return null
 	var best: Building = null; var score := INF
 	for b: Building in Game.build.in_radius(global_position, reach + 4.0):
-		if b.dead or b.data.walkable or b.data.kind in ["siren", "core", "wall", "gate"]: continue
+		if b.dead or b.data.walkable or b.data.kind in ["siren", "core", "wall", "gate"] or b.get_meta(&"dim", false): continue
 		var d := b.edge_distance(global_position)
-		if d > reach: continue
+		if d > reach or (b.data.kind == "dawn" and Game.bosses and Game.bosses.sun_spared()): continue
 		var side := (b.global_position - global_position).normalized().dot(forward())
 		if side < -0.2: continue
-		var s := d - (12.0 if b.data.kind == "turret" else 0.0) - side * 4.0
+		var s := d - (40.0 if b.data.kind == "dawn" else 12.0 if b.data.kind == "turret" else 0.0) - side * 4.0
 		if s < score: score = s; best = b
 	return best
 
-## A blow on the ground: buildings, players, soldiers. Host deals, everyone sees.
-func strike(at: Vector3, r: float, amount: float, player_amount: float) -> void:
+## A blow on the ground: buildings, and a share of the health of players. Host deals, everyone sees.
+func strike(at: Vector3, r: float, amount: float, share: float) -> void:
 	if Game.fx:
 		Game.fx.explosion(at, r, &"shell"); Game.fx.shockwave(at + Vector3.UP * 0.3, r * 2.2, Color("#ffcf8a"), 0.7)
 		Game.fx.build_puff(at, Vector2.ONE * r); Game.fx.shake(clampf(height * 0.035, 0.2, 1.1), at)
 	Audio.play_at(&"explosion_big", at)
 	if not Net.is_host(): return
-	if Game.build: Game.build.damage_area(at, r, amount * might, &"boss")
-	if Game.horde: Game.horde.hurt_attractors(at + Vector3.UP, r, player_amount, &"hit")
+	wreck_area(at, r, amount * might)
+	maul(at + Vector3.UP, r, share)
 
-## Expanding ring along the ground. Players can jump it.
-func ring(at: Vector3, max_r: float, seconds: float, amount: float, player_amount: float, color := Color("#ff4a2a")) -> void:
-	if Game.fx: Game.fx.shockwave(at + Vector3.UP * 0.5, max_r, color, seconds); Game.fx.shake(1.0, at)
-	if Net.is_host(): _rings.append({"at": at, "r": 0.0, "max": max_r, "v": max_r / seconds, "dmg": amount * might, "pdmg": player_amount, "hit": {}})
+## Expanding ring along the ground. Players can jump it, and lose this share of their health if they do not.
+func ring(at: Vector3, max_r: float, seconds: float, amount: float, share: float, color := Color("#ff4a2a")) -> void:
+	if Game.fx: Game.fx.jump_ring(at + Vector3.UP * 0.5, max_r, color, seconds); Game.fx.shake(1.0, at)
+	if Net.is_host(): _rings.append({"at": at, "r": 0.0, "max": max_r, "v": max_r / seconds, "dmg": amount * might, "share": share, "hit": {}})
 
 func _tick_rings(dt: float) -> void:
 	for i in range(_rings.size() - 1, -1, -1):
@@ -522,7 +746,7 @@ func _tick_rings(dt: float) -> void:
 			for b: Building in Game.build.in_radius(g.at, g.r):
 				if g.hit.has(b.uid) or b.data.walkable: continue
 				g.hit[b.uid] = true
-				Game.build.damage(b.uid, g.dmg * (1.0 - 0.6 * g.r / g.max), &"boss")
+				wreck(b, g.dmg * (1.0 - 0.6 * g.r / g.max))
 		for id in Game.players:
 			var p: Node3D = Game.players[id]
 			if not is_instance_valid(p) or g.hit.has(-id): continue
@@ -530,7 +754,7 @@ func _tick_rings(dt: float) -> void:
 			if d < from or d > g.r + 0.6: continue
 			g.hit[-id] = true
 			var ground := Game.terrain.height_at(p.global_position.x, p.global_position.z) if Game.terrain else 0.0
-			if p.global_position.y - ground < 0.7 and p.has_method(&"take_damage"): p.call(&"take_damage", g.pdmg)
+			if p.global_position.y - ground < 0.7 and p.has_method(&"take_damage"): _punched(float(g.share)); p.call(&"take_damage", float(p.get(&"max_hp")) * float(g.share) * bite(), &"hit", g.at)
 		if g.r >= g.max: _rings.remove_at(i)
 
 # ---------------------------------------------------------------- network state
@@ -587,6 +811,8 @@ func _glow(dt: float) -> void:
 	if _flash > 0.0 or dead:
 		_flash = maxf(0.0, _flash - dt * 6.0)
 		for m in _meshes: m.set_instance_shader_parameter(&"flash", _flash * 0.6)
+	elif furious:
+		for m in _meshes: m.set_instance_shader_parameter(&"flash", 0.12 + 0.08 * sin(_t * 7.0))
 	for p in parts:
 		if not p.weak or not p.on: continue
 		var beat := 0.5 + 0.5 * sin(_t * (3.0 + phase * 1.6))
@@ -595,7 +821,19 @@ func _glow(dt: float) -> void:
 			continue
 		(p.halo as Node3D).scale = Vector3.ONE * (0.85 + 0.25 * beat)
 		((p.halo as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("power", 0.3 + 0.45 * beat)
+		_show_mark(p, beat)
 	if rig.has("Heart"): rig.Heart.transform = rig.Heart.transform.scaled_local(Vector3.ONE * (1.0 + 0.14 * _open_ribs * pow(maxf(0.0, sin(_t * 5.5)), 4.0)))
+
+## The mark shows from the front only, and for small ones only close by. Nobody aiming (a resting camera), no mark.
+func _show_mark(p: Dictionary, beat: float) -> void:
+	var k := (p.halo as Node3D).get_node_or_null(^"Mark") as MeshInstance3D
+	if k == null: return
+	var me := Game.player; var cam := get_viewport().get_camera_3d(); var a := 0.0
+	if cam and me and me.camera == cam and not asleep:
+		var to := cam.global_position - global_position; var d := to.length(); to.y = 0.0
+		a = clampf(to.normalized().dot(forward()) * 3.0 + 1.0, 0.0, 1.0) * (1.0 if final_boss else 1.0 - smoothstep(45.0, 70.0, d))
+	k.visible = a > 0.02
+	var m: ShaderMaterial = k.material_override; m.set_shader_parameter("power", a * 0.95); m.set_shader_parameter("beat", beat)
 
 func _walk_pose() -> void:
 	var w := _walk_w; var h := height; var reach := _reach()
@@ -631,6 +869,24 @@ func _pose(a: StringName, u: float) -> void:
 	var t := act_t; var h := height
 	var shake := Vector3(sin(t * 41.0), 0, sin(t * 53.0))
 	match a:
+		&"intro":
+			var k := ramp(t, 0.0, 0.7) * (1.0 - ramp(t, act_len - 0.7, act_len)); var wind := ramp(t, 0.0, 0.6) * (1.0 - ramp(t, 0.7, 1.0)); var beat := absf(sin(t * 8.5)) * ramp(t, 0.9, 1.1)
+			want("Head", Vector3(0.55 * k - 0.5 * wind, 0.14 * sin(t * 2.4) * k, 0) + shake * 0.025 * k)
+			match kind:
+				"hulk":
+					# Beats its chest.
+					want("Body", Vector3(0.3 * k - 0.4 * wind, 0.12 * sin(t * 8.5) * k, 0)); want("ArmL", Vector3(1.0 * k, 0, 0.15 - 0.7 * beat) * k); want("ArmR", Vector3(1.0 * k, 0, 0.7 * beat - 0.15) * k)
+					want("ForeL", Vector3(1.5 * k, 0, 0)); want("ForeR", Vector3(1.5 * k, 0, 0))
+				"broodmother":
+					# Rears up, and everything on her wobbles.
+					want("Body", Vector3(0.5 * k - 0.5 * wind, 0, 0.08 * sin(t * 7.0) * k)); want("Sacs", Vector3(0, 0, 0.2 * sin(t * 11.0) * k), Vector3(0, 0.12 * height * 0.2 * beat * k, 0))
+					want("ArmL", Vector3(1.6 * k, 0, -1.1 * k)); want("ArmR", Vector3(1.6 * k, 0, 1.1 * k))
+				"dreadnought":
+					# The horn first, then the other fist.
+					want("Body", Vector3(0.28 * k, 0, 0) + shake * 0.01 * k); want("ArmR", Vector3(1.7 * k, 0, 0.15 * k)); want("ForeR", Vector3(1.0 * k, 0, 0)); want("ArmL", Vector3(2.4 * k, 0, -0.4 * k - 0.15 * beat))
+				_:
+					want("Body", Vector3(0.3 * k - 0.6 * wind, 0, 0) + shake * 0.014 * k); want("ArmL", Vector3(1.5 * k, 0, -1.1 * k)); want("ArmR", Vector3(1.5 * k, 0, 1.1 * k))
+			want("LegL", Vector3(0, 0, -0.12 * k)); want("LegR", Vector3(0, 0, 0.12 * k))
 		&"roar", &"rage", &"gloat":
 			var k := ramp(t, 0.0, 0.5) * (1.0 - ramp(t, act_len - 0.6, act_len)); var wind := ramp(t, 0.0, 0.5) * (1.0 - ramp(t, 0.5, 0.8))
 			want("Body", Vector3(0.26 * k - 0.5 * wind, 0, 0) + shake * 0.012 * k)
@@ -638,14 +894,37 @@ func _pose(a: StringName, u: float) -> void:
 			var up := 1.9 if a == &"rage" else 2.5 if a == &"gloat" else 0.7
 			want("ArmL", Vector3(up * k, 0, -0.75 * k)); want("ArmR", Vector3(up * k, 0, 0.75 * k))
 			want("LegL", Vector3(0, 0, -0.12 * k)); want("LegR", Vector3(0, 0, 0.12 * k))
-		&"swat":
+		&"swat", &"hurl":
 			var arm := "ArmR" if to_local(act_to).x >= 0.0 else "ArmL"; var s := 1.0 if arm == "ArmR" else -1.0
-			var up := ramp(t, 0.0, 0.95); var hit := ramp(t, 1.0, 1.18); var back := ramp(t, 1.7, act_len)
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.2); var hit := ramp(t, at - 0.15, at + 0.03); var back := ramp(t, at + 0.55, act_len)
 			want(arm, Vector3(2.7 * up - 1.7 * hit, 0, s * 0.5 * (up - hit)) * (1.0 - back))
 			want("Fore" + arm.right(1), Vector3(0.9 * (up - hit) - 0.2 * hit, 0, 0) * (1.0 - back))
 			want("Body", Vector3(0.16 * up - 0.72 * hit, s * (-0.35 * up + 0.6 * hit), 0) * (1.0 - back))
 			want("Head", Vector3(-0.1, s * -0.2, 0) * up * (1.0 - back))
-		&"slam", &"shock", &"bash":
+		&"sweep":
+			# One arm all the way out, held there, then round in front of it. Enraged it comes back the same way.
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.35); var hit := ramp(t, at - 0.2, at + 0.1); var back := ramp(t, act_len - 0.9, act_len)
+			var again := ramp(t, at + 1.0, at + 1.3) if act_len > 4.0 else 0.0; var turn := -0.75 * up + 1.6 * hit - 1.5 * again
+			want("ArmR", Vector3(1.0 * up + 0.3 * hit, 0, 1.25 * up - 0.5 * hit) * (1.0 - back)); want("ForeR", Vector3(0.15 * up, 0, 0) * (1.0 - back))
+			want("ArmL", Vector3(-0.4 * up, 0, -0.5 * up) * (1.0 - back))
+			want("Body", Vector3(-0.3 * up, turn, 0) * (1.0 - back)); want("Head", Vector3(-0.15 * up, -turn * 0.5, 0) * (1.0 - back))
+		&"crack":
+			# One foot goes up. Everybody knows what comes next.
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.25); var hit := ramp(t, at - 0.12, at + 0.03); var back := ramp(t, at + 0.6, act_len)
+			if _thigh > 0.0: _foot["R"] = Vector2(_thigh * 0.8 * up, _leg * 0.42 * up * (1.0 - hit)) * (1.0 - back)
+			want("Body", Vector3(0.22 * up - 0.5 * hit, 0, 0.1 * up * (1.0 - hit)) * (1.0 - back)); want("Head", Vector3(-0.25 * up, 0, 0) * (1.0 - back))
+			want("ArmL", Vector3(0.3 * up, 0, -0.9 * up + 0.5 * hit) * (1.0 - back)); want("ArmR", Vector3(0.3 * up, 0, 0.9 * up - 0.5 * hit) * (1.0 - back))
+		&"barrage":
+			# Both hands full, high above its head, and away with it.
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.25); var hit := ramp(t, at - 0.15, at + 0.05); var back := ramp(t, at + 0.7, act_len)
+			for s: float in [-1.0, 1.0]:
+				want("ArmL" if s < 0.0 else "ArmR", Vector3(3.0 * up - 1.5 * hit, 0, s * 0.35 * up) * (1.0 - back)); want("ForeL" if s < 0.0 else "ForeR", Vector3(0.6 * (up - hit), 0, 0) * (1.0 - back))
+			want("Body", Vector3(0.4 * up - 0.65 * hit, 0, 0) * (1.0 - back)); want("Head", Vector3(0.3 * up, 0, 0) * (1.0 - back))
+		&"spray":
+			# A deep breath, then a whole sweep of the head.
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.3); var out := ramp(t, at - 0.2, at); var back := ramp(t, at + 0.7, act_len)
+			want("Body", Vector3(0.45 * up - 0.7 * out, 0, 0) * (1.0 - back)); want("Head", Vector3(0.5 * up - 0.7 * out, sin((t - at) * 9.0) * 0.7 * out, 0) * (1.0 - back))
+		&"slam", &"shock", &"bash", &"smash":
 			var hit_at: float = ACTS[a][1]
 			var up := ramp(t, 0.0, hit_at - 0.2); var hit := ramp(t, hit_at - 0.14, hit_at + 0.03); var back := ramp(t, hit_at + 0.6, act_len)
 			for s: float in [-1.0, 1.0]:
@@ -710,5 +989,5 @@ func _pose(a: StringName, u: float) -> void:
 			want("Body", Vector3(0.35 * stagger - 0.12 * fall, 0.2 * sin(t * 5.0) * stagger, 0)); want("Head", Vector3(0.6 * stagger + 0.25 * fall, 0, 0.2 * fall))
 			want("ArmL", Vector3(1.6 * stagger + 1.9 * fall, 0, -0.9 * stagger)); want("ArmR", Vector3(1.6 * stagger + 2.2 * fall, 0, 0.9 * stagger))
 			want("LegL", Vector3(-0.35 * fall, 0, -0.06)); want("LegR", Vector3(0.25 * stagger, 0, 0.1))
-			# Falls on its face, then sinks into the ground.
-			want("Root", Vector3(-1.42 * fall, 0, 0.06 * fall), Vector3(0, radius * 0.35 * fall - ramp(t, act_len - 1.1, act_len) * radius * 1.6, 0))
+			# Falls on its face, then sinks into the ground. The Colossus stays where it fell: it was an hour's work.
+			want("Root", Vector3(-1.42 * fall, 0, 0.06 * fall), Vector3(0, radius * 0.35 * fall - (0.0 if final_boss else ramp(t, act_len - 1.1, act_len)) * radius * 1.6, 0))

@@ -117,6 +117,7 @@ func _land() -> void:
 	check(up_ok, "relay by relay it flowers %s and the thorns go %s" % [steps_b, steps_t])
 	var odd := 0; for it in life()._items: if not it.blocked and it.kind == VillageLife.Kind.BLIGHT and it.to > 0.5 and b.border_distance(it.at) < -7.0: odd += 1
 	check(odd == 0, "no thorns well inside the border (%d)" % odd); if Terrain.canyon(): check(_glows() == 1 and glow == 0, "the guardian beside taken land lights up (%d)" % _glows())
+	b.grace = 0.0  # The 20 s the land holds are test_objectives' business.
 	for x in relays: b.damage(x.uid, 1e6)
 	await secs(7.5); var now := life()._items.map(func(i: Dictionary) -> float: return i.to if i.kind >= VillageLife.Kind.BLOOM else 0.0); var diff := 0; for k in now.size(): if now[k] != was[k]: diff += 1
 	check(diff == 0 and _glows() == glow, "all relays lost: the land is as it was (%d differ)" % diff)
@@ -135,7 +136,7 @@ func _again() -> void:
 	note("nodes, orphans, listeners, listeners, villages, resources: %s" % str(counts)); var a: Array = counts[1]; var z: Array = counts[5]
 	check(z[0] <= a[0] + 12 and z[1] <= a[1] + 4, "no nodes left behind (%d then %d, orphans %d then %d)" % [a[0], z[0], a[1], z[1]]); check(z[2] == a[2] and z[3] == a[3] and z[4] == 1, "nobody listens from the grave"); check(z[5] <= a[5] + 60, "no pile of meshes (%d then %d)" % [a[5], z[5]])
 	var other := &"ring" if here == &"canyon" else &"canyon"
-	RunFlow.start(77, 1_000_000, false, other); await steps(6); grab(); await secs(1.0); check(Terrain.canyon() == (other == &"canyon") and life()._items.size() > 100 and (Game.terrain.scenery.wall != null) == Terrain.canyon(), "straight into the other map"); GameState.map = here; RunFlow.start(77, 1_000_000, false, here); await steps(6); grab(); await secs(0.5); check(GameState.map == here and life()._items.size() > 100, "and back")
+	RunFlow.start(77, 1_000_000, other); await steps(6); grab(); await secs(1.0); check(Terrain.canyon() == (other == &"canyon") and life()._items.size() > 100 and (Game.terrain.scenery.wall != null) == Terrain.canyon(), "straight into the other map"); GameState.map = here; RunFlow.start(77, 1_000_000, here); await steps(6); grab(); await secs(0.5); check(GameState.map == here and life()._items.size() > 100, "and back")
 
 func _spans() -> void:
 	if not Terrain.canyon(): check(Game.terrain.scenery.wall == null, "no canyon wall in the valley"); return

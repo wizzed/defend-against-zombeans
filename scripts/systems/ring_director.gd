@@ -4,7 +4,8 @@ class_name RingDirector extends WaveDirector
 ## Fronts here are {a, da, w, r, t, life, ph, acc, lure}: a bearing and a radius instead of a lane.
 const MIN_R := 45.0
 const MAX_R := 231.0
-const BORDER_GAP := 20.0
+## Nobody is born closer to the base than this: the far side of the meadow, so there is time to see them come.
+const BORDER_GAP := 40.0
 const BINS := 128
 ## How this map differs in numbers. Everything else is tuned on the canyon and shared.
 ## Every side at once: fewer come, but each one is tougher, because it has a longer edge to find a gap in.
@@ -13,7 +14,7 @@ const SUPPLY := 0.9
 const TOUGH := 1.25
 ## Coins per kill. Here they die at the doorstep and every coin is picked up; in the canyon most lie far up the hill.
 ## By Siren level, so the first towers cost as many kills as they do there.
-const PAY := [1.0, 1.0, 0.85, 0.8, 0.9, 0.8, 0.8]
+const PAY := [1.0, 1.0, 1.0, 1.0, 1.15, 0.95, 0.95]
 var _min_r := PackedFloat32Array()
 var _bin := 0
 var _first := true
@@ -26,12 +27,32 @@ func _physics_process(dt: float) -> void:
 	super(dt)
 func _open_night(v: float) -> void: super(v); _scan_border(BINS)
 
-func supply() -> float: return SUPPLY
-func _drift(f: Dictionary, dt: float) -> void: f.a = wrapf(f.a + f.da * dt, -PI, PI)
-func _lead_in(f: Dictionary) -> void: f.r = _radius_at(f.a)
+func share_of_map() -> float: return SUPPLY
+func live_share() -> float: return 0.75
+func _drift(f: Dictionary, dt: float) -> void:
+	# A crater stays where it is. When the base comes near or somebody plugs it, they look for another.
+	if f.has("src"):
+		if not _open_source(f.src): f.life = 0.0
+	else: f.a = wrapf(f.a + f.da * dt, -PI, PI)
+func _lead_in(f: Dictionary) -> void:
+	if not f.has("src"): f.r = _radius_at(f.a)
+func _open_source(s: Vector4) -> bool: return border_gap(s.x, s.y) >= BORDER_GAP and not (Game.objectives and Game.objectives.shut(s.x, s.y))
+## The crater or burrow for a front that wants to come from bearing a at about this radius. ZERO when none is left.
+func _source(a: float, r: float) -> Vector4:
+	var best := Vector4.ZERO; var low := INF
+	for s in (Game.terrain.sources() if Game.terrain else [] as Array[Vector4]):
+		if not _open_source(s): continue
+		var far := absf(angle_difference(a, atan2(s.x, s.y))) * 70.0 + absf(Vector2(s.x, s.y).length() - r)
+		for f in fronts: if f.has("src") and f.src == s: far += 90.0
+		if far < low: low = far; best = s
+	return best
 func _line_up(f: Dictionary) -> Transform2D:
-	var a: float = f.a + randfn(0.0, 0.5) * f.w; var out := Vector2(sin(a), cos(a))
-	return Transform2D(Vector2(cos(a), -sin(a)), out, out * maxf(f.r + randf_range(-3, 5), _radius_at(a)))
+	if f.has("src"):
+		# Shoulder to shoulder over the rim. A loud night boils over.
+		var s: Vector4 = f.src; var k := clampf(s.z * (1.0 + _now / 260.0) / 13.0, 0.25, 1.1); var u := Vector2(s.x, s.y).normalized()
+		return Transform2D(Vector2(u.y, -u.x) * k, u * k, Vector2(s.x, s.y) + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * s.z * 0.3)
+	var a: float = f.a + rng.randfn(0.0, 0.5) * f.w; var out := Vector2(sin(a), cos(a))
+	return Transform2D(Vector2(cos(a), -sin(a)), out, out * maxf(f.r + rng.randf_range(-3, 5), _radius_at(a)))
 func _ring_at(s: Vector2, _v: float) -> int: return Terrain.ring_of(s.x, s.y)
 
 func _open_front(v: float, lure: int) -> void:
@@ -46,14 +67,17 @@ func _open_front(v: float, lure: int) -> void:
 			if Vector2(d.x, d.z).length() > 0.2: a = atan2(d.x, d.z)
 	var near := _radius_at(a)
 	var far := clampf(minf(Game.siren.pull(), near + lerpf(6.0, 80.0, loud)), near, MAX_R - 4.0)
-	fronts.append({"a": a, "da": randf_range(-1, 1) * lerpf(0.008, 0.035, loud) * (0.2 if lure >= 0 else 1.0), "w": randf_range(0.10, 0.20) + 0.16 * loud,
-		"r": lerpf(near, far, pow(randf(), 1.3)), "t": 0.0, "life": randf_range(18.0, 34.0), "ph": randf() * TAU, "acc": 0.0, "lure": lure})
+	var at := lerpf(near, far, pow(rng.randf(), 1.3)); var src := _source(a, at)
+	if src != Vector4.ZERO: a = atan2(src.x, src.y); at = Vector2(src.x, src.y).length()
+	fronts.append({"a": a, "da": rng.randf_range(-1, 1) * lerpf(0.008, 0.035, loud) * (0.2 if lure >= 0 else 1.0), "w": rng.randf_range(0.10, 0.20) + 0.16 * loud,
+		"r": at, "t": 0.0, "life": rng.randf_range(18.0, 34.0), "ph": rng.randf() * TAU, "acc": 0.0, "lure": lure})
+	if src != Vector4.ZERO: fronts[-1].src = src
 	front_opened.emit(a, lure >= 0)
 
 func _free_bearing() -> float:
 	var best := 0.0; var score := -INF
 	for k in 10:
-		var a := randf_range(-PI, PI); var s := randf() * 0.6
+		var a := rng.randf_range(-PI, PI); var s := rng.randf() * 0.6
 		var nearest := PI
 		for f in fronts: nearest = minf(nearest, absf(angle_difference(a, f.a)))
 		s += nearest
@@ -112,7 +136,7 @@ func _settle(q: Vector2) -> Vector2:
 func pick_site(want_r := 120.0) -> Vector3:
 	var best := Vector2.INF
 	for k in 24:
-		var a := _free_bearing() if Game.siren else randf_range(-PI, PI)
+		var a := _free_bearing() if Game.siren else rng.randf_range(-PI, PI)
 		var r := clampf(maxf(want_r, _radius_at(a) + 6.0), MIN_R, MAX_R - 6.0)
 		best = _settle(Vector2(sin(a), cos(a)) * r)
 		if best != Vector2.INF: break

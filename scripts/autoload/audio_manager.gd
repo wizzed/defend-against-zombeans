@@ -7,11 +7,14 @@ extends Node
 signal act_changed(act: int)
 ## The base border grew (true) or shrank (false). Fires once things have settled, on both maps.
 signal front_moved(gained: bool)
+## A warning that is only a sound, for whoever draws it: &"surge" (the horde got a push) or &"close" (a new crowd at the edge of the base). at is where it comes from.
+signal warned(what: StringName, at: Vector3)
 
 const DIRS: Array[String] = ["sfx", "ui", "music", "siren", "ambience"]
 const VOICES_2D := 24
 const VOICES_3D := 44
 const LOOP_VOICES := 14
+const PAN := 0.8
 ## Most new voices started in one frame. A thousand kills in a frame is a crunch, not a thousand voices.
 const FRAME_BUDGET := 20
 
@@ -20,7 +23,7 @@ const RULES := [
 	["dread_shot", 4, 70, 8, 230.0, 0.03], ["dread_hit", 4, 60, 7, 230.0, 0.05], ["dread_charge", 3, 90, 5, 170.0, 0.03], ["dread_wake", 1, 3000, 10, 420.0, 0.0],
 	["dread_loop", 1, 0, 3, 260.0, 0.0], ["dread_", 1, 700, 9, 900.0, 0.02], ["stampede", 4, 0, 9, 300.0, 0.0], ["horde_far", 1, 0, 9, 420.0, 0.0],
 	["horde_howl", 2, 900, 4, 330.0, 0.06], ["horde_close", 1, 3000, 10, 260.0, 0.02], ["front_", 1, 900, 10, 100.0, 0.0], ["act_rise", 1, 3000, 10, 100.0, 0.0], ["dawn_", 1, 500, 10, 900.0, 0.0],
-	["gun_", 4, 34, 7, 90.0, 0.03], ["kill_confirm", 3, 45, 8, 60.0, 0.0], ["upgrade", 1, 100, 9, 60.0, 0.0],
+	["gun_sub", 2, 90, 7, 90.0, 0.02], ["minigun_spinup", 1, 250, 8, 60.0, 0.0], ["minigun_spindown", 1, 250, 8, 60.0, 0.0], ["gun_", 4, 34, 7, 90.0, 0.03], ["kill_confirm", 3, 45, 8, 60.0, 0.0], ["kill_crowd", 2, 110, 8, 60.0, 0.04], ["kill_streak", 2, 200, 8, 60.0, 0.0], ["heartbeat", 1, 300, 9, 60.0, 0.0], ["critical", 1, 2000, 10, 60.0, 0.0], ["upgrade", 1, 100, 9, 60.0, 0.0],
 	["fire_", 5, 28, 8, 150.0, 0.02], ["reload", 2, 80, 6, 25.0, 0.02], ["hit_head", 4, 32, 6, 60.0, 0.03],
 	["hit_", 4, 38, 4, 60.0, 0.05], ["kill_pop_big", 3, 60, 5, 120.0, 0.05], ["kill_pop", 7, 20, 3, 90.0, 0.07],
 	["explosion_big", 4, 70, 9, 420.0, 0.05], ["explosion_medium", 4, 60, 8, 260.0, 0.05], ["explosion_", 4, 50, 7, 190.0, 0.05],
@@ -39,9 +42,15 @@ const LOOPED: Array[StringName] = [&"fire_flamethrower", &"fire_cryo", &"fire_ac
 	&"turret_flame_loop", &"grinder_loop", &"coin_shimmer", &"decoy_music", &"sapper_fuse", &"horde_loop",
 	&"horde_far", &"stampede_loop", &"dread_loop"]
 ## Your own trigger has a bus to itself, and the battle steps back from it. Only 2D calls count: a friend's gun is part of the battle.
-const OWN: Array[String] = ["fire_", "gun_", "minigun", "hit_", "kill_confirm", "reload", "dry_fire", "weapon_swap", "overheat"]
+const OWN: Array[String] = ["fire_", "gun_", "minigun", "hit_", "kill_confirm", "kill_crowd", "kill_streak", "reload", "dry_fire", "weapon_swap", "overheat"]
+## The Siren's own noises follow its slider like the song does. When it blows up, that is an explosion like any other.
+const NOT_SIREN: Array[String] = ["siren_explode", "siren_blowout"]
+## Lifts the blasts back to where they were beside the battle when they still sat on the effects bus.
+const HORN_UP := 3.0
+## Seconds before the same warning is written on screen again.
+const WARN_GAP := 30.0
 ## Warnings push the battle, the music and the siren down for as long as they sound.
-const ALERTS: Array[String] = ["alarm", "miniboss_warn", "horde_close", "dread_wake", "sapper_fuse"]
+const ALERTS: Array[String] = ["alarm", "miniboss_warn", "horde_close", "dread_wake", "sapper_fuse", "critical", "heartbeat"]
 ## Music layers per act: bass and drums, their hot layer (follows _heat), thin, drive, anthem. tools/audio/mixcheck.py measures these.
 const ACTS := [
 	[0.22, 0.30, 1.00, 0.00, 0.00],   # act 1
@@ -83,7 +92,7 @@ class Snd:
 	var paths: PackedStringArray
 	var streams: Array[AudioStream] = []
 	var cap := 4; var gap := 30; var prio := 5; var reach := 90.0; var jitter := 0.04
-	var loop := false; var is_ui := false; var own := false; var alert := false; var last_own := -100000
+	var loop := false; var is_ui := false; var siren := false; var own := false; var alert := false; var last_own := -100000
 	var last := -100000; var last_d := 0.0; var last_var := -1; var skipped := 0; var asked := -100000
 
 class Pool:
@@ -128,6 +137,8 @@ var _was_live := false; var _seen_siren: Object
 var _tail := 0.0; var _tired := 0.0; var _tired_key := 0; var _redline := -1.0; var _overload_ms := -100000
 var _siren_lp: AudioEffectLowPassFilter; var _siren_rv: AudioEffectReverb
 var _music_lp: AudioEffectLowPassFilter
+var _mono: AudioEffectStereoEnhance
+var _warned_at := {}
 
 ## The Dawn Engine is lit: music goes to act 4, the anthem. Set it from anywhere; it clears itself when a run ends.
 var dawn := false
@@ -246,7 +257,7 @@ func _enter_tree() -> void:
 	for i in VOICES_2D: _add_voice(_p2, AudioStreamPlayer.new())
 	for i in VOICES_3D: _add_voice(_p3, _spatial(AudioStreamPlayer3D.new()))
 	Settings.changed.connect(_on_setting)
-	_volumes()
+	_volumes(); _set_mono()
 
 func _exit_tree() -> void:
 	for path in _reading: ResourceLoader.load_threaded_get(path)
@@ -256,7 +267,7 @@ func _exit_tree() -> void:
 func _spatial(p: AudioStreamPlayer3D) -> AudioStreamPlayer3D:
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	p.attenuation_filter_cutoff_hz = 3500.0; p.attenuation_filter_db = -20.0
-	p.panning_strength = 0.8; p.bus = &"SFX"
+	p.panning_strength = PAN * (1.0 - Settings.amount("mono")); p.bus = &"SFX"
 	return p
 
 func _add_voice(pool: Pool, p: Node) -> void:
@@ -271,12 +282,16 @@ func _bus(n: StringName) -> int:
 
 func _make_buses() -> void:
 	# SFX is the battle, Guns is your own trigger, Alerts are warnings. The last two never pass through the battle's squeeze.
-	for n: StringName in [&"Master", &"SFX", &"Music", &"Ambience", &"Siren", &"UI", &"Guns", &"Alerts"]: _bus(n)
-	_fx(&"Master", [_limiter(-0.8, 0.12)])
+	# Siren is the song, Horn its single blasts: same slider, but not muffled while the song winds down.
+	for n: StringName in [&"Master", &"SFX", &"Music", &"Ambience", &"Siren", &"Horn", &"UI", &"Guns", &"Alerts"]: _bus(n)
+	# Folding left and right into one is done last, so nothing panned is lost to an ear that does not hear it.
+	_mono = AudioEffectStereoEnhance.new(); _mono.pan_pullout = 0.0
+	_fx(&"Master", [_mono, _limiter(-0.8, 0.12)])
 	var r := AudioEffectReverb.new(); r.room_size = 0.32; r.damping = 0.75; r.wet = 0.06; r.dry = 1.0; r.predelay_msec = 22.0; r.predelay_feedback = 0.1; r.hipass = 0.15
 	_fx(&"SFX", [_squeeze(-11.0, 3.0, 3.5, 1500.0, 140.0), r, _squeeze(-20.0, 1.6, 0.0, 2000.0, 160.0, &"Guns"), _squeeze(-26.0, 2.0, 0.0, 5000.0, 400.0, &"Alerts"), _limiter(-5.0, 0.08)])
 	_fx(&"Guns", [_squeeze(-12.0, 2.0, 4.0, 4000.0, 90.0), _limiter(-3.0, 0.06)])
 	_fx(&"Alerts", [_limiter(-3.0, 0.1)])
+	_fx(&"Horn", [_squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts"), _limiter(-3.0, 0.1)])
 	_music_lp = AudioEffectLowPassFilter.new(); _music_lp.cutoff_hz = 20000.0; _music_lp.resonance = 0.3
 	_fx(&"Music", [_music_lp, _squeeze(-30.0, 3.0, 0.0, 5000.0, 500.0, &"Alerts")])
 	_siren_lp = AudioEffectLowPassFilter.new(); _siren_lp.resonance = 0.4
@@ -297,7 +312,13 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: AudioServer.set_bus_mute(0, _level("master") <= 0.001)
 
 func _on_setting(key: String) -> void:
-	if key in ["master", "sfx", "music", "siren_comfort"]: _volumes()
+	if key in ["master", "sfx", "alerts", "music", "siren_comfort"]: _volumes()
+	elif key == "mono": _set_mono()
+
+func _set_mono() -> void:
+	var on := bool(Settings.get_v("mono"))
+	AudioServer.set_bus_effect_enabled(0, 0, on)
+	for p in get_children(): if p is AudioStreamPlayer3D: p.panning_strength = 0.0 if on else PAN
 
 func _level(key: String) -> float:
 	var v = Settings.get_v(key)
@@ -309,12 +330,12 @@ func _set_bus(n: StringName, v: float, off := 0.0) -> void:
 	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.00001)) + off); AudioServer.set_bus_mute(i, v <= 0.001)
 
 func _volumes() -> void:
-	_set_bus(&"Master", _level("master")); 
-	for n: StringName in [&"SFX", &"Guns", &"Alerts", &"UI", &"Ambience"]: _set_bus(n, _level("sfx"))
+	_set_bus(&"Master", _level("master")); _set_bus(&"Alerts", _level("alerts")); _set_bus(&"Horn", _level("siren_comfort"), HORN_UP)
+	for n: StringName in [&"SFX", &"Guns", &"UI", &"Ambience"]: _set_bus(n, _level("sfx"))
 	_mix_buses()
 
 func _mix_buses() -> void:
-	var hush := -5.0 if is_inside_tree() and get_tree().paused else 0.0
+	var hush := -5.0 if is_inside_tree() and _stopped() else 0.0
 	_set_bus(&"Music", _level("music"), -2.0 - _duck_now + hush); _set_bus(&"Siren", _level("siren_comfort"), -_duck_now * 0.8 + hush * 2.0 - 3.5 * _anthem)   # in act 4 you drown out the Siren
 
 func _index() -> void:
@@ -334,6 +355,7 @@ func _register(n: StringName, path: String, dir: String) -> void:
 		s = Snd.new(); s.name = n; s.is_ui = dir == "ui"; s.loop = n in LOOPED or dir in ["music", "siren", "ambience"]
 		for r in RULES:
 			if n.begins_with(r[0]): s.cap = r[1]; s.gap = r[2]; s.prio = r[3]; s.reach = r[4]; s.jitter = r[5]; break
+		s.siren = n.begins_with("siren_") and not NOT_SIREN.has(String(n))
 		s.alert = ALERTS.any(func(x: String) -> bool: return n.begins_with(x)); s.own = OWN.any(func(x: String) -> bool: return n.begins_with(x))
 		_snd[n] = s
 		if dir in ["sfx", "ui"] and not String(n).right(1).is_valid_int(): _warm.append(s)
@@ -388,7 +410,7 @@ func _start(s: Snd, pool: Pool, now: int, vol: float, pitch: float, pos: Vector3
 	if s.name == &"fire_minigun" and _snd.has(&"minigun_spin"): _keep(_snd[&"minigun_spin"], pos if pool == _p3 else null, 0.0, 1.0, 350)
 
 func _bus_of(s: Snd, spatial: bool) -> StringName:
-	return &"UI" if s.is_ui and not spatial else &"Alerts" if s.alert else &"Guns" if s.own and not spatial else &"SFX"
+	return &"UI" if s.is_ui and not spatial else &"Alerts" if s.alert else &"Horn" if s.siren else &"Guns" if s.own and not spatial else &"SFX"
 
 ## A free voice, else the oldest of the same sound at its cap, else the oldest among the least important.
 func _voice(pool: Pool, s: Snd, now: int) -> int:
@@ -484,7 +506,7 @@ func _process(dt: float) -> void:
 	if cam: _ear = cam.global_position
 	_tick_duck(dt); _tick_coin(dt); _tick_loops(dt)
 	_tick_siren(dt); _tick_act(); _tick_music(dt); _tick_world(dt)
-	if get_tree().paused: return
+	if _stopped(): return
 	for e in _later: e[0] -= dt
 	for e in _later.filter(func(x: Array) -> bool: return x[0] <= 0.0): _later.erase(e); (e[1] as Callable).call()
 
@@ -503,7 +525,7 @@ func _tick_duck(dt: float) -> void:
 	if _duck_hold > 0.0: _duck_hold -= dt
 	else: _duck = move_toward(_duck, 0.0, dt * 9.0)
 	_duck_now = lerpf(_duck_now, _duck, 1.0 - exp(-dt * (30.0 if _duck > _duck_now else 6.0)))
-	var key := _duck_now + _anthem + (100.0 if get_tree().paused else 0.0)
+	var key := _duck_now + _anthem + (100.0 if _stopped() else 0.0)
 	if absf(key - _mixed) > 0.02: _mixed = key; _mix_buses()
 
 func _tick_coin(dt: float) -> void:
@@ -659,7 +681,7 @@ func _tick_music(dt: float) -> void:
 		calm.want = 1.0 if ph == GameState.Phase.MENU or fmod(_calm_t, 135.0) < 101.0 else 0.0
 		if ph == GameState.Phase.DEFEAT: calm.want = 0.0
 	_tick_layers(dt)
-	_music_lp.cutoff_hz = lerpf(_music_lp.cutoff_hz, 900.0 if get_tree().paused or (Game.player and Game.player.downed) else 20000.0, 1.0 - exp(-dt * 6.0))
+	_music_lp.cutoff_hz = lerpf(_music_lp.cutoff_hz, 900.0 if _stopped() or (Game.player and Game.player.downed) else 20000.0, 1.0 - exp(-dt * 6.0))
 	for t: Track in _tracks.values():
 		t.gain = move_toward(t.gain, t.want, dt * (t.up if t.want > t.gain else t.down))
 		if t.p.stream == null:
@@ -734,7 +756,7 @@ func _tick_crowd(h: HordeManager) -> void:
 	var all := 0.0; var all_at := PackedFloat32Array([0, 0, 0, 0]); var all_mid := mid.duplicate(); var caller := Vector3.INF; var seen := 0
 	for l: PackedInt32Array in h.lists:
 		for k in range(randi() % step, l.size(), step):
-			var i := l[k]; var p := Vector3(h.px[i], h.py[i], h.pz[i]); var w := step * (1.0 + 0.6 * log(maxf(h.pack[i], 1.0)))
+			var i := l[k]; var p := Vector3(h.px[i], h.py[i], h.pz[i]); var w := step
 			var q := posmod(roundi(atan2(p.x - _ear.x, _ear.z - p.z) / (PI * 0.5)), 4)
 			all += w; all_at[q] += w; all_mid[q] += p * w
 			var out := b.border_distance(p)
@@ -754,7 +776,7 @@ func _tick_crowd(h: HordeManager) -> void:
 			loop_start("~run%d" % q, &"stampede_loop", mid[q] / run[q], lerpf(-20.0, 1.0, size) + lerpf(-5.0, 0.0, close), lerpf(0.9, 1.06, close))
 			shake = maxf(shake, size * close)
 		# Only a crowd that was not there a moment ago is news.
-		if near[q] >= 10.0 and _near_was[q] < 3.0 and _close_cd <= 0.0: _close_cd = 20.0; play_at(&"horde_close", edge[q] / near[q] + Vector3.UP * 2.0, 2.0)
+		if near[q] >= 10.0 and _near_was[q] < 3.0 and _close_cd <= 0.0: _close_cd = 20.0; play_at(&"horde_close", edge[q] / near[q] + Vector3.UP * 2.0, 2.0); _warn(&"close", edge[q] / near[q])
 		_near_was[q] = near[q]
 	_rumble = lerpf(_rumble, shake, 0.4)
 	if all < 5.0: loop_stop("~far"); return
@@ -765,8 +787,23 @@ func _tick_crowd(h: HordeManager) -> void:
 
 func _on_surge() -> void:
 	if _surge_cd > 0.0 or not GameState.active() or _far_pos == Vector3.ZERO: return
-	_surge_cd = 28.0; play_at(&"horde_roar", _far_pos, -1.0)
+	_surge_cd = 28.0; play_at(&"horde_roar", _far_pos, -1.0); _warn(&"surge", _far_pos)
 	if Game.dread: _groan()
+
+## The written half of a warning. Off in the finale, where the boss bar owns the top of the screen and everything is close.
+func _warn(what: StringName, at: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_warned_at.get(what, -100000)) < WARN_GAP * 1000.0: return
+	_warned_at[what] = now; warned.emit(what, at)
+	if Game.hud == null or GameState.phase != GameState.Phase.PLAYING: return
+	Game.hud.toast(("Surge coming: %s" if what == &"surge" else "Horde close: %s") % bearing(at), Color("ff9a3c") if what == &"surge" else Color("e8423a"), HudMessages.WARN)
+
+## Which way to turn, from where you look: a compass would not help a player who only has the picture.
+func bearing(at: Vector3) -> String:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return "nearby"
+	var l := cam.global_basis.inverse() * (at - cam.global_position); var a := atan2(l.x, -l.z)
+	return "ahead" if absf(a) < PI * 0.25 else "behind you" if absf(a) > PI * 0.75 else "on your right" if a > 0.0 else "on your left"
 
 func _gate_pos() -> Vector3: return Vector3(clampf(_ear.x, -28.0, 28.0), 10.0, Terrain.GATE_Z)
 func _groan() -> void: _gate_cd = 6.0; play_at(&"dread_groan", _gate_pos(), 2.0, lerpf(1.08, 0.84, clampf(_gate_e / 700.0, 0.0, 1.0)))
@@ -800,3 +837,6 @@ func _tick_border(h: HordeManager) -> void:
 	if a == _area or _area_t < 0.5: return
 	var won := a > _area; _area = a
 	play(&"front_push" if won else &"front_lost"); front_moved.emit(won)
+
+## In a menu. A boss that is being introduced also stops the world, but that one is meant to be loud.
+func _stopped() -> bool: return get_tree().paused and BossIntro.now == null

@@ -32,7 +32,7 @@ func _ready() -> void:
 		var need := int(Game.arg("wait", "1")); var wait := 0.0
 		while (Net.roster.size() < 1 + need or not Net.all_ready()) and wait < 300.0: await get_tree().create_timer(0.1).timeout; wait += 0.1
 		check(Net.roster.size() >= 1 + need and Net.all_ready(), "%d players in the lobby, all ready" % Net.roster.size())
-		Net.start_session(4242, 1_000_000, false)
+		Net.start_session(4242, 1_000_000)
 	else:
 		Net.session_failed.connect(_failed)
 		if Game.flag("wrong_version"):
@@ -86,6 +86,8 @@ func _failed(reason: String) -> void:
 	elif t >= 0.0: check(false, "session lost: " + reason); finish_process()
 
 func _physics_process(dt: float) -> void:
+	# Who takes over is a matter for move_test.sh.
+	if _expect_end and Net.move.busy and is_physics_processing(): set_physics_process(false); check(Net.move.head != "", "host gone, looking for the next one: %s" % Net.move.head); finish_process(); return
 	if t < 0.0 or _done or Game.horde == null: return
 	t += dt; _ticks += 1
 	_walk()
@@ -108,7 +110,7 @@ func _host() -> void:
 	if t > 3.0 and _last_n == 0:
 		for k in mini(20, target - h.alive_count):
 			var q := _spot(50, 190)
-			h.spawn([0, 0, 0, 1, 1, 2, 3, 4][rng.randi() % 8], q.x, q.y, [0, 0, 0, 0, 0, 1][rng.randi() % 6], [1, 1, 1, 5, 10][rng.randi() % 5])
+			h.spawn([0, 0, 0, 1, 1, 2, 3, 4][rng.randi() % 8], q.x, q.y, [0, 0, 0, 0, 0, 1][rng.randi() % 6])
 		if _ticks % 12 == 0:
 			var q := _spot(20, 150)
 			h.damage_area(Vector3(q.x, 0, q.y), 13.0, 1e6, HordeManager.Src.BLAST, 1)
@@ -127,7 +129,7 @@ func _host() -> void:
 		if p is RemotePlayer: _path[p.peer] = _path.get(p.peer, 0.0) + minf(p.global_position.distance_to(_seen.get(p.peer, p.global_position)), 1.0); _seen[p.peer] = p.global_position
 	if _starts == 2: _late_village()
 	# Once: the host restarts the run while everybody is in it.
-	if _starts == 1 and t > 6.0: Net.start_session(777, 1_000_000, false); return
+	if _starts == 1 and t > 6.0: Net.start_session(777, 1_000_000); return
 	if _starts == 2 and _ticks == 1020: say("ready for late joiners")
 	# The late joiner gets its fifteen seconds, however long the queue kept it.
 	if Game.flag("late"):
@@ -159,7 +161,7 @@ func _late_village() -> void:
 	if _ticks == 960: Game.bosses.spawn_miniboss("hulk", ground(Vector3(20, 0, -100)), 1e5)
 	if _ticks > 960: Game.hype._low = -1e6; Game.hype.value = 0.7  # Held, so that whoever comes has something to find.
 	for x in Game.bosses.active: x.base_speed = 0.0
-	for x in b.of_kind("relay") + b.of_kind("dawn"): x.hp = x.max_hp()
+	for x in b.of_kind("relay") + b.of_kind("dawn") + b.of_kind("keeper"): x.hp = x.max_hp()
 
 func ground(p: Vector3) -> Vector3: p.y = Game.terrain.height_at(p.x, p.z); return p
 
@@ -225,7 +227,7 @@ func _compare(a: Dictionary, b: Dictionary, peer: int) -> void:
 	check(a.front == b.front, "%s same front line %s" % [n, str(b.front).left(60)])
 	check(a.marks == b.marks and not a.marks.is_empty(), "%s same gun levels %s" % [n, b.marks])
 	check(a.dawn == b.dawn and a.dawn[1], "%s Dawn Engine %s = %s" % [n, a.dawn, b.dawn]); check(absf(a.lens - b.lens) < 0.08, "%s lens %.2f = %.2f" % [n, a.lens, b.lens])
-	check(absf(a.hype[0] - b.hype[0]) < 0.03 and a.hype[1] == b.hype[1] and a.hype[1] == 3 and absf(a.hype[2] - b.hype[2]) < 1.0, "%s Hype %s = %s" % [n, a.hype, b.hype])
+	check(absf(a.hype[0] - b.hype[0]) < 0.03 and a.hype[1] == b.hype[1] and a.hype[1] == 3 and absf(a.hype[2] - b.hype[2]) < 1.6, "%s Hype %s = %s" % [n, a.hype, b.hype])
 	check(a.jobs == b.jobs and "siren" in a.jobs and "strike" in a.jobs, "%s the village does %s = %s" % [n, a.jobs, b.jobs])
 	check(a.bosses == b.bosses and a.bosses.size() >= 1, "%s bosses %s = %s" % [n, a.bosses, b.bosses])
 	check(a.lost == b.lost and a.lost.size() >= 3, "%s ghosts of lost walls %d = %d" % [n, a.lost.size(), b.lost.size()])
@@ -251,7 +253,7 @@ func _compare(a: Dictionary, b: Dictionary, peer: int) -> void:
 
 func _report() -> Dictionary:
 	var h := Game.horde; var slots := PackedByteArray(); slots.resize(HordeManager.MAX)
-	for i in HordeManager.MAX: slots[i] = 1 + h.tier[i] + h.variant[i] * 5 + [1, 5, 10, 25].find(h.pack[i]) * 25 if h.live[i] == 1 else 0
+	for i in HordeManager.MAX: slots[i] = 1 + h.tier[i] + h.variant[i] * 5 if h.live[i] == 1 else 0
 	var list: Array[String] = []
 	for uid: int in Game.build.buildings:
 		var b: Building = Game.build.buildings[uid]

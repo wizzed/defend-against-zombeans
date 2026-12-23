@@ -50,7 +50,7 @@ func overlaps(when: String) -> void:
 			if mode != "fight": p.select_building("steel_wall")
 			await secs(0.6)
 			var r := {"tally": Rect2(u.counter.global_position, Vector2(650, 192)), "clock": u.status.get_global_rect(), "front": u.front.get_global_rect(), "vitals": u.vitals.get_global_rect(), "radar": u.radar.get_global_rect(), "goal": Rect2(u.goal.global_position, Vector2(392, 74)), "inspect": u.inspect.get_global_rect()}
-			if u.auto.visible: r.jobs = Rect2(u.auto.global_position + Vector2(u.auto.size.x - HudAuto.W, 0), Vector2(HudAuto.W, u.auto.list_height() if u.auto._fold.x < 0.5 else 46.0))
+			if u.auto.visible: r.jobs = Rect2(u.auto.global_position + Vector2(u.auto.size.x - u.auto.plate_width(), 0), Vector2(u.auto.plate_width(), u.auto.list_height()))
 			if u.hype.visible: r.hype = Rect2(u.hype.global_position, Vector2(392, HudHype.H))
 			r.team = Rect2(u.team.global_position + Vector2(24, 8), Vector2(262, 202))
 			for x in u._board.get_children():
@@ -84,8 +84,9 @@ func _focus() -> void:
 	await pad_off(); check(not get_tree().paused and not Pad.active, "a pad that switches off does not pause"); clear_news(); Input.joy_connection_changed.emit(Pad.device, true); await secs(0.2)
 	check(u.messages._toasts.any(func(x: Dictionary) -> bool: return x.text == "Controller is back"), "and is greeted when it returns")
 	Settings.values.sound_in_background = false; tell(OUT); await secs(0.1); check(AudioServer.is_bus_mute(0), "sound setting off: silent in the background"); tell(IN); await secs(0.1); check(not AudioServer.is_bus_mute(0), "and back"); Settings.values.sound_in_background = true
-	Settings.values.play_in_background = false; tell(OUT); await secs(0.4); check(get_tree().paused and Engine.max_fps == full, "setting off: pauses as before"); tell(IN); u.close_all(); await secs(0.4)
-	await pad_off(); check(get_tree().paused, "setting off: a lost pad pauses too"); Settings.values.play_in_background = true
+	Settings.values.background_play = 0; tell(OUT); await secs(0.4); check(get_tree().paused and Engine.max_fps == full, "setting off: pauses as before"); tell(IN); u.close_all(); await secs(0.4)
+	await pad_off(); check(get_tree().paused, "setting off: a lost pad pauses too"); Settings.values.background_play = 1; u.close_all(); await secs(0.4)
+	tell(OUT); await secs(0.4); check(not get_tree().paused, "until the finale: plays on"); GameState.kills = GameState.goal - 1500; await secs(0.6); check(get_tree().paused and g.held and u.screen_name == "pause", "and holds just before The Colossus"); await snap("held"); tell(IN); GameState.kills = 500_000; u.close_all(); await secs(0.4); check(not g.held, "a look at it is enough"); u.open_pause(); await secs(0.4)
 	(u.screen as PauseMenu)._show_settings(); await secs(1.0); await snap("settings_game"); u.close_all(); await secs(0.4)
 	RunFlow.leave(); await secs(1.0); check(GameState.phase == GameState.Phase.MENU and not DisplayServer.screen_is_kept_on(), "back in the menu the screen may sleep")
 
@@ -101,7 +102,10 @@ func play() -> void:
 		if Game.arg("only") == "card": return
 	await finish(); check(Game.auto.running(), "all six jobs run"); await secs(3.0); await snap("banner"); await secs(4.0)
 	if want("meter"):
-		await secs(38.0); clear_news(); note("estimate '%s' (%.0f s), Hype %.2f" % [u.auto.eta, u.auto.left, Game.hype.value]); check(u.auto.eta != "", "says how long it takes"); check(u.auto._fold.x > 0.9, "the list is one line"); await overlaps("meter")
+		await secs(38.0); clear_news(); note("estimate '%s' (%.0f s), Hype %.2f" % [u.auto.eta, u.auto.left, Game.hype.value]); check(u.auto.eta != "", "says how long it takes"); check(u.auto.list_height() < 80.0, "the list is small"); await overlaps("meter")
+	if want("bank"): await _bank()
+	if want("ends"): await _cards()
+	if want("watch"): await _watch_key()
 	if want("cam"): await _cam()
 	if want("back"): await _back()
 	if want("boss"): await _boss()
@@ -164,6 +168,28 @@ func _cam() -> void:
 	check(seen.size() >= 4, "shots seen: %s" % str(seen.keys())); check(hits == 0 and worst > 0.5 and rim < -4.0, "never inside anything: %.1f m above the roofs, %.1f m from the cliffs, %d touches" % [worst, -rim, hits])
 	c.stop(); await secs(0.3)
 
+func _bank() -> void:
+	var u := Game.hud; p.set_build_mode(true); await secs(3.0); clear_news(); await snap("list_full"); p.set_build_mode(false); u.open_pause(); await get_tree().create_timer(0.8, true).timeout; await snap("pause"); u.close_all(); await secs(0.3)
+	Game.auto.treasury.feed = true; TreasuryScreen.open(); await secs(1.2); await snap("treasury"); check(u.screen_name == "treasury", "the Treasury opens"); u.close_all(); await secs(0.3)
+	cmd(&"siren", &"cmd_cut"); await secs(4.0); clear_news(); await snap("waits"); check(Game.auto.waiting(), "after a cut the list says that the village waits"); s.cmd_set_volume(500); await secs(1.0)
+
+func _watch_key() -> void:
+	var u := Game.hud; var c := u.idle; c.wait = 1e9; await secs(1.0); key(KEY_L); key(KEY_L, false); await secs(1.5); check(c.flying and c.watching and p.away, "the Watch key flies at once (%s)" % c.shot); var was := c.shot
+	var e := InputEventMouseMotion.new(); e.relative = Vector2(60, 3); Input.parse_input_event(e); Input.flush_buffered_events(); await secs(0.3); check(c.flying, "a bump of the mouse changes nothing")
+	key(KEY_RIGHT); key(KEY_RIGHT, false); await secs(0.8); check(c.flying and c.shot != was, "right: next picture (%s)" % c.shot); await secs(3.0); await snap("watch"); key(KEY_LEFT); key(KEY_LEFT, false); await secs(0.8); check(c.flying, "left: the one before (%s, was %s)" % [c.shot, was])
+	key(KEY_L); key(KEY_L, false); await secs(1.5); check(not c.flying and not p.away and u.counter.modulate.a > 0.95, "again: back, with everything on screen")
+	# A pad has no button left for it: the pause menu.
+	Pad.use(true); await secs(0.3); u.open_pause(); await get_tree().create_timer(0.8, true).timeout; await snap("pause_pad"); var hit: TinButton = null
+	for x in (u.screen as PauseMenu)._menu.get_children(): if x is TinButton and x.text == "Watch the village": hit = x
+	check(hit != null, "pad: the pause menu has it"); if hit == null: return
+	for k in 8: if Pad.nav.cur != hit: await joy(JOY_BUTTON_DPAD_DOWN)
+	check(Pad.nav.cur == hit, "pad: the D-pad gets there"); await joy(JOY_BUTTON_A); await get_tree().create_timer(1.6, true).timeout; check(c.flying and c.watching and u.screen_name == "", "pad: it flies (%s)" % c.shot); was = c.shot
+	await joy(JOY_BUTTON_DPAD_RIGHT); await secs(0.8); check(c.flying and c.shot != was, "pad: next picture (%s)" % c.shot); await secs(2.0); await snap("watch_pad")
+	await joy(JOY_BUTTON_B); await secs(1.5); check(not c.flying and not p.away, "pad: B comes back"); Pad.use(false)
+func joy(k: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventJoypadButton.new(); e.device = maxi(Pad.device, 0); e.button_index = k; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events(); await get_tree().create_timer(0.1, true).timeout
+
 func _back() -> void:
 	var u := Game.hud; var c := u.idle
 	for how: String in ["click", "key", "escape", "mouse", "pad"]:
@@ -202,3 +228,11 @@ func _boss() -> void:
 		if Game.bosses.colossus == null or Game.bosses.colossus.dead: break
 		h.damage(Game.bosses.colossus.horde_id, 1e5, 0, HordeManager.Src.PLAYER, 1); await secs(0.1)
 	await until(func() -> bool: return Game.hud.screen_name == "summary", 40.0); await secs(3.0); await snap("summary"); check(Game.hud.screen_name == "summary", "and it was won: %s" % Records.how(Records.current()))
+
+## The Keeper's line in the Siren console, and what the village did on the victory card.
+func _cards() -> void:
+	print("KEEPER ", SirenKeeper.line(Game.auto.work.now.get("keeper", [])), " running=", Game.auto.running())
+	Game.hud._open(SirenConsole.new(), "siren"); await secs(1.0); await snap("console"); Game.hud.close_all(); await secs(0.3)
+	var w := Game.auto.work.sum; w.coins = 8.4e6; w.loads = 900; w.mended = 214_000.0; w.rebuilt = 31; w.upgraded = 127; w.turns = 14
+	GameState.stats[1] = {"kills": 21_430, "headshots": 3_120, "built": 214, "siren": 31, "looted": 900}
+	Game.hud._open(SummaryScreen.new(), "summary"); await secs(3.0); await snap("card"); check(Game.auto.report().size() >= 3, "the village has something to report: %s" % [Game.auto.report().map(func(j: Dictionary) -> String: return j.text)])

@@ -48,8 +48,8 @@ func _breach() -> void:
 
 func _ground() -> void:
 	await _new(); var r := lay("relay", Vector3(4, 0, Terrain.FRONT - 6.0) if Terrain.canyon() else Vector3(0, 0, -44)); var said := await listen(5.0)
-	check(("PUSHED FORWARD" if Terrain.canyon() else "MORE GROUND") in said, "a relay at the front is news: %s" % str(said))
-	hud.guide.off = true; b.damage(r.uid, 1e6); said = await listen(5.0); check("GROUND LOST" in said, "so is losing it: %s" % str(said))
+	check(("PUSHED FORWARD" if Terrain.canyon() else "BASE GREW") in said, "a relay at the front is news: %s" % str(said))
+	hud.guide.off = true; b.grace = 0.0; b.damage(r.uid, 1e6); said = await listen(5.0); check("BASE SHRANK" in said, "so is losing it: %s" % str(said))
 	if Terrain.canyon():
 		s.level = 1; s.unlocked = 2; Economy.bank.usd = 0; await secs(1.0); check(str(HudGoal.pick().get("t", "")).begins_with("Win back"), "and the goal is to win it back (%s)" % HudGoal.pick().get("t", ""))
 
@@ -58,7 +58,7 @@ func _banner() -> void:
 	var t := 0; while t < 180 and hud.messages._banner.get("head", "") != "THE COLOSSUS": await get_tree().physics_frame; t += 1
 	check(t <= 24, "The Colossus cuts in after %.2f s" % (t / 60.0))
 	hush(); for k in 3: hud.banner("NEWS %d" % k)
-	hud.banner("GROUND LOST"); await secs(0.1); check(hud.messages._banner.get("head", "") == "GROUND LOST", "the more important one goes first")
+	hud.banner("BASE SHRANK"); await secs(0.1); check(hud.messages._banner.get("head", "") == "BASE SHRANK", "the more important one goes first")
 	# Milestones that were passed elsewhere are not news here.
 	hush(); GameState.kills = 60_000; hud.catch_up(); var said := await listen(4.0); check(said.is_empty(), "a late joiner sees no old milestones %s" % str(said))
 	GameState.kills = 99_990; await secs(0.2); hush(); GameState.kills = 100_010; said = await listen(2.0); check("100,000" in said, "but does see the next one %s" % str(said))
@@ -75,6 +75,7 @@ func _goal() -> void:
 		if id.begins_with("tier"): if s.unlocked + 1 != int(id) and s.unlocked + 1 != int(id.trim_prefix("tier")): bad.append(id)
 		if id.begins_with("tier"): s.unlocked += 1
 		elif id.begins_with("siren"): if int(id.trim_prefix("siren")) != s.level + 1: bad.append(id)
+		if id.begins_with("hall"): (bad.append(id) if int(id.trim_prefix("hall")) != b.town_hall.level + 1 else null); b.town_hall.level += 1
 		if id.begins_with("siren"): s.level += 1
 		elif id.begins_with("ground"):
 			var had := b.front() if Terrain.canyon() else float(b.of_kind("relay").size()); rich()
@@ -100,8 +101,8 @@ func _card() -> void:
 		check(o.has_area() and not o.grow(4.0).intersects(left) and not a.grow(4.0).intersects(right), "%s: orders end at %.0f, caps from %.0f to %.0f, inspect card from %.0f" % [sz, o.end.x, left.position.x, right.end.x, a.position.x])
 		check(not o.intersects(Rect2(mid - 415, bar.end.y - 418, 830, 172)) and not o.intersects(hud.vitals.get_global_rect()) and not o.intersects(hud.goal.get_global_rect()) and not o.intersects(Rect2(hud.team.global_position, Vector2(286, 222))), "%s: orders clear of card, purse, goal and three friends" % sz)
 		# The list of jobs at its tallest, and the Hype meter with the friends' list below it.
-		var auto: Control = hud.auto; var tall := 0.0; for k in 6: tall += HudAuto.ROW + HudAuto.HINT
-		var jobs := Rect2(auto.global_position + Vector2(auto.size.x - HudAuto.W, 0), Vector2(HudAuto.W, HudAuto.TOP + 8.0 + tall)); var hype := Rect2(hud.hype.global_position, Vector2(392, HudHype.H))
+		var auto: Control = hud.auto
+		var jobs := Rect2(auto.get_global_transform() * Vector2(auto.size.x - HudAuto.WIDE, 0), Vector2(HudAuto.WIDE, HudAuto.FULL) * auto.get_global_transform().get_scale()); var hype := Rect2(hud.hype.global_position, Vector2(392, HudHype.H))
 		check(not jobs.intersects(q) and not jobs.intersects(a) and not jobs.intersects(hud.status.get_global_rect()) and not jobs.intersects(hud.radar.get_global_rect()), "%s: job list %s clear of clock, front map, inspect card and radar" % [sz, jobs])
 		check(hype.end.y + 8.0 <= hype.position.y + 84.0 and hype.end.y < o.position.y and not hype.intersects(hud.goal.get_global_rect()), "%s: Hype meter %s clear of goal and orders" % [sz, hype])
 	# Prices in the inspect card never cover the words in front of them, whatever the device or the tool.

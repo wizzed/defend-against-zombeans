@@ -107,7 +107,6 @@ To hit **520–1,500+ kills/sec** at **60+ FPS** with zero node overhead:
    - `hp: PackedFloat32Array`
    - `tier: PackedByteArray` (`0–4`)
    - `variant: PackedByteArray`
-   - `pack_value: PackedByteArray` (`1`, `5`, `10`, `25` for compressed Ring 3–4 packs!)
    - `anim_phase: PackedFloat32Array`
    - `hit_flash: PackedFloat32Array`
    - `alive: PackedByteArray`

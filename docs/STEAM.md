@@ -30,11 +30,14 @@ Sort **ascending**, display **time (milliseconds)**, scores in milliseconds. The
 
 | Name | Meaning |
 | --- | --- |
-| `clear_1000k_1p` .. `clear_1000k_4p` | Full run by player count |
-| `clear_1000k_1p_strict` .. `clear_1000k_4p_strict` | Same with strict bodies |
-| `clear_100k_1p` .. `clear_100k_4p` | Demo goal |
+| `clear_1000k_1p_v2` .. `clear_1000k_4p_v2` | Full run by player count |
+| `clear_100k_1p_v2` .. `clear_100k_4p_v2` | Demo goal |
+| `clear_10k_1p_v2` .. `clear_10k_4p_v2` | A taste |
+| the same twelve with `_ring` before `_v2` | Surrounded |
 
-The pattern is `clear_<goal/1000>k_<players>p[_strict]` (`Platform.board_name`). Client-written times can be forged. For launch, set the full-run boards to *trusted writes* only once there is a server to vouch for them; until then plan to moderate by hand. Steam allows 10 uploads per 10 minutes.
+The pattern is `clear_<goal/1000>k_<players>p[_ring]_v<rules>` (`Platform.board_name`). `Platform.RULES` goes up by one with every balance change that makes old times unfair to compare, which starts empty boards. Runs with any other goal are never sent. Client-written times can be forged. For launch, set the full-run boards to *trusted writes* only once there is a server to vouch for them; until then plan to moderate by hand. Steam allows 10 uploads per 10 minutes.
+
+Every score carries six details: kills of tier 1 to 5, then how many of all of them fell to players (`AchievementTracker._details`). The ranking on Steam is by time; the details are there to show beside it. The toughest-horde and by-players rankings are local (`Records.top`).
 
 ### Rich presence
 
@@ -82,10 +85,10 @@ Launch options: one per OS. Upload with SteamPipe (`steamcmd +run_app_build`) to
 
 ## 4. Steam Input and Deck
 
-- Controllers work natively: bindings in `Settings.PAD_BINDS`, sticks, rumble and device switching in `scripts/autoload/pad.gd`, menu navigation in `scripts/ui/pad_nav.gd`. In Steamworks pick the plain Gamepad template and opt in to Steam Input only if you want gyro (as mouse); mixing pad and mouse input flips the prompts back and forth. Buttons are drawn as Xbox buttons on every pad.
+- Controllers work natively: bindings in `Settings.PAD_BINDS`, sticks, rumble and device switching in `scripts/autoload/pad.gd`, menu navigation in `scripts/ui/pad_nav.gd`. In Steamworks pick the plain Gamepad template and opt in to Steam Input only if you want gyro (as mouse). Mouse motion keeps the pad prompts; only a key or a mouse button changes them. Buttons are drawn as Xbox, PlayStation or Nintendo buttons, by the name of the pad or the player's pick (`pad_icons`).
 - Text fields call `Steam.showGamepadTextInput` through `Platform.type_text()` and fall back to the game's own keyboard when Steam says no. Untested against real Steam.
 - Deck checks: native 1280 x 800, text at least 9 px tall at that size, no launcher, on-screen keyboard for the player name and the address field (`Steam.showGamepadTextInput`), glyphs that match the device, suspend and resume (a co-op client that sleeps longer than 25 s is dropped with a message; solo must survive).
-- Performance on Deck: test 3,000 zombies at 40 Hz, `shadows` 1 and `render_scale` 0.8 as the default preset.
+- Performance on Deck: test 7,000 zombies at 40 Hz. A first start with `SteamDeck=1` sets `Settings.DECK`: `shadows` 1, `render_scale` 0.8, 40 frames a second. The same mix is the "Steam Deck" quality preset.
 - The overlay pauses solo runs only. In co-op the world goes on. It needs a frame rendered to appear, so keep drawing while paused.
 
 ## 5. First hookup checklist

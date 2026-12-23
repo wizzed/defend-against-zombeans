@@ -14,10 +14,10 @@ const CLEAR := 0.93
 const PACE := {"cautious": 0.70, "documented": 1.0, "aggressive": 1.25}
 
 func _ready() -> void:
-	print("\nvolume   kills/s  live cap  pack   $/kill (T1 only -> plan mix)")
+	print("\nvolume   kills/s  live cap   $/kill (T1 only -> plan mix)")
 	for v: int in [10, 30, 50, 80, 100, 120, 160, 200, 240, 250, 300, 350, 450, 500, 600, 700, 750, 900]:
 		var k := _key_for(v); var mix := PackedInt32Array(k[3]); var kps := WaveDirector.kills_per_second(v, k[2], mix)
-		print("%5d  %8.1f  %8d  %5.1f   $%.0f -> $%.0f" % [v, kps, WaveDirector.live_cap(v), WaveDirector.mean_pack(v, kps), DB.tiers[0].usd, _usd(mix)])
+		print("%5d  %8.1f  %8d   $%.0f -> $%.0f" % [v, kps, WaveDirector.live_cap(v), DB.tiers[0].usd, _usd(mix)])
 	print("\nSame volume (300), different mixes: more money, fewer bodies, more health to chew")
 	for m: Array in [[100, 0, 0, 0, 0], [0, 100, 0, 0, 0], [0, 0, 100, 0, 0], [0, 0, 0, 100, 0], [0, 0, 0, 0, 100], [20, 30, 30, 20, 0]]:
 		var mix := PackedInt32Array(m); var kps := WaveDirector.kills_per_second(300, 4, mix)

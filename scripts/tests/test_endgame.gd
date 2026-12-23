@@ -10,6 +10,8 @@ func play() -> void:
 	if want("state"): await _state()
 	if want("mega"): await _mega()
 	if want("gap"): await _gap()
+	if want("lens"): await _lens()
+	if want("finale"): await _finale()
 	if want("again"): await _again()
 
 func lot() -> void: Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}
@@ -55,7 +57,7 @@ func _light() -> void:
 	h.clear(); wake(false); d.charge = 1.0; d._full_t = 0.0; cmd(&"dawn", &"cmd_fire"); await secs(DawnEngine.PATIENCE + 2.0); check(not d.sweeping and d.charge >= 1.0, "it does not fire in Relax Mode, by hand or alone")
 
 func _dim() -> void:
-	await raise(5); wake(); b.damage(d.b.uid, 1e9); await steps(2); check(d.b != null and d.lit and d.dim and h.fury == 1.0, "beaten to nothing it goes dark, and so does the fury"); d.charge = 1.0; cmd(&"dawn", &"cmd_fire"); await steps(2); check(not d.sweeping, "no sweep from a dark engine")
+	await raise(5); wake(); b.damage(d.b.uid, 1e9); await steps(2); check(d.b != null and d.lit and d.dim and is_equal_approx(h.fury, DawnEngine.GLOW[4]), "beaten to nothing it goes dark, and only the glow of stage 4 is left (x%.1f)" % h.fury); d.charge = 1.0; cmd(&"dawn", &"cmd_fire"); await steps(2); check(not d.sweeping, "no sweep from a dark engine")
 	b.heal(d.b.uid, d.b.max_hp() * 0.5); await secs(1.0); check(not d.dim and is_equal_approx(h.fury, DawnEngine.FURY), "half repaired it burns again (x%.1f)" % h.fury)
 	b.damage(d.b.uid, 1e9); await steps(2); await secs(30.0); check(not d.dim, "left alone, the crew gets it running in under half a minute (%.0f%%)" % (d.b.ratio() * 100.0))
 
@@ -65,7 +67,7 @@ func _state() -> void:
 	for x: Array in [[false, "dark"], [true, "bright"]]:
 		if x[0]: d.b.hp = d.b.max_hp(); d.ev_dim(false); d.charge = 0.6; st = Net.snapshot()
 		var level := d.b.level; await fresh(); check(Game.dawn.b == null and h.fury == 1.0, "a new run starts without one"); Net.apply_snapshot(bytes_to_var(var_to_bytes(st))); await steps(3); d = Game.dawn
-		check(d.b != null and d.b.level == level and d.lit and d.dim != x[0] and absf(d.charge - 0.6) < 0.05 and is_equal_approx(h.fury, DawnEngine.FURY if x[0] else 1.0), "%s engine carries over (stage %d, charge %.2f, x%.1f)" % [x[1], d.b.level if d.b else 0, d.charge, h.fury])
+		check(d.b != null and d.b.level == level and d.lit and d.dim != x[0] and absf(d.charge - 0.6) < 0.05 and is_equal_approx(h.fury, DawnEngine.FURY if x[0] else DawnEngine.GLOW[4]), "%s engine carries over (stage %d, charge %.2f, x%.1f)" % [x[1], d.b.level if d.b else 0, d.charge, h.fury])
 	Game.director.process_mode = PROCESS_MODE_DISABLED
 
 ## Each big machine, far beyond its last model, over a long fight.
@@ -92,6 +94,23 @@ func _mega() -> void:
 	note("%d kills; the machines' own work %.2f ms a frame; turrets %.2f ms, horde %.2f ms" % [GameState.kills, cost / n, Game.turrets.ms, h.sim_ms]); check(cost / n < 1.5, "the big machines cost %.2f ms with %d turrets and %d zombies" % [cost / n, b.of_kind("turret").size(), h.alive_count])
 	check(saws > 0 and rockets > 0, "saws and rockets fly (%d and %d at once)" % [saws, rockets])
 	check(d.works._saws.size() < 60 and d.works._rockets.size() < 600, "no shots piling up (%d saws, %d rockets)" % [d.works._saws.size(), d.works._rockets.size()]); wake(false); await secs(8.0); var a := d.works._saws.size() + d.works._rockets.size(); await secs(6.0); check(a == 0 and d.works._saws.is_empty() and d.works._rockets.is_empty(), "Relax Mode stops saws and rockets (%d)" % a)
+
+## A mini-boss leaves its fire in the lens.
+func _lens() -> void:
+	await fresh(); d = Game.dawn; Game.director.process_mode = PROCESS_MODE_DISABLED; await raise(5); wake(); await secs(8.0); d.charge = 0.1; GameState.kills = 200_000
+	GameState._next_ms = 4; Game.bosses.milestone(3); check(await until(func() -> bool: return not Game.bosses.active.is_empty(), 5.0), "200,000 kills call a %s" % (Game.bosses.active[0].kind if not Game.bosses.active.is_empty() else "-"))
+	var x := Game.bosses.active[0]; check(x.sun() == d.b or x.hall_distance() < Vector2(d.b.position.x - x.global_position.x, d.b.position.z - x.global_position.z).length(), "it goes for the engine"); x.struck = true; h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await steps(2); check(x.dead and d.charge > 0.95, "its fire fills the lens (%.2f)" % d.charge)
+
+## The last fight: nobody comes but what it calls itself, the kills count on, the sun can be lost and comes back.
+func _finale() -> void:
+	await fresh(); d = Game.dawn; Game.director.process_mode = PROCESS_MODE_DISABLED; await raise(5); wake(); await secs(8.0); Game.director.process_mode = PROCESS_MODE_INHERIT; s._set_relaxed(false); s.cmd_set_volume(100); await secs(1.0)
+	hall().hp = 1e9; GameState.kills = GameState.goal - 1; GameState._next_ms = 99; GameState.add_kills(1); check(await until(func() -> bool: return Game.bosses.colossus != null, 25.0), "The Colossus comes"); var c := Game.bosses.colossus as Colossus; var spawned: int = Game.director.spawned_bodies
+	await secs(8.0); check(Game.director.spawned_bodies == spawned, "the Siren's own horde stays away (%d on the field)" % h.alive_count)
+	var after := GameState.after; for i in h.in_radius(Vector3.ZERO, 300.0): h.damage(i, 1e9, 0, HordeManager.Src.CHEAT)
+	check(GameState.after > after and GameState.kills == GameState.goal, "%d more after the goal" % GameState.after)
+	b.damage(d.b.uid, 1e9, &"boss"); await steps(2); check(d.dim and h.fury < DawnEngine.FURY, "a blow puts the sun out"); await secs(1.2); check(Game.bosses.sun_spared(), "and it leaves the dark engine alone"); check(await until(func() -> bool: return not d.dim, 40.0), "and the crew gets it back")
+	c._pain = -1e12; h.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await steps(2); var at := c.global_position; check(c.dead and GameState.boss_time > 5.0 and GameState.goal_time > 0.0, "down after %.0f s, both splits kept" % GameState.boss_time)
+	check(await until(func() -> bool: return GameState.phase == GameState.Phase.VICTORY, 25.0), "victory"); await secs(6.0); check(is_instance_valid(c) and c.global_position.distance_to(at) < 3.0 and c.model.global_position.y > c.global_position.y - 1.0, "and the body is still there")
 
 ## The quiet seconds before the Colossus belong to nobody.
 func _gap() -> void:

@@ -305,9 +305,16 @@ func fix(near: Vector3, r: float) -> void:
 
 # ---------------------------------------------------------------- move a wall line to the front (canyon only)
 
-## {list, dz, cost, why}. Costs what selling here and building there would, and keeps levels and damage.
+## What goes with the walls, standing up to this far behind them (traps: also this far in front). One order moves a defense.
+const CARRY: Array[String] = ["turret", "barracks", "ammo", "hazard", "overclock", "magnet"]
+const CARRY_BACK := 14.0
+const CARRY_AHEAD := 8.0
+const CARRY_MAX := 160
+
+## {list, dz, cost, why, walls, what}. Costs what selling here and building there would, and keeps levels and damage.
+## The walls go all together or not at all; of the rest, those nearest to them first, as far as room and money go.
 func plan_move(aim: Building) -> Dictionary:
-	var out := {"list": [] as Array[Building], "dz": 0.0, "cost": {}, "why": "No walls to move", "stay": 0}
+	var out := {"list": [] as Array[Building], "dz": 0.0, "cost": {}, "why": "No walls to move", "stay": 0, "walls": 0, "what": ""}
 	if not Terrain.canyon(): out.why = "There is no front line here"; return out
 	var first: Building = aim if aim and BuildSystem.is_wall(aim.data) else null
 	if first == null:
@@ -322,13 +329,17 @@ func plan_move(aim: Building) -> Dictionary:
 	if absf(out.dz) < 1.9: out.why = "This line is on the front already"; return out
 	var going := {}
 	for b in list: going[b.uid] = b
+	for b in list:
+		if sys._on_zombie(b.data, sys._ground(b.position + Vector3(0, 0, out.dz)), b.rot): out.why = "Zombies are standing on the new line"; return out
+	var crew := _crew(top)
+	for b in crew: going[b.uid] = b
 	# Whatever cannot land stays, and may be in the way of the next one: repeat until nothing changes.
 	var again := true
 	while again:
 		again = false
 		for u: int in going.keys():
 			if not _can_land(going[u], out.dz, going): going.erase(u); again = true
-	out.stay = list.size() - going.size()
+	out.stay = list.size() + crew.size() - going.size()
 	for b in list:
 		if not going.has(b.uid): continue
 		if BuildSystem._solid(b.data) and b.data.kind != "gate" and sys._on_player(b.data, sys._ground(b.position + Vector3(0, 0, out.dz)), b.rot): out.why = "Step off the new line first"; return out
@@ -336,13 +347,43 @@ func plan_move(aim: Building) -> Dictionary:
 		var fee := b.invested()
 		add(fee, sys.sell_value(b, false), -1); add(out.cost, fee)
 	if out.list.is_empty(): out.why = "The new line is blocked"; return out
+	out.walls = out.list.size(); out.why = BuildSystem.short_of(out.cost)
+	if out.why == "":
+		var purse := Economy.bank.duplicate(); add(purse, out.cost, -1)
+		for b in crew:
+			if not going.has(b.uid): continue
+			var fee := b.invested(); add(fee, sys.sell_value(b, false), -1)
+			if not covers(purse, fee): out.stay += 1; going.erase(b.uid); continue
+			add(purse, fee, -1); add(out.cost, fee); out.list.append(b)
+		# Somebody who has to stay for lack of money may be in the way of one who goes.
+		var k: int = out.list.size() - 1 if going.size() < list.size() + crew.size() else -1
+		while k >= 0:
+			var b: Building = out.list[k]; k -= 1
+			if sys._overlap(b.data, b.position + Vector3(0, 0, out.dz), b.rot, going) == null: continue
+			if k + 1 < out.walls: out.why = "Not enough coins to move what is in the way"; return out
+			var fee := b.invested(); add(fee, sys.sell_value(b, false), -1); add(out.cost, fee, -1); going.erase(b.uid); out.list.erase(b); out.stay += 1
+			k = out.list.size() - 1
+	var more: int = out.list.size() - out.walls
+	out.what = "%d walls" % out.walls + (" and %d more" % more if more > 0 else "")
 	out.list.sort_custom(func(a: Building, b: Building) -> bool: return a.position.x < b.position.x)
-	out.why = BuildSystem.short_of(out.cost)
+	return out
+
+## Guns, squads, crates and traps that belong to a line standing at z, nearest first.
+func _crew(z: float) -> Array[Building]:
+	var out: Array[Building] = []
+	for k in CARRY:
+		for b in sys.of_kind(k):
+			var back := b.position.z - z
+			if back <= CARRY_BACK and back >= (-CARRY_AHEAD if k == "hazard" else 0.0): out.append(b)
+	out.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z < b.position.z)
+	if out.size() > CARRY_MAX: out.resize(CARRY_MAX)
 	return out
 
 func _can_land(b: Building, dz: float, going: Dictionary) -> bool:
 	var at := sys._ground(b.position + Vector3(0, 0, dz))
-	return Terrain.inside(at.x, at.z, 1.5) and sys.border_distance(at) <= 0.01 and sys._overlap(b.data, at, b.rot, going) == null
+	if not Terrain.inside(at.x, at.z, 1.5) or sys.border_distance(at) > (float(b.data.p("outside", 0.0)) if b.data.kind == "hazard" else 0.0) + 0.01: return false
+	if not BuildSystem.is_wall(b.data) and (sys._on_zombie(b.data, at, b.rot) or (BuildSystem._solid(b.data) and sys._on_player(b.data, at, b.rot))): return false
+	return sys._overlap(b.data, at, b.rot, going) == null
 
 func move_line(aim_uid: int) -> void:
 	if not Net.is_host(): return
@@ -419,6 +460,7 @@ func on_batch(peer: int, rows: Array, gone: PackedInt32Array, fresh: bool) -> vo
 		# An old wall that comes back is still old: only new ones sell for the full price.
 		if r.size() > 7: b.placed_at = r[7]
 		if fresh: GameState.buildings_built += 1; GameState.stat(peer, "built")
+		if r[6] < 0.0: sys.soften(b)
 		made.append(b); _forgive(b)
 	sys._quiet = was
 	sys._after_change()
@@ -448,12 +490,13 @@ func on_moved(list: PackedInt32Array, dz: float) -> void:
 	for u in list:
 		var b: Building = sys.buildings.get(u)
 		if b == null: continue
-		here.append(b); lo = minf(lo, b.position.z); hi = maxf(hi, b.position.z)
+		here.append(b)
+		if BuildSystem.is_wall(b.data): lo = minf(lo, b.position.z); hi = maxf(hi, b.position.z)
 		if Game.fx: Game.fx.puff(b.position + Vector3.UP * 0.5, Vector3(0, 1.2, signf(dz) * 2.0), 1.4, Color(0.62, 0.5, 0.38), 0.7)
 		sys._lift(b)
 	for b in here: sys._land(b, sys._ground(b.position + Vector3(0, 0, dz)))
 	# Holes in the line travel with it, so "fix" closes them at the new place.
-	for l in lost: if BuildSystem.is_wall(DB.building(l.id)) and l.pos.z > lo - 0.5 and l.pos.z < hi + 0.5: l.pos = sys._ground(l.pos + Vector3(0, 0, dz))
+	for l in lost: if (BuildSystem.is_wall(DB.building(l.id)) and l.pos.z > lo - 0.5 and l.pos.z < hi + 0.5) or (DB.building(l.id).kind in CARRY and l.pos.z > lo - CARRY_AHEAD and l.pos.z < lo + CARRY_BACK): l.pos = sys._ground(l.pos + Vector3(0, 0, dz))
 	sys._quiet = was
 	sys._after_change()
 	if was: return
@@ -493,7 +536,7 @@ func _on_border() -> void:
 func _hint_move() -> void:
 	var plan := plan_move(null)
 	if plan.list.size() < 3 or Game.player == null: return
-	_hint("move", 8.0, "The front %s. %s[build_move] moves %d walls to it" % ["moved up" if plan.dz < 0.0 else "fell back", ("" if Game.player.get(&"build_mode") else "[build_mode] then ") + ("hold " if Pad.active else ""), plan.list.size()], Color("#9be86a"))
+	_hint("move", 8.0, "The front %s. %s[build_move] moves %s to it" % ["moved up" if plan.dz < 0.0 else "fell back", ("" if Game.player.get(&"build_mode") else "[build_mode] then ") + ("hold " if Pad.active else ""), plan.what if plan.what != "" else "%d walls" % plan.list.size()], Color("#9be86a"))
 
 func _hint(key: String, gap: float, words: String, col: Color) -> void:
 	if Game.hud == null or sys.clock - float(_said.get(key, -999.0)) < gap: return

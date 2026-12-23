@@ -4,20 +4,37 @@ var _shown := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
 var _gain := {}; var _gain_t := {}; var _bump := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
 var _pops: Array[Dictionary] = []
 var _hp := 1.0; var _ghost := 1.0; var _flash := 0.0
+## Fresh legs need no bar: it goes a moment after it is full.
+var _fresh := 9.0
+
+## Room each number takes at full size. It grows at once and gives way only after HOLD quiet seconds,
+## so 999.9K and 1.00M taking turns do not make the whole purse breathe.
+const HOLD := 4.0
+var _wide := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}; var _wide_t := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
+static func _full(k: String) -> int: return 32 if k == "usd" else 26
+func _measure(dt: float) -> void:
+	for k in Economy.KEYS:
+		var w := UI.width(UI.steady(_short(k, int(_shown[k]))), _full(k), UI.black); _wide_t[k] -= dt
+		if w >= _wide[k] - 0.5: _wide[k] = maxf(w, _wide[k]); _wide_t[k] = HOLD
+		elif _wide_t[k] <= 0.0: _wide[k] = w; _wide_t[k] = HOLD
 
 func _ready() -> void:
 	for k in Economy.KEYS: _shown[k] = float(Economy.bank[k])
+	_measure(0.0)
 	Economy.earned.connect(_on_earned)
 
 const WIDE := {"usd": 36.0, "scr": 214.0, "cor": 328.0, "hrt": 442.0}
 static func _short(k: String, v: int) -> String: return (Economy.short(v) if k == "usd" else "%.1fK" % (v / 1000.0) if v < 10000 else "%dK" % (v / 1000)) if v >= 100000 or (k != "usd" and v >= 1000) else UI.commas(v)
-## The purse moves together while the build tray needs its right end: {w, x: per resource, small: how much smaller, end}
+## The purse moves together while the build tray, or a big hotbar, needs its right end: {w, x: per resource, small: how much smaller, end}
 func purse() -> Dictionary:
 	var bar := Game.hud.build_bar if Game.hud else null; var out := {"w": 560.0, "x": WIDE, "small": 0, "end": 0.0}
-	var room := bar.tray_left() - global_position.x - 10.0 if bar else 560.0; var n := clampf(bar._s.x, 0.0, 1.0) if bar and room < 560.0 else 0.0; var at := {}
+	var z := maxf(0.01, get_global_transform().get_scale().x); var hot := Game.hud.hotbar if Game.hud else null; var b := clampf(bar._s.x, 0.0, 1.0) if bar else 0.0
+	var beside := (hot.global_position.x + 32.0 * hot.get_global_transform().get_scale().x - global_position.x) / z - 10.0 if hot else 560.0
+	var room := lerpf(beside, (bar.tray_left() - global_position.x) / z - 10.0, b) if bar else 560.0
+	var n := 0.0 if room >= 560.0 else 1.0 if beside < 560.0 else b; var at := {}
 	while true:
 		var x := 30.0
-		for k in Economy.KEYS: at[k] = lerpf(WIDE[k], x, n); out.end = at[k] + 24.0 + UI.width(_short(k, int(_shown[k])), (32 if k == "usd" else 26) - out.small, UI.black); x += out.end - at[k] + 28.0
+		for k in Economy.KEYS: at[k] = lerpf(WIDE[k], x, n); out.end = at[k] + 24.0 + _wide[k] * float(_full(k) - out.small) / _full(k); x += out.end - at[k] + 28.0
 		if n == 0.0 or out.end <= room - 14.0 or out.small >= 12: break
 		out.small += 1
 	out.x = at; out.w = lerpf(560.0, room, n)
@@ -34,6 +51,7 @@ func _process(dt: float) -> void:
 		if _gain.get(k, 0) > 0 and _gain_t[k] <= 0.0:
 			_pops.append({"k": k, "n": _gain[k], "t": 0.0}); _gain[k] = 0; _gain_t[k] = 0.45; _bump[k] = 1.0
 			if _pops.size() > 12: _pops.remove_at(0)
+	_measure(dt)
 	for p in _pops: p.t += dt
 	_pops = _pops.filter(func(p: Dictionary) -> bool: return p.t < 0.9)
 	var pl := Game.player
@@ -41,7 +59,7 @@ func _process(dt: float) -> void:
 		var f := pl.hp / maxf(1.0, pl.max_hp)
 		if f < _hp - 0.002: _flash = 1.0
 		_hp = f; _ghost = maxf(f, move_toward(_ghost, f, dt * 0.35))
-	_flash = maxf(0, _flash - dt * 4.0)
+	_flash = maxf(0, _flash - dt * 4.0); _fresh = _fresh + dt if pl == null or pl.stamina > 0.995 else 0.0
 	paint(dt, 20.0 if _pops.is_empty() else 40.0)
 
 func _draw() -> void:
@@ -77,7 +95,7 @@ func _draw() -> void:
 		UI.text(ci, Vector2(bar.end.x - 6, h - 67), str(pl.gear.vest), 24, UI.CREAM, 1, UI.black, 4)
 	# Stamina
 	var st := Rect2(60, h - 34, 300, 13)
-	UI.bar(ci, st, pl.stamina, UI.CREAM if pl.stamina > 0.25 else UI.GOLD)
+	if _fresh < 1.5: UI.bar(ci, st, pl.stamina, UI.CREAM if pl.stamina > 0.25 else UI.GOLD)
 	if int(pl.gear.boots) >= 2:
 		var ready: bool = pl.dash_cd <= 0.0
 		Glyphs.draw(ci, "boots", Vector2(388, h - 28), 36, UI.GOLD if ready else UI.PLUM_3, 4)

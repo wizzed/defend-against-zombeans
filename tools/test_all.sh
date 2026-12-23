@@ -18,7 +18,7 @@ pair() {
   echo "$1 (host + client): $r, $(grep -c " PASS" <<<"$o") passed$(grep -E " FAIL |SCRIPT ERROR" <<<"$o" | head -5 | sed "s/^/\n    /")"
 }
 export -f one pair
-ls scripts/tests/test_*.tscn | grep -vE "/test_(net|net_lost|audio|player_net|play_net|guns_net|build_feel_net|crew_net|play_kit).tscn" | grep -E "$F" | xargs -P "${JOBS:-4}" -I{} bash -c 'one {} --fixed-fps 60'
+ls scripts/tests/test_*.tscn | grep -vE "/test_(net|net_lost|net_move|audio|player_net|play_net|guns_net|build_feel_net|crew_net|play_kit).tscn" | grep -E "$F" | xargs -P "${JOBS:-4}" -I{} bash -c 'one {} --fixed-fps 60'
 grep -qE "$F" <<<test_audio && one test_audio
 grep -qE "$F" <<<test_player_net && pair test_player_net 27715
 grep -qE "$F" <<<test_play_net && pair test_play_net 27735

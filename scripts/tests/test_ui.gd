@@ -62,7 +62,7 @@ func _ready() -> void:
 	ok(UI._amt(3_500_000) == "3.50M" and UI._amt(9_500) == "9,500", "long prices are shortened")
 	h.open_siren(); Game.siren.ev_denied("Jammed"); ok((h.screen as SirenConsole)._why == "Jammed", "console shows why it refused"); h.close_all(); await wait(0.05)
 	h.messages._queue.clear(); Game.bosses.boss_phase.emit(2); Game.bosses.part_broken.emit("KneeL"); await get_tree().process_frame
-	ok((h.messages._queue.any(func(x: Dictionary) -> bool: return x.head == "ARMOR OFF") or h.messages._banner.get("head", "") == "ARMOR OFF") and h.messages._toasts.any(func(x: Dictionary) -> bool: return x.text == "Knee smashed"), "boss phase and broken part are announced")
+	ok((h.messages._queue.any(func(x: Dictionary) -> bool: return x.head == "ENRAGED") or h.messages._banner.get("head", "") == "ENRAGED") and h.messages._toasts.any(func(x: Dictionary) -> bool: return x.text == "Knee smashed"), "boss phase and broken part are announced")
 	# Pause
 	await key(KEY_ESCAPE); await wait(0.05); ok(h.screen_name == "pause" and get_tree().paused, "Esc pauses solo"); (h.screen as PauseMenu)._show_settings()
 	for t in 4: (h.screen as PauseMenu)._settings.show_tab(t); await wait(0.03)

@@ -48,7 +48,7 @@ func _breaking() -> void:
 	for k in 60: Game.horde.spawn(k % 3, randf_range(20, 44), f + randf_range(3, 16))
 	b.damage(b.town_hall.uid, b.town_hall.max_hp() * 0.55, &"boss"); hud.front._hall_t = 0.0; await secs(1.0); hud.messages._call.t = 1.5
 func _lost() -> void:
-	await _busy(); var r: Array = b.of_kind("relay").duplicate(); b.damage(r[-1].uid, 1e6); await secs(1.5)
+	await _busy(); var r: Array = b.of_kind("relay").duplicate(); b.grace = 0.0; b.damage(r[-1].uid, 1e6); await secs(1.5)
 ## Build mode with every order on offer, aimed at a wall, a Dawn Engine going up and three friends in the list.
 func _orders() -> void:
 	b.place_free("dawn_engine", b.snap(Vector3(-22, 0, 14), "dawn_engine", 0)); var p := Game.player; p.virtual_input = true; var z := -29.0 if Terrain.canyon() else -19.0

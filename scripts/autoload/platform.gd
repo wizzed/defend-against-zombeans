@@ -3,7 +3,7 @@ extends Node
 ## Backends: PlatformLocal (always there, saves to user://platform.json) and PlatformSteam
 ## (only when the GodotSteam extension is installed and the Steam client is running).
 signal achievement_unlocked(id: String)
-## entries: [{rank, name, seconds, me}]
+## entries: [{rank, name, seconds, me, details}], details as in submit_time and empty for older times.
 signal board_loaded(board: String, entries: Array)
 ## The overlay opened or closed.
 signal overlay_changed(open: bool)
@@ -58,13 +58,16 @@ func stat(key: String) -> float: return local.stats.get(key, 0.0)
 
 # ---------------------------------------------------------------- leaderboards
 
-## One board per player count, goal and rule set, e.g. "clear_1000k_2p" or "clear_100k_1p_strict".
-static func board_name(players: int, goal: int, strict := false) -> String:
-	return "clear_%dk_%dp%s" % [goal / 1000, clampi(players, 1, 4), ("_strict" if strict else "") + ("" if Terrain.canyon() else "_ring")]
-func submit_time(board: String, seconds: float) -> void:
+## Raise this with every change of balance or rules that makes old times unfair to compare. New boards start empty.
+const RULES := 2
+## One board per player count, goal, map and rules version, e.g. "clear_1000k_2p_v2" or "clear_100k_1p_ring_v2".
+static func board_name(players: int, goal: int) -> String:
+	return "clear_%dk_%dp%s_v%d" % [goal / 1000, clampi(players, 1, 4), "" if Terrain.canyon() else "_ring", RULES]
+## details travel with the time: the kills of each of the five tiers, then how many of them fell to players. See Records.toll.
+func submit_time(board: String, seconds: float, details := PackedInt32Array()) -> void:
 	if seconds <= 0.0: return
-	local.submit_time(board, seconds, str(Settings.get_v("player_name")))
-	if steam: steam.submit_time(board, seconds)
+	local.submit_time(board, seconds, str(Settings.get_v("player_name")), details)
+	if steam: steam.submit_time(board, seconds, details)
 ## Best time on this machine, or 0.
 func best_time(board: String) -> float: return local.best_time(board)
 ## Answers through board_loaded. scope: global | friends | around

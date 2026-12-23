@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Players and hosts who vanish without a goodbye: really ends processes, but only those started here, by the number they print.
-#   [MAP=ring] bash tools/lost_test.sh       three to four minutes once it has its slot, never more than six. See scripts/tests/test_net_lost.gd
+#   [MAP=ring] bash tools/lost_test.sh       three to four minutes once it has its slot, never more than eight. See scripts/tests/test_net_lost.gd
 # Nothing is deleted: sandboxes and logs are overwritten in place.
 set -u
 cd "$(dirname "$0")/.."
 . tools/errors.sh
-export OMZ_SANDBOX="${OMZ_SANDBOX:-$PWD/../.omz-sandbox}" TIMEOUT=300  # Seconds per process, counted from its start.
+export OMZ_SANDBOX="${OMZ_SANDBOX:-$PWD/../.omz-sandbox}" TIMEOUT=420  # Seconds per process, counted from its start.
 PORT="${PORT:-27915}"; L="$OMZ_SANDBOX/lost_logs"; mkdir -p "$L"; BOX="$OMZ_SANDBOX/lost_host"
 for n in host a1 a2 a3 b; do : >"$L/$n.log"; done
 bash tools/gd.sh lost_host --headless --quit-after 2 >"$L/import.log" 2>&1

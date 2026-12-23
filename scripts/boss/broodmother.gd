@@ -1,9 +1,15 @@
 class_name AcidBroodmother extends BigEnemy
 ## Hugs one wall of the canyon and floods that side with T1 crawlers, then sits down in spitting range and lobs acid
-## until somebody deals with her. Her throat swells before every spit: hit it and she chokes on it.
+## until somebody deals with her, every other time at the nearest player. Her throat swells before every spit: hit it and she chokes on it.
 const SIEGE := 26.0
 const REACH := 40.0
 const BROOD_MAX := 140
+## Come this near and she empties herself over you: a slice of ground to get out of.
+const SPRAY_R := 18.0
+const SPRAY_HALF := 0.5
+const SPRAY_EVERY := 8.0
+## From this many kills on she spits three at a time, with room between them.
+const TRIPLE_AT := 60000
 const SIDE := 33.0
 const GOO := Color("#b6ff3a")
 
@@ -18,11 +24,14 @@ var _pool_t := 0.0
 var _side := 0.0
 var _gulp := false
 var _drip := 0.0
+## Every other spit is for a player.
+var _turn := false
+var _spray_t := 4.0
 
 func _init() -> void:
 	kind = "broodmother"; display_name = "Acid Broodmother"
-	max_hp = 16000.0; height = 7.5; radius = 3.4; base_speed = 1.9; grit = 18.0
-	loot = {"usd": 5000, "cor": 20, "hrt": 2}
+	max_hp = 14000.0; height = 7.5; radius = 3.4; base_speed = 2.6; grit = 44.0; player_grit = 100.0
+	loot = {"pay": 1.0, "cor": 20, "hrt": 2}
 
 func _setup() -> void:
 	weak_point("Eyes", 2.0, Color("#b6ff3a"), true, 0.0, 0.7)
@@ -45,27 +54,47 @@ func _goal() -> Building:
 	return b if b else Game.build.town_hall
 
 func _think(dt: float) -> void:
-	_spit_t -= dt
+	_spit_t -= dt; _spray_t -= dt
+	var close := prey(SPRAY_R - 2.0)
+	if close and _spray_t <= 0.0:
+		if turn_to(close.global_position, dt, 1.6) < 0.3: _spray_t = SPRAY_EVERY; do_act(&"spray", close.global_position)
+		return
 	var b := _goal(); var to := b.global_position if b else Vector3.ZERO
 	var gap := b.edge_distance(global_position) if b else hall_distance()
 	if gap > SIEGE and not bump(dt, 200.0 * might, 200.0 * might):
 		# Down her own side until the wall is close.
 		advance(Vector3(_side * SIDE, 0, global_position.z + 20.0) if Terrain.canyon() and gap > SIEGE + 16.0 else to, speed(), dt)
 	else: turn_to(to, dt)
+	var p := prey(REACH + 8.0) if _spit_t <= 0.0 else null
+	if p and (_turn or gap >= REACH):
+		_turn = false; _spit_t = 2.6
+		var v: Vector3 = p.get(&"velocity") if p.get(&"velocity") != null else Vector3.ZERO
+		do_act(&"spit", p.global_position + v * Vector3(0.8, 0, 0.8)); return
 	if _spit_t <= 0.0 and gap < REACH:
-		_spit_t = 6.5
+		_spit_t = 2.6; _turn = true
 		do_act(&"spit", to + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
 
-func _open_guard() -> bool: return act == &"spit" and not _landed
+func _provoked() -> void: _spit_t = 0.0
+func _open_guard() -> bool: return act in [&"spit", &"spray"] and not _landed
 
 func _begin(a: StringName) -> void:
 	match a:
-		&"spit": GroundWarn.disc(get_parent(), act_to, 4.5, float(ACTS[&"spit"][1]) + 1.25, GOO)
+		&"spit":
+			var marks := _spots().map(func(q: Vector3) -> GroundWarn: return GroundWarn.disc(get_parent(), q, 4.5, float(ACTS[&"spit"][1]) + 1.25, GOO))
+			blow(float(ACTS[&"spit"][1]), marks, _spit)
+		&"spray":
+			blow_cone(act_to, SPRAY_R, SPRAY_HALF, float(ACTS[&"spray"][1]), 700.0, 0.45, GOO)
+			var dir := _flat(act_to - global_position); var at := global_position
+			blow(float(ACTS[&"spray"][1]), [], func() -> void:
+				Audio.play_at(&"spitter", aim_point(), 5.0, 0.5)
+				for s: float in [-0.35, 0.35]: _puddle(at + dir.rotated(Vector3.UP, s) * 11.0)
+				if Game.fx: for k in 6: Game.fx.explosion(at + dir.rotated(Vector3.UP, (k % 3 - 1) * 0.4) * (7.0 + 3.0 * (k / 3) * 2.0), 3.0, &"acid"))
 		&"die": Audio.play_at(&"spitter", aim_point(), 6.0, 0.45)
 
 func _physics_process(dt: float) -> void:
 	super(dt)
-	var gulp := act == &"spit" and not _landed and not dead
+	if standing(): return
+	var gulp := act in [&"spit", &"spray"] and not _landed and not dead
 	if gulp != _gulp: _gulp = gulp; set_weak("Throat", gulp)
 	if Net.is_host() and not dead and not asleep and GameState.active():
 		_hatch_t -= dt
@@ -89,14 +118,20 @@ func _hatch(n: int) -> void:
 		_brood[id] = true
 	if Game.fx: Game.fx.impact(nest, Color("#b6ff3a"), 8)
 
+## Where this spit comes down. Three lie side by side across her line, with a way out between them.
+func _spots() -> Array:
+	if GameState.kills < TRIPLE_AT: return [act_to]
+	var side := _flat(act_to - global_position).cross(Vector3.UP)
+	return [act_to, act_to + side * 11.0, act_to - side * 11.0]
+func _spit() -> void:
+	var mouth := _spot("Spit", aim_point() + forward() * radius); Audio.play_at(&"spitter", mouth, 3.0, 0.6)
+	for q: Vector3 in _spots():
+		var orb := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.9; s.height = 1.8; s.radial_segments = 14; s.rings = 7
+		orb.mesh = s; orb.material_override = _goo(1.6); orb.top_level = true; add_child(orb)
+		_shots.append({"a": mouth, "b": q, "t": 0.0, "n": orb})
+
 func _land(a: StringName) -> void:
-	var mouth := _spot("Spit", aim_point() + forward() * radius)
 	match a:
-		&"spit":
-			Audio.play_at(&"spitter", mouth, 3.0, 0.6)
-			var orb := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.9; s.height = 1.8; s.radial_segments = 14; s.rings = 7
-			orb.mesh = s; orb.material_override = _goo(1.6); orb.top_level = true; add_child(orb)
-			_shots.append({"a": mouth, "b": act_to, "t": 0.0, "n": orb})
 		&"die":
 			# She was mostly gas.
 			model.visible = false; var mid := global_position + Vector3.UP * 3.0
@@ -139,12 +174,19 @@ func _tick_shots(dt: float) -> void:
 		if Game.fx: Game.fx.explosion(o.b, 4.5, &"acid")
 		Audio.play_at(&"spit_land", o.b, 4.0, 0.7)
 		if Net.is_host():
-			if Game.build: Game.build.damage_area(o.b, 4.5, 160.0 * might, &"acid")
-			if Game.horde: Game.horde.hurt_attractors(o.b, 4.0, 20.0, &"hit")
-		var pool := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 4.3; c.bottom_radius = 4.6; c.height = 0.16; c.radial_segments = 22; c.rings = 0
-		pool.mesh = c; pool.material_override = _goo(0.7); pool.top_level = true; pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(pool); pool.global_position = Vector3(o.b.x, (Game.terrain.height_at(o.b.x, o.b.z) if Game.terrain else 0.0) + 0.06, o.b.z)
-		_pools.append({"pos": o.b, "t": 0.0, "n": pool})
+			if Game.build: Game.build.damage_area(o.b, 4.5, 600.0 * might, &"acid")
+			maul(o.b, 4.5, 0.4)
+		_puddle(o.b)
+
+## Acid on the ground, for nine seconds. t: how long it has been there.
+func _puddle(at: Vector3, t := 0.0) -> void:
+	var pool := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 4.3; c.bottom_radius = 4.6; c.height = 0.16; c.radial_segments = 22; c.rings = 0
+	pool.mesh = c; pool.material_override = _goo(0.7); pool.top_level = true; pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pool); pool.global_position = Vector3(at.x, (Game.terrain.height_at(at.x, at.z) if Game.terrain else 0.0) + 0.06, at.z)
+	_pools.append({"pos": at, "t": t, "n": pool})
+func keep() -> Dictionary: return {"pools": _pools.map(func(p: Dictionary) -> Array: return [p.pos, p.t])}
+func bring_back(d: Dictionary) -> void:
+	for p: Array in d.get("pools", []): _puddle(p[0], p[1])
 
 func _tick_pools(dt: float) -> void:
 	_pool_t -= dt
@@ -155,6 +197,6 @@ func _tick_pools(dt: float) -> void:
 		var k: float = minf(smoothstep(0.0, 0.5, p.t), 1.0 - smoothstep(8.0, 9.0, p.t)); var w := 1.0 + 0.04 * sin(_t * 5.0 + i)
 		p.n.scale = Vector3(maxf(k * w, 0.01), 1.0, maxf(k / w, 0.01))
 		if bite and Net.is_host() and not asleep:
-			if Game.build: Game.build.damage_area(p.pos, 4.5, 22.0 * might, &"acid")
+			if Game.build: Game.build.damage_area(p.pos, 4.5, 36.0 * might, &"acid")
 			if Game.horde: Game.horde.hurt_attractors(p.pos + Vector3.UP * 0.5, 4.2, 6.0)
 		if p.t > 9.0: p.n.queue_free(); _pools.remove_at(i)

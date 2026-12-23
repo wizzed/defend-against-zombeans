@@ -6,7 +6,7 @@ uniform sampler2D horde : filter_nearest;
 uniform vec4 yard;  // west, north, east, south
 uniform vec4 bub[64]; uniform int bubs = 0; uniform bool ring_map = false;  // The round valley.
 
-uniform vec2 me; uniform float yaw; uniform float range_m = 88.0; uniform float t; uniform float danger; uniform float pulse;
+uniform vec2 me; uniform float yaw; uniform float range_m = 88.0; uniform float t; uniform float danger; uniform float pulse; uniform float edge = 0.0;  // 1 just after the player crossed the border.
 uniform vec3 grass : source_color; uniform vec3 deep : source_color; uniform vec3 gold : source_color; uniform vec3 zed : source_color; uniform vec3 hot : source_color;
 float h21(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
 void fragment() {
@@ -22,7 +22,7 @@ void fragment() {
 		float rings[5] = {28.0, 60.0, 105.0, 160.0, 230.0};
 		for (int i = 0; i < 5; i++) { float k = abs(d0 - rings[i]); col = mix(col, col + 0.13, smoothstep(px * 1.6, px * 0.6, k)); }
 		if (d0 > 235.0) col = deep * 0.45;
-		if (bubs > 0) col = mix(col, gold, smoothstep(px * 2.8, px * 1.4, abs(b)));
+		if (bubs > 0) col = mix(col, gold, smoothstep(px * (2.8 + edge * 5.0), px * (1.4 + edge * 3.0), abs(b)));
 	} else {
 		float b = max(max(yard.x - w.x, w.x - yard.z), max(yard.y - w.y, w.y - yard.w));
 		col = mix(col, grass, smoothstep(px, -px, b));
@@ -31,7 +31,7 @@ void fragment() {
 		col = mix(col, vec3(0.36, 0.08, 0.20), smoothstep(-px, px, -152.0 - w.y) * 0.8);
 		col = mix(col, vec3(0.95, 0.2, 0.35), smoothstep(px * 2.4, px * 1.0, abs(w.y + 152.0)));
 		if (max(abs(w.x) - 50.0, max(-200.0 - w.y, w.y - 42.0)) > 0.0) col = deep * 0.4;
-		else col = mix(col, gold, smoothstep(px * 2.8, px * 1.4, abs(b)));
+		else col = mix(col, gold, smoothstep(px * (2.8 + edge * 5.0), px * (1.4 + edge * 3.0), abs(b)));
 	}
 	// Horde: a jittered dot per 4 m patch, more of them where the 8 m cell is fuller.
 	vec2 g = w / 4.0; vec2 cell = floor(g); vec2 hc = floor((w + 256.0) / 8.0);
@@ -54,6 +54,9 @@ var _marks: Control
 var _t := 0.0; var _mt := 0.0; var _danger := 0.0
 var range_m := 88.0
 var _breach := {}
+var _edge := 0.0
+## In or out: the line on the dial swells for a moment, so the word and the line are learnt together.
+func flash_edge() -> void: _edge = 1.0
 
 func _ready() -> void:
 	_mat = ShaderMaterial.new(); var s := Shader.new(); s.code = SHADER; _mat.shader = s
@@ -74,6 +77,7 @@ func _process(dt: float) -> void:
 	var p := Game.player
 	if p == null: return
 	_mat.set_shader_parameter("me", Vector2(p.global_position.x, p.global_position.z)); _mat.set_shader_parameter("yaw", p.rotation.y)
+	_edge = maxf(0.0, _edge - dt * 0.8); _mat.set_shader_parameter("edge", _edge)
 	_mat.set_shader_parameter("t", clock); _mat.set_shader_parameter("danger", _danger); _mat.set_shader_parameter("range_m", range_m)
 	_mat.set_shader_parameter("pulse", 0.0 if Game.siren == null or Game.siren.relaxed or Game.siren.dead else 0.9)
 	_mt -= dt
@@ -115,6 +119,7 @@ func _to_dial(w: Vector3, clamp_edge := false) -> Vector2:
 	return _mid() + d * R
 
 const KIND_COLOR := {"wall": Color("d8c8b4"), "gate": Color("d8c8b4"), "turret": Color("ffc93c"), "barracks": Color("7fb4ee"), "hazard": Color("ff8f4a"), "core": Color("fbf5ea")}
+const SALVAGE := {"scr": Color("ffb45c"), "cor": Color("c77bff"), "hrt": Color("ff4f6d")}
 func _draw_marks() -> void:
 	var ci := _marks.get_canvas_item(); var p := Game.player
 	if p == null: return
@@ -133,6 +138,21 @@ func _draw_marks() -> void:
 			if g == "": continue
 			var q := _to_dial(b.global_position, b.data.kind == "core")
 			if q != Vector2.INF: Glyphs.draw(ci, g, q, 24 if b.data.kind == "core" else 18, UI.RED if b.data.kind in ["siren", "core", "lure"] else (UI.GREEN if b.data.kind == "relay" else UI.BRASS), 3)
+	if Game.terrain:
+		# Salvage that is still there.
+		for n in Game.terrain.nodes:
+			if n.taken: continue
+			var q := _to_dial(n.pos)
+			if q != Vector2.INF: UI.circle(ci, q, 5.0, UI.INK); UI.circle(ci, q, 3.2, SALVAGE[n.res])
+	if Game.objectives:
+		for o: Dictionary in Game.objectives.items.values():
+			if o.zone > Game.objectives.taken: continue
+			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _to_dial(o.pos, o.zone < 0)
+			if q != Vector2.INF: UI.circle(ci, q, 13.0 + 1.5 * sin(clock * 4.0), Color(look.color, 0.3)); Glyphs.draw(ci, look.glyph, q, 22, look.color, 3)
+	# Which way is north. The enemy's gates in the canyon, a name for a side in the valley.
+	for k in 4:
+		var d := Vector2(sin(k * PI * 0.5), -cos(k * PI * 0.5)).rotated(p.rotation.y)
+		UI.circle(ci, _mid() + d * (R - 13.0), 12.0, Color(UI.INK, 0.7)); UI.text(ci, _mid() + d * (R - 13.0), "NESW"[k], 20, UI.RED if k == 0 else UI.CREAM, 1, UI.black, 4)
 	if Game.units:
 		for v in Game.units.soldier_positions():
 			var q := _to_dial(v)

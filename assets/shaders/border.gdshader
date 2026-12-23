@@ -8,6 +8,7 @@ uniform vec3 tint : source_color = vec3(1.0);   // used when custom_tint is on
 uniform bool custom_tint = false;
 uniform float cover = 0.0;                      // 0 = pure light, 1 = paint that also reads on bright grass
 uniform float dash = 1.0;                       // 0 = solid line
+uniform float curtain = 1.0;                    // strength of the light standing on the line: what shows above the grass
 
 vec3 ramp(float h) {
 	vec3 calm = vec3(0.62, 0.92, 0.42), warm = vec3(1.0, 0.70, 0.20), hot = vec3(1.0, 0.20, 0.10);
@@ -20,7 +21,7 @@ void fragment() {
 	if (UV2.y > 0.5) {
 		float f = 1.0 - UV2.x;
 		a = f * f * f * (0.10 + 0.22 * heat) * (0.6 + 0.4 * beat);
-		a *= 0.75 + 0.25 * sin(UV.x * 1.7 + TIME * 1.3);
+		a *= (0.75 + 0.25 * sin(UV.x * 1.7 + TIME * 1.3)) * curtain;
 	} else {
 		float across = abs(UV.y);
 		float core = smoothstep(0.32, 0.12, across);

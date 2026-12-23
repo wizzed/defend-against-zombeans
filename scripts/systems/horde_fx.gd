@@ -6,7 +6,7 @@ const N := 256
 const DUST := 26          ## zombies looked at per frame for dust
 const STAMPS := 26        ## and for footprints
 const REACH := 115.0
-const RUN2 := 30.0        ## squared speed that counts as running
+const RUN2 := 24.0        ## squared speed that counts as running
 ## Per tier: fling height out of the portal, forward flips on the way.
 const TOSS: Array[Vector2] = [Vector2(4.6, 1.0), Vector2(6.0, 2.0), Vector2(3.0, 1.0), Vector2(1.6, 0.0), Vector2(0.0, 0.0)]
 ## Per tier: share that tumbles downhill, share of the time it does, rolls each time.
@@ -21,11 +21,17 @@ var _drops: Array[Vector4] = []   # x, y, z of a landing, w = when
 var _tread := PackedByteArray()
 var _img: Image
 var _tex: ImageTexture
+var _signs: FXPool
+var _awake := PackedByteArray()   # by zombie id: already seen awake
+var _woken := false               # anybody in _awake
+var _scan := 0
+var _z_t := 0.0
 var _row := 0
 var _up_t := 0.0
 
 func _ready() -> void:
 	_pool = FXPool.new().setup(FXMeshes.balls(1, 9, 6), "fx_puff", 640, 40); add_child(_pool)
+	_signs = FXPool.new().setup(FXMeshes.quad(), "fx_sign", 48, 8); add_child(_signs); _awake.resize(HordeManager.MAX)
 	_tread.resize(N * N)
 	_img = Image.create_from_data(N, N, false, Image.FORMAT_R8, _tread); _tex = ImageTexture.create_from_image(_img)
 	if Game.terrain:
@@ -36,13 +42,55 @@ func _ready() -> void:
 		m.set_shader_parameter("pace", d.speed / 30.0); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
 		m.set_shader_parameter("var_a", VAR_A[t]); m.set_shader_parameter("leaps", 1.0 if t == 1 else 0.0)
 		m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE); m.set_shader_parameter("burrow", _burrow)
+	_dye(""); Settings.changed.connect(_dye)
+
+## The horde wears the colours the HUD uses for it, colourblind sets included, and blinks as strongly as the player likes.
+func _dye(key: String) -> void:
+	if not key in ["", "colorblind", "flash"]: return
+	var other := bool(Settings.get_v("colorblind"))
+	for t in horde._mats.size():
+		var m := horde._mats[t]
+		m.set_shader_parameter("tier_color", UI.tier_color(t)); m.set_shader_parameter("repaint", 1.0 if other else 0.0)
+		m.set_shader_parameter("blink", FXManager.soft())
 
 func _process(dt: float) -> void:
-	_now += dt; _pool.tick(_now)
+	_now += dt; _pool.tick(_now); _signs.tick(_now)
 	var cam := get_viewport().get_camera_3d(); var eye := cam.global_position if cam else Vector3.ZERO
+	var gloom := (Game.env.mood.z * 0.8 + Game.env.mood.w) * (1.0 - 0.7 * Game.env._day) if Game.env else 0.0
+	for m in horde._mats: m.set_shader_parameter("gloom", gloom)
+	_wakings(eye); _snores(eye, dt)
 	_births(eye); _land(eye)
 	if not horde.relaxed: _dust(eye)
 	_stamp(dt)
+
+## The Siren is off and somebody walks about outside: whoever just noticed gets a flash around the edges and a "!".
+## One tier per frame, and only while anybody is up at all.
+func _wakings(eye: Vector3) -> void:
+	if not horde.dozing():
+		if _woken: _woken = false; _awake.fill(0)
+		return
+	_woken = true; _scan = (_scan + 1) % 5
+	var l := horde.lists[_scan]; var from := randi() % maxi(1, l.size())
+	for k in l.size():
+		var i := l[(k + from) % l.size()]; var up := 1 if horde.bits[i] & HordeManager.S_AWAKE else 0
+		if up == _awake[i]: continue
+		_awake[i] = up
+		if up == 0 or horde.live[i] == 0: continue
+		horde.flash[i] = 0.99
+		var p := Vector3(horde.px[i], horde.py[i] + DB.tiers[_scan].height * horde.scl[i] + 0.35, horde.pz[i])
+		if eye.distance_squared_to(p) < REACH * REACH: _signs.emit(_now, Transform3D(Vector3(0.42, 0, 0), Vector3(horde.vx[i], 0.2, horde.vz[i]), Vector3.BACK, p), Color("ffd23f").srgb_to_linear(), 1.0, 0.0)
+
+## A few "z" over sleepers nearby. A handful speaks for the whole field.
+func _snores(eye: Vector3, dt: float) -> void:
+	_z_t -= dt
+	if not horde.dozing() or _z_t > 0.0 or horde.alive_count == 0: return
+	_z_t = 0.12
+	var t := randi() % 5; var l := horde.lists[t]
+	if l.is_empty(): return
+	for k in 6:
+		var i := l[randi() % l.size()]; var p := Vector3(horde.px[i], horde.py[i] + DB.tiers[t].height * horde.scl[i] * 0.95, horde.pz[i])
+		if horde.live[i] == 0 or horde.bits[i] & HordeManager.S_AWAKE or eye.distance_squared_to(p) > 55.0 * 55.0: continue
+		_signs.emit(_now, Transform3D(Vector3(0.2, 0, 0), Vector3(0.1, 0.55, 0), Vector3.BACK, p), Color("bfd3ee").srgb_to_linear(), 2.2, 1.0); return
 
 func _births(eye: Vector3) -> void:
 	var n := 0; var out := [0, 0, 0]

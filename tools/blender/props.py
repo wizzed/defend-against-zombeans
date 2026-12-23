@@ -197,14 +197,15 @@ def trunk(m, h, r, bend=(0, 0), color=BARK, r2=0.6):
     m.lathe([(r * 1.5, -0.4), (r * 1.35, 0.05), (r * 1.02, 0.35), (r * 0.9, h * 0.5), (r * r2, h)], seg=8, color=color, shade=0.35)
 
 def pine(name, h, r, n, lean, c, tip):
-    m = D(name); trunk(m, h * 0.4, r * 0.17); z = h * 0.17; q = 1.0
+    # Bare below: a zombie walks past the trunk, not behind the branches. Its top is as high as it ever was.
+    m = D(name); trunk(m, h * 0.62, r * 0.17); z = h * (0.46 if h < 8 else 0.38); q = 1.0
     for i in range(n):
         t = i / (n - 1); rr = r * (1 - 0.62 * t); hh = (h - z) * (0.52 if i < n - 1 else 1.0)
         m.skirt(rr, hh, T(lean * z * 0.25 + m.r.uniform(-0.05, 0.05) * r, 0, z, rx=m.r.uniform(-4, 4), ry=lean * 6 + m.r.uniform(-4, 4), rz=m.r.uniform(0, 60)), seg=12 if i == 0 else 10, color=c, tip=tip); z += hh * 0.5
     m.finish()
 def pine_a(): pine("pine_a", 7.0, 2.1, 4, 0.15, "leaf_dark", "leaf_light")
 def pine_b(): pine("pine_b", 9.5, 2.0, 5, -0.2, "#2f6a4c", "#79bd77")
-def pine_c(): pine("pine_c", 4.4, 1.75, 3, 0.4, "leaf", "#b4d96a")
+def pine_c(): pine("pine_c", 5.4, 1.6, 3, 0.4, "leaf", "#b4d96a")
 
 def tree_round_a():
     m = D("tree_round_a"); trunk(m, 2.8, 0.34); m.tube([(0, 0, 1.7), (0.6, 0, 2.3), (0.95, 0.1, 3.0)], 0.17, r_end=0.1, color=BARK)

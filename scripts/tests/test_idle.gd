@@ -15,6 +15,8 @@ func play() -> void:
 	if Game.flag("bot"): await _watch(); return
 	if want("jobs"): await _jobs()
 	if want("keeper"): await _keeper()
+	if want("cut"): await _cut()
+	if want("bank"): await _bank()
 	if want("away"): await _away()
 	if want("rebuild"): await _rebuild()
 	if want("engine"): await _engine()
@@ -63,7 +65,31 @@ func _keeper() -> void:
 	h.clear(); var t0 := GameState.run_time; Game.auto._idle = 0.0; p.bot_look(0.3, 0.0)
 	check(await until(func() -> bool: Game.auto._idle = 0.0; return s.volume >= 400, 90.0), "all clear: back at 400 in %.0f s (%d)" % [GameState.run_time - t0, s.volume])
 	s.ev_volume(0); await secs(20.0); check(s.volume > 0, "silence nobody chose is mended (%d)" % s.volume)
-	Game.auto.dial_by_hand(0); s.ev_volume(0); await secs(20.0); check(s.volume == 0, "silence the player chose is kept")
+	Game.auto.dial_by_hand(0); s.ev_volume(0); Game.auto._idle = 100.0; await secs(40.0); check(s.volume == 0 and Game.auto.waiting(), "silence the player chose is kept before the engine burns, and the list says so: %s" % SirenKeeper.line(Game.auto.keeper.status()))
+	s.cmd_set_volume(400); await secs(13.0); hall().hp = hall().max_hp() * 0.97; s.note_hall_damage(); await secs(6.0); check(s.volume == 400, "a scratch on a healthy hall changes nothing (%d)" % s.volume)
+	s.danger = 1.0; Game.auto.keeper._fails.clear(); crowd(80); await until(func() -> bool: s.danger = 1.0; return s.volume < 400, 8.0); check(s.volume < 400 and Game.auto.keeper._fails.is_empty(), "with somebody at the portal it turns down but learns nothing"); h.clear()
+
+## The emergency stop: the wish stays, and an empty village goes on by itself.
+func _cut() -> void:
+	await village(); put("siren_keeper", 22, 6); s.level = 5; await secs(1.0); s.cmd_set_volume(400); await secs(1.0); cmd(&"siren", &"cmd_cut"); await secs(3.0); var k := Game.auto.keeper
+	check(s.volume == 0 and k.hush == 1 and k.want == 400 and Game.auto.waiting(), "after a cut it remembers 400 and waits: %s" % SirenKeeper.line(k.status()))
+	await until(func() -> bool: Game.auto._idle = 0.0; return false, 90.0); check(s.volume == 0, "never against somebody at the keys")
+	crowd(3); Game.auto._idle = 0.0; p.bot_look(0.4, 0.0); await secs(90.0); check(s.volume == 0, "nor with zombies in the base"); h.clear()
+	check(await until(func() -> bool: return s.volume > 0, 26.0), "clear for 20 s and nobody there: it starts again"); check(s.volume == SirenKeeper.AGAIN, "at %d" % s.volume)
+	check(await until(func() -> bool: return s.volume >= SirenKeeper.AWAY_DARK, 60.0), "and climbs back (%d)" % s.volume); check(not Game.auto.waiting(), "the list is content again")
+	await sun(5); await secs(1.0); s.cmd_set_volume(0); await secs(0.6); check(k.hush == 2 and Game.auto.running(), "a dial at zero in a village that runs itself"); Game.auto._idle = 100.0
+	check(await until(func() -> bool: return s.volume >= mini(400, s.cap()), 120.0), "does not stall the win either (%d)" % s.volume)
+
+## Who may spend what.
+func _bank() -> void:
+	await village(); var t := Game.auto.treasury; var g := put("gatling", 6, 24); var x := await sun(2); var need := x.data.upgrade_cost(2)
+	Economy.bank = {"usd": int(need.usd) + 900, "scr": 90000, "cor": 90000, "hrt": 9000}; await secs(6.0); check(g.level == 1 and int(Economy.bank.usd) >= int(need.usd), "a rising engine: upgrades leave its next stage alone (%s)" % Economy.cost_text(need))
+	cmd(&"auto", &"cmd_treasury", ["on", 14]); lot(); await secs(6.0); check(g.level == 1, "upgrades switched off: nothing goes up"); cmd(&"auto", &"cmd_treasury", ["on", 15]); await secs(6.0); check(g.level > 1, "and on again")
+	await secs(1.0); check(t.last_minute()[0] > 0 and t.total[0] > 0, "the ledger knows ($%d)" % t.last_minute()[0])
+	put("siren_keeper", 22, 6); b.ev_upgraded(x.uid, 5, 0); var far := put("gatling", 20, 60) if Terrain.canyon() else put("gatling", 60, 60); await secs(1.0); lot(); await secs(40.0); check(Game.auto.running() and x.level == 5, "lit: nobody feeds the sun unasked"); check(far.level == far.data.max_level(), "all six jobs: the whole village is in reach (%d)" % far.level)
+	cmd(&"auto", &"cmd_treasury", ["feed", 1]); lot(); await secs(50.0); check(x.level in [7, 8], "the standing order feeds it, one level every 20 s (level %d)" % x.level); lot(); Economy.bank.usd = 1_000_000; var lv := x.level; await secs(30.0); check(x.level == lv, "but not from a thin bank")
+	await secs(2.0); var w := Game.auto.work; for j: Dictionary in Game.auto.jobs(): note("%s: %s%s" % [j.name, j.text, " (thin)" if j.thin else ""])
+	check(not w.now.is_empty() and Game.auto.jobs().all(func(j: Dictionary) -> bool: return j.text != ""), "every job says what it does"); note(str(Game.auto.report()))
 
 func _away() -> void:
 	await village(); put("siren_keeper", 22, 6); s.level = 5; await secs(1.0); s.cmd_set_volume(400); wake(); await secs(13.0)
@@ -105,7 +131,7 @@ func _engine() -> void:
 	check(x.level == 4 and not Game.dawn.lit, "40 s with a full bank: nobody lights the engine (stage %d)" % x.level); check(s.level == lv and s.unlocked == open, "nor buys Siren levels or channels")
 	b.ev_upgraded(x.uid, 5, 0)
 	for k in 8: lot(); await secs(5.0)
-	check(Game.dawn.lit and x.level == 5, "lit: nobody raises it further (level %d)" % x.level)
+	check(Game.dawn.lit and x.level == 5, "lit: nobody raises it further unasked (level %d)" % x.level)
 
 func _hype() -> void:
 	await village(); await sun(5); wake(); await steps(2); var y := Game.hype
@@ -115,8 +141,13 @@ func _hype() -> void:
 		await steps(3)
 	check(y.value == 0.0, "600 kills by turrets, soldiers and fire do not fill it (%.2f)" % y.value)
 	for t in 200: p.bot_look(0.01 * (t % 40), 0.0); h.damage(still(0, 0, -40, 10.0), 1e4, 0, HordeManager.Src.PLAYER, Net.my_id()); await steps(9)
-	check(y.value > 0.4, "30 s of a player's own kills do (%.2f)" % y.value); var top := y.value; y.value = 1.0; await secs(1.2); check(is_equal_approx(Game.dawn.call_now(), DawnEngine.CALL), "full Hype calls x%.1f" % Game.dawn.call_now())
-	y.value = top; await secs(18.0); check(y.value > top - 0.08, "a short rest keeps it (%.2f)" % y.value); await secs(110.0); check(y.value < 0.02, "a long one does not (%.2f)" % y.value)
+	check(y.value > 0.4, "30 s of a player's own kills do (%.2f)" % y.value)
+	var few := y.value; y.value = 0.0; y._deep.clear(); y._busy.clear(); y.hand = 0.0
+	for t in 200: p.bot_look(0.01 * (t % 40), 0.0); for k in 12: h.damage(still(0, 0, -40, 10.0), 1e4, 0, HordeManager.Src.PLAYER, Net.my_id()); if k == 11: await steps(9)
+	check(y.value > few + 0.1, "and a real gun fills it further than a pistol (%.2f, pistol %.2f)" % [y.value, few])
+	y._awake.clear(); y._pose.clear(); var turn := 0.0; await until(func() -> bool: turn += 0.004; p.bot_look(turn, 0.0); return false, 30.0); check(float(y._awake.get(Net.my_id(), 0.0)) <= 0.0, "a stick somebody leaned on is not a player")
+	y.value = 0.7; y._low = -30.0; var top := y.value; y.value = 1.0; await secs(1.2); check(is_equal_approx(Game.dawn.call_now(), DawnEngine.CALL), "full Hype calls x%.1f" % Game.dawn.call_now())
+	y.value = top; y._low = 0.0; await secs(18.0); check(y.value > top - 0.08, "a short rest keeps it (%.2f)" % y.value); await secs(110.0); check(y.value < 0.02, "a long one does not (%.2f)" % y.value)
 
 func _safe() -> void:
 	await village(); put("siren_keeper", 22, 6); await sun(5); wake(); await secs(1.0); check(Game.auto.running(), "all six jobs"); p.hp = p.max_hp
@@ -199,6 +230,7 @@ func _watch() -> void:
 		await get_tree().physics_frame
 		if not GameState.active(): continue
 		if Game.dawn.lit and not lit: lit = true
+		if Game.dawn.lit and not Game.auto.treasury.feed and not Game.flag("no_feed"): Net.send_cmd(&"auto", &"cmd_treasury", ["feed", 1])
 		if up and (lit or Game.flag("stage_now")): up = false; _jobs_up()
 		var auto := Game.auto; var now := GameState.run_time; var dt := 1.0 / 60.0
 		if auto.running() and st.all_t < 0.0: st.all_t = snappedf(now, 0.1); st.all_k = GameState.kills; _count(0); print("STAGE all six jobs at %.1f s, kills %d, dial %d" % [now, GameState.kills, s.volume])

@@ -74,7 +74,7 @@ func _move() -> void:
 	# With zombies chewing on it.
 	wake(); for k in 24: h.spawn(k % 3, -22.0 + k * 1.9, z - 3.0)
 	check(await until(func() -> bool: return w.any(func(x: Building) -> bool: return not x.dead and b.clock - x.last_hurt < 0.5), 15.0), "zombies are chewing on it"); hush(); b.place_free("relay", ground(4, -36)); await steps(6)
-	var plan := b.plan.plan_move(null); check(plan.list.size() == n and plan.dz < -8.0 and plan.why == "", "a relay: the line can move %d m" % plan.dz); check(denied().contains("moves %d walls" % n), "and the player is told: '%s'" % denied())
+	var plan := b.plan.plan_move(null); check(plan.walls == n and plan.dz < -8.0 and plan.why == "", "a relay: the line can move %d m" % plan.dz); check(denied().contains("moves %d walls" % n), "and the player is told: '%s'" % denied())
 	var fee := 0; for x in w: fee += int(x.invested().usd) - int(b.sell_value(x, false).usd)
 	check(int(plan.cost.usd) == fee, "20%% of what they cost: $%d" % fee)
 	b.damage(w[7].uid, 1e6); w = walls(); n = w.size(); had.clear(); for x in w: had[x.uid] = [x.level, x.hp, x.position.x]
@@ -89,6 +89,7 @@ func _move() -> void:
 	Economy.bank = {"usd": 3, "scr": 0, "cor": 0, "hrt": 0}; hush(); var z2 := walls()[0].position.z; cmd(&"build", &"cmd_move_line", [0]); check(walls()[0].position.z == z2 and Economy.bank.usd == 3, "no money, no move: '%s'" % denied()); rich()
 	var block := b.place_free("gatling", ground(walls()[1].position.x, line)); await steps(3); plan = b.plan.plan_move(null); was = purse(); cmd(&"build", &"cmd_move_line", [0]); check(plan.stay >= 1 and same(spent(was), plan.cost) and walls().any(func(x: Building) -> bool: return x.position.z == z2) and walls().any(func(x: Building) -> bool: return x.position.z == line), "something in the way: %d stay behind, the rest go" % plan.stay); b.ev_removed(block.uid, false)
 	# The front falls back again.
+	b.grace = 0.0  # The 20 s it holds are test_objectives' business.
 	for x: Building in b.of_kind("relay").duplicate(): b.damage(x.uid, 1e6)
 	await steps(6); plan = b.plan.plan_move(null); check(plan.dz > 8.0 and plan.why == "", "relays lost: pull back %d m" % plan.dz); was = purse(); cmd(&"build", &"cmd_move_line", [0]); check(same(spent(was), plan.cost) and walls().any(func(x: Building) -> bool: return x.position.z == row_z()), "which works the same way")
 	var over_top := 0; for x in walls(): for y in walls(): if x.uid < y.uid and BuildSystem.boxes_touch(x.position, x.data.size, x.yaw(), y.position, y.data.size, y.yaw(), 0.4): over_top += 1

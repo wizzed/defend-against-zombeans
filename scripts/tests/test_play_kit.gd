@@ -54,8 +54,8 @@ func grab() -> void:
 	p = Game.player; h = Game.horde; b = Game.build; s = Game.siren
 	if p: p.virtual_input = true
 ## A fresh run without the menu.
-func fresh(goal := 1_000_000, seed_value := 77, strict := false) -> void:
-	RunFlow.start(seed_value, goal, strict)
+func fresh(goal := 1_000_000, seed_value := 77) -> void:
+	RunFlow.start(seed_value, goal)
 	await steps(4)
 	grab(); Game.hud.guide.off = true
 	await steps(6)
@@ -132,6 +132,8 @@ func lay(id: String, at: Vector3, rot := 0, spread := 14.0) -> Building:
 		for k in maxi(1, r * 2):
 			var a := TAU * k / maxf(1.0, r * 2.0); var spot := b.snap(at + Vector3(cos(a), 0, sin(a)) * r, id, rot)
 			if b.why_not(id, spot, rot) != "": continue
+			# Sets a scene: whoever wants to earn the ground tears the banners down first (test_objectives).
+			if id == "relay" and Game.objectives: Game.objectives.claim_to(spot.z - 14.0)
 			cmd(&"build", &"cmd_place", [id, spot, rot])
 			return b.buildings.get(before)
 	return null

@@ -28,9 +28,30 @@ static func _merge(id: String) -> ArrayMesh:
 	root.free()
 	var out := ArrayMesh.new()
 	for key: String in tools:
+		if key == "M_vcol" and CLOTH.has(id): _dyeable(id, tools[key], out); continue
 		(tools[key] as SurfaceTool).commit(out)
 		out.surface_set_material(out.get_surface_count() - 1, material(key, _sway(id)))
 	return out
+
+## Props that fly the village colour, and the colour their cloth has in the model.
+const CLOTH := {"banner": Color("e8423a"), "flag_home": Color("4f8a34")}
+static func _dyeable(id: String, st: SurfaceTool, out: ArrayMesh) -> void:
+	var arr := st.commit_to_arrays(); var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]; var hue := (CLOTH[id] as Color).h; var top := 0.01
+	for i in cols.size():
+		var c := cols[i].linear_to_srgb(); var off := absf(c.h - hue)
+		if minf(off, 1.0 - off) < 0.035 and c.s > 0.45: top = maxf(top, maxf(cols[i].r, maxf(cols[i].g, cols[i].b))); cols[i].a = 0.0
+		else: cols[i].a = 1.0
+	arr[Mesh.ARRAY_COLOR] = cols; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m := (material("M_vcol") as ShaderMaterial).duplicate() as ShaderMaterial; m.set_shader_parameter("cloth_max", top); _mats["cloth_" + id] = m
+	out.surface_set_material(out.get_surface_count() - 1, m); fly()
+
+## The "Village banner" setting: red, gold, green, blue. Red flags out on the field are the enemy's, so with red the flags on
+## land you took keep their green and only the banners in the base are red.
+static func fly() -> void:
+	var k := int(Settings.get_v("banner")) % 4; var col: Color = [UI.RED, UI.GOLD, UI.GREEN, UI.BLUE][k]
+	for id: String in CLOTH:
+		var m: ShaderMaterial = _mats.get("cloth_" + id)
+		if m: m.set_shader_parameter("dye", col); m.set_shader_parameter("dyed", 0.0 if k == 0 else 1.0)
 
 ## ModelLib.mesh() swaps shared materials into the mesh itself, so match by identity too.
 static func _key(src: Material) -> String:

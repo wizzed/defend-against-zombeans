@@ -12,10 +12,10 @@ func run() -> void:
 	await tap(JOY_BUTTON_A); await wait(0.6); ok(menu.page == "solo" and cur() is GoalCard, "A opens the solo page on a goal card")
 	await tap(JOY_BUTTON_B); await wait(0.1); ok(menu.page == "" and cur_text() == "Play solo", "B backs out to the button we came from (%s)" % cur_text())
 	await tap(JOY_BUTTON_A); await wait(0.6)
-	await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_A); ok(menu._goal == 2, "picks the short goal (%d)" % menu._goal)
+	await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_A); ok(menu._goal == 0, "picks the short goal (%d)" % menu._goal)
 	ok(await walk(JOY_BUTTON_DPAD_DOWN, "Crank the Siren"), "walks down to the start button (%s)" % cur_text())
 	await tap(JOY_BUTTON_A); await wait(1.5)
-	ok(m.world != null and GameState.goal == 10_000, "the run starts"); if m.world == null: done("GAMEPAD FLOW"); return
+	ok(m.world != null and GameState.goal == 50_000, "the run starts"); if m.world == null: done("GAMEPAD FLOW"); return
 	var p := Game.player; var s := Game.siren; var h := Game.hud
 	ok(not p.virtual_input and not h.any_open() and Pad.active, "playing, by pad")
 	# Siren
@@ -27,15 +27,15 @@ func run() -> void:
 	await tap(JOY_BUTTON_DPAD_DOWN); ok(cur() is TinButton and cur() != con._up, "down leaves the dial (%s)" % cur_text())
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); await wait(0.2); ok(not h.any_open() and not p.ui_open, "RB closes it, and does not open it again (%s)" % (h.screen_name + str(h.screen == con)))
 	# Shoot
-	var before: int = p.weapons.ammo["pistol"]; await trigger(JOY_AXIS_TRIGGER_RIGHT, 0.2); ok(p.weapons.ammo["pistol"] < before, "RT fires")
+	p.weapons.give("carbine"); await wait(0.4); var before: int = p.weapons.ammo["carbine"]; await trigger(JOY_AXIS_TRIGGER_RIGHT, 0.2); ok(p.weapons.ammo["carbine"] < before, "RT fires")
 	await tap(JOY_BUTTON_X); await wait(0.1); ok(p.weapons.reloading > 0.0, "tapping X reloads"); await wait(1.5)
 	# Armory
 	Economy.bank.usd = 20000; p.teleport(Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.3, 5)); await wait(0.5)
-	ok(h.reticle.prompt_text.contains("Hold [interact]"), "prompt asks for a hold (%s)" % h.reticle.prompt_text)
+	ok(h.reticle.prompt_text.contains("Hold [interact]") == p.weapons.can_reload() and h.reticle.prompt_text.contains("[interact]"), "prompt asks for a hold only while the gun could reload (%s)" % h.reticle.prompt_text)
 	button(JOY_BUTTON_X, true); await wait(0.4); button(JOY_BUTTON_X, false); await wait(0.5)
 	ok(h.screen_name == "armory" and cur() is ArmoryCard, "holding X opens the Armory"); var ar := h.screen as ArmoryScreen
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(ar.tab == 1, "RB turns the shelf"); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(ar.tab == 0 and cur() == ar._sel, "LB turns it back")
-	var had := p.weapons.owned.size(); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had + 1, "A buys the picked gun (%s)" % ar._sel.id)
+	var had := p.weapons.owned.size(); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had, "the first A after opening buys nothing"); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had + 1, "A buys the picked gun (%s)" % ar._sel.id)
 	await tap(JOY_BUTTON_B); await wait(0.2); ok(not h.any_open() and p.is_on_floor(), "B closes it")
 	# Tower
 	p.teleport(Vector3(0, 0.3, -16)); p.yaw = 0.0; p.pitch = -0.35; await wait(0.3)

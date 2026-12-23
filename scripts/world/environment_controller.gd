@@ -9,35 +9,35 @@ const MOODS := {
 		"c_lit": Color("ffffff"), "c_shade": Color("b9d6f0"), "cover": 0.24, "stars": 0.0, "storm": 0.0, "beacon": 0.0,
 		"fog": Color("bfe3f2"), "fog_d": 0.55, "fog_a": 110.0, "fog_b": 620.0,
 		"tint": Vector3(1.0, 1.0, 1.0), "grass": Vector3(1.0, 1.0, 1.0), "sat": 1.05, "ember": 0.6,
-		"con": 1.04, "gsat": 1.10, "exp": 1.0, "glow": 0.30, "motes": 0.6, "embers": 0.0, "mote_col": Color(1.0, 0.98, 0.85, 0.75)},
+		"con": 1.04, "gsat": 1.10, "exp": 1.0, "glow": 0.34, "motes": 0.6, "embers": 0.0, "mote_col": Color(1.0, 0.98, 0.85, 0.75)},
 	"low": {
 		"sun": Color(1.0, 0.74, 0.44), "sun_e": 1.7, "sun_rot": Vector2(-31, 52), "disc": Vector2(-11, 40), "amb": Color(0.66, 0.60, 0.74), "amb_e": 0.60,
 		"top": Color("4f79b4"), "hor": Color("ffca7e"), "gnd": Color("a98a5a"), "disc_col": Color(1.0, 0.80, 0.42),
 		"c_lit": Color("ffe3b0"), "c_shade": Color("b4869a"), "cover": 0.44, "stars": 0.0, "storm": 0.15, "beacon": 0.15,
 		"fog": Color("dfa987"), "fog_d": 0.58, "fog_a": 90.0, "fog_b": 620.0,
 		"tint": Vector3(0.90, 0.82, 0.72), "grass": Vector3(1.0, 0.93, 0.80), "sat": 0.92, "ember": 0.9,
-		"con": 1.05, "gsat": 1.08, "exp": 1.0, "glow": 0.42, "motes": 1.0, "embers": 0.08, "mote_col": Color(1.0, 0.80, 0.45, 0.8)},
+		"con": 1.05, "gsat": 1.08, "exp": 1.0, "glow": 0.38, "motes": 1.0, "embers": 0.08, "mote_col": Color(1.0, 0.80, 0.45, 0.8)},
 	"high": {
 		"sun": Color(1.0, 0.66, 0.42), "sun_e": 1.50, "sun_rot": Vector2(-27, 60), "disc": Vector2(-6, 46), "amb": Color(0.50, 0.53, 0.74), "amb_e": 0.62,
 		"top": Color("20242f"), "hor": Color("ff8a38"), "gnd": Color("3d2f33"), "disc_col": Color(1.0, 0.50, 0.16),
 		"c_lit": Color("d9713f"), "c_shade": Color("2b2c38"), "cover": 0.64, "stars": 0.0, "storm": 0.7, "beacon": 1.0,
 		"fog": Color("8a5148"), "fog_d": 0.62, "fog_a": 85.0, "fog_b": 520.0,
 		"tint": Vector3(0.66, 0.62, 0.68), "grass": Vector3(0.95, 0.88, 0.86), "sat": 0.72, "ember": 1.5,
-		"con": 1.09, "gsat": 1.12, "exp": 1.04, "glow": 0.55, "motes": 0.5, "embers": 0.55, "mote_col": Color(1.0, 0.62, 0.35, 0.6)},
+		"con": 1.09, "gsat": 1.12, "exp": 1.04, "glow": 0.42, "motes": 0.5, "embers": 0.55, "mote_col": Color(1.0, 0.62, 0.35, 0.6)},
 	"boss": {
 		"sun": Color(1.0, 0.52, 0.48), "sun_e": 1.35, "sun_rot": Vector2(-36, 20), "disc": Vector2(-17, 12), "amb": Color(0.50, 0.46, 0.80), "amb_e": 0.62,
 		"top": Color("0d060e"), "hor": Color("c3212b"), "gnd": Color("220c14"), "disc_col": Color(1.0, 0.30, 0.22),
 		"c_lit": Color("a3242e"), "c_shade": Color("1a0a14"), "cover": 0.58, "stars": 0.8, "storm": 0.8, "beacon": 0.5,
 		"fog": Color("4d1a2c"), "fog_d": 0.82, "fog_a": 85.0, "fog_b": 480.0,
 		"tint": Vector3(0.58, 0.54, 0.70), "grass": Vector3(0.80, 0.80, 0.95), "sat": 0.50, "ember": 2.2,
-		"con": 1.10, "gsat": 1.12, "exp": 1.08, "glow": 0.65, "motes": 0.2, "embers": 1.0, "mote_col": Color(1.0, 0.4, 0.35, 0.6)},
+		"con": 1.10, "gsat": 1.12, "exp": 1.08, "glow": 0.45, "motes": 0.2, "embers": 1.0, "mote_col": Color(1.0, 0.4, 0.35, 0.6)},
 }
 ## The Dawn Engine's morning, laid over whatever the Siren made of the sky. Keys left out stay as they are.
 const DAWN := {
 	"sun": Color(1.0, 0.86, 0.60), "sun_e": 1.85, "amb": Color(0.86, 0.80, 0.82), "amb_e": 0.80,
 	"top": Color("4c9be6"), "hor": Color("ffe2a0"), "gnd": Color("c9b27a"), "disc_col": Color(1.0, 0.90, 0.60), "c_lit": Color("fff3d2"), "c_shade": Color("e6b98f"),
 	"cover": 0.26, "stars": 0.0, "storm": 0.0, "fog": Color("f5d9a0"), "fog_d": 0.50, "fog_a": 110.0, "fog_b": 640.0,
-	"tint": Vector3(1.05, 0.99, 0.88), "grass": Vector3(1.04, 1.02, 0.90), "sat": 1.08, "ember": 0.6, "gsat": 1.12, "exp": 1.04, "glow": 0.42, "motes": 1.0, "embers": 0.0, "mote_col": Color(1.0, 0.88, 0.50, 0.9)}
+	"tint": Vector3(1.05, 0.99, 0.88), "grass": Vector3(1.04, 1.02, 0.90), "sat": 1.08, "ember": 0.6, "gsat": 1.12, "exp": 1.0, "glow": 0.34, "motes": 1.0, "embers": 0.0, "mote_col": Color(1.0, 0.88, 0.50, 0.9)}
 const ORDER: Array[String] = ["relax", "low", "high", "boss"]
 
 ## Current blend, sums to 1. Audio and UI may read it.
@@ -52,7 +52,7 @@ var _clouds: Array[Node3D] = []
 var _motes: GPUParticles3D
 var _embers: GPUParticles3D
 var _mote_mat: StandardMaterial3D
-var _flash := 0.0
+var _flash := 0.0; var _lit := 0.0
 var _flash_col := Color(0.8, 0.86, 1.0)
 var _bolt_t := 4.0
 var _clock := 0.0
@@ -74,9 +74,11 @@ func _enter_tree() -> void:
 	env.background_mode = Environment.BG_SKY; env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	# A curve with a shoulder: stacked light rolls off in its own colour instead of clipping to white. Filmic with a white of 3
+	# stays within a few percent of linear up to half brightness, so the toy colours are what they were. ACES washed them out.
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 3.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	env.glow_hdr_threshold = 1.05; env.glow_bloom = 0.02
+	env.glow_hdr_threshold = 1.05; env.glow_bloom = 0.02; env.glow_hdr_luminance_cap = 4.0
 	for l in 7: env.set_glow_level(l, [0.0, 0.6, 0.9, 0.7, 0.4, 0.0, 0.0][l])
 	env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_sky_affect = 0.0; env.fog_depth_curve = 1.1
 	env.adjustment_enabled = true
@@ -92,14 +94,19 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- public
 
-## Light up the sky for a moment: big explosions, the finale.
+## Seconds between two flashes at least. More than three a second can cause seizures.
+const FLASH_GAP := 0.4
+var _flash_at := -9.0
+## Light up the sky for a moment: big explosions, the finale. 1 is the most there is; the player's flash setting scales it.
 func flash(strength := 1.0, color := Color(0.8, 0.86, 1.0)) -> void:
-	_flash = maxf(_flash, strength); _flash_col = color
+	strength = clampf(strength, 0.0, 1.0) * FXManager.soft()
+	if strength <= _flash or _clock - _flash_at < FLASH_GAP: return
+	_flash_at = _clock; _flash = strength; _flash_col = color
 	_sky.set_shader_parameter("flash_col", _v(color))
 	_sky.set_shader_parameter("flash_dir", Vector3(randf_range(-1, 1), randf_range(0.15, 0.6), randf_range(-1, 1)))
 ## Distant lightning with its thunder.
 func lightning() -> void:
-	flash(randf_range(0.7, 1.2))
+	flash(randf_range(0.5, 0.8))
 	get_tree().create_timer(randf_range(0.4, 1.6)).timeout.connect(func() -> void: Audio.play(&"thunder", -6.0, randf_range(0.85, 1.1)))
 
 ## Jump to the current target mood without blending.
@@ -125,12 +132,12 @@ func _process(dt: float) -> void:
 	var stormy := (mood.z * 0.5 + mood.w) * (1.0 - _day * 0.9)
 	_bolt_t -= dt * stormy
 	if _bolt_t < 0.0: _bolt_t = randf_range(2.5, 9.0); lightning()
-	# Lightning flickers rather than fading evenly.
-	_flash = maxf(0.0, _flash - dt * 2.6)
-	var f := _flash * (0.65 + 0.35 * sin(_clock * 70.0))
+	# One swell and an even fade. Never a flicker: this is the whole screen.
+	_flash = maxf(0.0, _flash - dt * 1.7); _lit = move_toward(_lit, _flash, dt * (9.0 if _flash > _lit else 1.7))
+	var f := _lit
 	_sky.set_shader_parameter("clock", _clock); _sky.set_shader_parameter("flash", f)
 	_cloud_mat.set_shader_parameter("flash", _v(_flash_col) * f * 0.8)
-	env.ambient_light_energy = _num("amb_e") + f * 0.8
+	env.ambient_light_energy = _num("amb_e") + f * 0.45
 	for c in _clouds:
 		c.rotation.y += dt * float(c.get_meta("v")) * (1.0 + stormy * 3.0)
 	var cam := get_viewport().get_camera_3d()
@@ -164,8 +171,8 @@ func _apply() -> void:
 	env.ambient_light_color = (_p.amb as Color).linear_to_srgb(); env.ambient_light_energy = _p.amb_e
 	env.fog_light_color = (_p.fog as Color).linear_to_srgb(); env.fog_density = _p.fog_d
 	env.fog_depth_begin = _p.fog_a; env.fog_depth_end = _p.fog_b
-	env.adjustment_contrast = _p.con; env.adjustment_saturation = _p.gsat; env.tonemap_exposure = _p.exp
-	env.glow_intensity = _p.glow * 1.6
+	env.adjustment_contrast = _p.con * 1.03; env.adjustment_saturation = _p.gsat * 1.11; env.tonemap_exposure = _p.exp
+	env.glow_intensity = _p.glow
 	for pair: Array in [["top", "top"], ["horizon", "hor"], ["ground", "gnd"], ["sun_col", "disc_col"], ["cloud_lit", "c_lit"], ["cloud_shade", "c_shade"]]:
 		_sky.set_shader_parameter(pair[0], _v(_p[pair[1]]))
 	for k: String in ["cover", "stars", "storm", "beacon"]: _sky.set_shader_parameter(k, _p[k])
@@ -185,14 +192,15 @@ func _apply_settings() -> void:
 	# The horde is thousands of small casters: two cascades keep the shadow pass affordable
 	# and the short range keeps bean shadows round.
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 130.0 if q >= 2 else 70.0
-	sun.directional_shadow_split_1 = 0.09 if q >= 2 else 0.25
-	sun.directional_shadow_split_2 = 0.24; sun.directional_shadow_split_3 = 0.52
+	# High: four times the pixels, softer edges, and the far half of the field gets shadows too.
+	sun.directional_shadow_max_distance = [70.0, 70.0, 130.0, 200.0][clampi(q, 0, 3)]
+	sun.directional_shadow_split_1 = 0.07 if q >= 3 else 0.09 if q == 2 else 0.25
+	sun.directional_shadow_split_2 = 0.19 if q >= 3 else 0.24; sun.directional_shadow_split_3 = 0.46 if q >= 3 else 0.52
 	sun.directional_shadow_blend_splits = q >= 2
 	sun.directional_shadow_fade_start = 0.85
 	sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.6; sun.shadow_blur = 1.2
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if q >= 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 2 else 2048, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if q == 2 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 8192][clampi(q, 0, 3)], true)
 	env.ssao_enabled = q >= 2
 	env.glow_enabled = bool(Settings.get_v("glow")); env.fog_enabled = bool(Settings.get_v("fog"))
 	var vp := get_viewport(); var rs := clampf(float(Settings.get_v("render_scale")), 0.4, 2.0)

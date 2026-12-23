@@ -18,6 +18,9 @@ var dawn: DawnEngine
 var auto: Automation
 ## What effort by hand adds once the Dawn Engine is lit.
 var hype: Hype
+var boons: Boons
+## Reasons to go outside, and the zones of the canyon.
+var objectives: Objectives
 var fx: FXManager
 ## GadgetSystem, owned by the player scripts: gadgets, purchases, loadouts.
 var gadgets: Node
@@ -58,6 +61,8 @@ func sys(n: StringName) -> Object:
 		&"dawn": return dawn
 		&"auto": return auto
 		&"hype": return hype
+		&"objectives": return objectives
+		&"boons": return boons
 		&"fx": return fx
 		&"gadgets": return gadgets
 		&"state": return GameState

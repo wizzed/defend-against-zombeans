@@ -6,6 +6,7 @@ func _process(dt: float) -> void:
 	clock += dt
 	var d := Game.dawn; var on := d != null and is_instance_valid(d.b) and GameState.active()
 	_s = UI.spring(_s, 1.0 if on else 0.0, dt, 200, 20); visible = _s.x > 0.03
+	position.y = 306.0 + Game.hud.guide.push()
 	if visible: paint(dt, 30.0 if on and d.charge >= 1.0 else 12.0)
 
 func _draw() -> void:
@@ -20,4 +21,4 @@ func _draw() -> void:
 		return
 	var r := Rect2(x + 66, 13, size.x - 88, 28)
 	UI.bar(ci, r, d.b.ratio() / 0.4 if d.dim else 1.0 if d.sweeping else d.charge, UI.RED if d.dim else UI.GOLD.lerp(Color.WHITE, 0.4 * beat) if full or d.sweeping else Color("ff9a2e"))
-	UI.text(ci, r.get_center(), "RELIGHTING" if d.dim else "BURN THEM" if d.sweeping else "SUN READY" if full else "SUN %d%%" % int(d.charge * 100.0), 21, UI.CREAM, 1, UI.black, 5)
+	UI.text(ci, r.get_center(), "RELIGHTING" if d.dim else "SUN'S UP" if d.sweeping else "SUN READY" if full else "SUN %d%%" % int(d.charge * 100.0), 21, UI.CREAM, 1, UI.black, 5)

@@ -47,6 +47,16 @@ void fragment() {
 	em += vec3(0.75, 0.05, 0.28) * (1.0 - smoothstep(0.015, 0.09, crack)) * z.eaten * so * (1.0 - z.path) * (0.35 + 0.35 * pulse) * min(ember, 1.2);
 	em += (vec3(1.0, 0.16, 0.02) * glow * 1.5 + vec3(0.42, 0.05, 0.01) * (1.0 - smoothstep(0.0, 0.5, crack)) * heat * 0.45) * pulse * ember;
 
+	// The land says how much louder the Siren calls here: a first dark crack or two outside the border, more of the ground
+	// open and glowing with every step, and hardly a dark patch left in front of the portal.
+	float open = smoothstep(0.0, 0.22, z.danger * 1.12 - 0.10 - (1.0 - z.danger) * b.r * 0.62) * (1.0 - smoothstep(0.0, 1.0, z.home));
+	float rift = paint(q / 19.0 + 0.13).a; float line = 1.0 - smoothstep(0.03, 0.05 + 0.13 * z.danger, rift); float gape = 1.0 - smoothstep(0.02, 0.42, rift);
+	em *= mix(0.45, 1.1, z.danger);
+	col *= 1.0 - z.danger * 0.55; col = mix(col, vec3(0.050, 0.026, 0.040), open * gape * 0.85);
+	// Far off the lines run together into pink noise that hides the crowd: there they only glow a little.
+	open *= 1.0 - 0.72 * smoothstep(35.0, 100.0, length(VERTEX));
+	em += vec3(1.0, 0.07, 0.13) * open * (line * (0.25 + 2.0 * z.danger * z.danger) + gape * gape * 0.65 * z.danger * z.danger) * (0.8 + 0.2 * sin(TIME * 1.1 + a.r * 24.0));
+
 	// A line of new green runs along the border while it moves.
 	float seam = (1.0 - smoothstep(0.0, 5.0, abs(z.own))) * own_wave; col = mix(col, vec3(0.45, 0.62, 0.12), seam * 0.7); em += vec3(0.30, 0.48, 0.06) * seam;
 

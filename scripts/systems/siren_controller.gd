@@ -102,7 +102,29 @@ void fragment() {
 
 # ---------------------------------------------------------------- readings
 
+## Leaving the zone stirs them up: 0 at the edge of the base, 1 right at the portal (out in the wild on the round map).
+## The boldest player counts. At 1 a siren at 100% calls like one at 150%.
+const DANGER := 0.5
+const WILD := 90.0
+var danger := 0.0
+static func danger_at(p: Vector3) -> float:
+	if Game.build == null: return 0.0
+	var out := Game.build.border_distance(p)
+	if out <= 0.0: return 0.0
+	if not Terrain.canyon(): return clampf(out / WILD, 0.0, 1.0)
+	return clampf((Game.build.front() - p.z) / maxf(1.0, Game.build.front() - Terrain.DREAD - 4.0), 0.0, 1.0)
+func _smell(dt: float) -> void:
+	var top := 0.0
+	for id: int in Game.players:
+		var p: Node3D = Game.players[id] if is_instance_valid(Game.players[id]) else null
+		if p and p.is_inside_tree() and not p.get(&"downed") and not DreadGate._spared(id, p): top = maxf(top, danger_at(p.global_position))
+	danger = move_toward(danger, top, dt * 0.5)
+
 func cap() -> int: return DB.siren.levels[level - 1].cap
+## The top of the dial is painted red: more than a fresh tower of that level can expect to hold, and every kill pays more.
+const RED_FROM := 0.75
+const RED_PAY := 0.25
+func in_red() -> bool: return volume > cap() * RED_FROM and not dead
 ## Meters from the Town Hall that this tower can call from.
 func pull() -> float: return DB.siren.levels[level - 1].pull
 ## Volume after Overdrive and Amplifiers. This drives spawning.
@@ -110,31 +132,35 @@ func effective() -> float:
 	# While it redlines the needle, the HUD and the sky follow it past the end of the scale.
 	if _redline > 0.0: return lerpf(700.0, 1000.0, 1.0 - _redline / REDLINE_TIME)
 	if volume <= 0 or dead: return 0.0
-	return (volume + (float(DB.siren.overdrive.boost) if overdrive > 0.0 else 0.0)) * (1.0 + _amp_vol)
+	return volume * call_mult()
+## Everything that comes on top of the dial, in zombies: "+50%" is half as many again on every level. The dial alone picks the
+## place on the curve, so a brave player or an Amplifier never counts as a whole tower level.
+func call_mult() -> float: return (1.0 + _amp_vol) * (1.0 + DANGER * danger) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if overdrive > 0.0 else 1.0)
+func pay() -> float: return float((WaveDirector.LANE_PAY if Terrain.canyon() else RingDirector.PAY)[clampi(level, 0, 6)])
 ## Coin multiplier for kills right now.
 func usd_mult() -> float:
 	if dead: return 1.0
-	return (1.0 + (float(DB.siren.overdrive.usd_bonus) if overdrive > 0.0 else 0.0) + _amp_usd) * (1.0 if Terrain.canyon() else float(RingDirector.PAY[clampi(level, 0, 6)]))
+	return (1.0 + (float(DB.siren.overdrive.usd_bonus) if overdrive > 0.0 else 0.0) + (RED_PAY if in_red() else 0.0) + _amp_usd) * pay()
 ## Cost of the next tower level, {} at the top.
-func upgrade_cost() -> Dictionary: return DB.siren.levels[level].cost if level < DB.siren.levels.size() else {}
+func upgrade_cost() -> Dictionary: return Boons.cheaper(GameState.priced(DB.siren.levels[level].cost, level >= 3), &"siren_cost") if level < DB.siren.levels.size() else {}
 ## Cost of the next frequency channel, {} when all are open.
-func unlock_cost() -> Dictionary: return DB.tiers[unlocked].unlock if unlocked < DB.tiers.size() else {}
+func unlock_cost() -> Dictionary: return GameState.priced(DB.tiers[unlocked].unlock, unlocked >= 3) if unlocked < DB.tiers.size() else {}
 
 ## "" when Relax is allowed, else why it is jammed.
 func jam_reason() -> String:
-	if dead: return "The Siren is dead"
+	if dead: return "The Siren is kaput"
 	var r: float = DB.siren.jam_radius
 	if Game.horde:
 		if not Game.horde.in_radius(Vector3.ZERO, r, 1).is_empty(): return "Jammed: zombies at the Town Hall"
 		for b in Game.horde.bigs:
 			if b and not b.dead and Vector2(b.global_position.x, b.global_position.z).length() - b.radius < r:
-				return "Jammed: a monster is at the Town Hall"
+				return "Jammed: a boss is at the Town Hall"
 	if _hall_hurt < HURT_JAM: return "Jammed: the Town Hall is under attack"
 	if Game.horde and Game.build:
 		for c in _near_base():
-			if Game.horde._count[c] > 0: return "Jammed: zombies in or near your base"
+			if Game.horde._count[c] > 0: return "Jammed: zombies in or near the base"
 		for b in Game.horde.bigs:
-			if b and not b.dead and Game.build.border_distance(b.global_position) - b.radius < JAM_BORDER: return "Jammed: a monster in or near your base"
+			if b and not b.dead and Game.build.border_distance(b.global_position) - b.radius < JAM_BORDER: return "Jammed: a boss in or near the base"
 	return ""
 
 ## The HUD asks many times a second, so the cells are picked once and again when the border moves.
@@ -153,8 +179,17 @@ func note_hall_damage() -> void: _hall_hurt = 0.0
 
 # ---------------------------------------------------------------- commands (host)
 
-func _deny(why: String) -> void: Net.send_to(Net.cmd_sender, &"siren", &"ev_denied", [why])
+## code tells the machines what kind of refusal it was: &"jam" or nothing. The text is only for reading.
+func _deny(why: String, code := &"") -> void: Net.send_to(Net.cmd_sender, &"siren", &"ev_denied", [why, code])
 func _open() -> bool: return Net.is_host() and not dead and GameState.phase == GameState.Phase.PLAYING
+## The count stands at a gate: this calls the boss behind it. Nothing else does.
+func cmd_ring() -> void:
+	if not Net.is_host() or dead: return
+	if not GameState.waiting(): _deny("Nobody to ring for yet" if not GameState.full() else "It is already here"); return
+	GameState.stat(Net.cmd_sender, "siren")
+	if Game.bosses == null: return
+	if GameState.kills >= GameState.goal: Game.bosses.start_finale()
+	else: Game.bosses.ring_gate()
 
 func cmd_set_volume(v: int) -> void:
 	if not _open(): return
@@ -164,10 +199,20 @@ func cmd_set_volume(v: int) -> void:
 		return
 	if v == 0:
 		var why := jam_reason()
-		if why != "": _deny(why); return
+		if why != "": _deny(why, &"jam"); return
 	GameState.stat(Net.cmd_sender, "siren")
 	if Game.auto: Game.auto.dial_by_hand(v)
 	Net.broadcast(&"siren", &"ev_volume", [v])
+
+## The emergency stop. Nobody new comes from this moment on, whatever is going on in the base. Those already here still have
+## to be dealt with: as soon as the base is clear the Siren winds down and the rest lie down to sleep.
+func cmd_cut() -> void:
+	if not _open(): return
+	if volume <= 0: _deny("The Siren is already resting"); return
+	GameState.stat(Net.cmd_sender, "siren")
+	if Game.auto: Game.auto.dial_by_hand(0)
+	if Game.director: Game.director.scatter()
+	Net.broadcast(&"siren", &"ev_cut", [Net.cmd_sender])
 
 ## Raise or lower a tier. The largest other open tier pays or receives, so the sum stays 100.
 func cmd_shift_mix(tier: int, delta: int) -> void:
@@ -207,7 +252,7 @@ static func _normalized(m: PackedInt32Array, open: int) -> PackedInt32Array:
 
 func cmd_unlock() -> void:
 	if not _open(): return
-	if unlocked >= DB.tiers.size(): _deny("Every channel is open"); return
+	if unlocked >= DB.tiers.size(): _deny("All five horns are open"); return
 	if not Economy.spend(unlock_cost()): _deny("Need %s" % Economy.cost_text(unlock_cost())); return
 	Net.broadcast(&"siren", &"ev_unlocked", [unlocked + 1])
 
@@ -235,11 +280,13 @@ func overload() -> void:
 
 # ---------------------------------------------------------------- events (everyone)
 
-func ev_denied(why: String) -> void:
+var deny_code := &""
+func ev_denied(why: String, code := &"") -> void:
+	deny_code = code
 	denied.emit(why)
-	if why.begins_with("Jammed"): Audio.play_at(&"siren_jammed", global_position + Vector3.UP * 1.5)
+	if code == &"jam": Audio.play_at(&"siren_jammed", global_position + Vector3.UP * 1.5)
 	else: Audio.ui(&"ui_deny")
-	if Game.hud: Game.hud.toast(why, Color("#e8423a"))
+	if Game.hud: Game.hud.toast(why if code != &"jam" else why + ". " + HudStatus.stop_text(), Color("#e8423a"))
 
 func ev_volume(v: int) -> void:
 	var was := volume
@@ -248,13 +295,41 @@ func ev_volume(v: int) -> void:
 		if overdrive > 0.0: ev_overdrive(false)
 		spin_down = DB.siren.spin_down
 	else:
-		spin_down = 0.0
+		spin_down = 0.0; cut = false
 		_set_relaxed(false)
 		if was == 0: _pulse_t = 0.0
 	volume_changed.emit(v)
 
+## True from the emergency stop until everything is quiet, or somebody turns the dial up again.
+var cut := false
+func ev_cut(peer: int) -> void:
+	ev_volume(0); cut = true
+	Audio.play_at(&"siren_jammed", _top()); Audio.play_at(&"siren_relax", _top())
+	if Game.fx: Game.fx.shockwave(global_position + Vector3.UP * 0.4, 14.0, Color("#8fd14f"), 0.8)
+	if Game.hud: Game.hud.toast(("Siren stopped by %s. " % Net.name_of(peer) if Net.roster.size() > 1 else "Siren stopped. ") + "Clear the base and the rest fall asleep.", Color("#8fd14f"))
+
+var _told := {}
+## Host: somebody shoots sleepers from inside.
+func sleeper_shot(peer: int) -> void:
+	if GameState.run_time - float(_told.get(peer, -99.0)) < 15.0: return
+	_told[peer] = GameState.run_time; Net.send_to(peer, &"siren", &"ev_sleepers")
+func ev_sleepers() -> void:
+	Audio.ui(&"ui_deny")
+	if Game.hud: Game.hud.toast("Sleepers pay %d%% while you stand in the base. Step outside for full pay" % roundi(HordeManager.SLEEPER_PAY * 100.0), Color("#ffc93c"))
+
+var _stir_t := 0.0; var _help_t := 0.0
+## What this machine's player should know: you woke them, or there is a way out.
+func _hints(dt: float) -> void:
+	_stir_t -= dt; _help_t -= dt
+	var p := Game.player
+	if p == null or Game.hud == null or Game.horde == null: return
+	if relaxed and Game.horde.stirred > 0 and _stir_t <= 0.0 and Game.build and Game.build.border_distance(p.global_position) > 0.0:
+		_stir_t = 25.0; Game.hud.toast("You are outside. Sleepers near you wake up", Color("#e8423a")); Audio.play(&"horde_howl")
+	if not relaxed and volume > 0 and _hall_hurt < 0.5 and _help_t <= 0.0:
+		_help_t = 60.0; Game.hud.toast("Town Hall under attack! Too many? %s" % HudStatus.stop_text(), Color("#e8423a"))
+
 func ev_relaxed(on: bool) -> void:
-	spin_down = 0.0
+	spin_down = 0.0; cut = false
 	_set_relaxed(on)
 
 func _set_relaxed(on: bool) -> void:
@@ -277,11 +352,14 @@ func ev_level(l: int) -> void:
 	if Game.fx:
 		Game.fx.build_puff(global_position, Vector2(5, 5))
 		Game.fx.shockwave(global_position + Vector3.UP * 0.4, 18.0, Color("#ffc93c"), 1.0)
+	# Said once per step, and only while it holds: see HordeManager.loud_hp().
+	var tough := HordeManager.loud_at(l)
+	if Game.hud and Game.horde and Game.horde.loud_hp() > 1.0 and l > 1 and tough > HordeManager.loud_at(l - 1): Game.hud.toast("Tougher zombies hear it now: %d%% more health and harder fists until First Light" % roundi((tough - 1.0) * 100.0), Color("#e8423a"))
 	level_changed.emit(l)
 
 func ev_overdrive(on: bool) -> void:
 	if on:
-		overdrive = DB.siren.overdrive.duration; overdrive_cd = DB.siren.overdrive.cooldown
+		overdrive = DB.siren.overdrive.duration; overdrive_cd = DB.siren.overdrive.cooldown * Boons.mult(&"overdrive_wait")
 		GameState.overdrives += 1
 		if Game.fx: Game.fx.shockwave(_top(), 70.0, Color("#ff5a1f"), 1.6); Game.fx.shake(0.5, global_position)
 		Audio.play_at(&"overdrive_on", _top(), 4.0)
@@ -314,22 +392,26 @@ func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
 func _physics_process(dt: float) -> void:
 	if Game.horde and Game.horde.relaxed != relaxed: Game.horde.relaxed = relaxed
 	if not GameState.active(): return
+	_smell(dt)
 	_hall_hurt += dt
 	if Game.build and is_instance_valid(Game.build.town_hall):
 		var hp := Game.build.town_hall.hp
 		if _hall_hp >= 0.0 and hp < _hall_hp - 0.01: _hall_hurt = 0.0
 		_hall_hp = hp
 	overdrive_cd = maxf(0.0, overdrive_cd - dt)
-	if overdrive > 0.0:
+	# It calls a big one first. The rush it was turned on for begins when that is dealt with.
+	if overdrive > 0.0 and not (Game.bosses and Game.bosses.fighting()):
 		overdrive = maxf(0.0, overdrive - dt)
 		if overdrive == 0.0 and Net.is_host():
 			overdrive = 0.0001; Net.broadcast(&"siren", &"ev_overdrive", [false])
+	_hints(dt)
 	if spin_down > 0.0:
 		spin_down = maxf(0.0, spin_down - dt)
+		if cut and jam_reason() != "": spin_down = DB.siren.spin_down
 		if spin_down == 0.0 and Net.is_host(): Net.broadcast(&"siren", &"ev_relaxed", [true])
 	_slow_t -= dt
 	if _slow_t <= 0.0: _slow_t = 0.4; _read_amps()
-	if not dead: GameState.peak_volume = maxf(GameState.peak_volume, effective())
+	if not dead: GameState.peak_volume = maxf(GameState.peak_volume, volume)
 
 func _read_amps() -> void:
 	_amp_vol = 0.0; _amp_usd = 0.0
@@ -452,7 +534,7 @@ func _lights(k: float, dt: float) -> void:
 	_spot.visible = _spot.light_energy > 0.05
 	(_beam.material_override as ShaderMaterial).set_shader_parameter("power", _spot.light_energy / 26.0 * (0.22 + 0.25 * _kick))
 	_omni.position = _lamp
-	_omni.light_energy = p * (0.6 + _kick * 5.0)
+	_omni.light_energy = p * (0.6 + _kick * 5.0) * lerpf(0.4, 1.0, FXManager.soft())
 	_omni.visible = on
 
 # ---------------------------------------------------------------- finale
@@ -460,13 +542,14 @@ func _lights(k: float, dt: float) -> void:
 func _redline_tick(dt: float) -> void:
 	_redline -= dt
 	var u := 1.0 - _redline / REDLINE_TIME
-	_kick = 1.0 if fmod(_t, 0.12) < 0.06 else 0.2
+	# It heats up in soft swells, two a second. A fast red blink could cause seizures.
+	_kick = 0.45 + 0.35 * u + 0.2 * sin(_t * TAU * 2.0)
 	for i in _spins.size(): _spins[i].rotate_object_local(Vector3.UP, lerpf(8.0, 40.0, u * u) * dt * (1.0 if i % 2 == 0 else -1.0))
 	if rig: rig.rotation.z = sin(_t * 47.0) * 0.045 * u; rig.rotation.x = sin(_t * 39.0) * 0.045 * u
 	_lights(1.0, dt * 3.0); _console(1.08, dt)
 	_pulse_t -= dt
 	if _pulse_t <= 0.0 and Game.fx:
-		_pulse_t = lerpf(0.4, 0.09, u)
+		_pulse_t = 0.36
 		Game.fx.shockwave(_top(), lerpf(30.0, 90.0, u), Color(1.0, 0.25 + 0.5 * u, 0.15 + 0.6 * u), 0.8)
 		Game.fx.impact(_top() + Vector3(randf_range(-1.5, 1.5), randf_range(-3, 1), randf_range(-1.5, 1.5)), Color(1, 0.85, 0.4), 14)
 		Game.fx.shake(0.15 + 0.35 * u, global_position)

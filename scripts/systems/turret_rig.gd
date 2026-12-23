@@ -11,6 +11,13 @@ const BUCK: Array[float] = [1.0, 1.3, 1.65]
 const TOL: Array[float] = [0.14, 0.35, 0.2, 0.05, 99.0, 0.12, 0.12]
 
 var b: Building
+## Walls taller than the gun, as seen from it: squared distance to the nearest one by bearing. Empty when it sees over
+## all of them. A gun shoots over every wall no taller than itself, whatever the ground does.
+var mask := PackedFloat32Array(); var walls_v := -1
+const BINS := 96
+func hides(dx: float, dz: float, d2: float) -> bool:
+	return d2 > mask[int(fposmod(atan2(dx, dz), TAU) * (BINS / TAU)) % BINS]
+
 ## The building fell or was sold while the loop was running.
 var gone := false
 var id := ""; var level := 0
@@ -22,6 +29,8 @@ var aoe := 0.0; var slow := 0.0; var slow_time := 0.0
 var cone := 0.0; var burn := 0.0
 var pierce := 1; var jumps := 1; var jump_reach := 6.0
 var flight := 1.0; var ramp := 1.0; var ramp_time := 1.0
+## Most bodies one bite or one shell of an area gun can hurt.
+var cap := 1000
 var slew := 9.0; var kick_len := 0.0; var tol := 0.15
 ## Seconds a recoil takes, and how far the barrel climbs with it.
 var kick_time := 0.4; var climb := 0.0
@@ -51,6 +60,7 @@ var acq := 0.0; var cd := 0.0; var kick := 0.0; var spin := 0.0; var heat := 0.0
 ## Seconds of flame left to draw.
 var jet_t := 0.0; var puffs := 0
 ## Laser beam of the last step, repeated on the ticks in between. Width 0 is off.
+var beam_far := 0.0  # How far it goes on behind its target.
 var beam_w := 0.0; var beam_a := Vector3.ZERO; var beam_b := Vector3.ZERO; var beam_c := Color.WHITE
 var barrel := 0; var shots := 0
 ## This shot is spent: pick a fresh target for the next one.
@@ -62,6 +72,8 @@ var strike_t := 0.0; var strike_pos := Vector3.ZERO
 
 static func lv(v, level_: int) -> float:
 	return float(v[clampi(level_ - 1, 0, v.size() - 1)]) if v is Array else float(v)
+## How far a gun sees with the boons of this run: for rings and cards. The rig itself gets it from Boons.tune().
+static func reach_at(t: Dictionary, level_: int) -> float: return lv(t.range, level_) * Boons.mult(&"turret_reach")
 
 func load_stats() -> void:
 	level = b.level; id = b.data.id
@@ -72,7 +84,7 @@ func load_stats() -> void:
 	armor_ignore = lv(t.get("armor_ignore", 0.0), level)
 	aoe = lv(t.get("aoe", 0.0), level); slow = lv(t.get("slow", 0.0), level); slow_time = lv(t.get("slow_time", 0.0), level)
 	cone = lv(t.get("cone", 0.0), level); burn = lv(t.get("burn", 0.0), level)
-	pierce = int(lv(t.get("pierce", 1), level))
+	pierce = int(lv(t.get("pierce", 1), level)); cap = int(lv(t.get("cap", 1000), level))
 	jumps = int(lv(t.get("chain", 1), level)); jump_reach = lv(t.get("chain_range", 6.0), level)
 	flight = lv(t.get("flight", 1.0), level)
 	ramp = lv(t.get("ramp", 1.0), level); ramp_time = lv(t.get("ramp_time", 1.0), level)
@@ -83,6 +95,7 @@ func load_stats() -> void:
 	kick_time = clampf(0.85 / rate, 0.09, 0.55); climb = 0.0 if fx == Fx.FLAME or fx == Fx.LASER else (0.035 if rate > 2.0 else 0.10) * buck
 	heft = clampf(0.5 + 0.5 * log(maxf(shot, 5.0) / 5.0) / log(10.0), 0.5, 2.0)
 	claim = maxf(shot, shot * rate * (0.5 if fx == Fx.LASER else 0.25))
+	Boons.tune(self)
 
 ## Look up the moving pieces. Runs again whenever the building swaps its model.
 func bind_model() -> void:
@@ -114,6 +127,21 @@ func bind_model() -> void:
 ## Barrel k places after the one that fires next.
 func muzzle_at(k: int) -> Vector3:
 	return muzzle_pos() if muzzles.is_empty() else muzzles[(barrel + k) % muzzles.size()].global_position
+
+## Notes every wall in reach that stands taller than this gun.
+func look_over(walls: Array[Building]) -> void:
+	mask.clear()
+	var tall := b.height() + 0.05
+	for w in walls:
+		if w.height() <= tall: continue
+		if mask.is_empty(): mask.resize(BINS); mask.fill(INF)
+		# From one end of the wall to the other, as an angle.
+		var arm := BuildSystem.wall_arm(w.rot); var x := w.position.x - eye.x; var z := w.position.z - eye.z
+		var a := atan2(x - arm.x, z - arm.z); var turn := wrapf(atan2(x + arm.x, z + arm.z) - a, -PI, PI); var near_d := maxf(0.5, sqrt(x * x + z * z) - 0.5)
+		var n := int(absf(turn) / (TAU / BINS)) + 1
+		for k in n + 1:
+			var i := int(fposmod(a + turn * k / n, TAU) * (BINS / TAU)) % BINS
+			mask[i] = minf(mask[i], near_d * near_d)
 
 func aim_dir() -> Vector3:
 	var a := base_yaw + yaw; var c := cos(pitch)

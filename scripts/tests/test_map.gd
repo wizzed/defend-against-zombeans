@@ -3,4 +3,4 @@ class_name TestMap
 static func canyon() -> bool: return Terrain.canyon()
 static func ground(x: float, z: float) -> Vector3: return Vector3(x, Game.terrain.height_at(x, z), z)
 ## Meters from the hall at which the Colossus appears.
-static func colossus_at() -> float: return absf(Terrain.DREAD + 4.0) if canyon() else 190.0
+static func colossus_at() -> float: return absf(Terrain.DREAD + 4.0) if canyon() else BossManager.ROAR_AT

@@ -10,5 +10,5 @@ func _ready() -> void:
 	for k in int(Game.arg("n", "800")):
 		var a := randf() * TAU; var r := randf_range(14, 40)
 		var t := int(Game.arg("tier", "-1"))
-		h.spawn(t if t >= 0 else [0, 0, 0, 0, 1, 1, 2, 3, 4][randi() % 9], cos(a) * r, sin(a) * r, 0, [1, 1, 1, 5][randi() % 4])
+		h.spawn(t if t >= 0 else [0, 0, 0, 0, 1, 1, 2, 3, 4][randi() % 9], cos(a) * r, sin(a) * r)
 	var c := Camera3D.new(); add_child(c); c.position = Vector3(0, 5, -9); c.look_at(Vector3(0, 0.5, -26)); c.fov = 75; c.current = true

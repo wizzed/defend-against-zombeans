@@ -10,7 +10,7 @@ func play() -> void:
 
 func start() -> void: await fresh(); rich(); Game.director.process_mode = PROCESS_MODE_DISABLED; p.max_hp = 1e7; p.hp = 1e7; p.teleport(ground(0, 12)); await steps(3)
 ## The row where the first walls go.
-func row_z() -> float: return b.plan.line_z() if Terrain.canyon() else -19.0
+func row_z() -> float: return b.plan.line_z() if Terrain.canyon() else -15.0  # Clear of the ammo crate, and on the grid of walls and towers alike.
 func walls() -> Array[Building]:
 	var out: Array[Building] = []; out.append_array(b.of_kind("wall")); out.append_array(b.of_kind("gate")); return out
 func purse() -> Dictionary: return Economy.bank.duplicate()
@@ -49,7 +49,7 @@ func pull(id: String, a: Vector3, z: Vector3, above := true) -> void:
 	if Game.flag("dbg"): note("%s %s to %s: %s" % [id, a, z, walls().map(func(x: Building) -> String: return "%s%s" % [x.data.id[0], Vector2(x.position.x, x.position.z)])])
 ## Neighbours share an end: no hole a zombie fits through.
 func chained(list: Array[Building], step: float) -> bool:
-	for i in list.size() - 1: if absf(list[i].position.distance_to(list[i + 1].position) - step) > 0.6: return false
+	for i in list.size() - 1: if absf(Vector2(list[i].position.x - list[i + 1].position.x, list[i].position.z - list[i + 1].position.z).length() - step) > 0.6: return false
 	return true
 
 # ---------------------------------------------------------------- parts
@@ -139,7 +139,7 @@ func _hands() -> void:
 	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_V); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4 and V: walls from above (%s)" % p.build_id)
 	await point(Vector3(-14, 0, z)); var was := purse(); mouse(MOUSE_BUTTON_LEFT, true); await steps(4); await point(Vector3(5, 0, z)); check(walls().is_empty(), "nothing stands before the button is let go"); mouse(MOUSE_BUTTON_LEFT, false); await steps(5); var n := walls().size(); check(n >= 5 and same(spent(was), {"usd": 25 * n}), "drag with the mouse: %d walls" % n)
 	await key(KEY_Z); await steps(4); check(walls().is_empty() and same(purse(), was), "Z takes them back, all of the money too")
-	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); await key(KEY_X); await steps(4); check(walls().is_empty(), "X sells it")
+	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await key(KEY_T); await steps(4); check(walls().is_empty(), "T sells it")
 	await key(KEY_5); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
 	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and p.build_mode, "right click comes down"); mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.build_mode, "and again stops building")
@@ -161,7 +161,7 @@ func _pad() -> void:
 	stick(JOY_AXIS_RIGHT_X, 1.0); await secs(0.4); stick(JOY_AXIS_RIGHT_X, 0.0); await steps(3); var going := b.ghost._row.size(); check(going > 1, "the row follows the stick (%d)" % going); stick(JOY_AXIS_TRIGGER_RIGHT, 0.0); await steps(5); var n := walls().size(); check(n == going and same(spent(was), {"usd": 25 * n}), "RT let go builds it: %d walls" % n)
 	await push(JOY_BUTTON_X, 3); check(walls().is_empty() and same(purse(), was), "X tapped takes the row back"); await spot(Vector3(-6, 0, 20)); stick(JOY_AXIS_TRIGGER_RIGHT, 1.0); await steps(4); stick(JOY_AXIS_TRIGGER_RIGHT, 0.0); await steps(8); check(walls().size() == 1, "RT tapped: one wall"); await secs(6.8)
 	await push(JOY_BUTTON_X, 3); check(walls().size() == 1, "too late to take back, and a tap never sells"); var r := p.build_rot; await push(JOY_BUTTON_Y, 3); check(p.build_rot == (r + 1) % 8, "Y tapped turns")
-	await push(JOY_BUTTON_RIGHT_STICK, 40); check(walls()[0].level == 2, "R3 held upgrades"); b.damage(walls()[0].uid, 100.0); await secs(4.3); await push(JOY_BUTTON_RIGHT_STICK, 3); check(walls()[0].ratio() > 0.999 and walls()[0].level == 2, "R3 tapped repairs"); await push(JOY_BUTTON_X, 30); check(walls().is_empty(), "X held sells")
+	await push(JOY_BUTTON_A, 40); check(walls()[0].level == 2, "A held upgrades"); b.damage(walls()[0].uid, 100.0); await secs(4.3); await push(JOY_BUTTON_LEFT_STICK, 3); check(walls()[0].ratio() > 0.999 and walls()[0].level == 2, "L3 tapped repairs"); await push(JOY_BUTTON_X, 30); check(walls().is_empty(), "X held sells")
 	# B drops a row, then comes down, then stops.
 	await spot(Vector3(-6, 0, 20)); stick(JOY_AXIS_TRIGGER_RIGHT, 1.0); await steps(4); await push(JOY_BUTTON_B, 3); stick(JOY_AXIS_TRIGGER_RIGHT, 0.0); await steps(4); check(walls().is_empty() and p.overhead, "B drops the row only"); await push(JOY_BUTTON_B, 3); check(not p.overhead and p.build_mode, "then comes down"); await push(JOY_BUTTON_B, 3); check(not p.build_mode, "then stops building")
 	if Terrain.canyon():

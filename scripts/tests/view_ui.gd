@@ -58,7 +58,7 @@ func _menu(page: String) -> void:
 		_m._page.get_child(0).show_tab(2); await get_tree().process_frame
 		for i in int(Game.arg("down", "0")): await get_tree().process_frame; Pad.nav.step(Vector2i.DOWN)
 	if page == "controls": _m._page.get_child(0).show_tab(1)
-	if page == "coop": _m.note("No answer from 192.168.1.20. Check the address.")
+	if page == "coop": _m.note("No answer. Check the address.")
 
 func _keyboard() -> void:
 	await _menu("coop"); await get_tree().create_timer(0.6).timeout; _m._addr.text = "192.168.1.2"; Pad.nav.focus(_m._addr); Pad.nav.press()
@@ -105,8 +105,8 @@ func _hud_fight() -> void:
 	Game.siren.overdrive = 31.0; Game.siren.overdrive_cd = 160.0; GameState.kps = 742; hud.counter._kps = 742; p.weapons.equip(3, "minigun")
 	await get_tree().create_timer(0.7).timeout
 	p.hp = 40; p.hurt.emit(24.0, p.global_position + Vector3(-9, 0, 3)); p.hurt.emit(12.0, p.global_position + Vector3(4, 0, -9)); hud.reticle._on_breach(Game.build.town_hall); hud.radar._breach[1] = 6.0
-	hud.toast("Flank breached: Wood Wall", UI.RED); hud.toast("Not enough. Needs $480 + 12 SCR", UI.GOLD); hud.banner("400,000", "zombies down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
-	hud.reticle._hits.append({"t": -1.2, "k": true, "h": true})
+	hud.toast("Flank breached: Wood Wall", UI.RED); hud.toast("Not enough. Needs $480 + 12 scrap", UI.GOLD); hud.banner("400,000", "zombies down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
+	hud.reticle._hits.append({"t": -1.2, "k": true, "h": true, "n": 1, "c": false})
 	hud.vitals._process(0.0); await get_tree().create_timer(0.1).timeout
 func _build() -> void:
 	await _mid(); hud.guide.skip(); Game.player.bot_look(0.6, -0.25); Game.player.set_build_mode(true); hud.build_bar.select_id("tesla")
@@ -147,12 +147,12 @@ func _siren_rich() -> void:
 func _pause() -> void: await _mid(); hud.open_pause()
 func _pause_settings() -> void: await _mid(); hud.open_pause(); (hud.screen as PauseMenu)._show_settings()
 func _summary() -> void:
-	await _mid(); GameState.run_time = 4451.7; GameState.kills = 1000000; GameState.peak_kps = 1420; GameState.peak_volume = 640
+	await _mid(); Game.horde.kills_kind = PackedInt64Array([401200, 92100, 210400, 71300, 98600, 31200, 52400, 18100, 19500, 5200]); GameState.run_time = 4451.7; GameState.kills = 1000000; GameState.peak_kps = 1420; GameState.peak_volume = 640
 	for i in 6: GameState.splits.append({"kills": GameState.MINIBOSS_AT[i], "time": 1440.0 + i * 495})
 	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0, "looted": 900.0}} as Dictionary[int, Dictionary]
 	hud._open(SummaryScreen.new(), "summary"); await get_tree().create_timer(0.8).timeout
 func _summary_coop() -> void:
-	await _mid(); GameState.run_time = 3601.7; GameState.kills = 1000000
+	await _mid(); Game.horde.kills_kind = PackedInt64Array([401200, 92100, 210400, 71300, 98600, 31200, 52400, 18100, 19500, 5200]); GameState.run_time = 3601.7; GameState.kills = 1000000
 	Net.roster = {1: {"name": "Pim", "color": 1, "in_run": false}, 7: {"name": "Gravy", "color": 3, "in_run": false}, 9: {"name": "Professor Toast", "color": 6, "in_run": false}} as Dictionary[int, Dictionary]
 	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0}, 7: {"kills": 45100.0, "looted": 40.0, "name": "Gravy"}, 9: {"kills": 8000.0, "looted": 9100.0, "built": 20.0, "name": "Professor Toast"}} as Dictionary[int, Dictionary]
 	hud._open(SummaryScreen.new(), "summary"); await get_tree().create_timer(0.8).timeout

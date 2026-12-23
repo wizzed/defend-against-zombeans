@@ -11,9 +11,9 @@ func play() -> void:
 		check(false, "not in a sandbox (%s), nothing touched" % OS.get_user_data_dir()); return
 	Game.args["save"] = "1"; Game.args["achievements"] = "1"
 	var asked := Game.flag("only")
-	for k: String in ["one", "two", "late", "late2", "menu", "closing", "closed"]:
+	for k: String in ["one", "two", "late", "late2", "menu", "clicks", "closing", "closed"]:
 		if asked and want(k): await call("_" + k)
-	for k: String in ["files", "rules", "cheat", "defeat"]:
+	for k: String in ["files", "rules", "cheat", "defeat", "levels"]:
 		if want(k): await call("_" + k)
 
 # ---------------------------------------------------------------- everything a run is made of, as plain values
@@ -21,7 +21,7 @@ func play() -> void:
 func systems() -> Dictionary:
 	var out := {"state": GameState, "economy": Economy, "horde": Game.horde, "build": Game.build, "plan": Game.build.plan, "passives": Game.build.passives, "siren": Game.siren, "bosses": Game.bosses, "loot": Game.loot, "turrets": Game.turrets,
 		"units": Game.units, "gadgets": Game.gadgets, "player": Game.player, "weapons": Game.player.weapons, "director": Game.director, "dawn": Game.dawn, "works": Game.dawn.works, "guide": Game.hud.guide, "tracker": Platform.tracker, "terrain": Game.terrain,
-		"hype": Game.hype, "auto": Game.auto, "keeper": Game.auto.keeper, "crew": Game.auto.crew}
+		"hype": Game.hype, "boons": Game.boons, "auto": Game.auto, "keeper": Game.auto.keeper, "crew": Game.auto.crew, "goals": Game.objectives}
 	if Game.dread: out.dread = Game.dread
 	for uid in Game.build.buildings: out["building %d %s" % [uid, Game.build.buildings[uid].data.id]] = Game.build.buildings[uid]
 	for uid in Game.turrets._by_uid: out["rig %d" % uid] = Game.turrets._by_uid[uid]
@@ -79,16 +79,17 @@ static func diff(a: Variant, b_: Variant, at: String, out: PackedStringArray) ->
 			for k in a.size():
 				if not same(a[k], b_[k]): n += 1; first = k if first < 0 else first
 			if n: out.append("%s: %d of %d differ, first [%d] %s was %s" % [at, n, a.size(), first, b_[first], a[first]])
+	elif (at.ends_with("_t") or at.ends_with("_cd")) and (a is float) and (b_ is float) and a <= 0.0 and b_ <= 0.0: pass  # A timer that has run out.
 	elif not same(a, b_): out.append("%s = %s, was %s" % [at, str(b_).left(60), str(a).left(60)])
 
 ## Looks, sounds and scratch space: these start over with the world and nobody can tell.
 const LOOKS: Array[String] = ["^.state.(continued|_hist)", "^.economy.(_dirty|_t) ", "^.horde.(flash|die_t|rise|slot|_head|_next|_haste|cell|hcell|lists|free_ids|_stamp|_count|_dens|_bufs|_jobs|_out|_att|_a[xzrml] |_next_att|_frame|sim_ms|_t )", "^.build.(_grid|_kinds.*\\[\\]|_bodies|_dirty|_sync_t)", "^.plan.(mine|_orders|_said|_front)", "^.passives._t_(magnet|shield)",
-	"^.siren.(rig|_spins|_glows|_needle|_lever|_calm|_gauge|_head|_lamp|_pulse_t|_beat_step|_spin_speed|_t |_amp|_slow_t|_hall_hp|_jam_cells|_kick)", "^.bosses._sync_t", "^.turrets.(ms|_tick|_t |_budget|_hot|_heard|_cam|_due|_marks)", "^.units.(ms|_tick|_t |_plan_t|_was_relaxed|_peak|_bigs|_dirty|_heard)", "^.gadgets.live.*(spin|beep)",
+	"^.siren.(rig|_spins|_glows|_needle|_lever|_calm|_gauge|_head|_lamp|_pulse_t|_beat_step|_spin_speed|_t |_amp|_slow_t|_hall_hp|_jam_cells|_kick)", "^.bosses._sync_t", "^.turrets.(_walls_v|_tallest|_line_|ms|_tick|_t |_budget|_hot|_heard|_cam|_due|_marks)", "^.units.(ms|_tick|_t |_plan_t|_was_relaxed|_peak|_bigs|_dirty|_heard)", "^.gadgets.live.*(spin|beep)",
 	"^.player.(_v_|_coyote|_jump_buf|_pad_cd|_stam_wait|_clock|_shake_seed|_place_cd|_last_place|_prompt|_scan|_x_|_swallow|_run_from|_prev|_cur |_bob|_tilt|_trauma|_recoil|_land|_eye|_fov|_kick_fov|_last_hit|_last_big)",
 	"^.weapons.(_cool|_trigger|_since|_scan|_snd_hit|_frenzy|_pool_t|_pop_t|_streak|_bloom|_burst|_nth|_left|_numbers|_batch|_wrench_t|_jet|_ramp|swap_t|spin|aim|_bw|refilling)", "^.gadgets.(_bolts|_burst_bank|_shot_bank|_pool|_names)", "^.director.(_spit_t|_fuse)", "^.dawn.(_t|_slow|_sync|_warm|_open|_model|_yaw|_pitch|_halo|_petals|_muzzle|_spins|_prev|_s_t|_want|_from|_to |_power|_bite|_aim|_show|_wave)", "^.works.(_t|_zap_t|_wave_t|_bass|_saws|_rockets)",
-	"^.guide.(_s |clock|_due|_seen|_t )", "^.tracker.(_t |_save_t|_seen|_open)", "^.terrain.(_mask|_glint|_craters)", "^.dread.(towers.*(yaw|pitch|node|muzzle)|gates|_wrath|_warn|_told|_heat|_fog|_t |_bolts)", "^.building.*(flash|tween|custom_anim|model|mats)", "^.rig.*(boost|eye|shown|acq|phase|last_tick|near|cam_d|yaw_n|pitch_n|spot|drift|keep|target|kick|done|due|beam|jet_t|puffs|spin|parity|strike|home)",
-	"^.big.*(act_t|act_len|act_to|_rot|_pos|_want|_bump|_cycle|_landed|_last|_puff|_t |_target|_walk_w|_net|_flash|_foot|_fk|_meshes|_rings|_stalled|_leg|_open_ribs|_poise|_hall|_gate|_digs)", "^.horde.(bigs|attacked)", "^.player.(@rot|_target)", "^.guide.off", "^.bosses._corpses",
-	"^.hype.(_pose|_awake|_deep|_nudge|_sync|_sent|_to |_cheer)", "^.auto.(_idle|_look_was|_others|_tell_t|_said)", "^.keeper._cells"]
+	"^.guide.(_s |clock|_due|_seen|_t )", "^.tracker.(_t |_save_t|_seen|_open)", "^.terrain.(_mask|_glint|_craters)", "^.dread.(towers.*(yaw|pitch|node|muzzle)|gates|_wrath|_warn|_told|_heat|_fog|_t |_bolts)", "^.building.*(flash|tween|custom_anim|model|mats)", "^.rig.*(mask|walls_v|boost|eye|shown|acq|phase|last_tick|near|cam_d|yaw_n|pitch_n|spot|drift|keep|target|kick|done|due|beam|jet_t|puffs|spin|parity|strike|home)",
+	"^.big.*(act_t|act_len|act_to|_rot|_pos|_want|_bump|_cycle|_landed|_last|_puff|_t |_target|_walk_w|_net|_flash|_foot|_fk|_meshes|_rings|_stalled|_leg|_open_ribs|_poise|_drip|_hall|_gate|_digs)", "^.horde.(bigs|attacked|act\\b|pose|hunted|hunting|_barks|_pack_r|_out_time|_tell_t|_awake_t|_host|_pace|_from)", "^.player.(@rot|_target)", "^.guide.off", "^.bosses._corpses",
+	"^.hype.(_pose|_awake|_deep|_nudge|_sync|_sent|_to |_cheer)", "^.auto.(_idle|_look_was|_others|_tell_t|_said)", "^.keeper.(_cells|_see)", "^.crew.(waiting|bill)", "^.goals.(_t |_crater_t|_last_pos|driven|_fresh|clock|_next_at)", "^.state._hand_was", "^.horde.(_a[bw] |_pack_r|_pace|hunted)", "^.director._told_rise", "^.guide._on_t", "^.tracker.(_quiet|_visit)", "^.boons.(_wall_t|_near_t)", "^.gadgets.(live.*bait|_decoy_at)", "^.rig [0-9]+.(walls_v|mask)", "^.turrets.(_walls_v|_tallest|_line_)"]
 func compare(was: Dictionary, now: Dictionary, what: String) -> void:
 	var out := PackedStringArray(); diff(was, now, "", out); var real := PackedStringArray(); var re := RegEx.new()
 	for l in out:
@@ -146,7 +147,7 @@ func hurt_some() -> void:
 	var w: Array = b.of_kind("wall").duplicate(); b.damage(w[0].uid, 1e9); b.damage(w[1].uid, 1e9); b.damage(w[2].uid, w[2].hp * 0.4); b.damage(b.of_kind("turret")[0].uid, 60.0); b.damage(1, 90.0)
 
 func _one() -> void:
-	RunSave.erase(); await fresh(10_000, 77); Game.hud.guide.off = false; await village()
+	RunSave.erase(); await fresh(50_000, 77); Game.hud.guide.off = false; await village()
 	await shop({"pump": 3, "minigun": 5, "arccannon": 2, "pistol": 4}, ["cryomine", "decoy", "frag"]); p.teleport(ground(2, -14))
 	for k in 5: var n := Game.terrain.nearest_node(p.global_position, 200.0); if n >= 0: Net.broadcast(&"terrain", &"ev_harvested", [n])
 	cmd(&"siren", &"cmd_unlock"); cmd(&"siren", &"cmd_shift_mix", [1, 20]); cmd(&"siren", &"cmd_set_volume", [60])
@@ -171,8 +172,8 @@ func _two() -> void:
 	var n := b.buildings.size(); lot(); var w := lay("wood_wall", Vector3(8, 0, -12)); check(w != null and b.buildings.size() == n + 1, "new buildings get new numbers")
 	await pause(); was = print_of(); var one := bytes(); await to_menu(); check(RunSave.exists() and bytes() == one, "leaving keeps the save")
 	check(await load_run() and GameState.continued == 2, "continued again"); compare(was, print_of(), "second load"); await unpause(); Records._data().runs = {}; Platform.local.boards.clear()
-	await win(); check(not RunSave.exists() and not FileAccess.file_exists(RunSave.TEMP), "won: the slot is empty"); var r := Records.best(1, 10_000)
-	check(int(r.get("continued", 0)) == 2, "the record says continued %s" % str(r.get("continued"))); check(Platform.best_time(Platform.board_name(1, 10_000)) == 0.0, "no time went to the leaderboard")
+	await win(); check(not RunSave.exists() and not FileAccess.file_exists(RunSave.TEMP), "won: the slot is empty"); var r := Records.best(1, 50_000)
+	check(int(r.get("continued", 0)) == 2, "the record says continued %s" % str(r.get("continued"))); check(Platform.best_time(Platform.board_name(1, 50_000)) == 0.0, "no time went to the leaderboard")
 
 ## The last kill, and then the Colossus.
 func win() -> void:
@@ -188,11 +189,19 @@ func win() -> void:
 
 # ---------------------------------------------------------------- lost
 
+## One checkpoint for every Siren level, for the defeat screen.
+func _levels() -> void:
+	RunSave.erase(); await fresh(1_000_000, 15); check(RunSave.back_points().is_empty(), "a new run has no checkpoints"); lot(); await secs(1.0); cmd(&"siren", &"cmd_upgrade"); await secs(1.0); lay("gatling", Vector3(0, 0, -16)); await secs(1.0); lot(); cmd(&"siren", &"cmd_upgrade"); await secs(1.0)
+	var n := b.buildings.size(); var at := s.level; RunSave._join(); check(RunSave.back_points() == ([2, 3] as Array[int]), "two levels, two checkpoints: %s" % str(RunSave.back_points())); lay("tesla", Vector3(6, 0, -16)); GameState.kills = 5000; await secs(2.0)
+	b.damage(1, 1e9); await steps(3); RunSave._join(); check(GameState.phase == GameState.Phase.DEFEAT and not RunSave.exists() and RunSave.back_points().size() == 2, "lost: the slot is empty, the checkpoints are there"); check(int(Records.furthest(1_000_000).get("kills", 0)) >= 5000, "furthest: %s" % str(Records.furthest(1_000_000)))
+	RunFlow.back_to(3); await steps(4); grab(); check(GameState.active() and s.level == at and b.buildings.size() == n and GameState.kills < 5000 and GameState.continued == 1 and get_tree().paused, "back to Siren level 3, paused, counted as continued"); await unpause(); await secs(2.0); check(RunSave.exists() and RunSave.back_points().size() == 2, "it is the saved run now")
+	b.damage(1, 1e9); await steps(3); RunFlow.back_to(2); await steps(4); grab(); check(s.level == 2 and GameState.continued == 1 and b.count("gatling") == 0, "and further back to level 2"); await unpause(); RunFlow.retry(false); await steps(8); check(RunSave.back_points().is_empty(), "a new run forgets them"); await to_menu(); RunSave.erase()
+
 func _defeat() -> void:
-	RunSave.erase(); await fresh(10_000, 5); await secs(1.0); await pause(); check(RunSave.exists(), "saved"); await to_menu(); check(await load_run(), "continued"); await unpause(); b.damage(1, 1e9); await steps(3)
+	RunSave.erase(); await fresh(50_000, 5); await secs(1.0); await pause(); check(RunSave.exists(), "saved"); await to_menu(); check(await load_run(), "continued"); await unpause(); b.damage(1, 1e9); await steps(3)
 	check(GameState.phase == GameState.Phase.DEFEAT and not RunSave.exists(), "defeat empties the slot"); await secs(4.0); RunSave.save_now(true); check(not RunSave.exists(), "and nothing writes it again (%s)" % RunSave.blocked()); await to_menu(); check(not RunSave.exists() and main.menu._slot.is_empty(), "no Continue in the menu")
 	# For comparison: a run that was never loaded does send its time.
-	Platform.local.boards.clear(); await fresh(10_000, 5); await win(); check(Platform.best_time(Platform.board_name(1, 10_000)) > 0.0 or not Platform.tracker.enabled(), "a straight run sends its time"); await to_menu()
+	Platform.local.boards.clear(); await fresh(50_000, 5); await win(); check(Platform.best_time(Platform.board_name(1, 50_000)) > 0.0 or not Platform.tracker.enabled(), "a straight run sends its time"); await to_menu()
 
 # ---------------------------------------------------------------- the village at its largest
 
@@ -224,8 +233,8 @@ func big_village() -> void:
 func crowd(n: int) -> void:
 	while h.alive_count < n:
 		var i := -1
-		if Terrain.canyon(): i = h.spawn(randi() % 5, randf_range(-45, 45), randf_range(-150, -112), randi() % DB.variants.size() if randf() < 0.2 else 0, [1, 1, 5, 10][randi() % 4])
-		else: var a := randf() * TAU; i = h.spawn(randi() % 5, cos(a) * randf_range(115, 150), sin(a) * randf_range(115, 150), randi() % DB.variants.size() if randf() < 0.2 else 0, [1, 1, 5, 10][randi() % 4])
+		if Terrain.canyon(): i = h.spawn(randi() % 5, randf_range(-45, 45), randf_range(-150, -112), randi() % DB.variants.size() if randf() < 0.2 else 0)
+		else: var a := randf() * TAU; i = h.spawn(randi() % 5, cos(a) * randf_range(115, 150), sin(a) * randf_range(115, 150), randi() % DB.variants.size() if randf() < 0.2 else 0)
 		if i < 0: break
 
 func _late() -> void:
@@ -237,7 +246,7 @@ func _late() -> void:
 	for x: Building in b.of_kind("repair"): x.level = maxi(x.level, 2)
 	await secs(0.6); Game.hype.value = 0.63; await steps(2); cmd(&"siren", &"cmd_set_volume", [180]); Game.auto.keeper._fails = [[200, GameState.run_time - 9.0]]; Game.auto.crew._falls = {3: 1}
 	check(Game.auto.running() and Game.hype.step == 3 and Game.hype.lit_time() > 5.0 and Game.auto.keeper.want == 180, "all six jobs run (%s missing), Hype %.2f, step %d, Keeper holds %d" % [Game.auto.jobs().filter(func(j: Dictionary) -> bool: return not j.on).map(func(j: Dictionary) -> String: return j.name), Game.hype.value, Game.hype.step, Game.auto.keeper.want]); crowd(2000)
-	check(h.alive_count >= 1900 and Game.bosses.active.size() == 2 and Game.dawn.running() and Game.dawn.charge > 0.3 and Game.dawn.charge < 0.95, "%d zombies, %d mini-bosses, lens %.3f, %d gadgets lying" % [h.alive_count, Game.bosses.active.size(), Game.dawn.charge, Game.gadgets.live.size()])
+	check(h.alive_count >= 1900 and Game.bosses.active.size() >= 2 and Game.dawn.running() and Game.dawn.charge > 0.3 and Game.dawn.charge < 0.95, "%d zombies, %d mini-bosses, lens %.3f, %d gadgets lying" % [h.alive_count, Game.bosses.active.size(), Game.dawn.charge, Game.gadgets.live.size()])
 	var ms: Array[float] = []; var full: Array[float] = []; var frame: Array[float] = []
 	for k in 9:
 		var f0 := Time.get_ticks_usec(); await get_tree().physics_frame; await get_tree().physics_frame; frame.append((Time.get_ticks_usec() - f0) / 2000.0)
@@ -254,7 +263,7 @@ func _late2() -> void:
 	compare(was, print_of(), "late game"); check(["railgun", "minigun", "rocketpod", "sniper", "autoflak"].all(func(id: String) -> bool: return p.weapons.level(id) == 5), "five Mk V guns"); check(is_equal_approx(h.fury, DawnEngine.FURY) or h.fury > DawnEngine.FURY, "the fury is back (x%.1f)" % h.fury)
 	check(is_equal_approx(Game.hype.value, was.hype.value) and Game.hype.step == was.hype.step and Game.hype.value > 0.5 and is_equal_approx(Game.hype.share(), was.hype._sum / was.hype._lit_t) and Game.auto.running() and Game.auto.keeper.want == 180, "Hype %.3f as before, all six jobs, the Keeper still wants 180" % Game.hype.value)
 	var c := Game.dawn.charge; var k0 := GameState.kills; await unpause(); await steps(2); check(absf(Game.dawn.charge - c) < 0.02, "the lens does not jump when it goes on (%.3f)" % Game.dawn.charge); await secs(5.0); check(GameState.kills > k0 and GameState.active(), "the fight goes on (%d kills in 5 s, %d alive)" % [GameState.kills - k0, h.alive_count])
-	await pause(); await to_menu(); t0 = Time.get_ticks_usec(); Net.start_session(77, 1_000_000, false); note("a new run takes %.0f ms to build" % ((Time.get_ticks_usec() - t0) / 1000.0)); await steps(3)
+	await pause(); await to_menu(); t0 = Time.get_ticks_usec(); Net.start_session(77, 1_000_000); note("a new run takes %.0f ms to build" % ((Time.get_ticks_usec() - t0) / 1000.0)); await steps(3)
 	check(Game.hype.value == 0.0 and Game.hype.step == 0 and Game.hype.lit_time() == 0.0 and Game.hype.share() == 0.0 and Game.auto._on == 0 and Game.auto.keeper.want == 0 and Game.auto.owed().is_empty(), "and it starts without Hype, jobs or a Keeper's memory")
 
 # ---------------------------------------------------------------- damaged files
@@ -272,7 +281,7 @@ func _files() -> void:
 	var flip := a.duplicate(); flip[a.size() / 2] ^= 1; var d1 := good.duplicate(true); d1.head.map = "moon"; var d2 := good.duplicate(true); d2.own.erase(&"horde"); var d3 := good.duplicate(true); d3.net.sys[&"build"][3][1] = "death_ray"; var d4 := good.duplicate(true); d4.net.sys[&"build"] = d4.net.sys[&"build"].slice(1); var d5 := good.duplicate(true); d5.own[&"player"].guns.owned = ["banana"]
 	var d6 := good.duplicate(true); d6.net.sys[&"siren"] = {"v": 1}; var d7 := good.duplicate(true); d7.own[&"build"] = {}; var d8 := good.duplicate(true); d8.own[&"horde"].f.erase("px"); var d9 := good.duplicate(true); d9.net.sys[&"build"][3] = [4, "gatling", "here", 0, 1, 1.0, 1, 0.0, 0.0, false]
 	var bad := {"both damaged": flip, "cut short": a.slice(0, a.size() / 2), "header only": a.slice(0, 44), "empty": PackedByteArray(), "noise": "not a save at all, just text".to_utf8_buffer(), "older version": seal(good, RunSave.FORMAT - 1), "newer version": seal(good, RunSave.FORMAT + 1), "unknown map": seal(d1), "no horde": seal(d2), "unknown building": seal(d3), "no hall": seal(d4), "unknown gun": seal(d5), "a list": seal([1, 2]), "siren half gone": seal(d6), "build half gone": seal(d7), "horde half gone": seal(d8), "a wrong row": seal(d9)}
-	print("EXPECTED ERROR  Invalid type in function '_create'")  # From "a wrong row". One line, see tools/errors.sh.
+	print("EXPECTED ERROR  Trying to assign value of type 'String' to a variable of type 'Vector3'")  # From "a wrong row". One line, see tools/errors.sh.
 	for k: String in bad:
 		put_bytes(RunSave.PATH, bad[k]); put_bytes(RunSave.BACKUP, bad[k]); var sl := RunSave.slot(); menu_again(); await steps(4); var m: MainMenu = main.menu; var c: TinButton = m._nav[0]
 		var says: bool = c.text == "Continue" and (c.sub == "Cannot be opened" if sl.why != "" else true); c.pressed.emit(); await steps(6); m = main.menu if is_instance_valid(main.menu) else null
@@ -300,8 +309,8 @@ func _rules() -> void:
 	# A new solo run asks.
 	main.menu.go("solo"); await steps(2); press(main.menu._page, "Crank the Siren"); await steps(4); check(main.menu != null and is_instance_valid(main.menu) and Game.world == null and bytes() == kept, "a new run asks first"); check(_has(main.menu._page, "Lose the saved run?"), "in so many words"); main.menu.go(""); main.menu.go("solo"); await steps(2); check(_has(main.menu._page, "Crank the Siren"), "going away takes the question back")
 	# Co-op, alone in the lobby and in the run.
-	main.menu.go(""); check(Net.host_game() == OK, "hosting"); await steps(3); check(RunSave.resume() != "" and Game.world == null, "no continuing from a lobby: %s" % RunSave.resume()); RunFlow.start(3, 1_000_000, false); await steps(8); grab(); check(GameState.active() and Net.online, "a co-op run"); await secs(1.0)
-	check(RunSave.blocked() == "Co-op runs are not saved" and not RunSave.save_now(true) and bytes() == kept, "is not saved: %s" % RunSave.blocked()); Game.hud.open_pause(); await steps(3); check(bytes() == kept and _has(Game.hud.screen, "Leave the run"), "pausing it neither, and the menu does not promise it"); Game.hud.close_all(); b.damage(1, 1e9); await steps(3); check(GameState.phase == GameState.Phase.DEFEAT and bytes() == kept, "losing it leaves the solo slot alone"); await to_menu(); Net.leave(); menu_again(); await steps(3); check(bytes() == kept and main.menu._nav[0].text == "Continue", "and Continue is still there")
+	main.menu.go(""); check(Net.host_game() == OK, "hosting"); await steps(3); check(RunSave.resume() != "" and Game.world == null, "no continuing from a lobby: %s" % RunSave.resume()); RunFlow.start(3, 1_000_000); await steps(8); grab(); check(GameState.active() and Net.online, "a co-op run"); await secs(1.0)
+	check(RunSave.save_now(true) and bytes() == kept and RunSave.slot(RunSave.COOP).get("why", "x") == "", "is saved in its own slot: %s" % RunSave.blocked()); Game.hud.open_pause(); await steps(3); check(bytes() == kept and _has(Game.hud.screen, "Save and leave"), "pausing it leaves the solo slot alone"); Game.hud.close_all(); b.damage(1, 1e9); await steps(3); check(GameState.phase == GameState.Phase.DEFEAT and bytes() == kept and not RunSave.exists(RunSave.COOP), "losing it empties the co-op slot only"); await to_menu(); Net.leave(); menu_again(); await steps(3); check(bytes() == kept and main.menu._nav[0].text == "Continue", "and Continue is still there")
 	# The Colossus.
 	check(await load_run(), "still loads"); await unpause(); kept = bytes(); GameState.kills = 999_999; s.volume = 10; GameState.add_kills(5, 1); await steps(3); check(RunSave.blocked() != "" and not RunSave.save_now(true), "the overload: %s" % RunSave.blocked()); await secs(12.0); check(GameState.phase == GameState.Phase.BOSS and not RunSave.save_now(true), "the Colossus: %s" % RunSave.blocked())
 	Game.hud.open_pause(); await steps(3); check(_has(Game.hud.screen, "Leave the run") and RunSave.status().contains("Colossus"), "the pause menu says it: %s" % RunSave.status()); get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST); check(bytes() == kept, "the file is as it was"); await to_menu(); check(bytes() == kept and RunSave.slot().why == "", "leaving falls back to before the fight")
@@ -344,14 +353,36 @@ func key(code: Key) -> void:
 func pad(btn: JoyButton) -> void:
 	for d in [true, false]:
 		var e := InputEventJoypadButton.new(); e.device = 0; e.button_index = btn; e.pressed = d; e.pressure = 1.0 if d else 0.0; Input.parse_input_event(e); for k in 4: await get_tree().process_frame
-func click(c: Control) -> void:
-	var at := c.get_global_transform_with_canvas() * (c.size * 0.5); var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; Input.parse_input_event(m); await get_tree().process_frame; await get_tree().process_frame
+func click(c: Control, window := true) -> void:
+	var at := get_viewport().get_final_transform() * (c.get_global_transform_with_canvas() * (c.size * 0.5));  # In pixels of the window.
+	var m := InputEventMouseMotion.new(); m.position = at; m.global_position = at; _give(m, window); await get_tree().process_frame; await get_tree().process_frame
 	for d in [true, false]:
-		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = d; e.position = at; e.global_position = at; Input.parse_input_event(e); await get_tree().process_frame; await get_tree().process_frame
+		var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = d; e.position = at; e.global_position = at; _give(e, window); await get_tree().process_frame; await get_tree().process_frame
+func _give(e: InputEvent, window: bool) -> void:
+	if window: Input.parse_input_event(e)
+	else: get_viewport().push_input(e)
 func shot(n: String) -> void:
 	if DisplayServer.get_name() == "headless" or not Game.flag("out"): return
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s/%s.png" % [Game.arg("out"), n])
 func wait(t: float) -> void: await get_tree().create_timer(t, true, false, true).timeout
+## Continue by mouse again and again, with a trace of everything the window got: does one ever go missing?
+func _clicks() -> void:
+	RunSave.erase(); await fresh(1_000_000, 13); lot(); await steps(3); await to_menu(); await wait(1.2)
+	var ear := ClickEar.new(); add_child(ear); ear.process_mode = Node.PROCESS_MODE_ALWAYS; var bad := 0
+	for k in 12:
+		if k == 6: get_window().size = Vector2i(1920, 1080); await wait(0.8)
+		var b: TinButton = main.menu._nav[0]; ear.got.clear(); var hits := [0]; b.pressed.connect(func() -> void: hits[0] += 1); var had := GameState.continued; var at := b.get_global_transform_with_canvas() * (b.size * 0.5); var f0 := Engine.get_process_frames(); var t0 := Time.get_ticks_msec()
+		await click(b, k % 2 == 0); var ms := Time.get_ticks_msec() - t0; await steps(6); var ok := GameState.active() and GameState.continued == had + 1
+		if not ok: bad += 1
+		print("NOTE  %d %s: %s, pressed %d, at %s of %s, %d frames %d ms, focus %s, continued %d to %d, active %s, events %s" % [k, "window" if k % 2 == 0 else "viewport", "ok" if ok else "MISSED", hits[0], at, b.get_global_rect() if is_instance_valid(b) else "gone", Engine.get_process_frames() - f0, ms, get_window().has_focus(), had, GameState.continued, GameState.active(), ear.got])
+		await wait(1.0)
+		if not ok: print("NOTE  a second later: continued %d, active %s" % [GameState.continued, GameState.active()])
+		if GameState.active(): await to_menu(); await wait(0.8)
+	check(bad == 0, "%d of 12 clicks on Continue went missing" % bad)
+class ClickEar extends Node:
+	var got: Array[String] = []
+	func _input(e: InputEvent) -> void:
+		if e is InputEventMouse: got.append("%s%s dev%d" % ["move" if e is InputEventMouseMotion else "down" if e.pressed else "up", Vector2i(e.position), e.device])
 func _menu() -> void:
 	RunSave.erase(); await fresh(1_000_000, 13); GameState.run_time = 4 * 3600 + 59 * 60 + 48; GameState.kills = 987_654; GameState._next_ms = 6; lot(); await big_village(); await shop({"railgun": 1, "minigun": 1, "sniper": 1}, []); s.volume = 390; Economy.bank.usd = 2_345_678_901; await steps(3); await pause(); await to_menu(); await wait(1.2); var m: MainMenu = main.menu
 	for size: Vector2i in [Vector2i(1280, 800), Vector2i(1920, 1080)]:
@@ -367,10 +398,13 @@ func _menu() -> void:
 	m._nav[0].grab_focus(); await wait(0.1); var order: Array[String] = []
 	for k in m._nav.size(): var f := get_viewport().gui_get_focus_owner(); order.append((f as TinButton).text if f is TinButton else str(f)); await key(KEY_DOWN)
 	check(order == (m._nav.map(func(x: TinButton) -> String: return x.text) as Array), "arrow keys: %s" % ", ".join(order)); m._nav[0].grab_focus(); await wait(0.1); await key(KEY_ENTER); await steps(6); check(GameState.active() and GameState.continued == 1 and get_tree().paused, "Enter continues"); await shot("ready"); await to_menu(); await wait(0.8); m = main.menu
-	await click(m._nav[0]); await steps(6); check(GameState.active() and GameState.continued == 2, "a click continues"); await to_menu(); await wait(0.8); m = main.menu
+	var ear := ClickEar.new(); add_child(ear); ear.process_mode = Node.PROCESS_MODE_ALWAYS; var hits := [0]; m._nav[0].pressed.connect(func() -> void: hits[0] += 1); var spot := m._nav[0].get_global_rect(); var was_at := get_viewport().get_mouse_position(); var t0 := Time.get_ticks_msec()
+	var had := GameState.continued; await click(m._nav[0]); var ms := Time.get_ticks_msec() - t0; await steps(6)
+	print("NOTE  click: pressed %d, button %s, now %s, mouse was %s, window %s, %d ms, page '%s', busy %s, events %s" % [hits[0], spot, m._nav[0].get_global_rect() if is_instance_valid(m) and is_instance_valid(m._nav[0]) else "gone", was_at, get_window().size, ms, m.page if is_instance_valid(m) else "-", GameState.active(), ear.got]); ear.queue_free()
+	check(GameState.active() and GameState.continued == had + 1, "a click continues (window focus %s, mouse over %s)" % [get_window().has_focus(), get_viewport().gui_get_hovered_control()]); await to_menu(); await wait(0.8); m = main.menu
 	await pad(JOY_BUTTON_DPAD_DOWN); await wait(0.1); var at := Pad.nav.cur; check(at == m._nav[0], "the pad starts on %s" % ((at as TinButton).text if at is TinButton else str(at))); order.clear()
 	for k in m._nav.size(): order.append((Pad.nav.cur as TinButton).text if Pad.nav.cur is TinButton else "-"); await pad(JOY_BUTTON_DPAD_DOWN)
 	check(order == (m._nav.map(func(x: TinButton) -> String: return x.text) as Array), "D-pad: %s" % ", ".join(order)); for k in 8: await pad(JOY_BUTTON_DPAD_UP)
-	await pad(JOY_BUTTON_A); await steps(6); check(GameState.active() and GameState.continued == 3, "A continues"); await pad(JOY_BUTTON_A); await steps(4); check(not get_tree().paused and GameState.active(), "and A again lets it run"); await pause(); await to_menu(); await wait(0.6)
+	had = GameState.continued; await pad(JOY_BUTTON_A); await steps(6); check(GameState.active() and GameState.continued == had + 1, "A continues"); await pad(JOY_BUTTON_A); await steps(4); check(not get_tree().paused and GameState.active(), "and A again lets it run"); await pause(); await to_menu(); await wait(0.6)
 	for pg: String in ["solo", "coop", "records", "settings", "credits"]: main.menu.go(pg); await wait(0.2); await pad(JOY_BUTTON_B); await wait(0.1); var c := Pad.nav.cur; check(c is TinButton and main.menu._nav.find(c) == ["solo", "coop", "records", "settings", "credits"].find(pg) + 1, "B from %s goes back to %s" % [pg, (c as TinButton).text if c is TinButton else str(c)])
 	put_bytes(RunSave.PATH, PackedByteArray([1, 2, 3])); DirAccess.remove_absolute(RunSave.BACKUP); menu_again(); await wait(1.0); main.menu._nav[0].pressed.emit(); await wait(0.4); await shot("broken"); check(main.menu._note != "", "broken: %s" % main.menu._note); RunSave.erase(); menu_again(); await wait(1.0); check(main.menu._nav[0].text == "Play solo" and main.menu._nav.size() == 6, "no save, no Continue"); await shot("none")

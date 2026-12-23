@@ -19,17 +19,25 @@ func _draw() -> void:
 	if _b == null or _b.data == null: return
 	var ci := get_canvas_item(); var d := _b.data; var x := (1.0 - _s.x) * 460.0; var w := size.x; var up := d.upgrade_cost(_b.level); var sell: Dictionary = Game.build.sell_value(_b) if Game.build else {}
 	var h := 236.0 if not d.preplaced or not up.is_empty() else 170.0
+	# Guns and traps say what they do now, and what the next level changes.
+	var facts: Array = BuildBar.stats(d).filter(func(r: Array) -> bool: return r[0] != "Health") if d.raw.has("turret") or d.kind == "hazard" else []
+	var low := h; h += facts.size() * 23.0 + (8.0 if not facts.is_empty() else 0.0)
 	UI.plate(ci, Rect2(x, 0, w, h), UI.PLUM, {"r": 24, "inset": UI.GOLD, "wonk": 3.0, "seed": 71, "shine": false})
 	UI.rr(ci, Rect2(x + 18, 18, 96, 92), 14, UI.PLUM_2); UI.icon(ci, d.id, Rect2(x + 20, 18, 92, 90))
 	UI.text(ci, Vector2(x + 128, 38), d.name, 26 if d.name.length() < 19 else 22, UI.CREAM, 0, UI.black)
 	if _b.level > d.max_level(): UI.text(ci, Vector2(x + 140 + d.max_level() * 27, 68), "+%d" % (_b.level - d.max_level()), 24, UI.GOLD, 0, UI.black)
 	for i in d.max_level():
 		Glyphs.draw(ci, "star", Vector2(x + 140 + i * 27, 68), 25, UI.GOLD if i < _b.level else UI.PLUM_3, 3)
+	for k in facts.size():
+		var v: Array = facts[k][1]; var fy := low + 2.0 + k * 23.0; var now: String = v[clampi(_b.level - 1, 0, v.size() - 1)]; var then: String = v[clampi(_b.level, 0, v.size() - 1)]
+		UI.text(ci, Vector2(x + 24, fy), facts[k][0], 19, UI.MUTE)
+		var nw := UI.text(ci, Vector2(x + 172, fy), now, 20, UI.CREAM, 0, UI.black)
+		if then != now: UI.text(ci, Vector2(x + 184 + nw, fy), "then " + then, 19, UI.GREEN, 0, UI.black)
 	var f := _b.hp / _b.max_hp()
 	UI.bar(ci, Rect2(x + 134, 90, w - 162, 18), f, UI.GREEN if f > 0.6 else (UI.GOLD if f > 0.3 else UI.RED))
 	UI.text(ci, Vector2(x + 134 + (w - 162) * 0.5, 99), "%s / %s" % [UI.commas(ceili(_b.hp)), UI.commas(int(_b.max_hp()))], 18, UI.CREAM, 1, UI.black, 4)
 	var wrench := Game.player != null and not Game.player.build_mode; var hold := "Hold " if Pad.active else ""
-	var a := "" if up.is_empty() else hold + "[interact] Upgrade" if wrench else ("Upgrade" if Pad.active else "[build_upgrade] Upgrade")
+	var a := "" if up.is_empty() else hold + "[interact] Upgrade" if wrench else "[build_upgrade] Upgrade"
 	var c := "" if d.preplaced else "Sell value" if wrench else hold + "[sell] Sell"
 	if not prices.is_empty(): up = prices; sell = prices
 	# Late prices need a line of their own, below the words.
@@ -39,7 +47,7 @@ func _draw() -> void:
 		var t: String = [a, c][k]; var sum: Dictionary = [up, sell][k]; var col := UI.MUTE if k == 1 and wrench else UI.CREAM
 		if t == "":
 			if k == 0: UI.text(ci, Vector2(x + 24, 144), "Top level" if d.max_level() > 1 else "No upgrades", 23, UI.MUTE)
-			elif h > 200: UI.rich(ci, Vector2(x + 24, 192), "Hold [fire] to repair", 23, UI.MUTE)
+			elif low > 200: UI.rich(ci, Vector2(x + 24, 192), "Hold [fire] to repair", 23, UI.MUTE)
 			continue
 		var ts := 18 if wide else 23; var y := (130.0 if wide else 144.0) + k * (52.0 if wide else 48.0); var py := y + (25.0 if wide else 0.0)
 		var tw := UI.rich(ci, Vector2(x + 24, y), t, ts, col); var ps := 22

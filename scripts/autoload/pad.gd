@@ -3,7 +3,8 @@ extends Node
 ## shaping, rumble and menu navigation. Everything that differs on a pad asks `Pad.active`.
 signal device_changed(pad: bool)
 
-## True from the first pad input until the mouse or keyboard is touched again.
+## True from the first pad input until a key or a mouse button is pressed. Moving the mouse is not enough: gyro aiming and
+## the trackpads of a Steam Deck are mouse motion too.
 var active := false
 ## The pad that spoke last. Only this one is read and only this one rumbles.
 var device := 0
@@ -15,8 +16,6 @@ const OUTER := 0.95
 const BUZZ_EVERY := 0.05
 var _buzz: Array[Dictionary] = []
 var _buzz_t := 0.0
-var _mouse_far := 0.0
-var _mouse_at := 0
 ## The pad went to sleep while the village ran itself.
 var _lost := false
 
@@ -32,20 +31,28 @@ func _ready() -> void:
 func _exit_tree() -> void: Input.stop_joy_vibration(device)
 
 func _watch(e: InputEvent) -> void:
-	if e is InputEventJoypadButton and e.pressed: device = e.device; use(true)
+	if e is InputEventJoypadButton and e.pressed:
+		device = e.device; use(true)
+		if not Game.automated() and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE: Input.mouse_mode = free_cursor()
 	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.5: device = e.device; use(true)
 	elif not active: return
 	elif (e is InputEventKey or e is InputEventMouseButton) and e.pressed: use(false)
-	elif e is InputEventMouseMotion:
-		# A bumped desk or a cursor being hidden is not somebody reaching for the mouse.
-		var now := Time.get_ticks_msec()
-		if now - _mouse_at > 400: _mouse_far = 0.0
-		_mouse_at = now; _mouse_far += e.relative.length()
-		if _mouse_far > 30.0: use(false)
+	elif e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN and e.relative.length() > 2.0 and not Game.automated():
+		# In a menu the arrow comes back, so whoever put the pad down can see what to click.
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+## Whose letters and shapes to draw on the buttons: 0 Xbox, 1 PlayStation, 2 Nintendo. The player's pick, else the pad's own name.
+func family() -> int:
+	var pick := int(Settings.get_v("pad_icons"))
+	if pick > 0: return pick - 1
+	var n := Input.get_joy_name(device).to_lower()
+	for w: String in ["ps3", "ps4", "ps5", "playstation", "dualshock", "dualsense", "sony"]: if n.contains(w): return 1
+	for w: String in ["nintendo", "switch", "joy-con", "joycon"]: if n.contains(w): return 2
+	return 0
 
 func use(pad: bool) -> void:
 	if pad == active: return
-	active = pad; _mouse_far = 0.0; _mouse_at = Time.get_ticks_msec()
+	active = pad
 	if not Game.automated() and Input.mouse_mode in [Input.MOUSE_MODE_VISIBLE, Input.MOUSE_MODE_HIDDEN]: Input.mouse_mode = free_cursor()
 	if not pad: _buzz.clear()
 	nav.wake(); device_changed.emit(pad)
@@ -94,7 +101,7 @@ func rumble(light: float, heavy: float, time: float) -> void:
 func _process(dt: float) -> void:
 	var was := motor; motor = Vector2.ZERO
 	if not _buzz.is_empty():
-		if get_tree().paused: _buzz.clear()
+		if get_tree().paused and BossIntro.now == null: _buzz.clear()
 		for b in _buzz:
 			var f: float = 0.35 + 0.65 * clampf(b.t / b.n, 0.0, 1.0)
 			motor = Vector2(maxf(motor.x, b.l * f), maxf(motor.y, b.h * f)); b.t -= dt

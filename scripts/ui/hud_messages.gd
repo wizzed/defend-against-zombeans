@@ -1,13 +1,22 @@
 class_name HudMessages extends HudPart
 ## Toasts, milestone banners, boss bars and the downed overlay: everything that announces.
-const MILES: Array[int] = [1000, 10_000, 50_000, 100_000, 250_000, 500_000, 750_000, 900_000]
+## Kill counts worth a banner in a full run. Shorter runs get the same steps, scaled: see miles().
+const MILES: Array[int] = [1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 750_000, 900_000]
+## The last twelve toasts, oldest first: [text, colour]. The pause screen lists them.
+var recent: Array = []
+## Free strip between the tally and the clock, in our own units, and the height just below the tally. Set by HUD.
+var strip := Vector2(648, 1550)
+## Left edge of the clock, and how far a banner may reach to each side of the middle.
+var clock_x := 1562.0
+var side := 560.0
+var below := 222.0
 var _toasts: Array[Dictionary] = []
 var _banner := {}
 var _queue: Array[Dictionary] = []
 var _next := 0
 var _call := {}
 ## How much each banner matters. Unlisted ones are news (2); round kill numbers are the least.
-const PRI := {"VILLAGE SAVED": 10, "THE COLOSSUS": 9, "OVERLOAD": 9, "ARMOR OFF": 9, "ENRAGED": 9, "GROUND LOST": 5, "PUSHED FORWARD": 4, "MORE GROUND": 4, "THE CANYON IS OURS": 4}
+const PRI := {"VILLAGE SAVED": 10, "THE COLOSSUS": 9, "OVERLOAD": 9, "ARMOR OFF": 9, "ENRAGED": 9, "BASE SHRANK": 5, "PUSHED FORWARD": 4, "BASE GREW": 4, "THE CANYON IS OURS": 4}
 ## From here up a banner cuts in on whatever is showing.
 const TOP := 9
 ## News nobody had time for after this many seconds is dropped.
@@ -21,13 +30,43 @@ var _down := Vector2.ZERO
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	while _next < MILES.size() and GameState.kills >= MILES[_next]: _next += 1
+	_skip_miles()
 
-func toast(t: String, col: Color) -> void:
+static var _miles: Array[int] = []
+static var _miles_goal := 0
+## Kill counts with a banner in this run, smallest first. A tenth of the goal means a tenth of every step; below 100 it is noise.
+static func miles() -> Array[int]:
+	if _miles_goal != GameState.goal:
+		_miles_goal = GameState.goal; _miles = []
+		for m in MILES:
+			var k := GameState.mile(m)
+			if k >= 100: _miles.append(k)
+	return _miles
+## What the count is heading for: the next banner, or the end.
+static func next_mile() -> int:
+	for m in miles(): if m > GameState.kills: return m
+	return GameState.goal
+func _skip_miles() -> void: while _next < miles().size() and GameState.kills >= miles()[_next]: _next += 1
+
+enum { CHAT, NEWS, WARN }
+## Texts that must be read: they stay longer, sit on top and are never pushed out by chat or a refusal.
+const WARNINGS: Array[String] = ["under attack", "sleep", "Siren stopped", "Out of ammo", "is down", "Knocked down", "not be saved", "Dread Tower"]
+const MAX_TOASTS := 4
+## pri: CHAT, NEWS or WARN. -1 looks at the text.
+func toast(t: String, col: Color, pri := -1) -> void:
+	if recent.is_empty() or recent[-1][0] != t: recent.append([t, col])
+	if recent.size() > 12: recent.remove_at(0)
 	for x in _toasts:
 		if x.text == t: x.n += 1; x.t = minf(x.t, 0.25); return
-	_toasts.append({"text": t, "col": col, "t": 0.0, "n": 1, "s": Vector2.ZERO})
-	if _toasts.size() > 4: _toasts.remove_at(0)
+	if pri < 0: pri = WARN if WARNINGS.any(func(w: String) -> bool: return t.containsn(w)) else NEWS
+	# Red news is a refusal. One is enough: the newest says what is missing now.
+	var no := pri == NEWS and col.h < 0.09 and col.s > 0.5
+	if no: _toasts = _toasts.filter(func(x: Dictionary) -> bool: return not x.no)
+	_toasts.append({"text": t, "col": col, "t": 0.0, "n": 1, "s": Vector2.ZERO, "pri": pri, "no": no, "life": 7.0 if pri == WARN else 4.0})
+	if _toasts.size() <= MAX_TOASTS: return
+	var out := 0
+	for i in _toasts.size(): if _toasts[i].pri < _toasts[out].pri: out = i
+	_toasts.remove_at(out)
 
 ## Big ribbon in the upper middle, most important first. pri -1 looks the headline up in PRI.
 ## sound plays when it appears; &"" for moments that already have their own.
@@ -39,12 +78,16 @@ func banner(head: String, sub := "", col := UI.GOLD, glyph := "", pri := -1, sou
 	var at := 0
 	while at < _queue.size() and _queue[at].pri >= pri: at += 1
 	_queue.insert(at, b)
-	if pri >= TOP and not _banner.is_empty() and _banner.pri < pri: _banner.t = maxf(_banner.t, 2.85)
+	if pri >= TOP and not _banner.is_empty() and _banner.pri < pri: _banner.t = maxf(_banner.t, _life(_banner) - 0.35)
+static func _life(b: Dictionary) -> float: return 5.0 if b.get("huge", false) else 3.2
+## The number on the box. The Siren blows up under it, so it says that too.
+func million() -> void:
+	banner(GameState.goal_words().to_upper(), "Every single one. Ring the Siren for The Colossus", UI.GOLD, "crown", 10, &"")
+	for q in _queue: if q.pri == 10: q.huge = true
 
 ## Milestones already passed are not news: a late join or a loaded run starts from here.
 func catch_up() -> void:
-	while _next < MILES.size() and GameState.kills >= MILES[_next]: _next += 1
-	_queue.clear(); _banner = {}; _call = {}
+	_skip_miles(); _queue.clear(); _banner = {}; _call = {}
 
 func hush() -> void:
 	if not _call.is_empty(): _call.t = maxf(_call.t, 4.0)
@@ -60,11 +103,12 @@ func callout(sides: Array[int]) -> void:
 
 func _process(dt: float) -> void:
 	clock += dt
-	for x in _toasts: x.t += dt; x.s = UI.spring(x.s, 1.0 if x.t < 3.6 else 0.0, dt, 300, 22)
-	_toasts = _toasts.filter(func(x: Dictionary) -> bool: return x.t < 4.0)
-	while _next < MILES.size() and GameState.kills >= MILES[_next]:
-		if MILES[_next] < GameState.goal: banner(UI.commas(MILES[_next]), "zombies down", UI.GOLD, "skull", 1)
+	for x in _toasts: x.t += dt; x.s = UI.spring(x.s, 1.0 if x.t < x.life - 0.4 else 0.0, dt, 300, 22)
+	_toasts = _toasts.filter(func(x: Dictionary) -> bool: return x.t < x.life)
+	while _next < miles().size() and GameState.kills >= miles()[_next]:
 		_next += 1
+		# A Dawn sweep can pass two at once: only the last one is news.
+		if _next >= miles().size() or GameState.kills < miles()[_next]: banner(UI.commas(miles()[_next - 1]), "zombies down. Next: %s" % UI.commas(next_mile()), UI.GOLD, "skull", 1)
 	for q in _queue: q.age += dt
 	_queue = _queue.filter(func(q: Dictionary) -> bool: return q.pri >= 4 or q.age < STALE)
 	if not _call.is_empty():
@@ -75,7 +119,7 @@ func _process(dt: float) -> void:
 		if _banner.snd != &"": Audio.ui(_banner.snd)
 	if not _banner.is_empty():
 		_banner.t += dt
-		if _banner.t > 3.2: _banner = {}
+		if _banner.t > _life(_banner): _banner = {}
 	_boss_in = UI.spring(_boss_in, 1.0 if not _bosses().is_empty() else 0.0, dt, 160, 18)
 	_down = UI.spring(_down, 1.0 if Game.player and Game.player.downed else 0.0, dt, 180, 18)
 	# Nothing to announce costs nothing.
@@ -96,23 +140,30 @@ func _draw() -> void:
 	var bosses := _bosses()
 	if not bosses.is_empty(): y = _draw_boss(ci, cx, bosses)
 	if not _call.is_empty(): y = _draw_call(ci, cx, y + (12.0 if not bosses.is_empty() else 0.0))
-	if not _banner.is_empty(): _draw_banner(ci, Vector2(cx, maxf(BANNER_Y, y + 80.0)))
+	var by := maxf(BANNER_Y, y + 80.0) + (40.0 if _banner.get("huge", false) else 0.0)
+	if _banner.get("huge", false): by = maxf(by, size.y * 0.36) # The biggest sign of the run hangs in the middle of the view.
+	if not _banner.is_empty(): _draw_banner(ci, Vector2(cx, by))
 	# Toasts stack under the boss bar.
 	var ty := y + 8.0 if bosses.is_empty() or not _call.is_empty() else y + 12.0
-	if not _banner.is_empty(): ty = maxf(BANNER_Y, y + 80.0) + 104.0
-	for x in _toasts:
+	if not _banner.is_empty(): ty = by + (150.0 if _banner.get("huge", false) else 104.0)
+	# A big HUD leaves no room between the tally and the clock: then they go below.
+	var room := minf(cx - strip.x, strip.y - cx) * 2.0 - 24.0
+	if room < 560.0: ty = maxf(ty, below); room = 640.0
+	var list := _toasts.filter(func(x: Dictionary) -> bool: return x.pri == WARN) + _toasts.filter(func(x: Dictionary) -> bool: return x.pri == NEWS) + _toasts.filter(func(x: Dictionary) -> bool: return x.pri == CHAT)
+	for x: Dictionary in list:
 		var s: float = clampf(x.s.x, 0.0, 1.3); var t: String = x.text + ("  \u00d7%d" % x.n if x.n > 1 else "")
-		# The gap between the tally and the clock is 600 wide on a 16:9 screen.
-		var fs := 26
-		while fs > 18 and UI.rich(ci, Vector2.ZERO, t, fs, Color.TRANSPARENT) > 520.0: fs -= 1
-		var w := UI.rich(ci, Vector2.ZERO, t, fs, Color.TRANSPARENT) + 74; var a := clampf(s * 1.5, 0, 1)
+		# Long ones take a second line rather than small letters.
+		var fs := 26; var lines := UI.rich_lines(t, fs, room - 74.0)
+		if lines.size() > 1: fs = MIN_TEXT; lines = UI.rich_lines(t, fs, room - 74.0)
+		var w := 0.0; var h := 56.0 + (lines.size() - 1) * 32.0; var a := clampf(s * 1.5, 0, 1)
+		for l in lines: w = maxf(w, UI.rich(ci, Vector2.ZERO, l, fs, Color.TRANSPARENT) + 74.0)
 		if a > 0.3:
-			var r := Rect2(cx - w * 0.5, ty - (1.0 - s) * 40.0, w, 56)
+			var r := Rect2(cx - w * 0.5, ty - (1.0 - s) * 40.0, w, h)
 			UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "wonk": 2.0, "seed": hash(x.text), "shine": false, "ink": 4.5})
 			var c: Color = x.col if x.col != Color.WHITE else UI.CREAM
-			UI.rr(ci, Rect2(r.position + Vector2(9, 9), Vector2(10, 32)), 5, c)
-			UI.rich(ci, r.position + Vector2(40, 26), t, fs, UI.CREAM)
-		ty += 64.0 * minf(1.0, s)
+			UI.rr(ci, Rect2(r.position + Vector2(9, 9), Vector2(10, h - 24.0)), 5, c)
+			for i in lines.size(): UI.rich(ci, r.position + Vector2(40, 26 + i * 32), lines[i], fs, UI.CREAM)
+		ty += (h + 8.0) * minf(1.0, s)
 	if _down.x > 0.02: _draw_down(ci)
 
 ## A tiny map of the line with the broken parts lit, then the word. Returns where the next thing goes.
@@ -121,6 +172,9 @@ func _draw_call(ci: RID, cx: float, y: float) -> float:
 	if s < 0.05: return y
 	var n: int = _call.n; var hall: bool = _call.sides.is_empty(); var iw := 60.0 if hall or n == 4 else 108.0
 	var w := UI.width(_call.text, 34, UI.black) + iw + 62.0; var r := Rect2(cx - w * 0.5, y - (1.0 - s) * 110.0, w, 66)
+	# Between the tally and the clock, moved over or made smaller when a big HUD leaves less room than that.
+	var gap := maxf(200.0, clock_x - strip.x - 16.0); var k := minf(1.0, gap / w); var mid := clampf(cx, strip.x + 8.0 + w * k * 0.5, maxf(strip.x + 8.0 + w * k * 0.5, clock_x - 8.0 - w * k * 0.5))
+	UI.tilt(ci, Transform2D(Vector2(k, 0), Vector2(0, k), Vector2(mid - cx * k, y * (1.0 - k))))
 	UI.plate(ci, r, UI.RED if _call.t > 1.2 or int(_call.t * 5.0) % 2 == 0 else UI.RED_2, {"r": 18, "lip": 8.0, "wonk": 2.0, "seed": 19, "shine": false})
 	var c := r.position + Vector2(22 + iw * 0.5, 29)
 	if hall: Glyphs.draw(ci, "house", c, 48, UI.CREAM, 4)
@@ -131,15 +185,22 @@ func _draw_call(ci: RID, cx: float, y: float) -> float:
 			UI.rr(ci, Rect2(at - sz * 0.5, sz).grow(3), 7, UI.INK); UI.rr(ci, Rect2(at - sz * 0.5, sz), 5, UI.GOLD if lit else UI.RED_2)
 			if lit and n == 3: Glyphs.draw(ci, "arrow", at, 20, UI.INK, 0, PI)
 	UI.text(ci, Vector2(r.position.x + iw + 38, r.position.y + 29), _call.text, 34, UI.CREAM, 0, UI.black)
+	UI.tilt(ci)
 	return y + 78.0 * minf(1.0, s)
 
 func _draw_banner(ci: RID, c: Vector2) -> void:
-	var t: float = _banner.t; var col: Color = _banner.col
-	var e := 1.0 - pow(1.0 - clampf(t / 0.35, 0, 1), 3) * cos(t * 14.0); var out := clampf((t - 2.8) / 0.4, 0, 1)
-	var w := maxf(UI.width(_banner.head, 86, UI.black), UI.width(_banner.sub, 30)) + (230 if _banner.g != "" else 130)
+	var t: float = _banner.t; var col: Color = _banner.col; var huge: bool = _banner.get("huge", false)
+	var e := 1.0 - pow(1.0 - clampf(t / 0.35, 0, 1), 3) * cos(t * 14.0); var out := clampf((t - _life(_banner) + 0.4) / 0.4, 0, 1)
+	# A long second line gets smaller before the sign gets so wide that it covers the cards on the left.
+	var ss := 30; var head := UI.width(_banner.head, 86, UI.black)
+	while ss > MIN_TEXT and UI.width(_banner.sub, ss, UI.black) > maxf(head, 540.0): ss -= 1
+	var w := maxf(head, UI.width(_banner.sub, ss, UI.black)) + (230 if _banner.g != "" else 130)
 	# The whole sign springs in and out as one piece, so it is never an empty plaque.
 	var k := maxf(0.0, e) * (1.0 - out * out)
 	if k < 0.05: return
+	if huge: k *= minf(1.55, (size.x - 480.0) / (w + 124.0)) * (1.0 + 0.015 * sin(t * 9.0))
+	# A wide sign on a big HUD would cover the clock and the front panel.
+	else: k *= minf(1.0, side * 2.0 / (w + 124.0))
 	UI.tilt(ci, Transform2D(0.0, Vector2(k, k), 0.0, c * (1.0 - k)))
 	var r := Rect2(c.x - w * 0.5, c.y - 62, w, 124); var dk := UI.RED_2 if col != UI.RED else UI.RED
 	# Ribbon tails
@@ -151,7 +212,7 @@ func _draw_banner(ci: RID, c: Vector2) -> void:
 	var gx := 0.0
 	if _banner.g != "": Glyphs.draw(ci, _banner.g, Vector2(r.position.x + 76, c.y - 4), 88, col, 6, sin(t * 7.0) * 0.12); gx = 42
 	UI.title(ci, Vector2(c.x + gx, c.y - (20 if _banner.sub != "" else 5)), _banner.head, 78 if _banner.sub != "" else 88, col, 1)
-	if _banner.sub != "": UI.text(ci, Vector2(c.x + gx, c.y + 34), _banner.sub, 30, UI.CREAM, 1, UI.black, 5)
+	if _banner.sub != "": UI.text(ci, Vector2(c.x + gx, c.y + 34), _banner.sub, ss, UI.CREAM, 1, UI.black, 5)
 	UI.tilt(ci)
 
 func _boss_name(b: BigEnemy) -> String:
@@ -166,7 +227,7 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 	var bar := Rect2(cx - w * 0.5 + 20, y + (48 if main else 42), w - 26, 26 if main else 20)
 	UI.bar(ci, bar, f, UI.RED, g, UI.CREAM)
 	# Phase pips
-	var phases: Array = [0.66, 0.33] if main else []
+	var phases: Array = [Colossus.RAGE_AT] if main else []
 	if b.get("phase_at") is Array: phases = b.get("phase_at")
 	for p in phases:
 		var x := bar.position.x + bar.size.x * float(p)
@@ -183,7 +244,7 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 func _draw_down(ci: RID) -> void:
 	var p := Game.player
 	if p == null: return
-	var c := size * 0.5 + Vector2(0, 40.0 + (1.0 - _down.x) * 300.0); var solo := Net.player_count() <= 1; var total := 10.0 if p.dead else (5.0 if solo else 25.0)
+	var c := size * 0.5 + Vector2(0, 40.0 + (1.0 - _down.x) * 300.0); var solo := Net.player_count() <= 1; var total := 10.0 if p.dead else (8.0 if solo else 25.0)
 	var f := clampf(p.down_t / total, 0, 1)
 	UI.plate(ci, Rect2(c.x - 330, c.y - 40, 660, 236), UI.PLUM, {"r": 34, "inset": UI.RED, "wonk": 5.0, "seed": 14, "screws": true, "shine": false})
 	UI.circle(ci, c + Vector2(-216, 76), 78, UI.INK); UI.circle(ci, c + Vector2(-216, 76), 70, UI.PLUM_2)
@@ -191,5 +252,5 @@ func _draw_down(ci: RID) -> void:
 	Glyphs.draw(ci, "bean_down", c + Vector2(-216, 76), 88, UI.CREAM, 4, sin(clock * 4.0) * 0.1)
 	UI.title(ci, c + Vector2(-108, 34), "OUT COLD" if p.dead else "DOWN", 66, UI.RED)
 	UI.text(ci, c + Vector2(-106, 92), ("Back at the Town Hall in %d" if solo or p.dead else "A teammate can get you up: %d") % maxi(0, ceili(p.down_t)), 27)
-	if not solo and not p.dead: UI.rich(ci, c + Vector2(-106, 140), "[ping] Call for help", 25, UI.MUTE)
+	if not solo and not p.dead: UI.rich(ci, c + Vector2(-106, 140), "Hold [interact] to give up", 25, UI.MUTE)
 	else: UI.text(ci, c + Vector2(-106, 136), "You keep every gun and coin.", 24, UI.MUTE)

@@ -82,7 +82,7 @@ func _horde(n: int) -> void:
 	h.relaxed = Game.flag("calm")
 	for k in n:
 		var a := -PI * 0.5 + randf_range(-0.75, 0.75); var r := randf_range(38, 105)
-		h.spawn([0, 0, 0, 0, 0, 1, 1, 2, 3, 4][randi() % 10], cos(a) * r, sin(a) * r, 0, 1)
+		h.spawn([0, 0, 0, 0, 0, 1, 1, 2, 3, 4][randi() % 10], cos(a) * r, sin(a) * r)
 
 ## A starter village, so the capsule shot shows the real thing as models arrive.
 func _dress() -> void:
@@ -121,7 +121,7 @@ func _sheet() -> void:
 		var born := fx.now
 		match parts[0]:
 			"boom": fx.explosion(o, float(parts[2]) if parts.size() > 2 else 3.0, parts[1])
-			"death": fx.zombie_death(int(parts[1]), o + Vector3(0, 0, 4), Vector3(1, 0, 1), int(parts[2]) if parts.size() > 2 else 1)
+			"death": fx.zombie_death(int(parts[1]), o + Vector3(0, 0, 4), Vector3(1, 0, 1))
 			"arc": fx.arc(PackedVector3Array([o + Vector3(-5, 5, 0), o + Vector3(-2, 1, 1), o + Vector3(1, 1, 0), o + Vector3(4, 1, 1)]))
 			"beam": fx.beam(o + Vector3(-5, 2.5, 5), o + Vector3(6, 1.5, -8), Color(0.35, 0.95, 1.0), 0.28, 0.5)
 			"laser": fx.beam(o + Vector3(-5, 2.5, 5), o + Vector3(6, 1.5, -8), Color(1, 0.25, 0.2), 0.14, 0.1)
@@ -146,7 +146,7 @@ func _sheet() -> void:
 func _run_fx(dt: float) -> void:
 	var fx := Game.fx; var o := Vector3(0, Game.terrain.height_at(0, -46), -46)
 	if _fx == "stress":
-		for k in int(1500 * dt + randf()): fx.zombie_death(randi() % 5, _spot(o, 26), Vector3(0, 0, 3), [1, 1, 1, 5, 25][randi() % 5])
+		for k in int(1500 * dt + randf()): fx.zombie_death(randi() % 5, _spot(o, 26), Vector3(0, 0, 3))
 		for k in int(2000 * dt + randf()): fx.tracer(Vector3(randf_range(-9, 9), 3, -26), _spot(o, 24) + Vector3.UP)
 		for k in int(200 * dt + randf()): fx.explosion(_spot(o, 28), randf_range(1.5, 5), [&"fire", &"acid", &"frost", &"emp", &"shell", &"holy"][randi() % 6])
 		for k in int(900 * dt + randf()): fx.impact(_spot(o, 20) + Vector3.UP, Color.GOLD, 5); fx.damage_number(_spot(o, 20) + Vector3.UP, randf() * 90)
@@ -156,7 +156,7 @@ func _run_fx(dt: float) -> void:
 	if beat: _seq = int(_t * 10.0)
 	var one := func(n: String, every: int, phase: int) -> bool: return (_fx == "gallery" or _fx == n) and beat and _seq % every == phase % every
 	for k in 5:
-		if one.call("death", 9, k * 2): fx.zombie_death(k, o + Vector3(-10 + k * 2.4, 0, 7), Vector3(0, 0, 2), 1)
+		if one.call("death", 9, k * 2): fx.zombie_death(k, o + Vector3(-10 + k * 2.4, 0, 7), Vector3(0, 0, 2))
 	var kinds: Array[StringName] = [&"fire", &"shell", &"acid", &"frost", &"emp", &"holy"]
 	for k in 6:
 		if one.call("boom", 14, k * 2 + 1): fx.explosion(o + Vector3(-15 + k * 6.0, 0, -4), 2.6, kinds[k])

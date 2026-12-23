@@ -1,5 +1,6 @@
 class_name HudFront extends HudPart
-## The battlefield as one small picture: home, the edge of your ground, and trouble along it.
+## The battlefield as one small picture: home, the edge of the base, and trouble along it. HOLDING, UNDER PRESSURE or BREACHED.
+## Also watches the Town Hall and counts who got in, for HudStatus.
 ## Canyon: home at the bottom, fortress at the top, the line in three parts (left, middle, right).
 ## Ring map: home in the middle, the border around it in four parts (north, east, south, west).
 ## Every state has its own shape as well as a colour: a straight line holds, a bent one is pushed, a gap is broken.
@@ -10,8 +11,8 @@ signal moved(won: bool, side: int)
 enum { HOLD, PUSHED, BREAK }
 const LINE_SIDES: Array[String] = ["LEFT", "MIDDLE", "RIGHT"]
 const RING_SIDES: Array[String] = ["NORTH", "EAST", "SOUTH", "WEST"]
-const ZONES: Array[String] = ["village edge", "meadow", "pines", "scrap yard", "hilltop"]
-const MAP := Rect2(15, 52, 160, 184)
+const ZONES: Array[String] = ["starting line", "meadow", "pines", "scrap yard", "hilltop"]
+const MAP := Rect2(15, 66, 160, 164)
 const DIRS := 24
 ## Seconds a worse state stays up, so the picture never flickers.
 const KEEP := 2.5
@@ -31,6 +32,8 @@ var _heat: Array[Vector2] = []; var _keep: Array[float] = []; var _cool: Array[f
 var _y := Vector2.ZERO
 var _t := 0.0; var _settle := -1.0; var _hall_t := 0.0; var _hall_cool := 0.0
 var _moment := 0.0; var _won := true; var _from := 0.0; var _grow := Vector2.ZERO
+## Zombies inside the base right now.
+var inside := 0
 var _hall := 1.0; var _ghost := 1.0; var _hurt := 0.0
 
 static func side_names() -> Array[String]: return LINE_SIDES if Terrain.canyon() else RING_SIDES
@@ -104,11 +107,12 @@ func _read() -> void:
 	for x: Building in b.buildings.values():
 		if b.clock - x.last_hurt < 1.5 and x.data.kind != "core" and b.border_distance(x.position) > -14.0: hurt[side_of(x.position)] = true
 	# A handful of runners is a crisis early on and a rounding error at the end.
-	var many := 8 + 6 * (Game.siren.level if Game.siren else 1); var fresh: Array[int] = []
+	var many := 8 + 6 * (Game.siren.level if Game.siren else 1); var fresh: Array[int] = []; var all_in := 0
 	for s in sides.size():
 		var n := 0
 		if Game.horde and Game.horde._count.size() == 4096:
 			for c in _cells[s]: n += Game.horde._count[c]
+		all_in += n
 		var now := HOLD
 		if _core[s] > 0.0 or n >= many or (_hole[s] > 0.0 and n >= 4): now = BREAK
 		elif hurt[s] or _hole[s] > 0.0 or n >= 3: now = PUSHED
@@ -116,7 +120,7 @@ func _read() -> void:
 		if now > sides[s] or _keep[s] <= 0.0:
 			if now == BREAK and sides[s] != BREAK and _cool[s] <= 0.0: fresh.append(s)
 			sides[s] = now
-	state = sides.max()
+	state = sides.max(); inside = all_in
 	if not GameState.active(): return
 	if _hall_t > 0.0 and _hall_cool <= 0.0: _hall_cool = QUIET_FOR; hall_hit.emit()
 	elif not fresh.is_empty():
@@ -162,24 +166,19 @@ func _draw() -> void:
 	var word := "HOLDING"; var g := "shield"; var face := UI.PLUM_3; var fg := UI.CREAM; var gc := UI.BLUE
 	if GameState.phase == GameState.Phase.VICTORY: word = "SAVED"; g = "crown"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
 	elif _moment > 0.0: word = "GAINED" if _won else "LOST"; g = "flag"; face = UI.GREEN if _won else UI.RED; fg = UI.INK if _won else UI.CREAM; gc = UI.CREAM
-	elif state == BREAK: word = "BREAKING"; g = "skull"; face = UI.RED if int(clock * 5.0) % 2 == 0 else UI.RED_2; gc = UI.CREAM
-	elif state == PUSHED: word = "PUSHED"; g = "warn"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
+	elif state == BREAK: word = "BREACHED"; g = "skull"; face = UI.RED if int(clock * 5.0) % 2 == 0 else UI.RED_2; gc = UI.CREAM
+	elif state == PUSHED or (Game.siren and Game.siren._hall_hurt < 2.0): word = "UNDER PRESSURE"; g = "warn"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
 	elif calm: word = "QUIET"; g = "check"; face = UI.PLUM_2; fg = UI.MUTE; gc = UI.GREEN
 	UI.plate(ci, Rect2(Vector2.ZERO, size), UI.PLUM, {"r": 22, "wonk": 3.0, "seed": 33, "shine": false})
-	UI.rr(ci, Rect2(9, 8, size.x - 18, 36), 13, face)
-	Glyphs.draw(ci, g, Vector2(32, 26), 29, gc, 3)
-	UI.text(ci, Vector2(108, 26), word, 23, fg, 1, UI.black)
+	UI.rr(ci, Rect2(9, 8, size.x - 18, 50), 14, face)
+	Glyphs.draw(ci, g, Vector2(33, 33), 32, gc, 3)
+	if word.contains(" "):
+		UI.text(ci, Vector2(112, 22), word.get_slice(" ", 0), 22, fg, 1, UI.black); UI.text(ci, Vector2(112, 45), word.get_slice(" ", 1), 22, fg, 1, UI.black)
+	else: UI.text(ci, Vector2(112, 33), word, 24, fg, 1, UI.black)
 	UI.rr(ci, MAP.grow(3), 13, UI.INK); UI.rr(ci, MAP, 10, Color("4a2a3c"))
 	if ring: _draw_ring(ci)
 	else: _draw_canyon(ci)
 	_draw_marks(ci)
-	# Town Hall: the one bar that loses the run.
-	var h := _hall_b(); var bar := Rect2(38 + sin(clock * 60.0) * _hurt * 7.0, size.y - 41, size.x - 54, 22)
-	UI.bar(ci, bar, _hall, UI.GREEN if _hall > 0.6 else (UI.GOLD if _hall > 0.3 else UI.RED), _ghost, UI.CREAM)
-	Glyphs.draw(ci, "house", Vector2(27, size.y - 32), 42 + _hurt * 12.0, UI.RED, 4.5, -0.06)
-	if h:
-		var v := ceili(h.hp)
-		UI.text(ci, bar.get_center() + Vector2(6, 0), UI.commas(v) if v < 1000000 else Economy.short(v), 20, UI.CREAM, 1, UI.black, 5)
 
 func _draw_canyon(ci: RID) -> void:
 	var x0 := MAP.position.x; var w := MAP.size.x; var y := _my(_y.x)
@@ -227,8 +226,7 @@ func _edge(ci: RID, pts: PackedVector2Array, nrm: PackedVector2Array, s: int) ->
 	else: Glyphs.draw(ci, "arrow", pts[3] + n * (5.0 + bob), 36, UI.RED, 4.5, n.angle() + PI / 2)
 
 func _draw_marks(ci: RID) -> void:
-	# On the canyon the house on the health bar is already the bottom of the map.
-	if ring: Glyphs.draw(ci, "house", _at(Vector3.ZERO), 22, UI.RED, 3)
+	Glyphs.draw(ci, "house", _at(Vector3.ZERO), 22, UI.RED, 3)
 	if Game.build:
 		for r in Game.build.of_kind("relay"):
 			if r.connected and not r.dead: Glyphs.draw(ci, "flag", _at(r.position), 17 if not ring else 14, UI.GREEN if Game.build.clock - r.last_hurt > 2.0 or int(clock * 6.0) % 2 == 0 else UI.RED, 3)

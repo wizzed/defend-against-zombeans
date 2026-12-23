@@ -16,6 +16,8 @@ class Shell:
 	var lvl := 1
 	## What this shell leaves alive where it lands (0..1), and how that crowd is walking. Gunners read it to pick another spot.
 	var keep := 1.0; var drift := Vector3.ZERO
+	## Most zombies one blast can hurt, those nearest the middle first.
+	var cap := 100000
 
 var _live: Array[Shell] = []
 var _pool: Array[Shell] = []
@@ -44,7 +46,7 @@ func launch(from: Vector3, to: Vector3, flight: float, arc: float, kind: Kind, r
 	var s: Shell = Shell.new() if _pool.is_empty() else _pool.pop_back()
 	s.a = from; s.b = to; s.t = 0.0; s.flight = flight; s.arc = arc; s.kind = kind
 	s.radius = radius; s.dmg = dmg; s.src = src; s.peer = peer; s.knock = knock
-	s.lvl = clampi(lvl, 1, 3); s.keep = 1.0; s.drift = Vector3.ZERO
+	s.lvl = clampi(lvl, 1, 3); s.keep = 1.0; s.drift = Vector3.ZERO; s.cap = 100000
 	_live.append(s)
 	return s
 
@@ -84,14 +86,29 @@ static func _look(v: Vector3) -> Basis:
 
 func _land(s: Shell) -> void:
 	var h := Game.horde
-	if h and Game.turrets and Game.turrets.audit: Game.turrets.audited("artillery" if s.kind == Kind.ARTILLERY else ("mortar" if s.kind == Kind.MORTAR else "rocket"), s.b, s.radius, h.damage_area.bind(s.b, s.radius, s.dmg, s.src, s.peer, 0.5, 0.0, s.knock))
-	elif h: h.damage_area(s.b, s.radius, s.dmg, s.src, s.peer, 0.5, 0.0, s.knock)
+	if h and Game.turrets and Game.turrets.audit: Game.turrets.audited("artillery" if s.kind == Kind.ARTILLERY else ("mortar" if s.kind == Kind.MORTAR else "rocket"), s.b, s.radius, _burst.bind(h, s))
+	elif h: _burst(h, s)
 	if Game.fx:
 		var see: float = s.radius * BLAST[s.lvl - 1]
 		Game.fx.explosion(s.b, see, &"shell" if s.kind != Kind.ROCKET else &"fire")
 		if s.lvl >= 3 and s.kind != Kind.ROCKET: Game.fx.shockwave(s.b, see * 1.7, Color(1.0, 0.72, 0.34), 0.45)
 		if s.kind == Kind.ARTILLERY: Game.fx.shake(0.35, s.b)
 	Audio.play_at([&"explosion_medium", &"explosion_big", &"explosion_small"][s.kind], s.b)
+
+## The blast throws everybody about, but only the nearest s.cap are hurt.
+static func _burst(h: HordeManager, s: Shell) -> void:
+	var ids := h.in_radius(s.b, s.radius)
+	if ids.size() <= s.cap: h.damage_area(s.b, s.radius, s.dmg, s.src, s.peer, 0.5, 0.0, s.knock); return
+	var far := PackedFloat32Array(); far.resize(ids.size())
+	for k in ids.size():
+		var dx := h.px[ids[k]] - s.b.x; var dz := h.pz[ids[k]] - s.b.z; far[k] = dx * dx + dz * dz
+	var row := far.duplicate(); row.sort(); var edge := row[s.cap]
+	for k in ids.size():
+		var d := sqrt(far[k]) + 0.01; var i := ids[k]
+		if s.knock > 0.0: h.push(i, (h.px[i] - s.b.x) / d * s.knock, (h.pz[i] - s.b.z) / d * s.knock)
+		if far[k] < edge: h.damage(i, s.dmg * (1.0 - 0.5 * d / s.radius), 0, s.src, s.peer)
+	for b in h.bigs:
+		if b and not b.dead and Vector2(b.global_position.x - s.b.x, b.global_position.z - s.b.z).length() < s.radius + b.radius: h.damage(b.horde_id, s.dmg, 0, s.src, s.peer)
 
 # ---------------------------------------------------------------- meshes
 

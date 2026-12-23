@@ -3,7 +3,7 @@ class_name HudScores extends HudPart
 const COLS := [["kills", "By hand", "skull"], ["headshots", "Headshots", "star"], ["built", "Built", "hammer"], ["looted", "Looted", "bag"], ["siren", "Dial", "horn"], ["revives", "Revives", "heart"]]
 var _s := Vector2.ZERO
 func _process(dt: float) -> void:
-	var on := Input.is_action_pressed("scoreboard") and GameState.active() and Game.player != null and not Game.player.ui_open
+	var on := Input.is_action_pressed("scoreboard") and GameState.active() and Game.player != null and not Game.player.ui_open and not BoonScreen.on_pad()
 	_s = UI.spring(_s, 1.0 if on or has_meta("hold") else 0.0, dt, 320, 24)
 	visible = _s.x > 0.03
 	if visible: scale = Vector2.ONE * (0.8 + 0.2 * _s.x); modulate.a = clampf(_s.x * 1.4, 0, 1); queue_redraw()

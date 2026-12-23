@@ -231,8 +231,10 @@ func _repair(d: Drone, dt: float) -> void:
 	# `heal` is what a whole bay mends per second, shared by its drones.
 	var amt: float = minf(float(d.hub.data.lv("heal", d.hub.level, 60.0)) / maxf(1.0, float(d.hub.data.lv("drones", d.hub.level, 1))) * 0.2, b.max_hp() - b.hp)
 	# BuildSystem.heal() charges the repair trickle itself, and refuses when the bank is dry.
-	var was := b.hp
-	Game.build.heal(b.uid, amt); healed += b.hp - was
+	# The hall is mended for nothing, so nobody has to allow that.
+	if b.data.kind != "core" and (not Treasury.may(&"repair") or int(Economy.bank.usd) < Treasury.least(&"repair")): return
+	var was := b.hp; var usd := int(Economy.bank.usd)
+	Game.build.heal(b.uid, amt); healed += b.hp - was; Treasury.note(&"repair", usd - int(Economy.bank.usd))
 
 func _worst(d: Drone) -> Building:
 	var best: Building = null; var bs := 1.0

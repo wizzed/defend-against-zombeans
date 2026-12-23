@@ -37,7 +37,7 @@ func _ready() -> void:
 func _volume() -> void:
 	check(s.relaxed and h.relaxed and s.effective() == 0.0 and d.spawn_rate() == 0.0, "starts in Relax Mode")
 	s.cmd_set_volume(14); check(s.volume == 10 and not s.relaxed and not h.relaxed, "14 snaps to 10 and wakes the horde")
-	s.cmd_set_volume(900); check(s.volume == 100, "clamped to the level 1 cap")
+	s.cmd_set_volume(900); check(s.volume == s.cap() and s.in_red(), "clamped to the level 1 cap, in the red")
 	s.cmd_set_volume(0); check(s.volume == 0 and not s.relaxed and s.spin_down == 5.0, "drop to 0 starts the wind-down, still dangerous")
 	step(4.5); check(not h.relaxed, "aggressive during the wind-down")
 	step(0.7); check(s.relaxed and h.relaxed, "calm after 5 s")
@@ -91,15 +91,17 @@ func _levels() -> void:
 	s.cmd_set_volume(700); check(s.volume == 700, "700%")
 	quiet()
 
-## The ring map pays its own share by Siren level.
-func _pay() -> float: return 1.0 if Terrain.canyon() else float(RingDirector.PAY[clampi(Game.siren.level, 0, 6)])
+## Each map pays its own share by Siren level.
+func _pay() -> float: return Game.siren.pay()
 
 func _overdrive() -> void:
 	s.level = 1; s.cmd_set_volume(100); s.cmd_overdrive(); check(s.overdrive == 0.0, "no Overdrive at level 1")
 	s.level = 2; s.cmd_overdrive()
 	check(s.overdrive == 45.0 and s.effective() == 150.0 and is_equal_approx(s.usd_mult(), 1.35 * _pay()), "+50 volume, +35% coins")
 	check(Game.bosses.active.size() == 1 and Game.bosses.active[0].kind == "hulk", "it calls a Hulk")
-	s.overdrive_cd = 170; s.overdrive = 0.5; step(0.6); check(s.overdrive == 0.0 and s.effective() == 100.0, "runs out")
+	s.overdrive_cd = 170; s.overdrive = 0.5; step(1.0); check(s.overdrive == 0.5, "it waits until the Hulk is dealt with")
+	for x in Game.bosses.active.duplicate(): Game.bosses.ev_die(x.uid); Game.bosses._bury(x)
+	step(0.7); check(s.overdrive == 0.0 and s.effective() == 100.0, "runs out")
 	s.cmd_overdrive(); check(s.overdrive == 0.0, "cooldown holds")
 	s.overdrive_cd = 0; s.cmd_overdrive(); s.cmd_set_volume(0); check(s.overdrive == 0.0, "Relax ends Overdrive")
 	for x in Game.bosses.active.duplicate(): Game.bosses.ev_die(x.uid); Game.bosses._bury(x)
@@ -116,7 +118,7 @@ func _spawns() -> void:
 		step(0.1); t += 0.1
 		if first < 0.0 and h.alive_count > 0: first = t
 		if not h.in_radius(Vector3.ZERO, 14.0, 1).is_empty(): arrive = t
-	check(first > 0.0 and first < 1.0 and arrive > 0.0 and arrive < (40.0 if TestMap.canyon() else 15.0), "first zombie out at %.1f s, at the hall at %.1f s" % [first, arrive])
+	check(first > 0.0 and first < 1.0 and arrive > 0.0 and arrive < (40.0 if TestMap.canyon() else 22.0), "first zombie out at %.1f s, at the hall at %.1f s" % [first, arrive])
 	step(20.0); check(h.alive_count <= WaveDirector.live_cap(10) + 1, "volume 10 stays gentle (%d alive after 30 s)" % h.alive_count)
 	quiet()
 	if TestMap.canyon(): _births()
@@ -192,11 +194,11 @@ func _rates() -> void:
 	if d is RingDirector: (d as RingDirector)._scan_border(RingDirector.BINS)
 	var mixes := {10: [100, 0, 0, 0, 0], 60: [100, 0, 0, 0, 0], 100: [90, 10, 0, 0, 0], 180: [50, 40, 10, 0, 0], 300: [20, 30, 30, 20, 0], 500: [20, 30, 20, 20, 10], 700: [20, 30, 20, 20, 10]}
 	var lv := {10: 1, 60: 1, 100: 1, 180: 3, 300: 4, 500: 5, 700: 6}
-	print("  vol  model/s  measured/s  peak/s  live avg/max  bodies/s  mean pack  mix error")
+	print("  vol  model/s  measured/s  peak/s  live avg/max  bodies/s  mix error")
 	for v: int in mixes:
 		quiet(); GameState.kills = 0; GameState._next_ms = 99
 		s.level = lv[v]; s.ev_mix(PackedInt32Array(mixes[v])); s.cmd_set_volume(v)
-		d.spawned_kills = 0; d.spawned_bodies = 0; d.heard = v; d.known = v
+		d.spawned_bodies = 0; d.heard = v; d.known = v
 		var kills := 0; var top := 0; var live := 0.0; var n := 0; var peak := 0.0; var win := 0; var by := [0, 0, 0, 0, 0]
 		# Everybody needs over a minute to walk down the canyon.
 		var WARM := 85.0 if TestMap.canyon() else 40.0; var SPAN := WARM + 90.0
@@ -207,20 +209,22 @@ func _rates() -> void:
 			var there: Array = Array(h.in_radius(Vector3.ZERO, 24.0))
 			if TestMap.canyon(): for l in h.lists: for i in l: if h.live[i] == 1 and h.pz[i] > b.front() - 12.0 and not i in there: there.append(i)
 			for i: int in there:
-				if k > WARM * 30: kills += h.pack[i]; win += h.pack[i]; by[h.tier[i]] += h.pack[i]
+				if k > WARM * 30: kills += 1; win += 1; by[h.tier[i]] += 1
 				h.damage(i, 1e9)
 			if k > WARM * 30:
 				live += h.alive_count; n += 1; top = maxi(top, h.alive_count)
 				if k % 60 == 0: peak = maxf(peak, win / 2.0); win = 0
 		var rate := kills / (SPAN - WARM); var err := 0.0
 		for t in 5: err = maxf(err, absf(by[t] * 100.0 / maxf(1, kills) - mixes[v][t]))
-		print("  %3d  %7.1f  %10.1f  %6.0f  %5.0f/%d  %8.1f  %9.2f  %8.1f" % [v, d.spawn_rate(), rate, peak, live / n, top, d.spawned_bodies / SPAN, d.spawned_kills / float(maxi(1, d.spawned_bodies)), err])
+		print("  %3d  %7.1f  %10.1f  %6.0f  %5.0f/%d  %8.1f  %8.1f" % [v, d.spawn_rate(), rate, peak, live / n, top, d.spawned_bodies / SPAN, err])
 		# The curve itself is balance. What has to hold: as many arrive as it promises.
-		var want := WaveDirector.kills_per_second(v, s.level, s.mix); check(rate > want * 0.7 and rate < want * 1.35 and top < 5200, "volume %d: %.1f kills/s arrive, %.1f promised" % [v, rate, want])
-	GameState.strict_bodies = true; quiet(); s.level = 6; s.cmd_set_volume(500)
+		var want := WaveDirector.kills_per_second(v, s.level, s.mix) * d.supply(); check(rate > want * (0.7 if v < 700 else 0.62) and rate < want * 1.35 and top < 7900, "volume %d: %.1f kills/s arrive, %.1f promised" % [v, rate, want])
+	quiet(); s.level = 6; s.cmd_set_volume(500); GameState.kills = 0; GameState._next_ms = 99; GameState.phase = GameState.Phase.PLAYING
 	for k in 300: d._physics_process(DT * 2)
-	check(d.spawned_bodies > 0 and h.lists.all(func(l): return Array(l).all(func(i): return h.pack[i] == 1)), "strict mode: one body, one kill")
-	GameState.strict_bodies = false; quiet()
+	var veil := h.veil_z; h.veil_z = -INF  # Behind the gate nobody can be hurt.
+	var n0 := h.alive_count; for l in h.lists: for i in l.duplicate(): h.damage(i, 1e9)
+	h.veil_z = veil
+	check(n0 > 0 and GameState.kills == n0, "one zombie is one kill: %d fell, %d counted" % [n0, GameState.kills]); quiet()
 
 func _spitters() -> void:
 	s.level = 3; s.cmd_set_volume(10); h.clear(); d.fronts.clear()

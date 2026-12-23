@@ -28,12 +28,12 @@ func _list(p: PlayerController) -> Array[Dictionary]:
 		out.append({"t": "[build_fix] %s%s" % [" and ".join(bits).capitalize() if bits.size() == 1 else "Rebuild %d, repair %d" % [fix.lost, fix.hurt], " (money for %d)" % fix.count if some else ""], "c": fix.cost, "hot": true})
 	var move: Dictionary = o.move
 	if not move.is_empty() and move.list.size() > 0:
-		out.append({"t": "%s[build_move] %s %d walls %d m" % [hold if pad else "", "Move up" if move.dz < 0.0 else "Pull back", move.list.size(), roundi(absf(move.dz))], "c": move.cost})
+		out.append({"t": "%s[build_move] %s %s, %d m" % [hold if pad else "", "Move up" if move.dz < 0.0 else "Pull back", move.what if move.what != "" else "%d walls" % move.list.size(), roundi(absf(move.dz))], "c": move.cost})
 	var up: Dictionary = o.up
 	if up.total > 0:
 		var words := "%s[build_upgrade] Upgrade %s: %d" % [hold, o.name, up.total]
 		if up.count > 0 and up.count < up.total: words += " (money for %d)" % up.count
-		out.append({"t": words, "c": up.cost if up.count > 0 else up.full})
+		out.append({"t": words, "s": "%s[build_upgrade] Upgrade all %d" % [hold, up.total], "c": up.cost if up.count > 0 else up.full})
 	return out
 
 func _draw() -> void:
@@ -43,9 +43,12 @@ func _draw() -> void:
 		UI.plate(ci, box, UI.PLUM, {"r": 14, "lip": 5.0, "ink": 4.0, "wonk": 1.5, "seed": 30 + i, "shine": false, "shadow": false, "inset": UI.RED if r.has("hot") else Color.TRANSPARENT, "inset_gap": 3.0, "inset_w": 2.5})
 		# The time left to change your mind runs down along the bottom.
 		if r.has("f"): UI.rr(ci, Rect2(box.position + Vector2(12, ROW - 12), Vector2((W - 24) * float(r.f), 4)), 2, UI.GOLD)
-		var cost_w := 0.0; var fs := 21
+		var cost_w := 0.0; var fs := 21; var t: String = r.t
 		for k in Economy.KEYS: if int(r.c.get(k, 0)) > 0: cost_w += 34.0 + UI.width(UI._amt(r.c[k]), 20, UI.black)
-		while fs > 15 and UI.rich(ci, Vector2.ZERO, r.t, fs, Color.TRANSPARENT) > W - 44.0 - maxf(cost_w, 50.0): fs -= 1
-		UI.rich(ci, box.position + Vector2(14, ROW * 0.5 - 3), r.t, fs, UI.CREAM)
+		var room := W - 44.0 - maxf(cost_w, 50.0)
+		# A long name beside a price in four parts: say it shorter instead of writing over the price.
+		if r.has("s") and UI.rich(ci, Vector2.ZERO, t, 16, Color.TRANSPARENT) > room: t = r.s
+		while fs > 13 and UI.rich(ci, Vector2.ZERO, t, fs, Color.TRANSPARENT) > room: fs -= 1
+		UI.rich(ci, box.position + Vector2(14, ROW * 0.5 - 3), t, fs, UI.CREAM)
 		if r.has("free") and cost_w > 0.0: UI.text(ci, box.position + Vector2(W - 14 - cost_w - 8, ROW * 0.5 - 3), "+", 22, UI.GREEN, 2, UI.black)
 		if cost_w > 0.0 or not r.has("free"): UI.cost(ci, box.position + Vector2(W - 14, ROW * 0.5 - 3), r.c, 20, UI.CREAM, 2, not r.has("free"))

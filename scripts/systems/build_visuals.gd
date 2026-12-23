@@ -117,6 +117,7 @@ func dress(b: Building, juicy: bool, leveled := false) -> void:
 	if b.data.kind == "core":
 		_bell = b.part("Bell"); _hour = b.part("HandHour"); _minute = b.part("HandMin")
 	if b.data.kind == "shield" and b.dome == null: _make_dome(b)
+	if b.data.kind == "ammo": _ammo_ring(b)
 	var full := Vector3(stretch(b.data, b.rot), 1, 1)
 	b.model.scale = full
 	if not juicy: return
@@ -173,6 +174,37 @@ static func _aimed(n: Node, root: Node) -> bool:
 		p = p.get_parent()
 	return false
 
+## How far this crate reaches: a faint chalk circle with a low hem of light that clears the grass, always there, wider with
+## every level. Brighter for whoever crosses it or is running out of bullets, see _rings().
+func _ammo_ring(b: Building) -> void:
+	if _headless: return
+	var m: MeshInstance3D = b.get_node_or_null(^"Reach")
+	if m == null:
+		m = MeshInstance3D.new(); m.name = "Reach"; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.top_level = true
+		var mat := ShaderMaterial.new(); mat.shader = preload("res://assets/shaders/border.gdshader")
+		mat.set_shader_parameter("custom_tint", true); mat.set_shader_parameter("tint", BuildGhost.AURA_COLOR); mat.set_shader_parameter("cover", 0.38); mat.set_shader_parameter("dash", 0.0)
+		m.material_override = mat; b.add_child(m)
+	var s := BuildBorder.Strip.new(); s.arc(Vector2(b.position.x, b.position.z), float(b.data.lv("radii", b.level, 8.0)), 0.0, TAU, 0.34, 0.95)
+	m.mesh = s.commit(); m.global_transform = Transform3D.IDENTITY
+	b.set_meta(&"ring", 1.0)  # New or wider: shows itself once.
+
+const RING_LOW := 0.3
+func _rings(dt: float) -> void:
+	var p := Game.player; var low := false
+	if p and is_instance_valid(p) and p.weapons and p.weapons.current_data():
+		var id := p.weapons.current_id(); var left := p.weapons.reserve_of(id); low = left >= 0 and left < p.weapons.max_reserve(id) * RING_LOW
+	for b in sys.of_kind("ammo"):
+		var m := b.get_node_or_null(^"Reach") as MeshInstance3D
+		if m == null: continue
+		var want := 0.0; var up := float(b.get_meta(&"ring", 0.0))
+		if p and is_instance_valid(p):
+			var d := Vector2(p.global_position.x - b.position.x, p.global_position.z - b.position.z).length() - float(b.data.lv("radii", b.level, 8.0))
+			if absf(d) < 2.0: want = 1.0
+			elif low and d < 60.0: want = 0.75
+		up = move_toward(up, want, dt * (5.0 if want > up else 0.8)); b.set_meta(&"ring", up)
+		var mat: ShaderMaterial = m.material_override
+		mat.set_shader_parameter("energy", 0.62 + 0.75 * up); mat.set_shader_parameter("curtain", 3.0 + 3.5 * up)
+
 func _make_dome(b: Building) -> void:
 	var m := MeshInstance3D.new(); var s := SphereMesh.new()
 	var r := float(b.data.p("radius", 20.0)); s.radius = r; s.height = r * 2.0; s.radial_segments = 48; s.rings = 24
@@ -211,6 +243,7 @@ func _heat(b: Building) -> void:
 func farewell(b: Building, destroyed: bool) -> void:
 	_near.erase(b); _hot.erase(b); _moving.erase(b)
 	if b.dome: b.dome.visible = false
+	if b.has_node(^"Reach"): b.get_node(^"Reach").hide()
 	if b.tween: b.tween.kill()
 	if _headless or b.model == null: b.queue_free(); return
 	var far := b.position.distance_squared_to(_eye()) > 140.0 * 140.0
@@ -242,7 +275,7 @@ func ruin(b: Building) -> void:
 	Audio.play_at(&"build_break", b.position, 6.0, 0.7)
 	if Game.fx:
 		Game.fx.build_puff(b.position, b.data.size * 1.6); Game.fx.explosion(b.center(), 8.0, &"fire"); Game.fx.shake(1.2, b.position)
-	_burst(b)
+	_burst(b); Moment.play.call_deferred("village")  # Once the phase says it is over.
 	b.tween = b.create_tween().set_parallel()
 	b.tween.tween_property(b.model, "rotation", Vector3(0.13, 0.05, -0.17), 1.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	b.tween.tween_property(b.model, "position:y", -b.height() * 0.38, 1.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -277,6 +310,7 @@ func _process(dt: float) -> void:
 	_hall()
 	_react(dt)
 	_gates(dt)
+	_rings(dt)
 	if _t_bar <= 0.0: _t_bar = 0.08; _draw_bars()
 	if _live_chunks > 0: _fly(dt)
 	for s in sys.of_kind("shield"):

@@ -33,3 +33,6 @@ Thumbs.db
 # Local renders and test captures
 /shots/
 .omz-sandbox/
+
+# Python
+__pycache__/

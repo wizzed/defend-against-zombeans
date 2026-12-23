@@ -4,12 +4,12 @@ extends "res://scripts/tests/test_play_net.gd"
 func play() -> void:
 	host = Game.arg("role", "host") == "host"; await wait(0.3)
 	if host:
-		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 150.0), "a friend joins"); Net.start_session(4242, 1_000_000, false, StringName(Game.arg("map", "canyon")))
+		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 150.0), "a friend joins"); Net.start_session(4242, 1_000_000, StringName(Game.arg("map", "canyon")))
 	else: await _join(); Net.set_ready(true)
 	check(await soon(func() -> bool: return Game.world != null and Game.player != null and GameState.active() and mate() != null, 60.0), "both are in the village")
 	grab(); Game.hud.guide.off = true; await wait(1.0)
 	if host: Game.director.process_mode = PROCESS_MODE_DISABLED; _bank(9000)
-	var z := b.plan.line_z() if Terrain.canyon() else -19.0; await meet(1); await wait(0.6)
+	var z := b.plan.line_z() if Terrain.canyon() else -15.0; await meet(1); await wait(0.6)
 	# The client pulls a row.
 	if not host: _row("wood_wall", Vector3(-14, 0, z), 7)
 	check(await soon(func() -> bool: return b.count("wood_wall") == 7), "7 walls on both"); await _agree(2, "the client's row")
@@ -31,7 +31,7 @@ func play() -> void:
 	await _agree(9, "after taking back")
 	# Fixing and upgrading together.
 	if host: for x: Building in b.of_kind("wall").slice(0, 3): b.damage(x.uid, 1e6)
-	await meet(10); await wait(0.5); n = b.of_kind("wall").size(); check(b.plan.lost.size() == 3, "both know what fell (%d)" % b.plan.lost.size())
+	await meet(10); await wait(0.5); n = b.of_kind("wall").size(); check(b.plan.lost.size() == 3, "both know what fell (%d)" % b.plan.lost.size()); await meet(1010)
 	if not host: p.teleport(ground(0, z + 9)); cmd(&"build", &"cmd_fix", [ground(-6, z + 6), 34.0])
 	check(await soon(func() -> bool: return b.of_kind("wall").size() == n + 3), "the client closes the holes for both"); check(b.plan.lost.is_empty(), "and nobody mourns them any more")
 	if not host: cmd(&"build", &"cmd_upgrade_many", [BuildPlan.uids(b.of_kind("wall"))])

@@ -55,9 +55,9 @@ func setup(kind_: String, level: int, uid_: int, slot_: int) -> void:
 
 func set_level(level: int) -> void:
 	var k: Dictionary = KINDS[kind]; var m := 1.0 + 0.6 * (level - 1); var was := hp / max_hp
-	max_hp = k.hp * m; hp = max_hp * was
+	max_hp = k.hp * m * Boons.mult(&"soldier_hp"); hp = max_hp * was
 	reach = k.range; rate = k.rate; speed = k.speed; kite = k.kite; mode = k.mode
-	shot = k.dps * m / rate
+	shot = k.dps * m / rate * Boons.mult(&"soldier_damage")
 
 ## Called by the horde when a zombie lands a hit. Host only.
 func take_damage(amount: float) -> void:

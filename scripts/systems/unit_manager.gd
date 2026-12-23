@@ -50,7 +50,7 @@ func _ready() -> void:
 	if bs == null: return
 	bs.built.connect(func(_b: Building): _dirty = true)
 	bs.upgraded.connect(func(_b: Building): _dirty = true)
-	bs.removed.connect(func(b: Building, _d: bool): _dirty = true; _drop_squad(b))
+	bs.removed.connect(func(b: Building, _d: bool): _dirty = true; if b.dead: _drop_squad(b))  # Not dead: it only moves with its wall line, and its men walk after it.
 	bs.border_changed.connect(func(): _plan_t = 0.0)
 
 # ---------------------------------------------------------------- public
@@ -124,7 +124,7 @@ func _rebuild() -> void:
 		q.level = b.level
 		for s in q.men:
 			if s: s.set_level(b.level)
-		q.men.resize(int(b.data.lv("squad", b.level, 2)))
+		q.men.resize(int(b.data.lv("squad", b.level, 2)) + int(Boons.plus(&"squad")))
 		while q.timers.size() < q.men.size(): q.timers.append(0.4 * (q.timers.size() + 1))
 	_plan_t = 0.0
 

@@ -12,14 +12,14 @@ const SIREN_TO_LIGHT := 5
 ## Ring map: how far from the hall the border must reach, on any side.
 const RING_REACH := 90.0
 const FURY := 2.5
-const FURY_STEP := 0.3
+const FURY_STEP := 0.15
 ## Zombies per second, times this (WaveDirector.flood). They can see the light too: CALL_IDLE of them come for the light
 ## alone, CALL when the crew fights for all it is worth (Game.hype).
-const CALL := 3.3
-const CALL_IDLE := 2.1
+const CALL := 4.0
+const CALL_IDLE := 1.7
 ## Every level past the lighting makes the light reach further up the hill: this much more on top, so what
-## cores and hearts buy is seen in the kill counter.
-const CALL_STEP := 0.03
+## late coins buy is seen in the kill counter.
+const CALL_STEP := 0.1
 const RUSH := 5.0
 const RUSH_TIME := 25.0
 const CHARGE_TIME := 45.0
@@ -89,7 +89,11 @@ static func outward(p: Vector3) -> Vector3: return Game.build.outward(p) if Game
 
 func running() -> bool: return lit and not dim
 ## Damage multiplier for everything that hurts zombies.
-func fury() -> float: return FURY + FURY_STEP * maxi(0, b.level - LIT) if running() and is_instance_valid(b) else 1.0
+## Even half built it helps: damage of everybody by stage. A sun that was knocked out keeps the glow of stage 4.
+const GLOW: Array[float] = [1.0, 1.0, 1.15, 1.3, 1.5]
+func fury() -> float:
+	if not is_instance_valid(b): return 1.0
+	return FURY + FURY_STEP * maxi(0, b.level - LIT) if running() else GLOW[clampi(b.level, 0, 4)]
 ## Share of zombie damage buildings take in the light.
 func guard() -> float: return 0.5 if running() else 1.0
 func ready_to_fire() -> bool: return running() and charge >= 1.0 and not sweeping and GameState.active() and Game.horde != null and not Game.horde.relaxed
@@ -107,9 +111,9 @@ static func ground_won() -> bool:
 static func why_not(pos: Vector3) -> String:
 	if Game.build and Game.build.count("dawn_engine") > 0: return "One sun is enough"
 	if Game.siren and Game.siren.level < SIREN_TO_BUILD: return "Needs a level %d Siren" % SIREN_TO_BUILD
-	if not ground_won(): return "Push the front line to the foot of the hill first" if canyon() else "Push the border %d m out first" % int(RING_REACH)
+	if not ground_won(): return "Push the front line to the foot of the hill first" if canyon() else "Grow the base %d m out first" % int(RING_REACH)
 	if canyon() and pos.z > Terrain.FRONT_MAX + 34.0: return "Build it at the front, facing the hill"
-	if not canyon() and Vector2(pos.x, pos.z).length() < RING_REACH - 32.0: return "Build it far out, at the edge of your ground"
+	if not canyon() and Vector2(pos.x, pos.z).length() < RING_REACH - 32.0: return "Build it far out, at the edge of the base"
 	return ""
 ## "" when the next stage may go up. Called by BuildSystem.why_not_upgrade, before the price.
 static func why_not_raise(x: Building) -> String:
@@ -120,7 +124,7 @@ func near(p: Vector3) -> bool: return is_instance_valid(b) and Vector2(p.x - b.p
 ## What the interact button does here, {} for nothing. Called by PlayerController.
 func use_target(p: Vector3, key: String, held: bool) -> Dictionary:
 	if not near(p): return {}
-	if ready_to_fire(): return {"kind": "dawn", "text": ("Hold %s to loose the dawn" if held else "%s  Loose the dawn") % key}
+	if ready_to_fire(): return {"kind": "dawn", "text": ("Hold %s to fire the sun" if held else "%s  Fire the sun") % key}
 	if b.level >= LIT: return {}
 	return {"kind": "upgrade", "uid": b.uid, "hold": 0.6, "text": "Hold %s to %s   %s" % [key, "light the Dawn Engine" if b.level == LIT - 1 else "raise stage %d" % (b.level + 1), Economy.cost_text(b.data.upgrade_cost(b.level))]}
 
@@ -132,7 +136,7 @@ func _changed(x: Building) -> void:
 	var quiet: bool = Game.build._quiet
 	if x.level >= LIT:
 		if lit: _power_on(); return
-		lit = true; dim = false; charge = 0.0; _kills = GameState.kills; _power_on()
+		lit = true; dim = false; charge = 0.0; _kills = GameState.kills + GameState.after; _power_on()
 		if quiet: _warm = 1.0
 		else: _show = 0.0; lit_up.emit()
 	else:
@@ -166,7 +170,7 @@ func ev_dim(on: bool) -> void:
 		b.set_meta(&"dim", on)
 		Audio.play_at(&"shield_down" if on else &"shield_up", b.center(), 6.0, 0.7)
 		if Game.fx: Game.fx.explosion(b.top(), 9.0, &"fire" if on else &"holy"); Game.fx.shockwave(b.top(), 60.0, RED if on else GOLD, 1.2)
-	if Game.hud: Game.hud.banner("THE SUN IS OUT" if on else "DAWN AGAIN", "Hold on, the crew is relighting it" if on else "Hit them", RED if on else GOLD, "warn" if on else "crown", 5, &"")
+	if Game.hud: Game.hud.banner("THE SUN WENT OUT" if on else "DAWN AGAIN", "Hold on, the crew is relighting it" if on else "Hit them", RED if on else GOLD, "warn" if on else "crown", 5, &"")
 
 ## The crew never stops working on it. While it is dark their work counts, not what the siege does to the shell,
 ## or the sun would never come back.
@@ -227,7 +231,7 @@ func _crowded(straight: float, half: float) -> float:
 		for i in l:
 			if h.live[i] == 0 or h.pz[i] < h.veil_z: continue
 			var dx := h.px[i] - b.position.x; var dz := h.pz[i] - b.position.z
-			if dx * dx + dz * dz < REACH * REACH: n[posmod(floori(atan2(-dx, -dz) / TAU * BINS), BINS)] += h.pack[i]
+			if dx * dx + dz * dz < REACH * REACH: n[posmod(floori(atan2(-dx, -dz) / TAU * BINS), BINS)] += 1
 	var best := straight; var most := 0.0; var side := int(half / TAU * BINS)
 	for k in BINS:
 		var sum := 0
@@ -283,14 +287,14 @@ func _bite(a0: float, a1: float) -> void:
 			if h.live[i] == 0 or h.pz[i] < h.veil_z: continue
 			var dx := h.px[i] - e.x; var dz := h.pz[i] - e.z; var d2 := dx * dx + dz * dz
 			if d2 > REACH * REACH: continue
-			if absf(angle_difference(mid, atan2(-dx, -dz))) - half > BLADE / maxf(sqrt(d2), 1.0): continue
+			if absf(angle_difference(mid, atan2(-dx, -dz))) - half > BLADE * Boons.mult(&"blade") / maxf(sqrt(d2), 1.0): continue
 			h.burn(i, 120.0, 2.5)
 			_burnt += 1
 			h.damage(i, dmg, HordeManager.NO_FX, HordeManager.Src.BLAST, shooter, 0.8)
 	for g: BigEnemy in h.bigs.duplicate():
 		if g == null or g.dead or g.global_position.z <= h.veil_z: continue
 		var dx := g.global_position.x - e.x; var dz := g.global_position.z - e.z; var d := sqrt(dx * dx + dz * dz)
-		if d < REACH and absf(angle_difference(mid, atan2(-dx, -dz))) - half <= (BLADE + g.radius) / maxf(d, 1.0):
+		if d < REACH and absf(angle_difference(mid, atan2(-dx, -dz))) - half <= (BLADE * Boons.mult(&"blade") + g.radius) / maxf(d, 1.0):
 			_burnt += 2
 			if g is Colossus: (g as Colossus).sunstruck(shooter > 0)
 			else: g.scorch(BOSS_BITE * _power, shooter)
@@ -303,16 +307,17 @@ func _first_light(dt: float) -> void:
 	var at := b.top()
 	if was <= 0.0:
 		Audio.play(&"dawn_horn", 3.0)
-		if Game.hud: Game.hud.banner("FIRST LIGHT", "The hunted become the hunters", GOLD, "crown", 8, &"")
-		if Game.env: Game.env.flash(1.4, Color(1.0, 0.85, 0.5))
-	if fmod(_show, 0.3) < dt and _show < 1.8 and Game.fx: Game.fx.shockwave(at, 14.0 + 30.0 * _show, GOLD, 0.7); Game.fx.shake(0.2 + 0.3 * _show)
+		if Game.hud: Game.hud.banner("FIRST LIGHT", "Your turn to chase", GOLD, "crown", 8, &"")
+		if Game.env: Game.env.flash(0.5, Color(1.0, 0.85, 0.5))
+	if fmod(_show, 0.45) < dt and _show < 1.8 and Game.fx: Game.fx.shockwave(at, 14.0 + 30.0 * _show, GOLD, 0.7); Game.fx.shake(0.2 + 0.3 * _show)
+	if was < 1.0 and _show >= 1.0: Moment.play("sun")  # It bursts open while the camera looks.
 	if was < 1.8 and _show >= 1.8:
 		_wave = 0.0; _wave_t = 0.0; _rush = RUSH_TIME
-		if Game.env: Game.env.flash(3.0, Color(1.0, 0.9, 0.6))
+		if Game.env: Game.env.flash(0.9, Color(1.0, 0.86, 0.5))
 		if Game.units: Game.units.cheer(5.0)
 		if Game.fx:
-			Game.fx.explosion(at, 14.0, &"holy"); Game.fx.shake(1.6)
-			for k in 3: Game.fx.shockwave(b.position + Vector3.UP * (0.5 + k * 5.0), 170.0, GOLD if k < 2 else Color.WHITE, 3.0 + 0.3 * k)
+			Game.fx.explosion(at, 14.0, &"holy"); Game.fx.shake(1.2)
+			for k in 2: Game.fx.shockwave(b.position + Vector3.UP * (0.5 + k * 6.0), 170.0, GOLD, 3.0 + 0.4 * k)
 	if _show >= 6.0: _show = -1.0; charge = 1.0
 
 ## A ring of daylight rolls out from the engine. Nothing it touches is still standing.
@@ -339,11 +344,15 @@ func _roll(dt: float) -> void:
 			if d >= from - 2.0 and d < _wave and g.global_position.z > h.veil_z: g.scorch(0.4)
 	if _wave > 175.0: _wave = -1.0
 
-## How loudly the light calls right now. A village in real trouble is sent less, however wild the crew is.
+## How loudly the light calls right now. A village in real trouble is sent less, however wild the crew is, and one with
+## more zombies inside than it can live with has to clear them first.
+var _calm := 1.0
 func call_now() -> float:
 	var hall := Game.build.town_hall if Game.build else null
 	var calm := smoothstep(0.3, 0.6, hall.ratio()) if hall else 1.0
-	return lerpf(CALL_IDLE, CALL, (Game.hype.value if Game.hype else 1.0) * calm)
+	if Net.is_host() and Game.auto and Game.auto.crowded(): calm *= 0.3
+	_calm = calm if calm < _calm else move_toward(_calm, calm, 0.1)
+	return lerpf(CALL_IDLE, CALL, (Game.hype.value if Game.hype else 1.0) * _calm)
 
 # ---------------------------------------------------------------- ticking
 
@@ -354,24 +363,24 @@ func _physics_process(dt: float) -> void:
 	if _slow >= 1.0:
 		if not _told and GameState.active() and Game.siren and Game.siren.level >= SIREN_TO_BUILD and ground_won():
 			_told = true
-			if Game.hud: Game.hud.banner("THIS IS THE LINE", "Build the Dawn Engine here", GOLD, "crown", 8, &"")
+			if Game.hud: Game.hud.banner("THIS IS THE SPOT", "Build the Dawn Engine here", GOLD, "crown", 8, &"")
 			Audio.play(&"dawn_horn", -8.0, 0.8)
 		if Net.is_host(): _repair(_slow)
-		if Game.director and "flood" in Game.director: Game.director.set("flood", 1.0 if not running() else (RUSH if _rush > 0.0 else call_now()) * (1.0 + CALL_STEP * maxi(0, b.level - LIT)))
+		if Game.director and GameState.phase != GameState.Phase.BOSS: Game.director.set("flood", 1.0 if not running() else (RUSH if _rush > 0.0 else call_now()) + CALL_STEP * maxi(0, b.level - LIT))
 		_slow = 0.0
 	if not is_instance_valid(b): return
 	if _show >= 0.0: _first_light(dt)
 	_roll(dt)
 	if sweeping: _sweep(dt)
 	var h := Game.horde
-	if not running() or not GameState.active() or h == null or h.relaxed: _kills = GameState.kills; sweeping = false; return
+	if not running() or not GameState.active() or h == null or h.relaxed: _kills = GameState.kills + GameState.after; sweeping = false; return
 	if not sweeping and _show < 0.0:
-		charge = minf(1.0, charge + dt / CHARGE_TIME + (GameState.kills - _kills) / CHARGE_KILLS)
+		charge = minf(1.0, charge + (dt / CHARGE_TIME + (GameState.kills + GameState.after - _kills) / CHARGE_KILLS) * Boons.mult(&"lens"))
 		if charge >= 1.0:
 			if _full_t == 0.0: Audio.play_at(&"shield_up", b.top(), 4.0, 1.3)
 			_full_t += dt
 			if Net.is_host() and _full_t > PATIENCE and (h.alive_count > 30 or GameState.phase == GameState.Phase.BOSS): _fire_alone()
-	_kills = GameState.kills
+	_kills = GameState.kills + GameState.after
 	if Net.is_host() and Net.is_online():
 		_sync += dt
 		if _sync > 1.0: _sync = 0.0; Net.broadcast_others(&"dawn", &"ev_charge", [charge])
@@ -448,12 +457,12 @@ func _process(dt: float) -> void:
 	if busy:
 		var u := _s_t - WINDUP
 		if u < 0.0: power = 0.5; wide = 0.05 + 0.25 * _s_t / WINDUP
-		else: power = minf(1.0, (BURN - u) * 3.0); wide = 2.9 * (1.0 - exp(-u * 12.0)) * power * (1.0 + 0.5 * exp(-u * 5.0)) + 0.1 * sin(_t * 50.0)
+		else: power = minf(1.0, (BURN - u) * 3.0); wide = 2.9 * (1.0 - exp(-u * 12.0)) * power * (1.0 + 0.5 * exp(-u * 5.0)) + 0.1 * sin(_t * 16.0)
 	_draw_column(_beam, src, end, wide, power)
 	var glow := _warm * (1.0 if _show > 0.0 else 0.16 if calm else 0.26 + 0.2 * charge)
 	_draw_column(_pillar, b.top() + Vector3.UP * 2.0, b.top() + Vector3.UP * 240.0, 2.6 + (7.0 * maxf(0.0, 1.0 - absf(_show - 2.0) / 2.0) if _show > 0.0 else 0.0), glow)
-	_lamp.visible = _warm > 0.02; _lamp.position = src + fwd * 2.0 + Vector3.UP; _lamp.light_energy = _warm * (2.0 + 1.2 * charge)
-	_spot.visible = power > 0.6; _spot.position = end + Vector3.UP * 5.0; _spot.light_energy = 9.0 * power
+	_lamp.visible = _warm > 0.02; _lamp.position = src + fwd * 2.0 + Vector3.UP; _lamp.light_energy = _warm * (1.3 + 0.7 * charge)
+	_spot.visible = power > 0.6; _spot.position = end + Vector3.UP * 5.0; _spot.light_energy = 4.5 * power * FXManager.soft()
 
 ## One door for the events of all the other machines.
 func ev_mega(kind: String, uid: int, at: Vector3, seed_: int) -> void: works.play(kind, uid, at, seed_)

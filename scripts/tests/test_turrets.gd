@@ -52,7 +52,7 @@ func _dps() -> void:
 			_wipe()
 			bs.place_free(id, Vector3(0, 0, -60), 0, lvl)
 			var d := DB.building(id); var t: Dictionary = d.raw.turret
-			var gap: float = maxf(float(t.get("min_range", 0.0)) + 12.0, float(t.range) * 0.5)
+			var gap: float = maxf(float(t.get("min_range", 0.0)) + 12.0, TurretRig.lv(t.range, lvl) * 0.5)
 			if TestMap.canyon(): gap = minf(gap, 86.0) # The veil hides whoever stands further out.
 			var b: Building = bs.of_kind(d.kind).filter(func(q: Building) -> bool: return q.data.id == id)[0]
 			var i := _dummy(b.position.x, b.position.z - gap); h.tick()
@@ -61,7 +61,7 @@ func _dps() -> void:
 			var hp0 := h.hp[i]; var secs := ceilf(24.0 * float(t.rate)) / float(t.rate)
 			_run(secs)
 			var got := (hp0 - h.hp[i]) / secs
-			var want := float(t.dps[lvl - 1]) * float(t.get("ramp", 1.0)) + float(t.get("burn", 0.0))
+			var want := float(t.dps[lvl - 1]) * TurretRig.lv(t.get("ramp", 1.0), lvl) + TurretRig.lv(t.get("burn", 0.0), lvl)
 			check(absf(got / want - 1.0) < 0.15, "%s L%d %.0f dps, data %.0f" % [id, lvl, got, want])
 	# The laser starts cold.
 	_wipe(); bs.place_free("laser", Vector3(0, 0, -60)); var i := _dummy(0, -80); h.tick()
@@ -91,7 +91,7 @@ func _rules() -> void:
 	var hurt := 0.0
 	for i in ids: hurt += 1e6 - h.hp[i]
 	check(hurt < 1.0, "every turret stands down in Relax Mode (%.1f damage)" % hurt)
-	h.relaxed = false; _run(4.0); hurt = 0.0
+	h.relaxed = false; _run(HordeManager.MORNING + 4.0); hurt = 0.0  # They wake from the tower outward, and guns leave sleepers alone.
 	for i in ids: hurt += 1e6 - h.hp[i]
 	check(hurt > 500.0, "and wakes up again after it")
 	# Rail pierces along the line, and prefers the toughest target.
@@ -104,13 +104,41 @@ func _rules() -> void:
 	h.tick(); _run(1.2); var hit := 0
 	for i in ids: hit += int(h.hp[i] < 1e6 - 1.0)
 	check(hit >= 6 and hit <= 9, "tesla level 1 jumps through %d targets" % hit)
+	# Every level goes through more of a row, and never more than the card says.
+	for q: Array in [["watchtower", -78.0], ["gatling", -76.0], ["railsniper", -90.0], ["laser", -85.0]]:
+		for lvl in [1, 3]:
+			_wipe(); bs.place_free(q[0], Vector3(0, 0, -60), 0, lvl); ids.clear()
+			var at: Building = bs.of_kind("turret")[0]; var n := int(TurretRig.lv(DB.building(q[0]).raw.turret.pierce, lvl))
+			for k in 20: ids.append(_dummy(at.position.x, q[1] - k * 0.7))
+			h.tick(); var most := 0; var was := {}
+			for i in ids: was[i] = h.hp[i]
+			for k in 200:
+				_run(DT); var now := 0
+				for i in ids: now += int(h.hp[i] < was[i] - 0.5); was[i] = h.hp[i]
+				most = maxi(most, now)
+			check(most == n, "%s L%d hits %d in a row (%d)" % [q[0], lvl, n, most])
+	# A laser that kills keeps its heat for the next one.
+	_wipe(); bs.place_free("laser", Vector3(0, 0, -60)); var la := _dummy(0, -80); h.tick(); _run(5.0); h.hp[la] = 1.0; _run(0.2); la = _dummy(3, -82); h.tick(); _run(0.4)
+	check(ts._rigs[0].heat > 0.8, "a laser stays hot from one to the next (%.2f)" % ts._rigs[0].heat)
+	# Area guns have a ceiling for every bite.
+	for id: String in ["flamer", "mortar", "artillery", "frost"]:
+		_wipe(); bs.place_free(id, Vector3(0, 0, -60)); ids.clear(); var gap: float = {"flamer": 6.0, "mortar": 30.0, "artillery": 40.0, "frost": 14.0}[id]
+		for k in 180: ids.append(_dummy(-2.0 + (k % 15) * 0.3, -60.0 - gap - (k / 15) * 0.3))
+		h.tick(); var most := 0; var was := {}
+		for i in ids: was[i] = h.hp[i]
+		for k in 360:
+			ts._physics_process(DT); var now := 0
+			for i in ids: now += int(h.hp[i] < was[i] - 0.01); was[i] = h.hp[i]
+			most = maxi(most, now)
+		var top := int(TurretRig.lv(DB.building(id).raw.turret.cap, 1)); check(most > top / 2 and most <= top, "%s hurts at most %d of 180 at once (%d)" % [id, top, most])
 	# Frost slows its area.
 	_wipe(); bs.place_free("frost", Vector3(0, 0, -60)); var fa := _dummy(0, -76); var fb := _dummy(2, -76); h.tick(); _run(2.0)
 	check(h.slow_v[fa] >= 0.5 and h.slow_v[fb] >= 0.5 and h.slow_t[fb] > 0.0, "frost chills the area")
 	# Bigs can be targeted.
 	_wipe(); bs.place_free("gatling", Vector3(0, 0, -60))
 	var big := BigEnemy.new(); add_child(big); big.position = Vector3(0, 0, -78); big.hp = 5000; h.add_big(big)
-	_run(3.0); check(big.hp < 4960, "turrets shoot big enemies (%.0f)" % big.hp)
+	# Machines count for little against a giant, see BigEnemy.
+	_run(3.0); check(big.hp < 4985, "turrets shoot big enemies (%.0f)" % big.hp)
 	h.remove_big(big); big.free()
 	# A Bloater popped at point blank takes turrets down in the middle of the loop.
 	_wipe(); var kinds := ["gatling", "watchtower", "mortar", "flamer", "tesla", "artillery"]

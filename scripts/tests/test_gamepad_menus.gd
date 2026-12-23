@@ -10,7 +10,9 @@ func run() -> void:
 	await key(KEY_F9); ok(not Pad.active and cur() == null and Settings.key_text("interact") == "E", "and back on the next key")
 	for a: String in Settings.PAD_BINDS:
 		for c: int in Settings.pad_codes(a): if not PadGlyph.known(Settings.code_text(c)): ok(false, "a drawing for %s (%s)" % [a, Settings.code_text(c)])
-	for a: String in Settings.BINDS: if Settings.pad_codes(a).is_empty() and not a in ["slot_1", "slot_2", "slot_3", "emote"]: ok(false, "a button for " + a)
+	# Boon cards open with the scoreboard button on a pad.
+	for a: String in ["sell", "build_fix", "jump"]: ok(load("res://scripts/ui/settings_panel.gd")._pad_clash("siren_cut", a), "the emergency stop shares no button with " + a)
+	for a: String in Settings.BINDS: if Settings.pad_codes(a).is_empty() and not a in ["slot_1", "slot_2", "slot_3", "emote", "recall", "siren_cut", "boons", "watch"]: ok(false, "a button for " + a)
 	for g in ["pad_trigger", "pad_stick", "pad_click", "pad_cross", "pad_arm", "pad_start", "pad_back"]:
 		for q in Glyphs._build(g): if Geometry2D.triangulate_polygon(q[0]).is_empty(): ok(false, "glyph %s has a broken polygon" % g)
 	# Stick shaping
@@ -48,16 +50,16 @@ func run() -> void:
 		ok(seen.size() > 1, "%s: moves about (%d places)" % [g, seen.size()]); await tap(JOY_BUTTON_B); if g == "badges": await tap(JOY_BUTTON_B)
 		ok(menu.page == "", "%s: B leaves" % g)
 	# Travel map and the result cards
-	RunFlow.start(5, 10_000, false); await wait(1.6); var h := Game.hud; var p := Game.player
+	RunFlow.start(5, 10_000); await wait(1.6); var h := Game.hud; var p := Game.player
 	Game.build.place_free("relay", Vector3(0, 0, 40)); Game.build.place_free("relay", Vector3(38, 0, 0)); h.open_travel(Game.build.town_hall); await wait(0.6); ok(cur() is PadSpot, "travel picks a flag")
-	await tap(JOY_BUTTON_DPAD_UP); await tap(JOY_BUTTON_DPAD_RIGHT); var tr := h.screen as TravelScreen; ok(tr._hot >= 0, "flag lights up"); var to: Vector3 = tr._stops[tr._hot].b.global_position; var here: bool = tr._stops[tr._hot].b == Game.build.town_hall
+	var tr := h.screen as TravelScreen; var way := "%d" % tr._hot; await tap(JOY_BUTTON_DPAD_DOWN); way += ", down %d" % tr._hot; ok(tr._hot >= 0 and way != "%d, down %d" % [tr._hot, tr._hot], "flag lights up (%s of %d)" % [way, tr._stops.size()]); var to: Vector3 = tr._stops[tr._hot].b.global_position; var here: bool = tr._stops[tr._hot].b == Game.build.town_hall
 	await tap(JOY_BUTTON_A); await wait(1.4); ok(not here and p.global_position.distance_to(to) < 8.0, "A zips there")
 	Game.build.place_free("portal", Vector3(-30, 0, 0)); p.teleport(Vector3(0, 0.3, 7.5)); await wait(0.4); ok(h.reticle.prompt_text == "Hold [interact] to travel", "at the hall one hold does it all (%s)" % h.reticle.prompt_text)
 	await tap(JOY_BUTTON_X, 0.5); await wait(0.5); ok(h.screen_name == "travel", "map opens")
 	for c in h.screen.find_children("*", "Control", true, false): if c is PadSpot and (h.screen as TravelScreen)._stops[c.get_meta("stop")].has("portal"): Pad.nav.focus(c)
 	await tap(JOY_BUTTON_A); await wait(0.5); ok(not h.any_open() and p.global_position.distance_to(Vector3(-30, 0, 0)) < 8.0, "the portal is on the map (%s)" % p.global_position)
 	GameState.set_phase(GameState.Phase.DEFEAT); await wait(2.9); ok(h.screen_name == "defeat" and cur_text() == "Try again", "defeat card (%s)" % cur_text()); await tap(JOY_BUTTON_B); ok(h.any_open(), "B does not dismiss it")
-	await tap(JOY_BUTTON_X); await wait(1.5); ok(GameState.active() and not Game.hud.any_open(), "X restarts at once")
+	await tap(JOY_BUTTON_X); await wait(0.4); ok(h.screen_name == "defeat", "a tap on X does not"); await tap(JOY_BUTTON_X, 1.0); await wait(1.5); ok(GameState.active() and not Game.hud.any_open(), "holding X restarts")
 	GameState.set_phase(GameState.Phase.VICTORY); await wait(4.8); ok(Game.hud.screen_name == "summary" and cur_text() == "Go again", "victory card (%s)" % cur_text())
 	ok(await walk(JOY_BUTTON_DPAD_RIGHT, "Title"), "right to Title"); await tap(JOY_BUTTON_A); await wait(1.0); ok(m.menu is MainMenu, "home")
 	done("GAMEPAD MENUS")

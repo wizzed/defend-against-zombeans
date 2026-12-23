@@ -17,6 +17,10 @@ const FRONT_MAX := -118.0
 const DREAD := -152.0
 const GATE_Z := -186.0
 const GATES: Array[float] = [-28.0, 0.0, 28.0]
+## Rock spurs left and right of the middle split the approach into three lanes, one below each gate. Each: metres north where
+## its ramp starts, where the top starts, where it ends, height. The gaps lie where the front line and its wall come to stand.
+const SPUR_X := 21.0
+const SPURS: Array[Vector4] = [Vector4(56, 62, 68, 2.9), Vector4(76, 82, 90, 3.2), Vector4(98, 104, 112, 3.0)]
 ## Land zones by distance north of the Town Hall: yard, meadow, pines, scrap yard, scorched hill.
 const RINGS: Array[float] = [30.0, 58.0, 88.0, 118.0, 200.0]
 ## The other map: a round valley with the village in the middle. Everything above is canyon only.
@@ -35,6 +39,8 @@ var scenery: Scenery
 var life: VillageLife
 var phases := Vector4.ZERO
 var _craters: Array[Vector4] = []
+## Where the horde of the round valley climbs out: x, z, radius, 1 for a burrow in the meadows, 0 for a crater out by the cliffs.
+var _sources: Array[Vector4] = []
 var _h := PackedFloat32Array()
 var _mats: Array[ShaderMaterial] = []
 var _grass: Array[ShaderMaterial] = []
@@ -95,6 +101,20 @@ static func rim(x: float, z: float) -> float:
 	var dx := absf(x) - HALF_W; var dz := maxf(TOP - z, z - BACK)
 	return Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length() + minf(maxf(dx, dz), 0.0)
 static func inside(x: float, z: float, margin := 0.0) -> bool: return rim(x, z) < -margin
+## Height of the rock spurs over the canyon floor here, 0 beside them. Six metres wide on top, one steep cell on each side.
+## Part of the height map: players walk up the ramp, zombies clamber over, so nobody up there is out of their reach.
+static func spur(x: float, z: float) -> float:
+	if not canyon(): return 0.0
+	var side := clampf((5.0 - absf(absf(x) - SPUR_X)) * 0.5, 0.0, 1.0); var n := -z
+	if side <= 0.0: return 0.0
+	for s in SPURS:
+		if n > s.x and n < s.z + 2.0: return s.w * side * minf(clampf((n - s.x) / (s.y - s.x), 0.0, 1.0), clampf((s.z + 2.0 - n) * 0.5, 0.0, 1.0))
+	return 0.0
+## Anything of radius r here would stand in the rocks.
+static func on_spur(x: float, z: float, r := 0.0) -> bool:
+	if not canyon() or absf(absf(x) - SPUR_X) > 5.0 + r: return false
+	for s in SPURS: if -z > s.x - r and -z < s.z + 2.0 + r: return true
+	return false
 static func hold(p: Vector3, margin := 1.0) -> Vector3:
 	if not canyon():
 		var f := Vector2(p.x, p.z).limit_length(VALLEY_R - margin)
@@ -147,7 +167,8 @@ func cmd_harvest(index: int) -> void:
 	if index < 0 or index >= nodes.size() or nodes[index].taken or not Net.is_host(): return
 	var who: Node3D = Game.players.get(Net.cmd_sender)
 	if who and who.global_position.distance_to(nodes[index].pos) > HARVEST_RANGE: return
-	Economy.earn(nodes[index].res, nodes[index].amount)
+	# Out there it goes on their back and counts once it is home.
+	if Game.objectives == null or not Game.objectives.carry(Net.cmd_sender, {nodes[index].res: nodes[index].amount}): Economy.earn(nodes[index].res, nodes[index].amount)
 	if Game.sys(&"terrain") == self: Net.broadcast(&"terrain", &"ev_harvested", [index])
 	else: ev_harvested(index)
 func ev_harvested(index: int) -> void:
@@ -172,6 +193,13 @@ func _retire(n: Dictionary) -> void:
 	if glow: glow.hide(); return
 	node.hide()
 	for c: CollisionShape3D in node.find_children("*", "CollisionShape3D", true, false): c.disabled = true
+## Fissures and altars that lie outside fill up again, see Objectives.
+func ev_refilled(list: PackedInt32Array) -> void:
+	for i in list:
+		if i < 0 or i >= nodes.size() or not nodes[i].taken: continue
+		nodes[i].taken = false; var node: Node3D = nodes[i].node3d; var glow := node.find_child("Glow", true, false) as Node3D
+		if glow: glow.show()
+		node.show(); node.scale = Vector3.ONE
 ## One byte per node, 1 when taken. Send this to late joiners.
 func nodes_state() -> PackedByteArray:
 	var b := PackedByteArray()
@@ -225,7 +253,7 @@ func _build_heights() -> void:
 			if _round: _h[j * G + i] = _valley_height(x, z, swell, peaks); continue
 			# Level yard, a gentle climb you can build on, then the steep hill the horde pours down.
 			var y := 0.034 * clampf(n - 36.0, 0.0, 84.0) * smoothstep(36.0, 60.0, n) + 10.5 * smoothstep(120.0, 168.0, n)
-			y += swell.get_noise_2d(x, z) * 0.7 * smoothstep(50.0, 100.0, n)
+			y += swell.get_noise_2d(x, z) * 0.7 * smoothstep(50.0, 100.0, n) + spur(x, z)
 			# The slope starts behind the foot of the stone wall (CanyonWall), so it never pokes through.
 			var e := rim(x, z) - 2.0 - absf(swell.get_noise_2d(x * 3.0, z * 3.0)) * 2.0
 			if e > 0.0: y += smoothstep(0.0, 11.0, e) * (20.0 + peaks.get_noise_2d(x, z) * 10.0) + maxf(0.0, e - 11.0) * 0.22
@@ -236,6 +264,16 @@ func _dig_craters(rng: RandomNumberGenerator) -> void:
 		var a := rng.randf() * TAU; var r := rng.randf_range(172.0, 224.0); var s := rng.randf_range(6.5, 13.0)
 		var p := Vector2(cos(a), sin(a)) * r
 		if path_dist(p.x, p.y) > s * 0.8 + 3.0: _craters.append(Vector4(p.x, p.y, s, s * rng.randf_range(0.10, 0.15)))
+	for c in _craters: _sources.append(Vector4(c.x, c.y, c.z * 0.55, 0.0))
+	# Three rings of burrows, a few on every side, so there is always one a fair walk outside the base.
+	for q: Array in [[79.0, 10], [112.0, 12], [146.0, 12]]:
+		for k: int in q[1]:
+			for attempt in 12:
+				var a: float = (k + rng.randf_range(-0.3, 0.3)) * TAU / float(q[1]); var r: float = q[0] + rng.randf_range(-5.0, 6.0); var p := Vector2(sin(a), cos(a)) * r
+				if path_dist(p.x, p.y) < 8.0 or Vector2(absf(p.x), absf(p.y)).distance_to(Vector2(118, 14)) < 16.0 or Vector2(absf(p.y), absf(p.x)).distance_to(Vector2(118, 14)) < 16.0: continue
+				_sources.append(Vector4(p.x, p.y, 3.4, 1.0)); break
+## See _sources. Empty in the canyon, where everybody comes through the gates.
+func sources() -> Array[Vector4]: return _sources
 
 func _valley_height(x: float, z: float, swell: FastNoiseLite, peaks: FastNoiseLite) -> float:
 	var r := sqrt(x * x + z * z)

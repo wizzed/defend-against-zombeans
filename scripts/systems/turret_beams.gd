@@ -10,9 +10,8 @@ func _ready() -> void:
 	_mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.use_colors = true
 	_mm.mesh = c; _mm.instance_count = CAP; _mm.visible_instance_count = 0
 	multimesh = _mm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.vertex_color_use_as_albedo = true; m.disable_receive_shadows = true
+	# Tinted cores that never add up to white: forty beams on one boss used to hide it.
+	var m := ShaderMaterial.new(); m.shader = preload("res://assets/shaders/turret_beam.gdshader")
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-260, -30, -260), Vector3(520, 200, 520))

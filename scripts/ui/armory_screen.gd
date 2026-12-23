@@ -14,6 +14,8 @@ var _over: Control
 var _stamp := 9.0; var _stamp_mk := 1
 var _bars := {}
 var _grid: Control; var _pegs: Control
+## On a pad A buys whatever is lit up. The first press after opening only asks, so a leftover tap never spends the bank.
+var _ask := true
 
 func _ready() -> void:
 	stage.draw.connect(_draw_board)
@@ -71,10 +73,11 @@ func pad_button(b: int) -> bool:
 func _input(e: InputEvent) -> void:
 	super(e)
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_U and _up.visible and is_visible_in_tree(): get_viewport().set_input_as_handled(); _on_upgrade()
-func pad_hints() -> String: return ("[X] Upgrade     " if _up and _up.visible and not _up.disabled else "") + "[A] %s     [LB] [RB] Shelf     [B] Back" % ("Equip" if _sel and _sel.owned() else "Buy")
+func pad_hints() -> String: return ("[X] Upgrade     " if _up and _up.visible and not _up.disabled else "") + "[A] %s     [LB] [RB] Shelf     [B] Back" % ("Equip" if _sel and _sel.owned() else ("Pick, then again to buy" if _ask else "Buy"))
 func _add(id: String, kind: String, level: int, r: Rect2) -> void:
 	var c := ArmoryCard.new(); c.id = id; c.kind = kind; c.level = level; UI.place(c, _grid, r); _cards.append(c)
 	c.pressed.connect(func() -> void:
+		if _ask and Pad.active and not c.owned(): _ask = false; Audio.ui(&"ui_slider"); return
 		if _sel == c and not c.owned(): _on_buy()
 		elif _sel == c: _on_buy()
 		else: _select(c); Audio.ui(&"ui_slider"))
@@ -130,7 +133,7 @@ func _stats() -> Array:
 	if _sel == null or _sel.kind != "weapon": return []
 	var w := DB.weapon(_sel.id); var e: WeaponData = null; var ws := Game.player.weapons if Game.player else null; var lv := _sel.mk()
 	# Yours: today against the next level. Somebody else's: against what sits in that slot now.
-	if lv > 0: w = ws.data(_sel.id); e = w if lv == WeaponData.MAX_MK else DB.weapon(_sel.id).at(lv + 1)
+	if lv > 0: w = ws.data(_sel.id); e = w if lv >= WeaponData.top_level() else DB.weapon(_sel.id).at(lv + 1)
 	elif ws: e = ws.data(ws.slots[w.slot]) if ws.slots[w.slot] != "" else ws.current_data()
 	var out := []
 	var f := func(label: String, fn: Callable, top: float, fmt: Callable) -> void:
@@ -138,11 +141,12 @@ func _stats() -> Array:
 		out.append([label, log(1.0 + a / top * 30.0) / log(31.0), fmt.call(a), log(1.0 + b / top * 30.0) / log(31.0) if e else -1.0, signf(roundf(a * 10) - roundf(b * 10)) if e and e != w else 0.0, fmt.call(b) if e and e != w else ""])
 	var num := func(v: float) -> String: return UI.commas(roundi(v)) if v >= 10 else "%.1f" % v
 	f.call("Damage", func(x: WeaponData) -> float: return x.volley(), 700.0, num)
-	f.call("Damage/s", func(x: WeaponData) -> float: return x.volley() * x.rate, 1200.0, num)
-	f.call("Shots/s", func(x: WeaponData) -> float: return x.rate, 18.0, num)
+	f.call("Damage/s", func(x: WeaponData) -> float: return x.sustained(), 4000.0, num)
+	# Words, not a bar: a fill below 0 says so to whoever draws it.
+	out.append(["Hits", -1.0, w.hits(), -1.0, 0.0, e.hits() if e and e != w and lv > 0 and e.hits() != w.hits() else ""])
 	if lv > 0 and w.reload > 0.0: f.call("Reload", func(x: WeaponData) -> float: return x.reload, 4.0, func(v: float) -> String: return "%.1fs" % v)
 	else: f.call("Range", func(x: WeaponData) -> float: return x.range, 220.0, func(v: float) -> String: return "%dm" % roundi(v))
-	f.call("Magazine", func(x: WeaponData) -> float: return float(x.mag) if x.mag > 0 else 200.0, 200.0, func(v: float) -> String: return UI.commas(roundi(v)) if w.mag > 0 else "Heat")
+	f.call("Magazine", func(x: WeaponData) -> float: return float(x.mag) if x.mag > 0 else 200.0, 200.0, func(v: float) -> String: return UI.commas(roundi(v)) if v < 200.0 or w.mag > 0 else "Heat" if w.heats() else "Endless")
 	return out
 
 ## The parts that never move, on their own node so they are painted once per tab.
@@ -193,6 +197,7 @@ func _draw_board() -> void:
 		var r: Array = st[i]; var ry := sy + i * 34
 		if not _bars.has(r[0]): _bars[r[0]] = 0.0
 		UI.text(ci, Vector2(1388, ry), r[0], 22, UI.INK, 2)
+		if r[1] < 0.0: UI.text(ci, Vector2(1406, ry), r[2], 23, UI.INK, 0, UI.black); continue
 		var bar := Rect2(1406, ry - 9, 264, 18); UI.bar(ci, bar, _bars[r[0]], UI.RED)
 		if r[3] >= 0.0:
 			var mx := bar.position.x + bar.size.x * float(r[3])
@@ -219,12 +224,12 @@ func _draw_board() -> void:
 
 ## The counter for a gun you own: its level, both signature perks, and today's numbers beside the next level's.
 func _draw_marks(ci: RID) -> void:
-	var g := DB.weapon(_sel.id); var lv := _sel.mk(); var top := lv == WeaponData.MAX_MK; var beat := 0.5 + 0.5 * sin(clock * 5.0)
+	var g := DB.weapon(_sel.id); var lv := _sel.mk(); var top := lv >= WeaponData.MAX_MK; var beat := 0.5 + 0.5 * sin(clock * 5.0)
 	for i in WeaponData.MAX_MK:
 		var r := Rect2(1521 + (i - 2) * 66 - 29, 584, 58, 33); var next := i == lv
 		if next: UI.rr(ci, r.grow(7.0 + beat * 3.0), 15, Color(UI.GOLD, 0.35 + 0.4 * beat))
 		UI.plate(ci, r, (g.glow if top else UI.GOLD) if i < lv else UI.CREAM_2, {"r": 11, "lip": 5.0, "ink": 4.0, "wonk": 1.5, "seed": 70 + i, "shine": i < lv, "shadow": false})
-		UI.text(ci, r.get_center() - Vector2(0, 3), WeaponData.roman(i + 1), 21, UI.INK if i < lv else UI.CREAM_3.darkened(0.2), 1, UI.black)
+		UI.text(ci, r.get_center() - Vector2(0, 3), WeaponData.roman(lv if i == 4 and lv > 5 else i + 1), 21 if i < 4 or lv <= 5 else 17, UI.INK if i < lv else UI.CREAM_3.darkened(0.2), 1, UI.black)
 	for k in 2:
 		var at: int = [3, 5][k]; var p := g.perk(at); var on := lv >= at; var y := 641.0 + k * 53.0
 		UI.rr(ci, Rect2(1246, y - 17, 550, 49), 12, Color(UI.GREEN, 0.28) if on else Color(UI.CREAM_2, 0.75))
@@ -238,6 +243,10 @@ func _draw_marks(ci: RID) -> void:
 		var r: Array = st[i]; var y := 750.0 + i * 27.0; var better: bool = r[4] < 0.0 if r[0] != "Reload" else r[4] > 0.0
 		if not _bars.has(r[0]): _bars[r[0]] = 0.0
 		UI.text(ci, Vector2(1372, y), r[0], 20, UI.INK, 2)
+		if r[1] < 0.0:
+			UI.text(ci, Vector2(1390, y), r[2], 21, UI.INK, 0, UI.black)
+			if r[5] != "": Glyphs.draw(ci, "up", Vector2(1404 + UI.width(r[2], 21), y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1418 + UI.width(r[2], 21), y), r[5], 21, UI.GREEN_2, 0, UI.black)
+			continue
 		var bar := Rect2(1390, y - 7, 200, 14)
 		UI.bar(ci, bar, _bars[r[0]], UI.RED, r[3] if better and r[0] != "Reload" else 0.0, UI.GREEN)
 		UI.text(ci, Vector2(1676, y), r[2], 21, UI.INK if r[5] != "" else UI.PLUM_3, 2, UI.black)

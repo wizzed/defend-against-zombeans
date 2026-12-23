@@ -1,12 +1,12 @@
 class_name SettingsPanel extends Control
-## Every option in Settings.values, on four tabs, plus key rebinding. Used by the main and pause menus.
+## Every option in Settings.values, on five tabs, plus key rebinding. Used by the main and pause menus.
 const TABS := [["Game", "gear"], ["Controls", "right"], ["Controller", "pad_cross"], ["Sound", "horn"], ["Video", "portal"]]
-const ACTIONS := [["move_forward", "Forward"], ["move_back", "Back"], ["move_left", "Left"], ["move_right", "Right"], ["sprint", "Sprint"], ["jump", "Jump"], ["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["reload", "Reload"], ["interact", "Interact"],
-	["siren_console", "Siren console"], ["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["rotate_build", "Rotate building"], ["sell", "Sell building"], ["build_upgrade", "Upgrade (hold: line)"], ["build_fix", "Rebuild and repair"], ["build_move", "Move wall line"], ["build_undo", "Take back"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Slot 4"], ["next_item", "Next item"], ["prev_item", "Previous item"],
-	["gadget", "Throw gadget"], ["ping", "Ping"], ["emote", "Emote"], ["scoreboard", "Scoreboard"], ["pause", "Pause"]]
-const PAD_ACTIONS := [["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["jump", "Jump"], ["dash", "Dash / back out"], ["reload", "Reload (tap)"], ["interact", "Interact (hold)"], ["next_item", "Next weapon"], ["prev_item", "Previous weapon"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Gadget in hand"], ["gadget", "Throw gadget"], ["sprint", "Sprint"], ["siren_console", "Siren console"],
-	["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["build_prev", "Build: previous"], ["build_next", "Build: next"], ["tab_prev", "Build: last shelf"], ["tab_next", "Build: next shelf"], ["rotate_build", "Build: turn"], ["sell", "Build: sell (hold)"], ["build_undo", "Build: take back (tap)"], ["build_move", "Build: move line (hold)"], ["build_fix", "Build: fix (tap)"], ["build_upgrade", "Build: upgrade (hold)"], ["ping", "Ping (tap)"], ["emote", "Emote"], ["scoreboard", "Scoreboard"], ["pause", "Pause"]]
-const FPS := [0, 60, 90, 120, 144, 240]
+const ACTIONS := [["move_forward", "Forward"], ["move_back", "Back"], ["move_left", "Left"], ["move_right", "Right"], ["sprint", "Sprint"], ["jump", "Jump"], ["dash", "Dash"], ["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["reload", "Reload"], ["interact", "Interact"],
+	["siren_console", "Siren console"], ["siren_cut", "Emergency stop"], ["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["watch", "Watch the village"], ["rotate_build", "Rotate building"], ["sell", "Sell building"], ["build_upgrade", "Upgrade (hold: line)"], ["build_fix", "Rebuild and repair"], ["build_move", "Move wall line"], ["build_undo", "Take back"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Slot 4"], ["next_item", "Next item"], ["prev_item", "Previous item"],
+	["gadget", "Throw gadget"], ["ping", "Ping"], ["emote", "Emote"], ["recall", "Recall to base (hold)"], ["scoreboard", "Scoreboard"], ["boons", "Boon cards (hold)"], ["pause", "Pause"]]
+const PAD_ACTIONS := [["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["jump", "Jump"], ["dash", "Dash / back out"], ["reload", "Reload (tap)"], ["interact", "Interact (hold)"], ["next_item", "Next weapon"], ["prev_item", "Previous weapon"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Gadget in hand"], ["gadget", "Throw gadget"], ["sprint", "Sprint"], ["siren_console", "Siren console"], ["siren_cut", "Emergency stop"],
+	["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["build_prev", "Build: previous"], ["build_next", "Build: next"], ["tab_prev", "Build: last shelf"], ["tab_next", "Build: next shelf"], ["rotate_build", "Build: turn"], ["sell", "Build: sell (hold)"], ["build_undo", "Build: take back (tap)"], ["build_move", "Build: move line (hold)"], ["build_fix", "Build: fix (tap)"], ["build_upgrade", "Upgrade (hold: line)"], ["ping", "Ping (tap)"], ["emote", "Emote"], ["scoreboard", "Scoreboard"], ["pause", "Pause"]]
+const FPS := [0, 30, 40, 45, 60, 90, 120, 144, 240]
 var tab := 0
 var _tabs: Array[TinButton] = []
 var _body: Control
@@ -38,7 +38,7 @@ func show_tab(i: int) -> void:
 		4: _video()
 	if keep > 0 and _scroll: _scroll.set_deferred("scroll_vertical", keep)
 var _row := 0
-## Height of a row. The Game tab has one more than fits at the usual height.
+## Height of a row. The Game and Video tabs have more of them.
 var _gap := 66.0
 func _line(label: String, c: Control, hint := "") -> void:
 	var y := _row * _gap; _row += 1
@@ -52,32 +52,58 @@ func _slider(key: String, lo: float, hi: float, step: float, f: Callable) -> Tin
 func _toggle(key: String) -> TinToggle: return TinToggle.make(bool(Settings.get_v(key)), func(on: bool) -> void: _put(key, on))
 func _put(key: String, v: Variant) -> void:
 	Settings.set_v(key, v)
-	if key in ["fullscreen", "vsync", "max_fps"]: DisplayOptions.apply()
+	if key in ["window_mode", "window_size", "vsync", "max_fps"]: DisplayOptions.apply(key.begins_with("window"))
+	if is_instance_valid(_quality) and DisplayOptions.PRESETS[0].has(key): _show_quality()
 	if key in ["player_name", "hand_color"] and Net.has_method("update_me"): Net.update_me()
 var _pct := func(v: float) -> String: return "%d%%" % roundi(v * 100)
 
+func _head(text: String) -> void:
+	UI.place(UI.label(text, 30, UI.GOLD, true), _into, Rect2(12, _row * _gap + 14, 460, 40)); _row += 1
 func _game() -> void:
-	_row = 0; _gap = 62.0
+	_row = 0; _gap = 62.0; _into = _list(20 * _gap, 624)
 	var e := LineEdit.new(); e.max_length = 20; e.text = str(Settings.get_v("player_name")); e.text_changed.connect(func(t: String) -> void: _put("player_name", t)); _line("Name", e, "Shown to your teammates")
 	var p := TinPicker.make(["Bean", "Lime", "Clay", "Sky", "Plum", "Gold", "Rose", "Chalk"], int(Settings.get_v("hand_color")), func(i: int) -> void: _put("hand_color", i)); p.chips = PlayerController.HAND_COLORS; _line("Hand color", p)
 	var b := TinPicker.make(["Red", "Gold", "Green", "Blue"], int(Settings.get_v("banner")) % 4, func(i: int) -> void: _put("banner", i)); b.chips = [UI.RED, UI.GOLD, UI.GREEN, UI.BLUE]; _line("Village banner", b)
 	_line("Mouse sensitivity", _slider("sensitivity", 0.1, 3.0, 0.05, func(v: float) -> String: return "%.2f" % v))
 	_line("Invert vertical look", _toggle("invert_y")); _line("Toggle aim", _toggle("toggle_aim"), "Right click switches instead of holding")
-	_line("Screen shake", _slider("shake", 0.0, 1.5, 0.05, _pct)); _line("Damage numbers", _toggle("damage_numbers")); _line("Colorblind tier colors", _toggle("colorblind"), "Tiers always differ by shape too")
-	_line("Keep playing in the background", _toggle("play_in_background"), "Only while your village runs itself"); _gap = 66.0
+	_head("Comfort")
+	_line("Flash strength", _slider("flash", 0.0, 1.0, 0.05, _pct), "Gunfire, lightning and big blasts")
+	_line("Screen shake", _slider("shake", 0.0, 1.5, 0.05, _pct), "0% and both switches off: a still view")
+	_line("Camera sway", _toggle("camera_bob"), "Walking, strafing and landing"); _line("Speed zoom", _toggle("speed_fov"), "The view widens when you run or dash")
+	_line("HUD size", _slider("hud_scale", 0.8, 1.5, 0.05, _pct), "Counters, map and messages")
+	_line("Colorblind zombie colors", _toggle("colorblind"), "Zombies always differ by shape too")
+	_head("Playing")
+	_line("Damage numbers", _toggle("damage_numbers")); _line("Hide network addresses", _toggle("hide_addresses"), "For streams and recordings")
+	_line("Pause while shopping", _toggle("pause_shopping"), "Armory and Siren console, when you play alone")
+	_line("Play with the window away", TinPicker.make(["Never", "Until the finale", "Always"], int(Settings.get_v("background_play")), func(i: int) -> void: _put("background_play", i)), "Only while your village runs itself")
+	var g := TinButton.make("Show again", UI.CREAM, Callable(), "", 24)
+	g.pressed.connect(func() -> void: Guide.again(); g.text = "On its way"; g.disabled = true)
+	_line("Starter guide", g, "From the first step, with all the tips"); _gap = 66.0
 func _sound() -> void:
 	_row = 0
-	_line("Everything", _slider("master", 0, 1, 0.05, _pct)); _line("Effects", _slider("sfx", 0, 1, 0.05, _pct)); _line("Music", _slider("music", 0, 1, 0.05, _pct))
-	_line("Siren comfort", _slider("siren_comfort", 0.2, 1.0, 0.05, _pct), "Lower is softer. The rhythm stays readable.")
+	_line("Everything", _slider("master", 0, 1, 0.05, _pct)); _line("Effects", _slider("sfx", 0, 1, 0.05, _pct))
+	_line("Warnings", _slider("alerts", 0, 1, 0.05, _pct), "Breaches, giants, a horde close by"); _line("Music", _slider("music", 0, 1, 0.05, _pct))
+	_line("Siren", _slider("siren_comfort", 0.0, 1.0, 0.05, _pct), "Lower is softer and duller, 0% is silent")
+	_line("Mono sound", _toggle("mono"), "The same in both ears")
 	_line("Sound in the background", _toggle("sound_in_background"), "While another window is in front")
+var _quality: TinPicker
+func _show_quality() -> void:
+	var q := DisplayOptions.preset()
+	_quality.items = DisplayOptions.NAMES if q >= 0 else DisplayOptions.NAMES + ["Custom"]; _quality.index = q if q >= 0 else DisplayOptions.NAMES.size()
 func _video() -> void:
-	_row = 0
-	_line("Fullscreen", _toggle("fullscreen")); _line("Vertical sync", _toggle("vsync"))
+	_row = 0; _gap = 62.0
+	_quality = TinPicker.make([], 0, func(i: int) -> void:
+		if i < DisplayOptions.NAMES.size(): DisplayOptions.set_preset(i); show_tab.call_deferred(4))
+	_show_quality(); _line("Quality", _quality, "Sets shadows, render scale, glow and fog")
+	_line("Window mode", TinPicker.make(["Window", "Borderless", "Fullscreen"], int(Settings.get_v("window_mode")), func(i: int) -> void: _put("window_mode", i)))
+	var sizes := DisplayOptions.sizes()
+	_line("Window size", TinPicker.make(sizes.map(func(v: Vector2i) -> String: return "%d x %d" % [v.x, v.y]), maxi(0, sizes.find(Settings.get_v("window_size"))), func(i: int) -> void: _put("window_size", sizes[i])), "Only when the mode is Window")
+	_line("Vertical sync", _toggle("vsync"))
 	_line("Frame limit", TinPicker.make(FPS.map(func(v: int) -> String: return "None" if v == 0 else str(v)), maxi(0, FPS.find(int(Settings.get_v("max_fps")))), func(i: int) -> void: _put("max_fps", FPS[i])))
 	_line("Field of view", _slider("fov", 65, 115, 1, func(v: float) -> String: return "%d" % roundi(v)))
 	_line("Shadows", TinPicker.make(["Off", "Low", "Medium", "High"], int(Settings.get_v("shadows")), func(i: int) -> void: _put("shadows", i)))
 	_line("Render scale", _slider("render_scale", 0.5, 1.5, 0.05, _pct), "Lower runs faster on small machines")
-	_line("Glow", _toggle("glow")); _line("Fog and haze", _toggle("fog"))
+	_line("Glow", _toggle("glow")); _line("Fog and haze", _toggle("fog")); _gap = 66.0
 func _controls() -> void:
 	var rows := ceili(ACTIONS.size() / 2.0); var g := _list(rows * 64.0); _into = g
 	for i in ACTIONS.size():
@@ -89,17 +115,18 @@ func _controls() -> void:
 		for a in Settings.BINDS: Settings.apply_bind(a)
 		Settings.save(); Settings.changed.emit("binds"); show_tab(1), "", 25)
 	UI.place(rb, _body, Rect2(724, 558, 240, 66)); UI.place(UI.label("Click a key, then press the new one. Esc cancels.", 22, UI.MUTE), _body, Rect2(12, 576, 700, 30))
-func _list(h: float) -> Control:
-	_scroll = ScrollContainer.new(); _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; UI.place(_scroll, _body, Rect2(0, 0, 984, 540))
+func _list(h: float, tall := 540.0) -> Control:
+	_scroll = ScrollContainer.new(); _scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; UI.place(_scroll, _body, Rect2(0, 0, 984, tall))
 	var g := Control.new(); g.custom_minimum_size = Vector2(950, h); g.mouse_filter = MOUSE_FILTER_PASS; _scroll.add_child(g)
 	return g
 func _controller() -> void:
-	_row = 0; var rows := ceili(PAD_ACTIONS.size() / 2.0); var top := 6 * 66.0 + 60.0
+	_row = 0; var rows := ceili(PAD_ACTIONS.size() / 2.0); var top := 7 * 66.0 + 60.0
 	_into = _list(top + rows * 64.0)
 	var plain := func(v: float) -> String: return "%.2f" % v
 	_line("Turn speed", _slider("pad_sens_x", 0.2, 3.0, 0.05, plain)); _line("Look up and down speed", _slider("pad_sens_y", 0.2, 3.0, 0.05, plain))
 	_line("Invert vertical look", _toggle("pad_invert_y")); _line("Stick deadzone", _slider("pad_deadzone", 0.02, 0.4, 0.01, _pct), "Raise it if the view drifts by itself")
-	_line("Aim assist", _toggle("aim_assist"), "Slows down and leans a little near a zombie"); _line("Rumble", _slider("rumble", 0.0, 1.0, 0.1, _pct))
+	_line("Aim assist", TinPicker.make(["Off", "Light", "Strong"], clampi(int(Settings.get_v("aim_assist")), 0, 2), func(i: int) -> void: _put("aim_assist", i)), "Slows near a zombie, never at full stick"); _line("Rumble", _slider("rumble", 0.0, 1.0, 0.1, _pct))
+	_line("Button pictures", TinPicker.make(["Automatic", "Xbox", "PlayStation", "Nintendo"], int(Settings.get_v("pad_icons")), func(i: int) -> void: _put("pad_icons", i); show_tab.call_deferred(2)))
 	UI.place(UI.label("Buttons", 30, UI.GOLD, true), _into, Rect2(12, top - 48, 400, 40))
 	for i in PAD_ACTIONS.size():
 		var col := i / rows; var y := top + (i % rows) * 64.0; var a: String = PAD_ACTIONS[i][0]
@@ -111,8 +138,8 @@ func _controller() -> void:
 	UI.place(rb, _body, Rect2(724, 558, 240, 66)); UI.place(UI.label("Pick a row, then press the new button. Wait to cancel.", 22, UI.MUTE), _body, Rect2(12, 576, 700, 30))
 func _pad_name(a: String) -> String:
 	var c := Settings.pad_codes(a)
-	if c.is_empty(): return "None" if a != "emote" else "Hold " + _pad_name("ping")
-	return Settings.code_text(c[0])
+	if c.is_empty(): return "Hold " + _pad_name({"emote": "ping", "siren_cut": "siren_console"}[a]) if a in ["emote", "siren_cut"] else "None"
+	return PadGlyph.label(Settings.code_text(c[0]))
 func _listen(a: String, b: TinButton, pad := false) -> void:
 	if _wait_b and is_instance_valid(_wait_b) and _wait != "": _wait_b.text = _pad_name(_wait) if _wait_pad else Settings.code_text(Settings.key_codes(_wait)[0]); _wait_b.color = UI.CREAM
 	_wait = a; _wait_b = b; _wait_pad = pad; _wait_t = 5.0; b.text = "Press..."; b.color = UI.GOLD
@@ -164,6 +191,6 @@ func _input(e: InputEvent) -> void:
 		var mine: Array = Settings.custom_binds.get(_wait, Settings.BINDS[_wait]); var build := ["rotate_build", "sell", "build_cam", "build_upgrade", "build_fix", "build_move", "build_undo"]
 		for o in Settings.BINDS:
 			var c: Array = Settings.custom_binds.get(o, Settings.BINDS[o])
-			if o != _wait and code in c and (o in build) == (_wait in build): Settings.rebind(o, [mine[0]])
+			if o != _wait and code in c and ((o in build) == (_wait in build) or "siren_cut" in [o, _wait]): Settings.rebind(o, [mine[0]])
 		Settings.rebind(_wait, [code])
 	_wait = ""; Audio.ui(&"ui_click"); show_tab.call_deferred(1)

@@ -1,13 +1,16 @@
 class_name MainMenu extends CanvasLayer
 ## Title screen over the live village, with every page the player needs before a run.
-const GOALS := [[1_000_000, "The full million", "Clear it, then face The Colossus."], [100_000, "Sprint", "A tenth of the horde."], [10_000, "A taste", "One coffee break."]]
+const GOALS := [[50_000, "A taste", "One coffee break.", "About 20 minutes"], [300_000, "Sprint", "Half an evening.", "About 35 minutes"], [1_000_000, "The full million", "The whole horde.", "About an hour"],
+	[5_000_000, "Five million", "Giants from the first minute.", "About two hours"]]
+## The longest one has to be earned (Records.won_million). In a crew the host's win counts for everybody.
+static func open(goal: int) -> bool: return goal <= GameState.GOAL or Game.flag("unlock") or Records.won_million()
 var root: Control; var stage: Control
 var page := ""
 var _page: Control
 var _nav: Array[TinButton] = []
 var _dio: Diorama
 var _t := 0.0
-var _goal := 0; var _strict := false; var _map := GameState.map; var _seed_edit: LineEdit; var _addr: LineEdit
+var _goal := 2; var _map := GameState.map; var _seed_edit: LineEdit; var _seed_text := ""; var _addr: LineEdit
 var _note := ""; var _note_t := 0.0; var _busy := false
 var _roster_sig := ""
 ## The saved run, see RunSave.slot(). Empty when there is none, and then there is no Continue button either.
@@ -26,6 +29,7 @@ func _ready() -> void:
 	var items := [["Play solo", UI.RED, func(): go("solo"), "play", 40], ["Co-op", UI.GOLD, func(): go("lobby" if Net.online and not Net.roster.is_empty() else "coop"), "bean", 36], ["Records", UI.CREAM, func(): go("records"), "crown", 32], ["Settings", UI.CREAM, func(): go("settings"), "gear", 32], ["Credits", UI.CREAM, func(): go("credits"), "heart", 32], ["Quit", UI.PLUM_2, _quit, "", 28]]
 	var y := 474.0; var gap := 13.0; var hs := [96.0, 84.0, 74.0, 74.0, 74.0, 62.0]; var ws := [430.0, 400.0, 340.0, 340.0, 340.0, 220.0]
 	_slot = RunSave.slot()
+	if _new(): _goal = 0
 	if not _slot.is_empty():
 		# One more plate on the same wall: the others move up and shrink a little.
 		items.push_front(["Continue", UI.GREEN if _slot.why == "" else UI.PLUM_2, _continue, "play" if _slot.why == "" else "warn", 38])
@@ -38,16 +42,22 @@ func _ready() -> void:
 		UI.place(b, stage, Rect2(112, y, w, h)); y += h + gap; _nav.append(b); UI.slide(b, Vector2(-420, 0), 0.5, 0.15 + i * 0.05)
 	if not Game.automated(): _nav[0].grab_focus.call_deferred()
 	Net.peers_changed.connect(_on_peers); Net.session_failed.connect(_on_failed)
-	if Net.has_signal("lobby_changed"): Net.lobby_changed.connect(_on_peers)
+	if Net.has_signal("lobby_changed"): Net.lobby_changed.connect(_on_lobby); Net.lan.changed.connect(_draw_near)
 	if Net.last_error != "": note(Net.last_error); Net.last_error = ""
-	if Net.online: go.call_deferred("lobby")
+	if Net.move.busy: go.call_deferred("moving")
+	elif Net.online: go.call_deferred("lobby")
+	elif _note != "" and not Records.last_game().is_empty(): go.call_deferred("coop")  # The way back in is right there.
 
 func _fit() -> void: stage.size = Vector2(1920, 1080); stage.position = Vector2(0, (root.size.y - 1080.0) * 0.5)
 func note(t: String) -> void: _note = t; _note_t = 6.0
-func _on_failed(why: String) -> void: _busy = false; note(why); if page == "lobby" or page == "coop": go("coop")
+func _on_failed(why: String) -> void: _busy = false; note(why); Net.last_error = ""; if page in ["lobby", "coop", "moving"]: go("coop", true)
 func _on_peers() -> void:
+	if Net.move.busy: return
 	if Net.online: _busy = false; go("lobby", true)
 	elif page == "lobby": go("coop")
+## Only a new goal or map needs a new page. The seed is drawn fresh each frame, and a rebuild would interrupt whoever types it.
+func _on_lobby() -> void:
+	if page != "lobby" or GOALS[_goal][0] != int(Net.lobby.goal) or _map != StringName(Net.lobby.get("map", &"canyon")): _on_peers()
 func _quit() -> void: get_tree().quit()
 
 func _process(dt: float) -> void:
@@ -56,13 +66,14 @@ func _process(dt: float) -> void:
 	if _dio: _dio.aside = 1.0 if page != "" else 0.0
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("pause") and page != "" and page != "lobby": Audio.ui(&"ui_close"); go("")
+	if e.is_action_pressed("pause") and page != "" and page != "lobby" and page != "moving": Audio.ui(&"ui_close"); go("")
 
 func go(p: String, refresh := false) -> void:
 	if p == page and not refresh: p = "" if p != "lobby" else p
+	var typing := page == "lobby" and p == "lobby" and is_instance_valid(_seed_edit) and _seed_edit.has_focus(); var caret := _seed_edit.caret_column if typing else 0
 	if _page: _page.hide(); _page.queue_free(); _page = null  # Hidden first: a page on its way out must not draw again.
 	var was := page; page = p
-	_sure = false
+	_sure = false; Net.lan.listen(p == "coop")
 	for i in _nav.size(): _nav[i].tilt = TILT[i]
 	if not refresh or was != p: Pad.nav.refocus()
 	if p == "": _back_to = was; return
@@ -71,16 +82,23 @@ func go(p: String, refresh := false) -> void:
 		"solo": _solo()
 		"coop": _coop()
 		"lobby": _lobby()
+		"moving": _moving()
 		"records":
 			_page.draw.connect(_draw_records)
-			var flip := TinButton.make(GameState.MAPS[_map], UI.CREAM, func(): pass, "", 26); UI.place(flip, _page, Rect2(560, 4, 270, 76))
+			var flip := TinButton.make(GameState.MAPS[_map], UI.CREAM, func(): pass, "", 26); UI.place(flip, _page, Rect2(392, 4, 230, 76))
 			flip.pressed.connect(func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon"; flip.text = GameState.MAPS[_map])
-			UI.place(TinButton.make("Badges", UI.GOLD, func(): go("badges"), "star", 28), _page, Rect2(850, 4, 210, 76))
+			UI.place(TinButton.make("Top 10", UI.CREAM, func(): go("top"), "crown", 26), _page, Rect2(634, 4, 206, 76))
+			UI.place(TinButton.make("Badges", UI.GOLD, func(): go("badges"), "star", 28), _page, Rect2(852, 4, 210, 76))
+		"top": _top()
 		"badges":
-			_page.draw.connect(_draw_badges)
+			_page.draw.connect(_draw_badges); _leaf = mini(_leaf, _leaves() - 1)
+			if _leaves() > 1:
+				var turn := TinButton.make("Page %d of %d" % [_leaf + 1, _leaves()], UI.CREAM, func(): pass, "", 26); UI.place(turn, _page, Rect2(560, 4, 270, 76))
+				turn.pressed.connect(func() -> void: _leaf = (_leaf + 1) % _leaves(); turn.text = "Page %d of %d" % [_leaf + 1, _leaves()])
 			UI.place(TinButton.make("Times", UI.GOLD, func(): go("records"), "crown", 28), _page, Rect2(850, 4, 210, 76))
 		"settings": UI.place(SettingsPanel.new(), _page, Rect2(20, 40, 1080, 800))
 		"credits": _page.draw.connect(_draw_credits)
+	if typing: _seed_edit.grab_focus(); _seed_edit.caret_column = caret
 	if not refresh or was != p: UI.slide(_page, Vector2(260, 0), 0.42)
 
 # ---------------------------------------------------------------- controller, see PadNav
@@ -94,20 +112,24 @@ func pad_default() -> Control:
 			if c is TinButton: return c
 			if c is LineEdit: continue
 	var at := page if page != "" else _back_to
-	var k := ["solo", "coop", "records", "settings", "credits"].find({"lobby": "coop", "badges": "records"}.get(at, at))
+	var k := ["solo", "coop", "records", "settings", "credits"].find({"lobby": "coop", "moving": "coop", "badges": "records", "top": "records"}.get(at, at))
 	return _nav[0 if k < 0 else k + (0 if _slot.is_empty() else 1)]
 func pad_back() -> void:
-	if page == "" or page == "lobby": return
-	Audio.ui(&"ui_close"); go("records" if page == "badges" else "")
+	if page in ["", "lobby", "moving"]: return
+	Audio.ui(&"ui_close"); go("records" if page in ["badges", "top"] else "")
 func pad_tab(d: int) -> void:
 	if page == "settings": (_page.get_child(0) as SettingsPanel).pad_tab(d)
-	elif page in ["records", "badges"]: Audio.ui(&"ui_click"); go("badges" if page == "records" else "records")
+	elif page in ["records", "top", "badges"]:
+		# Times, the ten best, then every page of badges, round and round.
+		var n := _leaves() + 2; var at := posmod((0 if page == "records" else 1 if page == "top" else _leaf + 2) + d, n); Audio.ui(&"ui_click")
+		if at > 1: _leaf = at - 2
+		go("records" if at == 0 else "top" if at == 1 else "badges", true)
 func pad_focused(_c: Control) -> void: pass
 func pad_button(_b: int) -> bool: return false
 func pad_hints() -> String:
 	if page == "settings": return (_page.get_child(0) as SettingsPanel).pad_hints()
-	if page in ["records", "badges"]: return "[LB] [RB] Times and badges     [B] Back"
-	return "[A] Select" + ("     [B] Back" if page != "" and page != "lobby" else "")
+	if page in ["records", "top", "badges"]: return "[LB] [RB] Times, top 10, badges     [A] Change     [B] Back"
+	return "[A] Select" + ("     [B] Back" if not page in ["", "lobby", "moving"] else "")
 
 func _board(title: String, col := UI.RED, h := 860.0) -> void:
 	var ci := _page.get_canvas_item()
@@ -129,42 +151,70 @@ func _map_cards(y: float, h: float, cb: Callable, enabled := true) -> void:
 		b.disabled = not enabled; UI.place(b, _page, Rect2(50 + i * 519, y, 503, h)); i += 1
 func _goal_cards(y: float, players: int, cb: Callable, enabled := true) -> void:
 	for i in GOALS.size():
-		var b := GoalCard.new(); b.data = GOALS[i]; b.players = players; b.selected = i == _goal; b.disabled = not enabled; b.strict = _strict; b.map = _map
+		var b := GoalCard.new(); b.data = GOALS[i]; b.players = players; b.selected = i == _goal; b.locked = not open(GOALS[i][0]) and enabled; b.disabled = not enabled or b.locked; b.map = _map; b.start = _new() and i == 0
 		b.pressed.connect(func() -> void:
 			_goal = i
 			for o in _page.get_children(): if o is GoalCard: o.selected = o == b
 			cb.call())
-		UI.place(b, _page, Rect2(50 + i * 346, y, 330, 290))
+		UI.place(b, _page, Rect2(50 + i * 260, y, 244, 290))
+## Nobody has played here yet. Their first run is the short one, unless they choose otherwise.
+func _new() -> bool: return Game.flag("firstrun") or not Game.automated() and Platform.stat("runs") == 0
+var _go_b: TinButton
 func _solo() -> void:
 	_page.draw.connect(func() -> void:
 		_board("Play solo"); var ci := _page.get_canvas_item()
-		UI.text(ci, Vector2(60, 562), "Seed", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 594), "Same seed, same land. Empty rolls a new one.", 21, UI.MUTE)
-		UI.text(ci, Vector2(60, 656), "Strict bodies", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 688), "Every kill is its own zombie, no packs. For big machines.", 21, UI.MUTE))
+		UI.text(ci, Vector2(60, 610), "Seed", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "Same seed, same land. Empty rolls a new one.", 21, UI.MUTE))
 	_map_cards(116, 108, func(): pass)
 	_goal_cards(238, 1, func(): pass)
-	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "Random"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 546, 320, 62))
-	var t := TinToggle.make(_strict, func(on: bool) -> void:
-		_strict = on
-		for o in _page.get_children(): if o is GoalCard: o.strict = on); UI.place(t, _page, Rect2(908, 642, 150, 56))
-	var b := TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 42); UI.place(b, _page, Rect2(330, 734, 460, 104)); b.tilt = -0.6
+	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "Random"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 320, 62))
+	_go_b = TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 42); UI.place(_go_b, _page, Rect2(330, 734, 460, 104)); _go_b.tilt = -0.6
 ## A new run takes the place of the saved one, so ask first.
 func _crank() -> void:
 	if _sure or not RunSave.exists(): start(false); return
 	_sure = true
-	for c in _page.get_children():
-		if c is TinButton and c.text == "Crank the Siren": c.text = "Lose the saved run?"; c.sub = "Press again to start over"; c.font_size = 36; c.color = UI.GOLD
+	_go_b.text = "Lose the saved run?"; _go_b.sub = "Press again to start over"; _go_b.font_size = 36; _go_b.color = UI.GOLD
 func parse_seed() -> int:
 	if _seed_edit == null or not is_instance_valid(_seed_edit): return 0
 	var s := _seed_edit.text.strip_edges().trim_prefix("#")
 	# Words work too: friends share seeds like "tuesday".
 	return 0 if s == "" else (int(s) if s.is_valid_int() else maxi(1, absi(hash(s)) % 0x7FFFFFFE))
-func start(_coop_run: bool) -> void: RunFlow.start(parse_seed() if page == "solo" else int(Net.lobby.seed), GOALS[_goal][0], _strict, _map)
+func start(_coop_run: bool) -> void: RunFlow.start(parse_seed() if page == "solo" else int(Net.lobby.seed), GOALS[_goal][0], _map)
 
 # ---------------------------------------------------------------- co-op
 
-func _coop() -> void:
+## The host is gone and we look for the next one, see HostMove. The other buttons wait.
+func _moving() -> void:
+	for b in _nav: b.disabled = b.text != "Quit"
 	_page.draw.connect(func() -> void:
-		_board("Co-op", UI.GOLD_2, 700); var ci := _page.get_canvas_item()
+		_board("Co-op", UI.GOLD_2, 560); var ci := _page.get_canvas_item()
+		for i in 3: Glyphs.draw(ci, "bean", Vector2(430 + i * 130, 222 - absf(sin(_t * 4.0 - i * 0.7)) * 26.0), 104, PlayerController.HAND_COLORS[i], 6)
+		UI.text(ci, Vector2(560, 322), Net.move.head, 44, UI.GOLD, 1, UI.black); UI.text(ci, Vector2(560, 374), Net.move.what + ".".repeat(1 + int(_t * 2.0) % 3), 27, UI.CREAM, 1))
+	UI.place(TinButton.make("Give up", UI.CREAM, func(): Net.move.give_up(), "left", 28), _page, Rect2(430, 420, 260, 84))
+
+func _rejoin() -> void:
+	_busy = Net.join_game(str(Records.last_game().get("address", ""))) == OK
+
+## Games on the local network, one button each. Not a new page: somebody may be typing an address.
+var _near: Array[TinButton] = []
+func _draw_near() -> void:
+	if page != "coop" or _page == null: return
+	for b in _near: if is_instance_valid(b): b.queue_free()
+	_near.clear(); var i := 0
+	for at: String in Net.lan.found:
+		var g: Dictionary = Net.lan.found[at]; var b := TinButton.make("Join %s" % str(g.name).left(16), UI.GREEN, func() -> void: _busy = Net.join_game(at) == OK, "", 28)
+		b.sub = "On your network, %d of 4%s" % [g.n, ", playing" if g.playing else ""]; b.disabled = int(g.n) >= 4; UI.place(b, _page, Rect2(56 + i * 518, 786, 490, 86)); _near.append(b); i += 1
+func _coop() -> void:
+	_near.clear(); _draw_near.call_deferred()
+	for b in _nav: b.disabled = false
+	var back := Records.last_game(); var kept := RunSave.slot(RunSave.COOP); var doors: Array[TinButton] = []
+	if not back.is_empty():
+		var b := TinButton.make("Rejoin %s" % str(back.name).left(16), UI.GOLD, _rejoin, "play", 32); b.sub = "" if hidden() else str(back.address); doors.append(b)
+	if not kept.is_empty() and kept.why == "":
+		var h: Dictionary = kept.data.head
+		var b := TinButton.make("Continue co-op run", UI.GREEN, func() -> void: RunFlow.resume(RunSave.COOP), "play", 32); b.sub = "You host. %s kills in %s, %s" % [UI.commas(h.kills), GameState.clock(h.time, false), _ago(int(h.when))]; doors.append(b)
+	for i in doors.size(): UI.place(doors[i], _page, Rect2(270 if doors.size() == 1 else 56 + i * 518, 664, 580 if doors.size() == 1 else 490, 104))
+	_page.draw.connect(func() -> void:
+		_board("Co-op", UI.GOLD_2, 910 if not _near.is_empty() else 700 if doors.is_empty() else 820); var ci := _page.get_canvas_item()
 		UI.text(ci, Vector2(60, 142), "Up to four beans. One bank, one Siren, somebody always touching it.", 26, UI.MUTE)
 		UI.plate(ci, Rect2(56, 184, 490, 400), UI.PLUM_2, {"r": 28, "lip": 10.0, "seed": 5, "shine": false}); UI.plate(ci, Rect2(574, 184, 490, 400), UI.PLUM_2, {"r": 28, "lip": 10.0, "seed": 6, "shine": false})
 		Glyphs.draw(ci, "house", Vector2(300, 270), 112, UI.RED, 7, -0.05); UI.text(ci, Vector2(300, 358), "Host the village", 34, UI.CREAM, 1, UI.black); UI.text(ci, Vector2(300, 398), "Friends join your address, UDP port %d" % Net.PORT, 21, UI.MUTE, 1)
@@ -172,7 +222,7 @@ func _coop() -> void:
 		if _busy: UI.text(ci, Vector2(560, 626), "Knocking on the gate" + ".".repeat(1 + int(_t * 2.0) % 3), 26, UI.GOLD, 1, UI.black)
 		else: UI.text(ci, Vector2(560, 626), "You are %s. Change name and color in Settings." % str(Settings.get_v("player_name")), 23, UI.MUTE, 1))
 	UI.place(TinButton.make("Host", UI.RED, _host, "", 34), _page, Rect2(160, 464, 280, 92))
-	_addr = LineEdit.new(); _addr.placeholder_text = "Address, like 192.168.1.20"; _addr.text = str(Records._data().get("last_address", "")); _addr.text_submitted.connect(func(_s: String): _join()); UI.place(_addr, _page, Rect2(610, 386, 418, 62))
+	_addr = LineEdit.new(); _addr.placeholder_text = "Address, like 192.168.1.20"; _addr.secret = hidden(); _addr.text = str(Records._data().get("last_address", "")); _addr.text_submitted.connect(func(_s: String): _join()); UI.place(_addr, _page, Rect2(610, 386, 418, 62))
 	UI.place(TinButton.make("Join", UI.GREEN, _join, "", 34), _page, Rect2(678, 464, 280, 92))
 func _host() -> void:
 	if Platform.host_online() != OK: return
@@ -187,20 +237,28 @@ func _join() -> void:
 func _lobby() -> void:
 	var host := Net.is_host()
 	for i in GOALS.size(): if GOALS[i][0] == int(Net.lobby.goal): _goal = i
-	_strict = bool(Net.lobby.strict); _map = StringName(Net.lobby.get("map", &"canyon"))
-	var share := func(): if host: Net.set_lobby(GOALS[_goal][0], _strict, int(Net.lobby.seed), _map)
+	_map = StringName(Net.lobby.get("map", &"canyon"))
+	var share := func(): if host: Net.set_lobby(GOALS[_goal][0], int(Net.lobby.seed), _map)
 	_map_cards(414, 72, share, host)
 	_page.draw.connect(_draw_lobby)
 	_goal_cards(498, maxi(1, Net.roster.size()), share, host)
-	if host: UI.place(TinToggle.make(_strict, func(on: bool): Net.set_lobby(GOALS[_goal][0], on, int(Net.lobby.seed))), _page, Rect2(252, 814, 150, 56))
+	if host:
+		_ip = ""
+		if _seed_text == "" and int(Net.lobby.seed) != 0: _seed_text = str(int(Net.lobby.seed))
+		_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "Random"; _seed_edit.max_length = 10; _seed_edit.text = _seed_text; UI.place(_seed_edit, _page, Rect2(424, 50, 190, 54))
+		_seed_edit.text_changed.connect(func(t: String) -> void: _seed_text = t; Net.set_lobby(GOALS[_goal][0], parse_seed(), _map))
+		var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM, func() -> void: Net.set_dial("host" if dial == "all" else "all"); go("lobby", true), "horn", 22), _page, Rect2(50, 808, 250, 72))
+		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 24), _page, Rect2(940, 48, 126, 54))
+		else: UI.place(TinButton.make("Copy", UI.GOLD, func() -> void: DisplayServer.clipboard_set(_my_ip()); note("Address copied."), "", 22), _page, Rect2(970, 48, 96, 54))
 	var me: Dictionary = Net.roster.get(Net.my_id(), {}); var rd := bool(me.get("ready", false))
 	if host:
 		var b := TinButton.make("Start", UI.RED if Net.all_ready() else UI.PLUM_3, func(): if Net.all_ready(): start(true) else: note("Someone is not ready yet."), "play", 40); UI.place(b, _page, Rect2(770, 798, 290, 96))
-		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 28), _page, Rect2(414, 804, 136, 80))
+		var out := Net.removed()
+		if not out.is_empty(): UI.place(TinButton.make("Let %s in" % str(out[0].name).left(12), UI.GREEN, func(): Net.let_in(out[0]), "", 22), _page, Rect2(312, 808, 236, 72))
 		var peers := Net.roster.keys(); peers.sort()
 		for i in mini(4, peers.size()):
 			var p: int = peers[i]
-			if p != 1: UI.place(TinButton.make("", UI.RED, func(): Net.kick(p), "cross", 20), _page, Rect2(50 + i * 258 + 192, 116, 60, 60))
+			if p != 1: UI.place(TinButton.make("", UI.RED, func(): Net.remove_player(p), "cross", 20), _page, Rect2(50 + i * 258 + 192, 116, 60, 60))
 	else: UI.place(TinButton.make("Ready" if not rd else "Not ready", UI.GREEN if not rd else UI.CREAM, func(): Net.set_ready(not rd), "check" if not rd else "cross", 36), _page, Rect2(740, 798, 320, 96))
 	UI.place(TinButton.make("Leave", UI.CREAM, func(): Net.leave(); go("coop"), "left", 28), _page, Rect2(560 if host else 530, 804, 190, 80))
 func _draw_lobby() -> void:
@@ -214,37 +272,84 @@ func _draw_lobby() -> void:
 		Glyphs.draw(ci, "bean", r.get_center() - Vector2(0, 46 + absf(sin(_t * 4.0 + i)) * (9.0 if rd else 0.0)), 136, col, 6, sin(_t * 2.0 + i) * 0.04)
 		UI.text(ci, Vector2(r.get_center().x, r.end.y - 86), str(p.name).left(16), 26, UI.INK, 1, UI.black)
 		UI.text(ci, Vector2(r.get_center().x, r.end.y - 48), "Host" if peers[i] == 1 else ("Ready" if p.ready else "Not ready"), 23, UI.GREEN_2 if rd else UI.RED_2, 1, UI.black)
-	UI.text(ci, Vector2(60, 842), "Strict bodies" + ("" if Net.is_host() else ": " + ("on" if _strict else "off")), 25, UI.CREAM, 0, UI.black)
-	if Net.is_host(): UI.text(ci, Vector2(1060, 72), "Your address: %s" % _my_ip(), 24, UI.GOLD, 2, UI.black)
+	if Net.is_host():
+		UI.text(ci, Vector2(412, 77), "Seed", 24, UI.CREAM, 2, UI.black)
+		if not Platform.can_invite(): UI.text(ci, Vector2(956, 77), "Address: %s" % ("hidden" if hidden() else _my_ip()), 22, UI.GOLD, 2, UI.black)
+	else: UI.text(ci, Vector2(1060, 77), ("Seed #%d.  " % int(Net.lobby.seed) if int(Net.lobby.seed) != 0 else "") + ("Everyone may turn the dial" if Net.lobby.get("dial", "all") == "all" else "The host turns the dial"), 22, UI.GOLD, 2, UI.black)
+## Streamers keep addresses off the screen.
+static func hidden() -> bool: return Settings.get_v("hide_addresses") == true
+static var _ip := ""
+## This machine in its own network. The adapters of virtual machines come last: no friend can reach those.
 static func _my_ip() -> String:
-	for a in IP.get_local_addresses(): if a.begins_with("192.168.") or a.begins_with("10."): return a
-	return "127.0.0.1"
+	if _ip != "": return _ip
+	var spare := ""
+	for n in IP.get_local_interfaces():
+		var nick := (str(n.friendly) + str(n.name)).to_lower(); var fake := ["virtual", "vmware", "vethernet", "wsl", "docker"].any(func(w: String) -> bool: return nick.contains(w))
+		for a: String in n.addresses:
+			if not a in HostMove.homes(): continue
+			if not fake: _ip = a; return a
+			if spare == "": spare = a
+	_ip = spare if spare != "" else "127.0.0.1"
+	return _ip
 
 # ---------------------------------------------------------------- records, credits
 
 func _draw_records() -> void:
 	_board("Records", UI.GREEN_2); var ci := _page.get_canvas_item()
-	for g in 3: UI.text(ci, Vector2(392 + g * 262, 148), UI.commas(GOALS[g][0]), 32, UI.GOLD, 1, UI.black)
+	var wide := 786.0 / GOALS.size()
+	for g in GOALS.size(): UI.text(ci, Vector2(261 + (g + 0.5) * wide, 148), UI.commas(GOALS[g][0]), 32, UI.GOLD, 1, UI.black)
 	for p in 4:
 		var y := 180.0 + p * 158
 		for k in p + 1: Glyphs.draw(ci, "bean", Vector2(94 + k * 34, y + 48), 62, PlayerController.HAND_COLORS[k], 4)
 		UI.text(ci, Vector2(74, y + 106), ["Solo", "Two beans", "Three beans", "Four beans"][p], 24, UI.CREAM, 0, UI.black)
-		for g in 3:
-			var b := Records.best(p + 1, GOALS[g][0], false, _map); var r := Rect2(268 + g * 262, y, 248, 142)
+		for g in GOALS.size():
+			var b := Records.best(p + 1, GOALS[g][0], _map); var r := Rect2(268 + g * wide, y, wide - 14.0, 142)
 			UI.plate(ci, r, UI.CREAM if not b.is_empty() else UI.PLUM_2, {"r": 22, "lip": 8.0, "seed": p * 3 + g, "shine": false})
 			if b.is_empty(): UI.text(ci, r.get_center() - Vector2(0, 4), "Not yet", 24, UI.MUTE, 1); continue
-			UI.text(ci, Vector2(r.get_center().x, y + 40), GameState.clock(b.time), 38, UI.INK, 1, UI.black)
-			UI.text(ci, Vector2(r.get_center().x, y + 78), "%s kills/s at %d%%" % [UI.commas(roundi(b.kps)), roundi(b.volume)], 19, UI.PLUM_3, 1); UI.text(ci, Vector2(r.get_center().x, y + 104), "#%d%s" % [int(b.seed), ", continued" if int(b.get("continued", 0)) > 0 else ""], 19, UI.PLUM_3, 1)
+			UI.text(ci, Vector2(r.get_center().x, y + 40), GameState.clock(b.time, false), 36, UI.INK, 1, UI.black)
+			UI.text(ci, Vector2(r.get_center().x, y + 78), "%s kills/s at %d%%" % [UI.commas(roundi(b.kps)), roundi(b.volume)], 16, UI.PLUM_3, 1); UI.text(ci, Vector2(r.get_center().x, y + 104), "#%d%s" % [int(b.seed), ", continued" if int(b.get("continued", 0)) > 0 else ""], 19, UI.PLUM_3, 1)
 			if Records.how(b) != "": UI.text(ci, Vector2(r.get_center().x, y + 124), Records.how(b), 17, UI.PLUM_3, 1)
+## The ten best runs of one kind. Four buttons say which kind and what counts.
+const BY := {&"time": "Fastest first", &"kinds": "Toughest horde first", &"hand": "Most by hand first"}
+var _crew_n := 1; var _by := &"time"; var _best: Array[Dictionary] = []
+func _top() -> void:
+	var fill := func() -> void: _best = Records.top(_crew_n, GOALS[_goal][0], _map, _by)
+	var words := [func() -> String: return UI.commas(GOALS[_goal][0]), func() -> String: return ["Solo", "Two beans", "Three beans", "Four beans"][_crew_n - 1], func() -> String: return GameState.MAPS[_map], func() -> String: return BY[_by]]
+	var turn := [func() -> void: _goal = (_goal + 1) % GOALS.size(), func() -> void: _crew_n = _crew_n % 4 + 1, func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon", func() -> void: _by = Records.ORDERS[(Records.ORDERS.find(_by) + 1) % Records.ORDERS.size()]]
+	var x := 50.0
+	for i in 4:
+		var w: float = [210.0, 210.0, 230.0, 340.0][i]; var b := TinButton.make(words[i].call(), UI.CREAM if i < 3 else UI.GREEN, func(): pass, "", 23)
+		b.pressed.connect(func() -> void: turn[i].call(); b.text = words[i].call(); fill.call()); UI.place(b, _page, Rect2(x, 112, w, 62)); x += w + 10
+	UI.place(TinButton.make("Overview", UI.GOLD, func(): go("records"), "crown", 26), _page, Rect2(822, 4, 240, 76))
+	fill.call(); _page.draw.connect(_draw_top)
+func _draw_top() -> void:
+	_board("Top 10", UI.GREEN_2, 890); var ci := _page.get_canvas_item()
+	UI.text(ci, Vector2(128, 206), "Time", 20, UI.MUTE)
+	for t in 5: Glyphs.draw(ci, "zed", Vector2(322 + t * 84, 206), 38, UI.tier_color(t), 4)
+	UI.text(ci, Vector2(760, 206), "Players / village", 19, UI.MUTE, 1); UI.text(ci, Vector2(1062, 206), "Date", 20, UI.MUTE, 2)
+	if _best.is_empty(): UI.text(ci, Vector2(560, 480), "Nobody has finished this one yet.", 28, UI.CREAM, 1)
+	for i in _best.size():
+		var r := _best[i]; var y := 254.0 + i * 57; var toll := Records.toll(r)
+		UI.plate(ci, Rect2(48, y - 25, 1026, 51), UI.PLUM_2 if i > 0 else UI.PLUM_3, {"r": 14, "lip": 4.0, "seed": i, "shine": false})
+		UI.text(ci, Vector2(82, y), str(i + 1), 25, UI.GOLD, 1, UI.black); UI.text(ci, Vector2(118, y), GameState.clock(r.time), 25, UI.CREAM, 0, UI.black)
+		for t in 5: UI.text(ci, Vector2(322 + t * 84, y), Economy.short(toll.tiers[t]) if not toll.is_empty() else "-", 20, UI.CREAM_2, 1)
+		UI.text(ci, Vector2(760, y), "%d / %d%%" % [roundi(float(toll.share) * 100.0), 100 - roundi(float(toll.share) * 100.0)] if not toll.is_empty() else "-", 22, UI.GOLD if _by == &"hand" else UI.CREAM, 1, UI.black)
+		UI.text(ci, Vector2(1062, y - 10), str(r.get("date", "")), 18, UI.CREAM_2, 2); UI.text(ci, Vector2(1062, y + 12), Records.score_text(r, _by) if _by == &"kinds" else Records.mark(r), 16, UI.GOLD if _by == &"kinds" else UI.MUTE, 2)
+	var far := Records.furthest(GOALS[_goal][0], _map)
+	if _crew_n == 1 and not far.is_empty(): UI.text(ci, Vector2(560, 832), "Furthest without winning: %s in %s" % [UI.commas(far.kills), GameState.clock(far.time, false)], 21, UI.MUTE, 1)
+const BADGES := 30               ## on one page: three columns of ten
+var _leaf := 0
+func _leaves() -> int: return maxi(1, ceili(Platform.achievements.size() / float(BADGES)))
 func _draw_badges() -> void:
-	_board("Badges", UI.GREEN_2); var ci := _page.get_canvas_item(); var i := 0; var got := 0
+	_board("Badges", UI.GREEN_2); var ci := _page.get_canvas_item(); var i := 0; var got := 0; var k := -1
 	for id: String in Platform.achievements:
-		var a := Platform.achievements[id]; var on := Platform.has_achievement(id); got += int(on)
+		var a := Platform.achievements[id]; var on := Platform.has_achievement(id); got += int(on); k += 1
+		if k / BADGES != _leaf: continue
 		var at := Vector2(48 + (i % 3) * 346, 122 + (i / 3) * 70); i += 1
 		HudBadge.pin_at(ci, id, at + Vector2(30, 31), 54, on)
 		UI.text(ci, at + Vector2(68, 13), a.name, 21, UI.CREAM if on else UI.MUTE, 0, UI.black)
 		UI.para(ci, at + Vector2(68, 24), a.desc, 272, 17, UI.CREAM_2 if on else UI.MUTE)
-	UI.text(ci, Vector2(820, 72), "%d of %d" % [got, Platform.achievements.size()], 26, UI.GOLD, 2, UI.black)
+	UI.text(ci, Vector2(500, 72), "%d of %d" % [got, Platform.achievements.size()], 26, UI.GOLD, 2, UI.black)
 func _draw_credits() -> void:
 	_board("Credits", UI.BLUE_2, 720); var ci := _page.get_canvas_item()
 	var l := [["One Million Zombies", 44, UI.GOLD, UI.black], ["Every model, sound, letter and zombie here was made for this game by its own scripts.", 25, UI.CREAM, null], ["", 20, UI.CREAM, null], ["Built with", 24, UI.MUTE, null], ["Godot Engine and Blender", 34, UI.CREAM, UI.black], ["", 20, UI.CREAM, null], ["Typeface", 24, UI.MUTE, null], ["Tin Bean, drawn in code", 34, UI.CREAM, UI.black], ["", 20, UI.CREAM, null], ["No zombies were harmed. They pop.", 25, UI.MUTE, null]]

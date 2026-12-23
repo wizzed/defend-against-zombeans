@@ -6,7 +6,9 @@ func build(seed_value: int) -> void:
 	rng.seed = seed_value * 31 + 5
 	# Town Hall, siren, armory, spawn.
 	_keep = [Vector4(0, 0, 8, 0), Vector4(11, -8, 5, 0), Vector4(-11, -6, 5.5, 0), Vector4(0, 12, 4, 0)]
-	_salvage(); _village(); _meadow(); _pines(); _yard(); _crater(); _rim(); _mountains()
+	for s in terrain.sources(): _keep.append(Vector4(s.x, s.y, 4.6 if s.w > 0.0 else 3.0, 0))
+	_landmarks(); _salvage(); _village(); _meadow(); _pines(); _yard(); _crater(); _rim(); _mountains()
+	var holes := Burrows.new(); holes.name = "Burrows"; add_child(holes); holes.build(terrain)
 	_commit()
 	_grid.clear(); _pend.clear()
 
@@ -14,6 +16,20 @@ func _try(id: String, x: float, z: float, yaw := INF, s := 1.0, road := 4.0) -> 
 	if terrain.path_dist(x, z) < road or not _free(x, z, rules(id).r * s): return false
 	_put(id, x, z, yaw, s)
 	return true
+
+## One giant thing on every side, tall enough to be seen from the hall over the pines, so everybody knows which way they look:
+## a crane in the north, a tower of containers in the east, bones in the south, a stone guardian in the west.
+func _landmarks() -> void:
+	const AT := 118.0
+	var n := terrain.road_point(3, AT, 14.0); _put("crane_wreck", n.x, n.z, 0.35, 1.7); _keep.append(Vector4(n.x, n.z, 12.0, 0))
+	var e := terrain.road_point(0, AT, 14.0); _keep.append(Vector4(e.x, e.z, 10.0, 0))
+	for k in 4: _put(["container_a", "container_b"][k % 2], e.x + [0.0, 0.7, -0.5, 0.4][k], e.z, [0.3, 1.2, 0.1, 0.9][k], 2.0, k * 5.6)
+	_put("bus_wreck", e.x, e.z, 0.7, 1.7, 22.6)
+	var s := terrain.road_point(2, AT, 14.0); _put("bone_giant", s.x, s.z, PI * 0.5, 3.4); _keep.append(Vector4(s.x, s.z, 15.0, 0))
+	var w := terrain.road_point(1, AT, 14.0); _put("guardian", w.x, w.z, -PI * 0.5, 1.7); _keep.append(Vector4(w.x, w.z, 13.0, 0))
+	# No tree of the village right in front of one: a clear line from the hall, as wide as the thing looks.
+	for q: Vector3 in [n, e, s, w]:
+		for k in 9: var d := 15.0 + k * 5.0; var at := Vector2(q.x, q.z).normalized() * d; _keep.append(Vector4(at.x, at.y, 1.0 + d * 0.05, 0))
 
 func _polar(r0: float, r1: float) -> Vector2:
 	var a := rng.randf() * TAU
@@ -87,7 +103,8 @@ func _pines() -> void:
 	for k in 5200:
 		var p := _polar(58, 112); var r := p.length(); var v := n.get_noise_2d(p.x, p.y)
 		var edge := smoothstep(58.0, 70.0, r) * (1.0 - smoothstep(98.0, 112.0, r))
-		if v * 1.6 + 0.12 < 1.0 - edge * 0.98 or terrain.path_dist(p.x, p.y) < 6.5: continue
+		# Wider lanes where the walls end up standing: guns up there have to see what comes.
+		if v * 1.6 + 0.12 - 0.26 * (1.0 - smoothstep(82.0, 100.0, r)) < 1.0 - edge * 0.98 or terrain.path_dist(p.x, p.y) < 6.5: continue
 		_try(_pick(["pine_a", "pine_b", "pine_c", "pine_a", "pine_b", "tree_round_a"] if v < 0.12 else ["pine_a", "pine_b", "pine_c"]), p.x, p.y, INF, rng.randf_range(0.8, 1.45), 6.5)
 	_strew(["bush_a", "bush_b"], 60, 62, 108, 0.8, 1.3)
 	_strew(["mushroom_a"], 110, 60, 106, 0.6, 1.3)
@@ -113,10 +130,11 @@ func _yard() -> void:
 	_strew(["road_sign"], 8, 108, 156, 1, 1, 4)
 
 func _crater() -> void:
-	_strew(["bone_giant"], 5, 170, 222, 1.0, 1.5, 9)
-	_strew(["crater_spike"], 70, 164, 232, 0.8, 2.2, 6)
-	_strew(["tree_dead_a", "tree_dead_b"], 44, 162, 226, 0.8, 1.4, 5)
-	_strew(["rock_c", "rock_d"], 40, 164, 232, 0.8, 2.2, 6)
+	# A strip along the cliffs stays clear: rocks against the wall make pockets one has to feel a way out of.
+	_strew(["bone_giant"], 5, 170, 216, 1.0, 1.5, 9)
+	_strew(["crater_spike"], 70, 164, 221, 0.8, 2.2, 6)
+	_strew(["tree_dead_a", "tree_dead_b"], 44, 162, 221, 0.8, 1.4, 5)
+	_strew(["rock_c", "rock_d"], 40, 164, 221, 0.8, 2.2, 6)
 	for k in 5:
 		var c := _polar(168, 215)
 		for i in rng.randi_range(4, 9): _try("tombstone", c.x + rng.randf_range(-6, 6), c.y + rng.randf_range(-6, 6), rng.randf_range(-0.4, 0.4), rng.randf_range(0.9, 1.3))

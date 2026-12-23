@@ -19,12 +19,16 @@ static func pick() -> Dictionary:
 	if GameState.phase == GameState.Phase.BOSS:
 		var c := Game.bosses.colossus if Game.bosses else null
 		if not is_instance_valid(c): return {"id": "boss", "g": "horns", "t": "Get ready", "d": "Something big is on its way", "cost": {}, "key": ""}
-		return {"id": "boss", "g": "horns", "t": "Stop The Colossus", "d": ["Shoot its glowing knees", "Shoot the heart", "Shoot the eyes and the crown"][clampi(int(c.get("phase")) - 1, 0, 2)], "cost": {}, "key": ""}
+		return {"id": "boss", "g": "horns", "t": "Stop The Colossus", "d": "Shoot the eyes and the crown" if c.phase > 1 else "Shoot the heart" if c.exposed("Heart") else "Shoot its glowing knees", "cost": {}, "key": ""}
+	if GameState.waiting(): return {"id": "ring", "g": "horns", "t": "Ring the Siren", "d": "%s. Until then kills do not count" % BossManager.next_names(), "cost": {}, "key": "siren_console"}
 	var last := {"id": "count", "g": "crown", "t": "Finish the count", "d": "%s to go" % UI.commas(GameState.goal - GameState.kills), "cost": {}, "key": "", "f": GameState.kills / float(maxi(1, GameState.goal))}
 	if s.dead or GameState.kills >= GameState.goal * 0.85: return last
 	var out: Array[Dictionary] = []
 	if s.unlocked < DB.tiers.size(): out.append({"id": "tier%d" % (s.unlocked + 1), "g": "tier%d" % (s.unlocked + 1), "t": "Open the %s horn" % NTH[s.unlocked + 1], "cost": s.unlock_cost(), "key": "siren_console"})
-	if s.level < DB.siren.levels.size(): out.append({"id": "siren%d" % (s.level + 1), "g": "horn", "t": "Siren level %d" % (s.level + 1), "cost": s.upgrade_cost(), "key": "siren_console"})
+	if s.level < DB.siren.levels.size(): out.append({"id": "siren%d" % (s.level + 1), "g": "horn", "t": "Siren to level %d" % (s.level + 1), "cost": s.upgrade_cost(), "key": "siren_console"})
+	# A louder Siren wants a sturdier hall: level 2 for Siren 3, up to level 4 for Siren 5.
+	var hall := b.town_hall
+	if hall and hall.level < mini(4, s.level - 1): out.append({"id": "hall%d" % (hall.level + 1), "g": "house", "t": "Town Hall to level %d" % (hall.level + 1), "cost": hall.data.upgrade_cost(hall.level), "key": ""})
 	var sun := _sun(b, s.level)
 	if not sun.is_empty(): out.append(sun)
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.cost.get("usd", 0)) < int(y.cost.get("usd", 0)))
@@ -46,6 +50,10 @@ static func _ground(b: BuildSystem, level: int) -> Dictionary:
 	if Terrain.canyon():
 		var z := b.front(); var best: float = Game.hud.front.best if Game.hud and Game.hud.front else z
 		if z <= WANT_Z[want] + 1.0: return {}
+		var o := Game.objectives; var k := o.taken if o else 9
+		if o and o.held_line() > z - 6.0:
+			if o.zone_locked() != "": return {}
+			return {"id": "banner%d" % k, "g": "skull", "t": "Tear down %d banner%s: %s" % [o.banners_left(), "" if o.banners_left() == 1 else "s", o.zone_name()], "cost": {}, "key": ""}
 		t = ("Win back the %s" if z > best + 3.0 else "Push to the %s") % HudFront.zone(maxf(z - 24.0, Terrain.FRONT_MAX)); id = "ground%d" % roundi(z)
 	else:
 		var n := 0
@@ -53,7 +61,7 @@ static func _ground(b: BuildSystem, level: int) -> Dictionary:
 			if r.connected: n += 1
 		var far := level >= DawnEngine.SIREN_TO_BUILD and not DawnEngine.ground_won()
 		if n >= WANT_N[want] and not far: return {}
-		t = "Push the border further out" if far else "Grow the base: relay %d of %d" % [n + 1, WANT_N[want]]; id = "ground%d" % n
+		t = "Make the base bigger" if far else "Grow the base: relay %d of %d" % [n + 1, WANT_N[want]]; id = "ground%d" % n
 	return {"id": id, "g": "flag", "t": t, "cost": b.price("relay"), "key": "build_mode"}
 
 ## The key that gets you there, "" while it would do something else: a pad changes tabs with the Siren button when building,
@@ -67,7 +75,9 @@ func _reached(id: String) -> bool:
 	if s == null or b == null: return false
 	if id.begins_with("tier"): return s.unlocked >= int(id.trim_prefix("tier"))
 	if id.begins_with("siren"): return s.level >= int(id.trim_prefix("siren"))
+	if id.begins_with("hall"): return b.town_hall != null and b.town_hall.level >= int(id.trim_prefix("hall"))
 	if id.begins_with("sun"): return not b.of_kind("dawn").is_empty() and b.of_kind("dawn")[0].level > int(id.trim_prefix("sun"))
+	if id.begins_with("banner"): return Game.objectives != null and Game.objectives.taken > int(id.trim_prefix("banner"))
 	if id.begins_with("ground"):
 		var n := int(id.trim_prefix("ground"))
 		return b.front() < n - 3.0 if Terrain.canyon() else b.of_kind("relay").size() > n
@@ -76,7 +86,7 @@ func _reached(id: String) -> bool:
 func _process(dt: float) -> void:
 	clock += dt; _t -= dt; _tick = maxf(0.0, _tick - dt)
 	var h := Game.hud
-	if h == null or not h.guide.off: visible = false; return
+	if h == null or not h.guide.off or h.guide.tip_on(): visible = false; return
 	if _t <= 0.0 and _tick <= 0.0:
 		_t = 0.25; var g := pick()
 		# Praised once, then on to the next.
@@ -102,9 +112,9 @@ func _draw() -> void:
 	var gl: String = goal.g
 	Glyphs.draw(ci, "check" if ok else gl, c, 32, UI.CREAM if ok else (UI.tier_color(int(gl.right(1)) - 1) if gl.begins_with("tier") else (UI.GOLD if gl in ["star", "crown"] else UI.RED)), 3.5)
 	var key := key_now() if ready and not ok else ""; var room := 306.0 - (62.0 if key != "" else 0.0); var fs := 24
-	while fs > 15 and UI.width(goal.t, fs, UI.black) > room: fs -= 1
+	while fs > 20 and UI.width(UI.steady(goal.t), fs, UI.black) > room: fs -= 1
 	UI.text(ci, Vector2(x + 72, 21), goal.t, fs, UI.INK if ok else UI.CREAM, 0, UI.black)
-	if ok: UI.text(ci, Vector2(x + 72, 47), "Done", 19, UI.INK)
-	elif cost.is_empty(): UI.text(ci, Vector2(x + 72, 47), goal.get("d", ""), 19, UI.MUTE)
-	else: UI.cost(ci, Vector2(x + 72, 47), cost, 18, UI.MUTE if not ready else UI.CREAM, 0, false)
+	if ok: UI.text(ci, Vector2(x + 72, 47), "Done", 22, UI.INK)
+	elif cost.is_empty(): UI.text(ci, Vector2(x + 72, 47), goal.get("d", ""), 22, UI.MUTE)
+	else: UI.cost(ci, Vector2(x + 72, 48), cost, 21, UI.MUTE if not ready else UI.CREAM, 0, false)
 	if key != "": UI.rich(ci, Vector2(x + 376, 32), "[%s]" % key, 24, UI.CREAM, 2)

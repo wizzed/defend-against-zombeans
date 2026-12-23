@@ -202,19 +202,20 @@ def dreadnought():
     empty("Top", body, (0, 0, 9)); counts(); export("boss/dreadnought")
 
 # ---------------------------------------------------------------- Siege Hulk, 7 m
+GUN, RUST = "#5a6067", "#a9532c"  # Never blue or gold: those are the player's colours.
 def hulk():
     reset(); HIP = 1.7; m = CMesh("Body")
     bp = [(0, -.75), (1.2, -.68), (2.0, -.2), (2.35, .7), (2.45, 1.6), (2.4, 2.6), (2.1, 3.5), (1.5, 4.2), (.8, 4.55), (0, 4.65)]
-    fs = m.lathe(bp, T(s=(1, .92, 1)), seg=20); m.tint(fs, lambda p: mix(dim("steel_dark", .5), mix("steel", "metal", .25), step01(-.3, 2.6, p.z)))
+    fs = m.lathe(bp, T(s=(1, .92, 1)), seg=20); m.tint(fs, lambda p: mix("#1d2026", GUN, step01(-.3, 2.6, p.z)))
     # Bolted armor bands, slightly crooked.
-    for z, h, c, rx in ((.35, .55, "metal_dark", 0), (2.75, .5, "metal", 3)):
+    for z, h, c, rx in ((.35, .55, RUST, 0), (2.75, .5, "#8d8f8e", 3)):
         r0, r1 = prof_r(bp, z - h / 2) + .05, prof_r(bp, z + h / 2) + .05
         m.lathe([(r0, z - h / 2), (r0 + .14, z - h / 2 + .06), (r1 + .14, z + h / 2 - .06), (r1, z + h / 2)], T(rx=rx, s=(1, .92, 1)), seg=20, color=c, smooth=False)
-        for i in range(10): p = surf(bp, 36 * i + 18, z, .92, .2); m.ball(.1, T(rx=rx) @ Matrix.Translation(p), seg=6, rings=4, color="brass")
-    m.box(1.15, .28, .85, T(0, 2.28, -.05), color="brass", bevel=.1); m.box(.55, .12, .4, T(0, 2.45, .17), color="metal_dark", bevel=.05)
+        for i in range(10): p = surf(bp, 36 * i + 18, z, .92, .2); m.ball(.1, T(rx=rx) @ Matrix.Translation(p), seg=6, rings=4, color=RUST)
+    m.box(1.15, .28, .85, T(0, 2.28, -.05), color=RUST, bevel=.1); m.box(.55, .12, .4, T(0, 2.45, .17), color="metal_dark", bevel=.05)
     # Boiler on the back: chugs, glows, puffs.
     m.cyl(.95, 2.3, T(0, -2.2, .8, rx=-10), seg=12, color="metal_dark", bevel=.15)
-    for z in (1.3, 2.4): m.torus(.97, .09, T(0, -2.15 + .17 * (z - .8), z, rx=-10), seg=12, sides=5, color="brass")
+    for z in (1.3, 2.4): m.torus(.97, .09, T(0, -2.15 + .17 * (z - .8), z, rx=-10), seg=12, sides=5, color=RUST)
     for x, h in ((-.5, 1.9), (.45, 2.5)): m.lathe([(.24, 0), (.22, h * .8), (.36, h * .86), (.36, h), (.22, h)], T(x, -1.85, 2.9, rx=9), seg=8, color="metal", smooth=False)
     m.bend([(.5, 0), (3.2, 26), (4.6, 30)])
     body = m.finish(loc=(0, 0, HIP)); g = CMesh("Glow")
@@ -222,11 +223,11 @@ def hulk():
     g.finish(body, (0, -3.12, 1.35), (-10, 0, 0))
     # Head: a bean wearing the front half of a castle gate.
     hp = [(0, -.95), (1.2, -.85), (1.6, -.2), (1.58, .5), (1.3, 1.15), (.75, 1.6), (0, 1.75)]
-    h = CMesh("Head"); fs = h.lathe(hp, seg=16); h.tint(fs, lambda p: mix("steel_dark", "steel", step01(-1, .8, p.z)))
-    h.lathe([(1.62, .52), (1.78, .56), (1.5, 1.25), (.9, 1.8), (0, 1.98)], seg=14, color="metal", smooth=False)
+    h = CMesh("Head"); fs = h.lathe(hp, seg=16); h.tint(fs, lambda p: mix("#2b2f37", GUN, step01(-1, .8, p.z)))
+    h.tint(h.lathe([(1.62, .52), (1.78, .56), (1.5, 1.25), (.9, 1.8), (0, 1.98)], seg=14, color="metal", smooth=False), lambda p: mix(RUST, "#9c9b97", step01(.5, .95 + .15 * math.sin(p.x * 5 + p.y * 4), p.z)))
     R = T(0, 1.15, 1.42, rx=-76) @ Matrix.Scale(.86, 4)  # the ram: stubby striped log with an iron snout
     h.lathe([(0, -.9), (.78, -.9), (.82, .5), (0, .5)], R, seg=12, color="wood", smooth=False)
-    for z, c in ((-.5, "yellow"), (0.0, "black")): h.lathe([(.8, z), (.9, z + .05), (.9, z + .3), (.8, z + .35)], R, seg=12, color=c, smooth=False)
+    for z, c in ((-.5, RUST), (0.0, "black")): h.lathe([(.8, z), (.9, z + .05), (.9, z + .3), (.8, z + .35)], R, seg=12, color=c, smooth=False)
     h.lathe([(.82, .4), (1.02, .45), (1.08, .8), (.8, 1.25), (.4, 1.5), (0, 1.55)], R, seg=12, color="metal_light", smooth=False)
     for i in range(6): q = math.radians(60 * i); h.lathe([(.15, 0), (0, .38)], R @ T(.62 * math.cos(q), .62 * math.sin(q), 1.2), seg=5, color="metal_dark", smooth=False)
     for s in (-1, 1):  # curled ram horns
@@ -241,12 +242,12 @@ def hulk():
     e.finish(head); empty("RamTip", head, (0, 3.1, 1.2))
     for n, s in (("L", -1), ("R", 1)):
         a = CMesh("Arm" + n); pr = [(0, -3.45), (.62, -3.35), (.95, -2.8), (.92, -2.2), (.68, -1.6), (.62, -.8), (.7, -.1), (.5, .4), (0, .6)]
-        a.tint(a.lathe(pr, seg=12), lambda p: mix("metal_dark", "steel", step01(-2.6, -1.2, p.z)))
+        a.tint(a.lathe(pr, seg=12), lambda p: mix("#3a3d43", GUN, step01(-2.6, -1.2, p.z)))
         a.lathe([(.7, -2.0), (.9, -1.9), (.85, -1.3), (.68, -1.2)], seg=12, color="metal", smooth=False)
         for k in range(3): a.ball(.36, T(s * (-.5 + .5 * k), .72, -2.95, s=(.9, 1, 1)), seg=8, rings=6, color="metal")
-        P = T(s * .15, 0, .1, ry=s * 24); a.lathe([(1.15, -.35), (1.22, -.1), (1.0, .55), (.5, .95), (0, 1.0)], P, seg=12, color="metal_light", smooth=False); a.lathe([(1.17, -.4), (1.32, -.25), (1.2, -.02)], P, seg=12, color="yellow", smooth=False)
+        P = T(s * .15, 0, .1, ry=s * 24); a.lathe([(1.15, -.35), (1.22, -.1), (1.0, .55), (.5, .95), (0, 1.0)], P, seg=12, color="metal_light", smooth=False); a.lathe([(1.17, -.4), (1.32, -.25), (1.2, -.02)], P, seg=12, color=RUST, smooth=False)
         a.finish(body, (s * 2.45, 1.0, 2.75), (10, -s * 12, 0)); empty("Fist" + n, bpy.data.objects["Arm" + n], (0, .3, -3.3))
-        l = CMesh("Leg" + n); l.tint(l.lathe([(0, -1.2), (.7, -1.15), (.78, -.6), (.8, .1), (0, .6)], seg=10), lambda p: dim("steel_dark", .8)); l.ball(1, T(0, .35, -1.22, s=(.85, 1.2, .46)), seg=12, rings=6, color="metal_dark"); l.ball(1, T(0, .85, -1.24, s=(.8, .85, .42)), seg=10, rings=6, color="metal", smooth=False)
+        l = CMesh("Leg" + n); l.tint(l.lathe([(0, -1.2), (.7, -1.15), (.78, -.6), (.8, .1), (0, .6)], seg=10), lambda p: dim("#2f333b", 1.0)); l.ball(1, T(0, .35, -1.22, s=(.85, 1.2, .46)), seg=12, rings=6, color="metal_dark"); l.ball(1, T(0, .85, -1.24, s=(.8, .85, .42)), seg=10, rings=6, color="metal", smooth=False)
         l.finish(None, (s * 1.15, 0, HIP - .02))
     empty("Top", body, (0, 0, 6)); export("boss/hulk")
 

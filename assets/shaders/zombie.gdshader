@@ -5,7 +5,7 @@ render_mode diffuse_lambert_wrap;
 //        8 variant A gear, 9 variant B gear.
 // INSTANCE_CUSTOM: xy = movement during the last tick, z = phase + 1..1000 while arriving, w = status bits + flash (0..0.99).
 uniform float alpha = 1.0;       // 0..1 between the last two horde ticks
-uniform float calm = 0.0;        // 1 = Relax Mode faces
+uniform float asleep = 0.0;        // 1 = Relax Mode faces
 uniform float height = 1.7;
 uniform vec2 shoulder = vec2(0.5, 0.85);
 uniform vec2 hip = vec2(0.22, 0.12);
@@ -19,6 +19,9 @@ uniform vec3 var_a : source_color = vec3(1.0);
 uniform float leaps = 0.0;
 uniform float rise_step = 0.03;
 uniform bool burrow = false;          // no portals on this map: dig out of the ground
+uniform float gloom = 0.0;            // 0 bright sky, 1 storm or boss sky: outlines glow more
+uniform float blink = 1.0;            // how strong the hit flash is (the flash setting)
+uniform float repaint = 0.0;          // 1 = colourblind set: the whole skin takes tier_color
 const float PORTAL_Z = -191.0;
 varying flat int bits;
 varying float flash;
@@ -27,6 +30,9 @@ varying flat float dying;
 varying flat float fresh;   // 1 as it leaves the portal, 0 once it has landed
 varying flat float far;     // 0 close, 1 from 60 m: tiers must read as flat colour there
 varying flat float gear;
+varying flat float sleepy;  // 1 fast asleep
+varying flat float woke;    // 1 wide awake while the others sleep
+varying flat float close_by;
 
 vec3 rot_x(vec3 p, float a) { float s = sin(a), c = cos(a); return vec3(p.x, c * p.y - s * p.z, s * p.y + c * p.z); }
 vec3 rot_z(vec3 p, float a) { float s = sin(a), c = cos(a); return vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z); }
@@ -34,14 +40,16 @@ vec3 rot_z(vec3 p, float a) { float s = sin(a), c = cos(a); return vec3(c * p.x 
 void vertex() {
 	int part = int(UV.x * 16.0);
 	bits = int(INSTANCE_CUSTOM.w);
+	float calm = (bits & 256) != 0 ? 0.0 : asleep;  // One that noticed somebody outside is wide awake.
+	sleepy = calm; woke = asleep - calm;
 	flash = fract(INSTANCE_CUSTOM.w);
 	emit = UV.y;
 	float ph = fract(INSTANCE_CUSTOM.z) * 6.2831;
 	float left = floor(INSTANCE_CUSTOM.z) / 1000.0;
 	float k = left > 0.0 ? clamp(1.0 - left - (1.0 - alpha) * rise_step, 0.0, 1.0) : 1.0;
 	float step_len = length(INSTANCE_CUSTOM.xy);
-	float moving = clamp(step_len * 14.0, 0.0, 1.0);
-	float rush = smoothstep(1.35, 2.2, step_len / pace) * (1.0 - calm);
+	float moving = clamp(step_len * 14.0, 0.0, 1.0) * (1.0 - 0.5 * calm);
+	float rush = smoothstep(1.12, 1.42, step_len / pace) * (1.0 - calm);
 	far = smoothstep(16.0, 60.0, distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz));
 	gear = (part == 8 || part == 9) ? 1.0 : 0.0; fresh = 0.0;
 	bool attack = (bits & 8) != 0;
@@ -77,7 +85,9 @@ void vertex() {
 	}
 	// Waddle, lean and squash.
 	float roll = mix(sin(w) * 0.11, sin(w2) * 0.17, rush) * moving;
-	float lean = (moving * 0.10 + rush * 0.40) * (1.0 - calm) + (attack ? sin(t * 14.0 + ph) * 0.12 : 0.0);
+	float lean = (moving * 0.10 + rush * 0.40) * (1.0 - calm) + 0.24 * calm + (attack ? sin(t * 14.0 + ph) * 0.12 : 0.0);
+	// Asleep on its feet: sagging, chin down, breathing slowly.
+	v.y *= 1.0 - calm * (0.13 - 0.025 * sin(t * 1.3 + ph)); v.xz *= 1.0 + 0.05 * calm;
 	v = rot_x(rot_z(v, roll), -lean); n = rot_x(rot_z(n, roll), -lean);
 	v.y += mix(abs(sin(w)) * 0.07, abs(sin(w2)) * 0.20, rush) * moving + sin(t * 2.0 + ph) * 0.015;
 	// Wall-Leapers never walk. The bounce gives them away long before the boots do.
@@ -120,11 +130,18 @@ void vertex() {
 	VERTEX = v; NORMAL = n;
 	vec3 wp = (MODEL_MATRIX * vec4(v, 1.0)).xyz;
 	wp.xz += INSTANCE_CUSTOM.xy * (alpha - 1.0); wp += shift;
+	close_by = step(distance(CAMERA_POSITION_WORLD, MODEL_MATRIX[3].xyz + shift), height + 2.5);
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wp, 1.0)).xyz;
 	COLOR = COLOR;
 }
 
 void fragment() {
+	// Bodies pressed against the lens turn into a screen door, so a swarm never becomes a green wall.
+	if (close_by > 0.5) {
+		vec2 g = mod(floor(FRAGCOORD.xy), 4.0); vec2 h = mod(g, 2.0); vec2 q = floor(g * 0.5);
+		float bayer = ((2.0 * h.x + 3.0 * h.y - 4.0 * h.x * h.y) * 4.0 + 2.0 * q.x + 3.0 * q.y - 4.0 * q.x * q.y + 0.5) / 16.0;
+		if (smoothstep(1.3, 1.62, length(VERTEX)) < bayer) discard;
+	}
 	vec3 c = COLOR.rgb;
 	vec3 em = c * emit * (2.6 + far * 1.6);
 	// Detail turns to noise with distance; the tier's own colour does not.
@@ -132,15 +149,23 @@ void fragment() {
 	float skin = (1.0 - gear) * (1.0 - step(0.05, emit));
 	// Repainted by brightness, not blended: cyan over amber would only make grey.
 	float lum = smoothstep(0.0, 0.35, dot(c, vec3(0.333)));
-	c = mix(c, flat_c * (0.12 + 0.88 * lum), skin * ((bits & 32) != 0 ? 0.80 : 0.42 * far));
+	c = mix(c, flat_c * (0.12 + 0.88 * lum), skin * ((bits & 32) != 0 ? 0.80 : max(0.42 * far, 0.85 * repaint)));
+	// The sleeping field is a dim, greyish carpet. Whatever is awake on it stands out in full colour.
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * sleepy) * (1.0 - 0.52 * sleepy); em *= 1.0 - 0.9 * sleepy;
 	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.45 + 0.2 * far); em += vec3(1.0, 0.22, 0.02) * p * (0.7 + 0.8 * far); }
-	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 23.0 + VERTEX.y * 9.0)); }
+	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + VERTEX.y * 9.0)); }
 	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), 0.65); em += vec3(0.1, 0.25, 0.35); }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	if ((bits & 16) != 0) em += flat_c * rim * 1.5;
+	// Giants are darker with an ember edge, titans nearly black with a cold one: told apart by more than their size.
+	if ((bits & 512) != 0) { c *= 0.78; em += vec3(1.0, 0.42, 0.08) * rim * 0.7 * (1.0 - sleepy); }
+	if ((bits & 1024) != 0) { c *= 0.55; em += vec3(0.12, 0.45, 1.0) * rim * 0.75 * (1.0 - sleepy); }
 	float fl = dying > 0.0 ? max(0.0, 0.5 - dying * 2.0) : flash;
-	ALBEDO = mix(c, vec3(1.0), fl * 0.65);
-	EMISSION = em + flat_c * rim * (0.22 + 0.5 * far) + vec3(fl * 0.35) + vec3(1.0, 0.12, 0.55) * fresh * (0.6 + 2.2 * rim);
+	// Under two hundred guns a whole crowd blinks at once: keep each blink well short of white.
+	float hit = fl * blink * (1.0 - 0.5 * far);
+	ALBEDO = mix(c, mix(flat_c, vec3(1.0), 0.6), hit * 0.55);
+	EMISSION = em + flat_c * rim * (0.22 + 0.5 * far + 0.45 * gloom) * (1.0 - sleepy) + vec3(hit * 0.22) + vec3(1.0, 0.12, 0.55) * fresh * (0.6 + 2.2 * rim);
+	EMISSION += woke * (vec3(1.0, 0.62, 0.10) * rim * (0.35 + 2.4 * flash * (1.0 - step(0.001, dying))) + flat_c * 0.12 * far);
 	ROUGHNESS = 0.8;
 }

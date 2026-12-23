@@ -19,6 +19,14 @@ func _process(dt: float) -> void:
 	_last_ammo = a; _kick = maxf(0, _kick - dt * 9.0); _name_t = maxf(0, _name_t - dt)
 	paint(dt, 60.0 if _kick > 0.0 or absf(_fold.y) > 0.02 or p.weapons.reloading > 0.0 or _lift.any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 10.0)
 
+## The endless sign, r being half its width.
+static func endless(ci: RID, c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 41:
+		var a := i * TAU / 40.0; var k := 1.0 + sin(a) * sin(a)
+		pts.append(c + Vector2(cos(a), sin(a) * cos(a) * 1.25) * r / k)
+	UI.line(ci, pts, UI.INK, r * 0.34 + 9.0 * minf(1.0, r / 24.0)); UI.line(ci, pts, col, r * 0.34)
+
 func _draw() -> void:
 	var p := Game.player
 	if p == null or p.weapons == null: return
@@ -39,15 +47,16 @@ func _draw() -> void:
 		if i < 3 and w.level(id) > 1:
 			# Upgrade tag, inside the top right corner where the ammo rail cannot cover it: a gold plate, in the gun's own color once it is maxed.
 			var lv := w.level(id); var t := Rect2(r.end.x - 50, r.position.y + 7, 44, 25)
-			UI.plate(ci, t, DB.weapon(id).glow if lv == WeaponData.MAX_MK else UI.GOLD, {"r": 9, "lip": 4.0, "ink": 3.5, "wonk": 1.0, "seed": 60 + i, "shine": false, "shadow": false})
-			UI.text(ci, t.get_center() - Vector2(0, 2), WeaponData.roman(lv), 19, UI.INK, 1, UI.black)
+			UI.plate(ci, t, DB.weapon(id).glow if lv >= WeaponData.MAX_MK else UI.GOLD, {"r": 9, "lip": 4.0, "ink": 3.5, "wonk": 1.0, "seed": 60 + i, "shine": false, "shadow": false})
+			UI.text(ci, t.get_center() - Vector2(0, 2), WeaponData.roman(lv), 19 if lv <= 5 else 15, UI.INK, 1, UI.black)
 		var cd := w.gadget_cd(id) if i == 3 else 0.0
 		if cd > 0.0:
-			var f := clampf(cd / maxf(0.1, float(DB.gadgets[id].cd)), 0, 1)
+			var f := clampf(cd / maxf(0.1, float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait")), 0, 1)
 			UI.rr(ci, Rect2(r.position + Vector2(5, 5), Vector2(r.size.x - 10, (r.size.y - 18) * f)), 12, Color(UI.INK, 0.72))
 			UI.text(ci, mid, str(ceili(cd)), 40, UI.CREAM, 1, UI.black, 6)
 		elif i < 3 and not on:
 			var d := DB.weapon(id)
+			if d and d.endless: endless(ci, Vector2(r.end.x - 26, r.end.y - 22), 14.0, UI.GOLD)
 			if d and d.mag > 0:
 				var f: float = w.ammo.get(id, 0) / float(maxi(1, w.mag_size(id)))
 				UI.bar(ci, Rect2(r.position + Vector2(20, r.size.y - 25), Vector2(r.size.x - 40, 7)), f, UI.GOLD if f > 0.25 else UI.RED)
@@ -58,6 +67,10 @@ func _draw() -> void:
 	UI.text(ci, Vector2(x0 + 2, y), nm, 26, Color(UI.CREAM, clampf(_name_t * 2.0, 0.0, 1.0)), 0, UI.black, 5, Color(UI.INK, clampf(_name_t * 2.0, 0.0, 1.0)))
 	if d == null: return
 	var rail := Rect2(x0 + 4, y0 - 24, x1 - x0 - 8, 9)
+	if d.endless:
+		# Pistols never run dry: say so where the others count.
+		UI.bar(ci, rail, 1.0, UI.GOLD); endless(ci, Vector2(x1 - 36, y - 4), 30.0, UI.CREAM)
+		return
 	if d.mag == 0:
 		var hc := UI.RED if w.overheated and int(clock * 8) % 2 == 0 else (Color("ff7a1f") if w.heat > 0.6 else UI.GOLD)
 		UI.bar(ci, rail, w.heat, hc)

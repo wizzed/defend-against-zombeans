@@ -14,10 +14,12 @@ func _ready() -> void:
 	var b := Game.build
 	if b:
 		if b.town_hall: _stops.append({"b": b.town_hall, "name": "Town Hall", "pos": Vector3(0, 0, 7.5)})
-		var i := 1
-		for r in b.of_kind("relay"):
+		# Named by the ground they stand on, nearest first, so key 2 is always the next stop from home.
+		var names := Objectives.relay_names(b.of_kind("relay")); var relays := b.of_kind("relay").duplicate()
+		relays.sort_custom(func(x: Building, y: Building) -> bool: return x.position.length_squared() < y.position.length_squared())
+		for r: Building in relays:
 			var p := r.global_position; var inward := -Vector3(p.x, 0, p.z).normalized() * (r.data.size.x * 0.5 + 1.6)
-			_stops.append({"b": r, "name": "%s %d" % ["Citadel" if r.data.id == "citadel" else "Relay", i], "pos": p + inward}); i += 1
+			_stops.append({"b": r, "name": names[r.uid], "pos": p + inward})
 	if b and not Terrain.canyon():
 		_reach = 90.0
 		for q in b.bubbles(): _reach = clampf(q.center.length() + q.radius + 8.0, _reach, 235.0)
@@ -25,6 +27,9 @@ func _ready() -> void:
 	if b and Pad.active and from == b.town_hall:
 		for q in b.of_kind("portal"): _stops.append({"b": q, "name": "Portal", "pos": Vector3.ZERO, "portal": true}); break
 	_spots()
+	# With a portal the quick press at the hall is taken, so the Treasury has a door here.
+	if b and b.town_hall and from == b.town_hall and TreasuryScreen.useful():
+		UI.place(TinButton.make("Treasury", UI.GOLD, func() -> void: close(); TreasuryScreen.open.call_deferred(), "usd", 26), stage, Rect2(440, 920, 230, 72))
 	add_close(Vector2(1430, 84)); UI.slide(stage, Vector2(0, 120), 0.4)
 func _spots() -> void:
 	for c in stage.get_children(): if c is PadSpot: c.free()
@@ -99,6 +104,18 @@ func _draw_map() -> void:
 			if n <= 0: continue
 			var q := _at(Vector3((i % 64) * 8 - 252 + sin(i * 12.9) * 3.0, 0, (i / 64) * 8 - 252 + cos(i * 7.7) * 3.0))
 			if q.distance_to(C) < R - 14: UI.circle(ci, q, minf(11.0, 3.0 + n * 0.5), Color(UI.RED, 0.8))
+	if Game.terrain:
+		for n in Game.terrain.nodes:
+			var q := _at(n.pos)
+			if not n.taken and q.distance_to(C) < R - 12: UI.circle(ci, q, 6.5, UI.INK); UI.circle(ci, q, 4.0, Radar.SALVAGE[n.res])
+	if Game.objectives:
+		var said: Array[Vector2] = []  # Names that would lie on each other are left out, the sign says it too.
+		for o: Dictionary in Game.objectives.items.values():
+			if o.zone > Game.objectives.taken: continue
+			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _at(o.pos)
+			if q.distance_to(C) > R - 26: q = C + (q - C).normalized() * (R - 26)
+			UI.circle(ci, q, 19, UI.INK); UI.circle(ci, q, 16, UI.PLUM_3); Glyphs.draw(ci, look.glyph, q, 24, look.color, 3)
+			if o.zone < 0 and not said.any(func(v: Vector2) -> bool: return absf(v.x - q.x) < 130.0 and absf(v.y - q.y) < 26.0): said.append(q); UI.text(ci, Vector2(clampf(q.x, C.x - R + 70, C.x + R - 70), q.y + 30), look.name, 20, look.color, 1, UI.black, 5)
 	# Border bubbles may reach past the rim: cover them, then lay the rim on top.
 	UI.band(ci, C, R + 18, 36, 0, PI, UI.PLUM); UI.band(ci, C, R + 18, 36, PI, TAU, UI.PLUM); UI.ring(ci, C, R + 6, UI.INK, 20); UI.ring(ci, C, R + 6, UI.BRASS, 9)
 	if from:

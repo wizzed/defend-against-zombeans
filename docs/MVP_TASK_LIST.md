@@ -94,7 +94,6 @@ Every phase produces a **playable build** you can test immediately in Godot 4!
   - [ ] `Salvage Refinery`, `Ammo Crate`, `Armory Link`
   - [ ] **Super-Structures:** `Mega Meat-Grinder Gate`, `Aegis Shield Dome`, `Orbital Ion Beacon`
 - [ ] **P1** Add **Special Zombie Variants** (`Wall-Leaper`, `Spitter`, `Sap-Bomb Carrier`, `Banner Herald`) & **Rings 1–4 Salvage Nodes** (Scrap piles, Core fissures, Titan altars).
-- [ ] **P1** Implement **Swarm Compression Packs** (`5x`, `10x`, `25x` dense packs at Lv.4+ Siren) + optional **"Strict 1:1 Body Mode"** lobby toggle.
 - [ ] **P1** Implement **Siren Overdrive** (`+50%` vol, `45s`, `+35% $`) & **150k/300k/450k/600k/750k/900k Mini-Bosses**.
 - [ ] **P1** Build **`The Colossus` (`colossus.tscn`)** & 1,000,000-kill trigger sequence:
   - [ ] Siren overload explosion + 2s dead silence + crimson storm shift
@@ -123,8 +122,8 @@ Every phase produces a **playable build** you can test immediately in Godot 4!
 ## Phase 6 — Juice, Polish, Audio & Steam-Ready Alpha (`Week 9–12`)
 - [ ] **P2** Polish 3D low-poly models, warm stylized palette, ambient dust, glowing Siren beacon sweep, footstep camera shake for Colossus.
 - [ ] **P2** Audio mastering pass: punchy layered gunfire, metallic armor ricochets, fatigue-proof Siren comfort mix, hit/kill combo feel, relaxing acoustic ambience at `0%`.
-- [ ] **P2** Settings menu: Audio (Master / SFX / **Siren Comfort**), Graphics (Shadow/Fog/Strict 1:1 toggle), Mouse Sensitivity, FOV, Keybind rebinding.
-- [ ] **P2** Cosmetic-only milestone unlocks (no power!): Hand colors & Town Hall banners for *Sub-60 Clear*, *Zero Relax Clear*, *4P Co-op Clear*.
+- [ ] **P2** Settings menu: Audio (Master / SFX / **Siren Comfort**), Graphics (Shadow/Fog), Mouse Sensitivity, FOV, Keybind rebinding.
+- [ ] **P2** Dropped: hand colors and banners are free for everybody. Milestones earn badges (`data/achievements.json`).
 - [ ] **P2** Steamworks integration (`GodotSteam` — lobbies, friend invites, cloud PBs, global speedrun leaderboards by player count).
 - [ ] **P2** External playtest with 10+ solo/co-op players → tune economy costs, `T1–T5` ramp, and Siren audio comfort.
 - [ ] **P2** Package **Windows/Linux Demo Build** (e.g., *100,000 Zombie Demo* capped at Ring 2 + Mini-Boss!) for Steam Next Fest / creator outreach.

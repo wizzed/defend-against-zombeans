@@ -32,7 +32,7 @@ func play() -> void:
 	seed(5); host = Game.arg("role", "host") == "host"; await wait(0.3)
 	if host:
 		Records._data().runs = {}
-		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 200.0), "a friend joins"); Net.start_session(4242, 10_000, false)
+		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 200.0), "a friend joins"); Net.start_session(4242, 10_000)
 	else: await _join(); Net.set_ready(true)
 	await _arrive()
 	if host: rich(); Economy.earn("usd", 1); cmd(&"siren", &"cmd_set_volume", [10])
@@ -76,12 +76,21 @@ func _dawn() -> void:
 	await meet("lit"); var e := d.b.position; var out := DawnEngine.outward(e); var mid := atan2(-out.x, -out.z); var hit := mid + 0.7; var off := mid - 0.9
 	var spot := func(a: float) -> Vector3: return e + Vector3(-sin(a), 0, -cos(a)) * 22.0
 	if host:
+		Game.units.process_mode = PROCESS_MODE_DISABLED; Game.objectives.view.process_mode = PROCESS_MODE_DISABLED # Nor the soldiers, nor the guns of a taken zone.
 		h.clear(); var burn := []; var calm := []
 		for k in 8:
 			var o := Vector3(k % 3 - 1, 0, k / 3 - 1) * 1.5; var q: Vector3 = spot.call(hit) + o; var r: Vector3 = spot.call(off) + o
 			burn.append(still(0, q.x, q.z, 200.0)); calm.append(still(0, r.x, r.z, 200.0))
 		await wait(0.5); await meet("aim"); check(await soon(func() -> bool: return d.sweeping), "the friend's lever starts the sweep on the host"); check(d.shooter == friend(), "and the host knows who holds it")
-		await wait(5.2); check(burn.all(func(i: int) -> bool: return h.live[i] == 0), "what the friend looks at burns"); check(calm.all(func(i: int) -> bool: return h.live[i] == 1), "what the friend does not look at stands (%d of 8)" % calm.filter(func(i: int) -> bool: return h.live[i] == 1).size())
+		# Who falls outside the beam, when and by whose hand.
+		var by := h.kills_by.duplicate(); var gone := []; var t1 := h._t; var hp0: Array = calm.map(func(i: int) -> float: return h.hp[i])
+		while h._t - t1 < 5.2:
+			await get_tree().physics_frame
+			for k in calm.size():
+				var i: int = calm[k]
+				if h.live[i] == 0 and not i in gone: gone.append(i); note("a bystander falls at %.2f s, %.1f m from the engine, last hit by %d, kills by source %s, before %s" % [h._t - t1, Vector2(h.px[i] - e.x, h.pz[i] - e.z).length(), h.last_hit[i], h.kills_by, by])
+				elif h.live[i] == 1 and h.hp[i] < hp0[k] - 0.5: note("a bystander is hurt at %.2f s: %.0f, stands %.1f m from where it was put, bits %d" % [h._t - t1, h.hp[i], Vector2(h.px[i] - (spot.call(off) as Vector3).x, h.pz[i] - (spot.call(off) as Vector3).z).length(), h.bits[i]]); hp0[k] = h.hp[i]
+		check(burn.all(func(i: int) -> bool: return h.live[i] == 0), "what the friend looks at burns"); check(calm.all(func(i: int) -> bool: return h.live[i] == 1), "what the friend does not look at stands (%d of 8)" % calm.filter(func(i: int) -> bool: return h.live[i] == 1).size())
 		await soon(func() -> bool: return not d.sweeping); await wait(0.5); var worst := 0.0; var late := 0.0
 		for q: Array in _gap: worst = maxf(worst, q[0]); late = maxf(late, q[1])
 		check(_gap.size() > 15 and worst < 0.25 and _odd == 0, "both beams point the same way: %.1f degrees apart at worst, clocks %.2f s, %d looks" % [rad_to_deg(worst), late, _gap.size()])
@@ -93,7 +102,7 @@ func _dawn() -> void:
 		while d.sweeping and t < 9.0: face(spot.call(hit)); _beam.rpc(d._yaw, d.sweeping, d.shooter, d._s_t); await wait(0.2); t += 0.2
 		check(absf(angle_difference(d._yaw, hit)) < 0.15, "it ends where the client looks (%.0f degrees off)" % rad_to_deg(absf(angle_difference(d._yaw, hit)))); check(d.charge < 0.5 and d.sweeps == 1, "the lens is empty after one sweep")
 	await meet("swept")
-	if host: Net.broadcast(&"build", &"ev_removed", [d.b.uid, false]); h.clear()
+	if host: Net.broadcast(&"build", &"ev_removed", [d.b.uid, false]); h.clear(); Game.units.process_mode = PROCESS_MODE_INHERIT; Game.objectives.view.process_mode = PROCESS_MODE_INHERIT
 	await soon(func() -> bool: return d.b == null); await meet("dark")
 
 # ---------------------------------------------------------------- the escort
@@ -137,13 +146,16 @@ func _blows() -> void:
 				h.hurt_attractors(at, 3.0, 40.0, &"hit")
 				if q[2] > 0.0: await wait(q[2])
 			await wait(0.8); await meet("felt " + q[0])
-		await meet("blow boss"); Game.bosses.spawn_miniboss("hulk", ground(30, -60)); await wait(0.1); Game.bosses.active[-1].strike(m.global_position, 4.0, 0.0, 35.0); await wait(0.8); await meet("felt boss")
+		await meet("blow boss"); Game.bosses.spawn_miniboss("hulk", ground(30, -60)); await wait(0.1); Game.bosses.active[-1].strike(m.global_position, 4.0, 0.0, 0.35); await wait(0.8); await meet("felt boss")
 		await meet("blow far"); h.hurt_attractors(at + Vector3(12, 0, 0), 3.0, 40.0, &"hit"); await wait(0.8); await meet("felt far")
 		check(is_equal_approx(p.hp, hp), "none of it reached the host, 20 m away"); h.damage(Game.bosses.active[-1].horde_id, 1e9, 0, HordeManager.Src.CHEAT); h.clear()
 	else:
 		p.teleport(ground(12, 24)); p.max_hp = 1000.0; check(p.can_act(), "the client is on their feet"); await meet("stand")
 		for q: Array in [["one", 40.0, "one tower bolt lands once"], ["three", 120.0, "three bolts in half a second land in full"], ["same", 120.0, "three in the same frame too"], ["boss", 35.0, "a boss blow lands once"], ["far", 0.0, "a miss is a miss"]]:
-			p.hp = 900.0; p._regen_wait = 99.0; await meet("blow " + q[0]); await meet("felt " + q[0]); check(absf(900.0 - p.hp - q[1]) < 0.5, "%s: %.0f of %.0f" % [q[2], 900.0 - p.hp, q[1]])
+			p.hp = 900.0; p._regen_wait = 99.0; await meet("blow " + q[0]); await meet("felt " + q[0]); 
+			# A boss takes a share of full health, and less of it early in the game.
+			var due: float = p.max_hp * 0.35 * Game.bosses.active[-1].bite() if q[0] == "boss" else q[1]
+			check(absf(900.0 - p.hp - due) < 0.5, "%s: %.0f of %.0f" % [q[2], 900.0 - p.hp, due])
 		p.max_hp = 100.0; p.hp = 100.0
 	await meet("healed")
 
@@ -223,20 +235,30 @@ func _guns() -> void:
 
 # ---------------------------------------------------------------- fire for late joiners
 
+## How many of 32 quick packets the connection lets through, from the moment that somebody joins.
+func _throttle() -> void:
+	var e := (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(friend()); var out := []
+	for k in 16:
+		if e == null or not e.is_active(): break
+		out.append(int(e.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE))); await wait(0.25)
+	note("quick packets let through after joining, every 0.25 s: %s of 32" % str(out))
 func _fire() -> void:
 	var at := [ground(-6, 24), ground(6, 26)]
 	if host:
 		await meet("leave"); check(await soon(func() -> bool: return Game.players.size() == 1, 25.0), "the friend has left"); check(GameState.active(), "the host plays on")
 		for q: Vector3 in at: Net.broadcast(&"gadgets", &"ev_zone", [1, "flamethrower", q, 3.4, 90.0, "fire", 10.0])
 		h.clear(); var i := still(3, 0, 30, 1e8); h.burn(i, 1.0, 90.0); await wait(0.5); check(g.zones.size() == 2, "two fires burn")
-		check(await soon(func() -> bool: return mate() != null, 60.0), "the friend is back"); await meet("back"); _tell.rpc("fires", [g.zones.map(func(z: Dictionary) -> Array: return [z.p, z.r, z.t, z.kind]), i]); await meet("looked")
+		check(await soon(func() -> bool: return mate() != null, 60.0), "the friend is back"); _throttle(); await meet("back"); _tell.rpc("fires", [g.zones.map(func(z: Dictionary) -> Array: return [z.p, z.r, z.t, z.kind]), i]); await meet("looked")
 		check(Records.players() == 2, "still two people in the records (%d)" % Records.players()); g.zones.clear(); h.clear()
 	else:
 		await meet("leave"); Net.leave(); await wait(4.0); check(not Net.online, "client leaves"); await _join(); await _arrive(); await meet("back"); var f: Array = await hear("fires"); var ok: bool = g.zones.size() == f[0].size()
 		if ok: for k in g.zones.size(): ok = ok and (g.zones[k].p as Vector3).distance_to(f[0][k][0]) < 0.1 and g.zones[k].r == f[0][k][1] and absf(g.zones[k].t - f[0][k][2]) < 1.0 and g.zones[k].kind == f[0][k][3]
-		check(ok, "a late joiner has the same fires, as long left (%d of %d)" % [g.zones.size(), f[0].size()]); var lit := 0; var all := 0; var t0 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < 4000: all += 1; lit += int(h.live[f[1]] == 1 and h.bits[f[1]] & HordeManager.S_BURN != 0); await get_tree().physics_frame
-		check(lit > all * 0.9, "and sees who is burning, %d%% of the time" % (100 * lit / all)); await meet("looked")
+		check(ok, "a late joiner has the same fires, as long left (%d of %d)" % [g.zones.size(), f[0].size()]); var lit := 0; var all := 0; var t0 := Time.get_ticks_msec(); var dark := []
+		while Time.get_ticks_msec() - t0 < 4000: 
+			var on := h.live[f[1]] == 1 and h.bits[f[1]] & HordeManager.S_BURN != 0; all += 1; lit += int(on)
+			if not on: dark.append("%.2f:%d/%d" % [(Time.get_ticks_msec() - t0) * 0.001, h.live[f[1]], h.bits[f[1]]])
+			await get_tree().physics_frame
+		check(lit > all * 0.9, "and sees who is burning, %d%% of the time. Not at (s:live/bits) %s" % [100 * lit / all, dark.slice(0, 4) + dark.slice(-2)]); await meet("looked")
 
 # ---------------------------------------------------------------- a win for two
 

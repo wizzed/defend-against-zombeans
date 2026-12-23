@@ -3,7 +3,8 @@ class_name HUD extends CanvasLayer
 signal screen_changed(name: String)
 var root: Control
 var counter: HudCounter; var status: HudStatus; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
-var reticle: Reticle; var messages: HudMessages; var team: HudTeam; var guide: Guide; var build_bar: BuildBar; var inspect: InspectCard; var scores: HudScores; var badge: HudBadge; var front: HudFront; var goal: HudGoal; var auto: HudAuto; var hype: HudHype
+var reticle: Reticle; var messages: HudMessages; var team: HudTeam; var guide: Guide; var build_bar: BuildBar; var inspect: InspectCard; var scores: HudScores; var badge: HudBadge; var front: HudFront; var goal: HudGoal; var auto: HudAuto; var hype: HudHype; var orders: BuildOrders
+var tale: HudTale
 var background: Background; var idle: IdleCam
 var screen: UiScreen
 var screen_name := ""
@@ -23,48 +24,56 @@ func _ready() -> void:
 	root = Control.new(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.theme = UI.theme(); add_child(root); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_board = Control.new(); _board.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_board); _board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	reticle = Reticle.new(); _board.add_child(reticle)
-	radar = Radar.new().pin(1, 1, Vector2(-330, -330), Vector2(320, 320)); _board.add_child(radar)
-	counter = HudCounter.new().pin(0, 0, Vector2(28, 26), Vector2(640, 190)); _board.add_child(counter)
-	status = HudStatus.new().pin(1, 0, Vector2(-428, 26), Vector2(400, 170)); _board.add_child(status)
-	front = HudFront.new().pin(1, 0, Vector2(-218, 206), Vector2(190, 294)); _board.add_child(front)
+	# Every widget hangs in a corner. The corners are what grows with the HUD size setting, see _fit().
+	_tl = _corner(0, 0); _tr = _corner(1, 0); _bl = _corner(0, 1); _br = _corner(1, 1); _bc = _corner(0, 1); _tray = _corner(0.5, 1); _side = _corner(1, 0.5); _mid = _corner(0.5, 0.5)
+	radar = Radar.new().pin(1, 1, Vector2(-330, -330), Vector2(320, 320)); _br.add_child(radar)
+	counter = HudCounter.new().pin(0, 0, Vector2(28, 26), Vector2(640, 190)); _tl.add_child(counter)
+	status = HudStatus.new().pin(1, 0, Vector2(-358, 26), Vector2(330, HudStatus.H)); _tr.add_child(status)
+	status.crossed.connect(func(_out: bool) -> void: radar.flash_edge())
+	front = HudFront.new().pin(1, 0, Vector2(-218, 282), Vector2(190, 242)); _tr.add_child(front)
 	front.breach.connect(_on_breach); front.hall_hit.connect(func() -> void: _on_breach([] as Array[int])); front.moved.connect(_on_moved)
-	vitals = HudVitals.new().pin(0, 1, Vector2(26, -262), Vector2(490, 240)); _board.add_child(vitals)
-	hotbar = HudHotbar.new().pin(0.5, 1, Vector2(-330, -254), Vector2(660, 240)); _board.add_child(hotbar)
-	build_bar = BuildBar.new().pin(0.5, 1, Vector2(-560, -460), Vector2(1120, 446)); _board.add_child(build_bar)
-	_board.add_child(BuildOrders.new().pin(0, 1, Vector2(26, -478), Vector2(500, 208)))
-	team = HudTeam.new().pin(0, 0, Vector2(28, 376), Vector2(300, 260)); _board.add_child(team)
-	guide = Guide.new().pin(0, 0, Vector2(30, 236), Vector2(470, 140)); _board.add_child(guide)
-	goal = HudGoal.new().pin(0, 0, Vector2(30, 222), Vector2(400, 80)); _board.add_child(goal)
-	_board.add_child(HudDawn.new().pin(0, 0, Vector2(30, 306), Vector2(400, 60)))
-	hype = HudHype.new().pin(0, 0, Vector2(30, 372), Vector2(400, 76)); _board.add_child(hype)
-	auto = HudAuto.new().pin(1, 0, Vector2(-468, 206), Vector2(240, 312)); _board.add_child(auto)
-	inspect = InspectCard.new().pin(1, 0.5, Vector2(-422, -12), Vector2(392, 240)); _board.add_child(inspect)
-	scores = HudScores.new().pin(0.5, 0.5, Vector2(-520, -300), Vector2(1040, 600)); _board.add_child(scores)
+	_board.add_child(HudOutside.new().pin(0.5, 1, Vector2(-260, -346), Vector2(520, 84)))
+	vitals = HudVitals.new().pin(0, 1, Vector2(26, -262), Vector2(490, 240)); _bl.add_child(vitals)
+	hotbar = HudHotbar.new().pin(0, 1, Vector2(-330, -254), Vector2(660, 240)); _bc.add_child(hotbar)
+	build_bar = BuildBar.new().pin(0.5, 1, Vector2(-560, -460), Vector2(1120, 446)); _tray.add_child(build_bar)
+	orders = BuildOrders.new().pin(0, 1, Vector2(26, -478), Vector2(500, 208)); orders.pivot_offset = Vector2(-26, 478); _board.add_child(orders)
+	team = HudTeam.new().pin(0, 0, Vector2(28, 376), Vector2(300, 260)); _tl.add_child(team)
+	guide = Guide.new().pin(0, 0, Vector2(30, 236), Vector2(470, 140)); _tl.add_child(guide)
+	goal = HudGoal.new().pin(0, 0, Vector2(30, 222), Vector2(400, 80)); _tl.add_child(goal)
+	_tl.add_child(HudDawn.new().pin(0, 0, Vector2(30, 306), Vector2(400, 60)))
+	hype = HudHype.new().pin(0, 0, Vector2(30, 372), Vector2(400, 76)); _tl.add_child(hype)
+	auto = HudAuto.new().pin(1, 0, Vector2(-612, 222), Vector2(240, 312)); _tr.add_child(auto)
+	inspect = InspectCard.new().pin(1, 0.5, Vector2(-422, -12), Vector2(392, 240)); _side.add_child(inspect)
+	scores = HudScores.new().pin(0.5, 0.5, Vector2(-520, -300), Vector2(1040, 600)); _mid.add_child(scores)
 	badge = HudBadge.new(); badge.pin(0.0, 1.0, Vector2(0, -440), Vector2(680, 130)); badge.z_index = 20; root.add_child(badge)
 	messages = HudMessages.new(); _board.add_child(messages)
+	var cards := BoonScreen.new(); _board.add_child(cards); cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	idle = IdleCam.new(); add_child(idle)
+	tale = HudTale.new(); add_child(tale)
 	GameState.phase_changed.connect(_on_phase)
+	_fit()
 	_listen.call_deferred()
 	Net.peer_ready.connect(_on_peer_ready); Net.peers_changed.connect(_on_peers)
-	if Net.has_signal("chat"): Net.chat.connect(func(peer: int, t: String) -> void: toast(t if peer == 0 else "%s: %s" % [Net.name_of(peer), t]))
-	if not RunSave.loading: messages.banner.call_deferred("CALL THEM IN", "Kill %s zombies" % UI.commas(GameState.goal), UI.GOLD, "horn")
+	if Net.has_signal("chat"): Net.chat.connect(func(peer: int, t: String) -> void: toast(t if peer == 0 else "%s: %s" % [Net.name_of(peer), t], Color.WHITE, HudMessages.NEWS if peer == 0 else HudMessages.CHAT))
+	if not RunSave.loading: messages.banner.call_deferred("CALL THEM IN", "Kill %s zombies. Keep the Town Hall standing" % UI.commas(GameState.goal), UI.GOLD, "horn")
 	if Game.automated() and not Game.flag("bot"): return
 	_mouse()
 
 ## Boss and Siren news. Deferred: the world builds those systems around us.
 func _listen() -> void:
-	if Game.siren: Game.siren.overloading.connect(func() -> void: banner("OVERLOAD", "Get away from the Siren", UI.RED, "horn", -1, &""))
+	if Game.siren: Game.siren.overloading.connect(func() -> void: banner("YOU RANG", "Step away from the Siren", UI.RED, "horn", -1, &""))
 	if Game.bosses == null: return
 	Game.bosses.boss_phase.connect(func(p: int) -> void:
-		if p == 2: banner("ARMOR OFF", "Shoot the heart", UI.GOLD, "heart")
-		elif p == 3: banner("ENRAGED", "Shoot the eyes and the crown", UI.RED, "horns"))
+		if p == 2: banner("ENRAGED", "Shoot the eyes and the crown", UI.RED, "horns"))
 	Game.bosses.part_broken.connect(func(n: String) -> void: toast("%s smashed" % n.trim_suffix("L").trim_suffix("R").capitalize(), UI.GOLD))
 	Game.bosses.miniboss_defeated.connect(func(b: BigEnemy) -> void: banner(b.display_name.to_upper(), "Flattened", UI.GOLD, "skull", -1, &""))
 
 # ---------------------------------------------------------------- API used by the other systems
 
-func toast(text: String, color := Color.WHITE) -> void: if messages: messages.toast(text, color)
-func hitmarker(kill := false, head := false) -> void: if reticle: reticle.hit(kill, head)
+## pri: HudMessages.CHAT, NEWS or WARN (stays longer, never pushed out). -1 goes by the words.
+func toast(text: String, color := Color.WHITE, pri := -1) -> void: if messages: messages.toast(text, color, pri)
+## n: how many died of it. cheap: a sleeper shot from inside, which hardly pays.
+func hitmarker(kill := false, head := false, n := 1, cheap := false) -> void: if reticle: reticle.hit(kill, head, n, cheap)
 ## Prompt near the crosshair, "" to clear. Plain text naming a key ("E  Armory") or [action] tokens.
 func prompt(text: String) -> void:
 	if reticle == null: return
@@ -92,16 +101,16 @@ func _on_peer_ready(peer: int) -> void:
 func _on_breach(sides: Array[int]) -> void:
 	if GameState.phase == GameState.Phase.BOSS: return
 	messages.callout(sides); Audio.play(&"breach", -5.0)
-## Ground won or lost: the biggest regular news there is.
+## The base grew or shrank: the biggest regular news there is.
 func _on_moved(won: bool, side: int) -> void:
 	if GameState.phase == GameState.Phase.BOSS: return
 	var z := HudFront.zone(front.line); var lost := &"breach"
 	if not won: messages.hush() # One alarm at a time, and this is the bigger one.
 	if side >= 0:
 		var n := HudFront.RING_SIDES[side].to_lower()
-		if won: banner("MORE GROUND", "The %s side is ours" % n, UI.GOLD, "flag")
-		else: banner("GROUND LOST", "The %s side fell back" % n, UI.RED, "flag", -1, lost)
-	elif not won: banner("GROUND LOST", "Back to the %s" % z, UI.RED, "flag", -1, lost)
+		if won: banner("BASE GREW", "The %s side moves out" % n, UI.GOLD, "flag")
+		else: banner("BASE SHRANK", "The %s side fell back" % n, UI.RED, "flag", -1, lost)
+	elif not won: banner("BASE SHRANK", "Back to the %s" % z, UI.RED, "flag", -1, lost)
 	elif front.line <= Terrain.FRONT_MAX + 1.0: banner("THE CANYON IS OURS", "Hold it here", UI.GOLD, "flag")
 	else: banner("PUSHED FORWARD", "The %s %s ours" % [z, "are" if z == "pines" else "is"], UI.GOLD, "flag")
 
@@ -116,6 +125,8 @@ func close_all() -> void:
 	if screen and is_instance_valid(screen): screen.close()
 func any_open() -> bool: return screen != null
 
+## Screens that hold the world still when the setting says so. Tests shop while the world runs, unless they ask.
+const SHOPS: Array[String] = ["armory", "siren"]
 func _open(s: UiScreen, n: String) -> void:
 	if screen: screen.closed.disconnect(_closed); screen.queue_free(); screen = null
 	screen = s; screen_name = n
@@ -123,7 +134,7 @@ func _open(s: UiScreen, n: String) -> void:
 	root.add_child(s); s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); Audio.ui(&"ui_open")
 	if Game.player: Game.player.ui_open = true
 	# Only solo can stop the world, and only from the pause menu.
-	get_tree().paused = n == "pause" and Net.player_count() <= 1 and GameState.active()
+	get_tree().paused = (n == "pause" or (n in SHOPS and Settings.get_v("pause_shopping") == true and (not Game.automated() or Game.flag("pause_shopping")))) and Net.player_count() <= 1 and GameState.active()
 	_mouse(); screen_changed.emit(n)
 
 func _closed() -> void:
@@ -141,7 +152,6 @@ func _mouse() -> void:
 func _input(e: InputEvent) -> void:
 	if any_open() or not GameState.active() or Game.player == null: return
 	if Game.player.build_mode and build_bar.handle(e): get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and not guide.off: guide.skip()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("pause") and not any_open() and GameState.active():
@@ -152,21 +162,67 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	# Alt-tabbing out of a solo run should not cost the Town Hall. A village that runs itself is safe, see Background.
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree() and not Game.blind() and GameState.active() and not any_open() and Net.player_count() <= 1 and not Background.hands_free(): open_pause()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_inside_tree() and not Game.blind() and GameState.active() and (not any_open() or screen_name in SHOPS) and Net.player_count() <= 1 and not Background.hands_free(): open_pause()
 
 func _on_phase(p: GameState.Phase) -> void:
 	match p:
-		GameState.Phase.BOSS: banner("THE COLOSSUS", "%s kills woke it up" % UI.commas(GameState.goal), UI.RED, "horns", -1, &"")
-		GameState.Phase.VICTORY: close_all(); _end_t = 4.0; banner("VILLAGE SAVED", GameState.clock(GameState.run_time), UI.GOLD, "crown", -1, &"")
-		GameState.Phase.DEFEAT: close_all(); _end_t = 2.2
+		GameState.Phase.BOSS: if not BossIntro.wanted(): banner("THE COLOSSUS", "It heard you ring", UI.RED, "horns", -1, &"")
+		GameState.Phase.VICTORY:
+			if GameState.goal >= GameState.GOAL and not Records.flag("million"): Records.set_flag("million", true); toast.call_deferred("The five million is open. Its zombies are bigger", UI.GOLD)
+			close_all(); _end_t = 4.0; banner("VILLAGE SAVED", GameState.clock(GameState.run_time), UI.GOLD, "crown", -1, &"")
+		GameState.Phase.DEFEAT: tale.fell(); close_all(); _end_t = 2.2
+
+# ---------------------------------------------------------------- HUD size
+
+var _tl: Control; var _tr: Control; var _bl: Control; var _br: Control; var _bc: Control; var _tray: Control; var _side: Control; var _mid: Control
+## The size the player asked for. Texts in the middle of the screen use it as it is, corners as far as they fit.
+static var zoom := 1.0
+func _corner(ax: float, ay: float) -> Control:
+	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; _board.add_child(c)
+	c.anchor_left = ax; c.anchor_right = ax; c.anchor_top = ay; c.anchor_bottom = ay
+	return c
+## Every widget, corners unpacked.
+func _parts() -> Array[Node]:
+	var out: Array[Node] = []
+	for c in _board.get_children():
+		if c in [_tl, _tr, _bl, _br, _bc, _tray, _side, _mid]: out.append_array(c.get_children())
+		else: out.append(c)
+	return out
+## Grows each corner to the size the player wants, or as far as its neighbours let it. While building the screen is full,
+## and the corners go back to about their normal size.
+func _fit() -> void:
+	var v := _board.size
+	if v.x < 1.0: return
+	var ask: Variant = Settings.get_v("hud_scale"); var k := clampf(float(ask) if ask != null else 1.0, 0.8, 1.5); zoom = k
+	var b := clampf(build_bar._s.x, 0.0, 1.0); var look := maxf(b, clampf(inspect._s.x, 0.0, 1.0))
+	# Bottom row: vitals 488, hotbar 660 and radar 316 wide.
+	var row := minf(k, (v.x - 56.0) / 1464.0); var tray := minf(k, minf((v.x - 26.0) / 1814.0, (v.y * 0.5 - 95.0) / 446.0)); var low := lerpf(row, tray, b)
+	_size(_bl, low); _size(_br, low); _size(_bc, row); _size(_tray, tray)
+	_bc.position.x = clampf(v.x * 0.5, 26.0 + 818.0 * row, maxf(26.0 + 818.0 * row, v.x - 656.0 * row))
+	if orders.scale.x != tray: orders.scale = Vector2.ONE * tray
+	# Right side: clock to front panel is 524 high, the radar 328, the card about a building goes between them.
+	_size(_tr, lerpf(minf(k, (v.y - 10.0 - 328.0 * low) / 524.0), minf(k, (v.y * 0.5 - 16.0) / 524.0), look))
+	_size(_side, minf(k, (v.y * 0.5 + 12.0 - 328.0 * low) / 240.0))
+	# Left side: down to the last card or friend, and never into the emergency stop hint beside the Siren pill.
+	var end := (598.0 + 84.0 * (1.0 - b)) if team.visible else 450.0 - 80.0 * b
+	_size(_tl, minf(k, minf((v.y - 8.0 - lerpf(194.0 * low, 478.0 * tray, b)) / (end + guide.push()), (v.x - 690.0 * _tr.scale.x) / 660.0)))
+	_size(_mid, minf(k, minf(v.x / 1100.0, v.y / 640.0)))
+	# The build card fills the lower middle: signs and messages stay small above it.
+	k = lerpf(k, minf(k, 1.1), b); messages.scale = Vector2.ONE * k
+	if messages.size != v / k: messages.set_anchors_preset(Control.PRESET_TOP_LEFT); messages.position = Vector2.ZERO; messages.size = v / k
+	var gone := clampf(counter._away.x, 0.0, 1.0)
+	var left := v.x - 372.0 * _tr.scale.x - (status.stop_width() + 20.0 if status.stop_shown() else 0.0) * _tr.scale.x
+	messages.strip = Vector2(660.0 * _tl.scale.x * (1.0 - gone), left) / k; messages.below = 222.0 * _tl.scale.x / k
+	messages.clock_x = (v.x - 372.0 * _tr.scale.x) / k; messages.side = maxf(480.0, minf(v.x * 0.5 - 372.0 * _tr.scale.x, v.x * 0.5 - 400.0 * _tl.scale.x) / k)
+static func _size(c: Control, k: float) -> void: if absf(c.scale.x - k) > 0.0005: c.scale = Vector2.ONE * k
 
 ## 0..1: only the tally, the clock and the time left, while the idle camera flies.
 var quiet := 0.0
 func _hush(dt: float) -> void:
 	var was := quiet; quiet = move_toward(quiet, 1.0 if idle.flying else 0.0, dt * (1.5 if idle.flying else 8.0))
 	if quiet == 0.0 and was == 0.0: return
-	for c: CanvasItem in _board.get_children():
-		if c == counter or c == status: continue
+	for c: CanvasItem in _parts():
+		if (c == counter or c == status) and not idle.watching and c.modulate.a >= 1.0: continue
 		# The giant's health is the clock of the last fight.
 		var a := 1.0 if c == messages and GameState.phase != GameState.Phase.PLAYING else 1.0 - quiet
 		# These two fade themselves with modulate. The others may have children, which only modulate reaches.
@@ -176,14 +232,16 @@ func _hush(dt: float) -> void:
 func _process(dt: float) -> void:
 	var fade := 0.0 if screen_name in ["summary", "defeat"] else (0.25 if any_open() and (screen_name != "pause" or Pad.active) else 1.0)
 	if Game.player and Game.player.weapons and Game.player.weapons.has_method("scoped") and Game.player.weapons.scoped(): fade = minf(fade, 0.85)
-	# The guide's way out when there is no H key.
-	_skip_t = _skip_t + dt if Pad.active and not guide.off and not any_open() and Input.is_action_pressed("scoreboard") else 0.0
-	if _skip_t > 0.9: guide.skip()
+	# The guide's way out is a hold, so nobody loses it to a slip of the finger.
+	var held := Input.is_action_pressed("scoreboard") and not BoonScreen.on_pad() if Pad.active else Input.is_physical_key_pressed(KEY_H)
+	_skip_t = _skip_t + dt if held and guide.up() and not any_open() and not Game.blind() else 0.0
+	if _skip_t > 0.9: guide.skip(); _skip_t = -INF
+	_fit()
 	HudPart.lazy = 0.25 if any_open() else 0.0
 	_hush(dt)
 	_board.modulate.a = move_toward(_board.modulate.a, fade, dt * 6.0)
 	if _end_t > 0.0:
-		_end_t -= dt
+		_end_t -= dt / maxf(Engine.time_scale, 0.01) # The last moment may run in slow motion, the card does not wait for it.
 		if _end_t <= 0.0:
 			if GameState.phase == GameState.Phase.VICTORY: _open(SummaryScreen.new(), "summary")
 			else: _open(DefeatScreen.new(), "defeat")

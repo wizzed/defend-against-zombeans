@@ -111,13 +111,14 @@ def bloater():
 def heavy():
     reset(); m = CMesh("heavy"); d = zinfo("heavy")
     pr = [(0, .16), (.5, .19), (.76, .36), (.84, .66), (.84, 1.0), (.78, 1.4), (.62, 1.75)]
-    fs = m.lathe(pr, seg=12); m.tint(fs, lambda p: mix(dim("steel_dark", .55), "steel", step01(.4, 1.3, p.z)))
-    m.lathe([(.83, .72), (.90, .76), (.90, .9), (.83, .94)], seg=12, color="leather", smooth=False)
-    m.box(.36, .12, .3, T(0, .86, .68), color="brass")
+    # Gunmetal and rust. Blue belongs to the player's side.
+    fs = m.lathe(pr, seg=12); m.tint(fs, lambda p: mix("#20242b", "#596068", step01(.4, 1.3, p.z)))
+    m.lathe([(.83, .72), (.90, .76), (.90, .9), (.83, .94)], seg=12, color="#a4502a", smooth=False)
+    m.box(.36, .12, .3, T(0, .86, .68), color="#d0703a")
     # Bucket: upside-down, dented, a size too big. Rim at the bottom, handle flopped over the back.
     B = T(0, .02, 1.5, rx=4, ry=-4)
     bp = [(.80, 0), (.84, .03), (.84, .12), (.76, .15), (.66, .86), (.60, .92), (.0, .95)]
-    m.lathe(bp, B, seg=12, color="metal", smooth=False)
+    m.tint(m.lathe(bp, B, seg=12, color="metal", smooth=False), lambda p: mix("#a4502a", "#a3a39f", step01(1.55, 1.95 + .22 * math.sin(p.x * 9 + p.y * 7), p.z)))
     m.lathe([(.675, .74), (.71, .76), (.70, .83), (.66, .85)], B, seg=12, color="metal_dark", smooth=False)
     q = [B @ Vector((.86 * math.cos(a), -.55 * math.sin(a), .10 + .1 * math.sin(a))) for a in [math.pi * i / 6 for i in range(7)]]
     m.tube(q, .035, sides=4, color="metal_light")
@@ -128,14 +129,14 @@ def heavy():
     f.part = 5; f.blob(-.23, .455, .11, .095, "yellow", cut=.3, tilt=-24, lift=.014, emit=1.0, seg=9); f.blob(.23, .455, .11, .095, "yellow", cut=.3, tilt=24, lift=.014, emit=1.0, seg=9)
     f.part = 6; f.ribbon(f.arc(-.22, .5, .1, .07, 5), .024, "yellow", lift=.014, emit=.6); f.ribbon(f.arc(.22, .5, .1, .07, 5), .024, "yellow", lift=.014, emit=.6)
     f.part = 0
-    limbs(m, d, (.21, .24, .42), (.27, .38, .17), "steel", "metal_dark", tilt=10, hand_c="metal_dark", seg=6)
+    limbs(m, d, (.21, .24, .42), (.27, .38, .17), "#596068", "#3a3d43", tilt=10, hand_c="#3a3d43", seg=6)
     for s in (-1, 1):  # pauldrons
         M = T(s * .93, 0, 1.36, ry=s * 24)
-        m.lathe([(.44, 0), (.48, .07), (.38, .26), (0, .41)], M, seg=8, color="metal_light", smooth=False)
+        m.lathe([(.44, 0), (.48, .07), (.38, .26), (0, .41)], M, seg=8, color="#a4502a", smooth=False)
         m.lathe([(.13, .34), (.0, .64)], M, seg=5, color="metal_dark", smooth=False)
     # Pot-lid shield on the left forearm: swings up to face forward when the arm lifts.
     S = T(-1.0, .22, .66, rx=-125)
-    m.lathe([(.56, 0), (.62, .03), (.58, .08), (.12, .18), (.12, .27), (0, .30)], S, seg=11, color="metal_light", part=1, smooth=False)
+    m.lathe([(.56, 0), (.62, .03), (.58, .08), (.12, .18), (.12, .27), (0, .30)], S, seg=11, color="#b9b6ae", part=1, smooth=False)
     m.lathe([(0, .0), (.6, .02)], S, seg=11, color="metal_dark", part=1)
     # Part 8: herald banner, twice his height, glowing horn emblem.
     m.tube([(0, -.8, .8), (0, -.95, 4.5)], .055, sides=5, color="wood", part=8)

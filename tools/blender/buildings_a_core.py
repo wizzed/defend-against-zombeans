@@ -234,7 +234,7 @@ def armory_link():
     A = T(0, -.35, 2.5, rx=-12); m.box(1.1, .1, .66, A @ T(z=.1), color="wood_dark", bevel=.03); m.box(.98, .16, .54, A @ T(z=.16), color="red"); gun(m, A @ T(-.03, .08, .44, s=.68), 0)
     m.finish(); empty("Top", loc=(0, 0, 3.0)); export("buildings/armory_link_l1")
 
-def ammo_crate():
+def ammo_crate(lv=1):
     reset(); seed(3); m = K("ammo_crate"); G, GD = "leaf", "leaf_dark"
     m.box(1.75, 1.45, .75, T(z=-.6), color="wood_dark", bevel=.06)
     for sy in (-1, 1): m.box(1.7, .22, .12, T(0, sy * .5, .1), color="wood")
@@ -251,7 +251,17 @@ def ammo_crate():
         N = B @ T(x, y, .55, ry=t, rx=t * .5); m.cyl(.145, h * .72, N, seg=8, color="brass", mat="M_metal"); m.lathe([(.145, h * .72), (.13, h * .86), (.07, h * 1.04), (0, h * 1.1)], N, seg=8, color="red" if i % 2 else "orange"); m.torus(.15, .02, N @ T(z=h * .2), seg=8, sides=4, color="amber_dark")
     m.box(1.55, .1, 1.1, B @ T(0, -.64, .55, rx=14), color=G, bevel=.03); m.box(1.2, .06, .12, B @ T(0, -.72, 1.0, rx=14), color="wood_light")
     N = T(.62, .72, .2); m.ball(.19, N @ T(z=.1, s=(1, 1, 1.15)), seg=8, rings=6, color="gun"); m.cyl(.07, .12, N @ T(z=.3), seg=6, color="metal"); m.torus(.07, .02, N @ T(.1, 0, .4, rx=90), seg=8, sides=4, color="gold")
-    m.finish(); empty("Top", loc=(0, 0, 1.4)); export("buildings/ammo_crate_l1")
+    # Every level is a bigger dump: a signpost and a spare box, then a tall mast with a lamp and gold straps.
+    if lv >= 2:
+        P = T(-.8, -.66, 0); h = 2.3 if lv < 3 else 3.3
+        m.cyl(.08, h, P, seg=7, color="wood_dark"); S = P @ T(.12, .06, h - .42, ry=0, rz=4)
+        m.box(.86, .09, .6, S @ T(.2, .04), color="wood_light", bevel=.03); m.cyl(.11, .26, S @ T(.2, .12, .12), seg=8, color="brass", mat="M_metal"); m.lathe([(.11, .38), (.09, .46), (0, .56)], S @ T(.2, .12, 0), seg=8, color="red")
+        C = T(.62, -.42, .82, rz=-14); m.box(.62, .5, .42, C, color=G, bevel=.04); m.box(.66, .12, .1, C @ T(0, 0, .4), color="wood_light"); m.box(.12, .54, .46, C @ T(.12), color="wood_light", bevel=.02)
+    if lv >= 3:
+        for sx in (-.45, .45): m.box(.12, 1.2, .68, B @ T(sx, 0, -.01), color="gold", mat="M_metal", bevel=.02)
+        m.lantern((-.8, -.3, 2.95), .8); m.beam((-.8, -.66, 3.2), (-.8, -.2, 3.2), .1, color="wood_dark")
+        D = C @ T(.02, 0, .46, rz=20); m.box(.46, .4, .3, D, color="red", bevel=.04); m.box(.5, .1, .08, D @ T(0, 0, .28), color="gold", mat="M_metal")
+    m.finish(); empty("Top", loc=(0, 0, 1.4 if lv < 2 else 2.4 if lv < 3 else 3.4)); export("buildings/ammo_crate_l%d" % lv)
 
 # ---------------------------------------------------------------- refinery
 
@@ -309,4 +319,5 @@ def refinery(lv):
 def build(want):
     if want("town_hall"): [town_hall(i) for i in (1, 2, 3, 4)]; row(["buildings/town_hall_l%d" % i for i in (1, 2, 3, 4)], SHOTS + "/bld_a_townhall.png", gap=9.5, h=11, size=(2000, 900))
     if want("armory"): armory(); armory_link(); ammo_crate(); row(["buildings/armory_l1", "buildings/armory_link_l1", "buildings/ammo_crate_l1"], SHOTS + "/bld_a_armory.png", gap=5.4, h=5, ortho=17.5); shot([("buildings/armory_l1", 0, 0, 0)], SHOTS + "/bld_a_armory_eye.png", size=(1400, 900), target=(0, 0, 1.75), dist=7.6, yaw=8, pitch=0, persp=30)
+    if want("ammo"): [ammo_crate(i) for i in (1, 2, 3)]; row(["buildings/ammo_crate_l%d" % i for i in (1, 2, 3)], SHOTS + "/bld_a_ammo.png", gap=3.2, h=3.4)
     if want("refinery"): [refinery(i) for i in (1, 2, 3)]; row(["buildings/refinery_l%d" % i for i in (1, 2, 3)], SHOTS + "/bld_a_refinery.png", gap=5.2, h=4.6)

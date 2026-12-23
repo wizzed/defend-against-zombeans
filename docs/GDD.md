@@ -44,7 +44,7 @@ flowchart TD
     I --> B
     D --> J{"Kills == 1,000,000?"}
     J -->|No| D
-    J -->|Yes| K["SIREN OVERLOAD → The Colossus Spawns"]
+    J -->|Yes| K["A PLAYER RINGS THE SIREN → The Colossus Spawns"]
     K --> L{"Kill Boss Before Town Hall HP = 0?"}
     L -->|Yes| M["VICTORY — Record Split Time & Run Stats"]
     L -->|No| N["DEFEAT — Instant Fresh Run"]
@@ -79,7 +79,7 @@ The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). I
 ### 3.2 Anti-Cheese Safety Rules
 1. **5-Second Spin-Down:** Dropping Siren from active to `0%` triggers a 5-second echoing reverb wind-down. Zombies already sprinting inside the inner ring remain aggressive for those 5 seconds before calming down.
 2. **Breach Jam Lock:** The Master Siren **cannot be dropped to `0%`** while any hostile enemy is within `12m` of the Town Hall (or actively damaging the Town Hall). Clear the breach first, *then* calm the village.
-3. **Permanent Finale Lock:** At `1,000,000` kills, the Master Siren spikes past redline, explodes its speaker housing in sparks, and locks permanently dead while **The Colossus** marches.
+3. **Rung Finale:** At `1,000,000` kills nothing happens by itself. More kills no longer count, the clock runs on, and a player rings the Master Siren when ready: it spikes past redline, explodes and stays dead while **The Colossus** marches. The mini-bosses at the milestones before are called the same way (see [LENGTHS.md](LENGTHS.md)).
 
 ### 3.3 Acoustic Frequency Mixer (Zombie Tier Control)
 Instead of abstract difficulty sliders, players unlock **5 distinct siren horn channels** and allocate a **100% spawn mix** in **10% increments** (sum always equals `100%`):
@@ -129,9 +129,9 @@ Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village ba
 | Resource | Symbol | Source | Primary Uses |
 | --- | --- | --- | --- |
 | **Coins** | `$` | **Every zombie** (`100%` drop rate) | All buildings, walls, repairs, Siren volume/level upgrades, tier channel unlocks, basic guns |
-| **Scrap** | `SCR` | T1+ lucky drops, T2 zombies, Ring 1–2 salvage piles | Mid-tier guns, Heavy Turrets, Barracks, Logistics/Drones, Reinforced Walls |
-| **Mutant Core** | `COR` | T3–T4 zombies, Siren Overdrive waves, Ring 3 fissures | Energy/Heavy weapons, Tesla/Artillery, Auto-Builder drones, Barracks Lv.3+ |
-| **Titan Heart** | `HRT` | T5 Apex zombies, Mini-Bosses, Ring 4 altars | Endgame weapons, Orbital Beacon, Mega-Siren Lv.5–6, Super-Walls, Exo-Mobility |
+| **Scrap** | `SCR` | Every zombie by chance, more from higher tiers; salvage piles | Mid-tier guns, Heavy Turrets, Barracks, Logistics/Drones, Reinforced Walls |
+| **Mutant Core** | `COR` | Every zombie by chance, very rare from T1, common from T3 up; fissures | Energy/Heavy weapons, Tesla/Artillery, Auto-Builder drones, Barracks Lv.3+ |
+| **Titan Heart** | `HRT` | Every zombie by chance, extremely rare from T1, best from T5; mini-bosses, altars | Endgame weapons, Orbital Beacon, Mega-Siren Lv.5–6, Super-Walls, Exo-Mobility |
 
 ### Co-op Bank Policy
 - **Default: 100% Shared Village Pool.** Zero fighting over last-hits, zero awkward coin trading, fastest possible building synergy.
@@ -230,7 +230,7 @@ When **The Colossus** dies before destroying the Town Hall:
   - Buildings Constructed & Total `$` Earned
   - Per-Player Co-op Fun Stats (*Top Slayer*, *Master Architect*, *Loot Goblin*, *Siren Gremlin* — player who raised volume the most!)
 - **Local / Steam Splits:** Tracks PB per player count (`Solo`, `2P`, `3P`, `4P`) + Seed code (`#SEED`) for fair head-to-head races.
-- **Strict Integrity:** **Zero permanent stat unlocks, zero battle pass, zero pay-to-win.** Optional cosmetic **hand colors / town banners** unlocked strictly by milestones (e.g., *Clear Under 60 Min*, *Zero Relax Mode Clear*).
+- **Strict Integrity:** **Zero permanent stat unlocks, zero battle pass, zero pay-to-win.** **Hand colors / town banners** are cosmetic and free for everybody from the first start (Settings, Game). Milestones earn badges, never looks or stats.
 
 ---
 

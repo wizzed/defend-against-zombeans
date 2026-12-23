@@ -15,9 +15,85 @@ func play() -> void:
 	if want("guns"): await _guns()
 	if want("camp"): await _camp()
 	if want("late"): await _late()
+	if want("shelf"): await _shelf()
+	if want("fire"): await _under_fire()
+	if want("move") and Terrain.canyon(): await _move()
+
+## The front moves up and the whole defense goes with the wall, not only the fence.
+func _move() -> void:
+	await sweep(); rich(); wake(false); p.teleport(ground(0, 26)); await steps(2); var z := Terrain.FRONT
+	for k in 9: b.place_free("wood_wall", Vector3(-16 + k * 4, 0, z + 1.0))
+	var set_of := {}; for q: Array in [["gatling", -8.0, 6.0], ["mortar", 0.0, 10.0], ["barracks", 9.0, 7.0], ["ammo_crate", 15.0, 5.0], ["overclock", -14.0, 6.0], ["spikes", 0.0, -2.0], ["tar_pit", 0.0, -6.0], ["watchtower", 3.0, 22.0]]:
+		set_of[q[0]] = b.place_free(q[0], Vector3(q[1], 0, z + q[2]))
+	up(set_of.gatling, 2); b.damage(set_of.gatling.uid, 200.0); var hp: float = set_of.gatling.hp; await secs(14.0); var men := Game.units.soldier_count(); var was := {}
+	for id: String in set_of: was[id] = set_of[id].position
+	b.place_free("relay", Vector3(24, 0, z - 8.0)); await steps(4)
+	var plan := b.plan.plan_move(null); check(plan.why == "" and plan.walls == 9 and plan.list.size() == 16, "the order takes %s (%s)" % [plan.what, plan.why])
+	var usd: int = Economy.bank.usd; cmd(&"build", &"cmd_move_line", [0]); await steps(3); check(usd - int(Economy.bank.usd) == int(plan.cost.get("usd", 0)), "for the price shown ($%d)" % int(plan.cost.get("usd", 0)))
+	var off: Array[String] = []
+	for id: String in set_of:
+		var d: float = set_of[id].position.z - was[id].z
+		if absf(d - (0.0 if id == "watchtower" else plan.dz)) > 0.1: off.append("%s %.1f" % [id, d])
+	check(off.is_empty(), "guns, squad, crate, beacon and traps went %.0f m with the wall, the tower 22 m back stayed %s" % [plan.dz, off])
+	check(set_of.gatling.level == 2 and is_equal_approx(set_of.gatling.hp, hp) and Game.turrets._by_uid.has(set_of.gatling.uid), "the gun keeps level, dents and aim"); check(Game.units.soldier_count() == men and men >= 3, "nobody in the squad was lost (%d)" % men)
+	cmd(&"build", &"cmd_undo"); await steps(3); check(set_of.gatling.position.is_equal_approx(was.gatling), "and all of it can be taken back")
+	# No money: the walls go, the guns that cannot be paid stay.
+	await secs(8.0); wake(); Economy.bank = {"usd": 60, "scr": 90, "cor": 40, "hrt": 0}; plan = b.plan.plan_move(null); check(plan.walls == 9 and plan.stay > 0 and int(plan.cost.usd) <= 60, "with $60: %s, %d stay" % [plan.what, plan.stay])
+	await sweep(); wake(false)
+
+## The buildings no bot ever bought: each shows here that it does something worth its price. Armory Link, Jump Pad, Portal,
+## Citadel, Breach Squad, Medic Tent and Rally Flag are shown at work in economy, travel, guns and camp.
+func _shelf() -> void:
+	_posts(false); await sweep(); rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
+	var cn := Terrain.canyon(); var edge := b.front() if cn else -20.0; var wall: Array[Building] = []
+	while not cn and b.border_distance(ground(0, edge)) < 0.0: edge -= 1.0  # Wherever the parts before left it.
+	for k in 5: wall.append(b.place_free("wood_wall", Vector3(-8 + k * 4, 0, edge + 1.0)))
+	# An apron in front of the wall: teeth at its foot, tar further out, and no further than 6 m.
+	var why: Array[String] = []
+	for q: Array in [["spikes", 2.0], ["grinder", 1.0], ["tar_pit", 6.0], ["mega_grinder", 3.0]]: why.append(b.why_not(q[0], b.snap(Vector3(0, 0, edge - q[1]), q[0], 0), 0))
+	check(why.all(func(t: String) -> bool: return t == ""), "traps and the Mega Grinder fit in front of the wall at %.1f %s" % [edge, str(why)])
+	check(b.why_not("spikes", b.snap(Vector3(0, 0, edge - 10.0), "spikes", 0), 0) != "", "but not 10 m out")
+	var sp := b.place_free("spikes", Vector3(0, 0, edge - 2.0)); await steps(3)
+	var by := h.kills_by[HordeManager.Src.HAZARD]; var mine := int(GameState.stats.get(1, {}).get("kills", 0)); var ids: Array[int] = []
+	for k in 10: ids.append(still(0, sp.position.x - 1.0 + (k % 3), sp.position.z - 1.0 + (k / 3) * 0.7, 6.0))
+	await secs(3.0); var fed := h.kills_by[HordeManager.Src.HAZARD] - by
+	check(fed == 10 and absf(sp.max_hp() - sp.hp - 10.0) < 0.1, "spikes: %d kills cost it %.0f health" % [fed, sp.max_hp() - sp.hp]); check(int(GameState.stats.get(1, {}).get("kills", 0)) - mine == 10, "and count for whoever laid them")
+	var i := still(3, sp.position.x, sp.position.z); await steps(4); var hp := h.hp[i]; await secs(2.0); var plain := hp - h.hp[i]
+	h.fury = 2.0; Game.dawn.process_mode = PROCESS_MODE_DISABLED; hp = h.hp[i]; await secs(2.0); check(absf((hp - h.hp[i]) / plain - 2.0) < 0.15, "x%.2f under a sun that doubles everything" % ((hp - h.hp[i]) / plain)); h.fury = 1.0; Game.dawn.process_mode = PROCESS_MODE_INHERIT
+	h.slow(i, 0.5, 9.0); await steps(2); hp = h.hp[i]; await secs(2.0); check(absf((hp - h.hp[i]) / plain - 1.35) < 0.1, "x%.2f on somebody who is chilled" % ((hp - h.hp[i]) / plain)); h.clear()
+	# Forty on one strip share what sixteen would get.
+	for k in 40: ids.append(still(0, sp.position.x - 0.9 + (k % 4) * 0.6, sp.position.z - 0.9 + (k / 4) * 0.18))
+	await steps(6); var sum := 0.0; for l in h.lists: for z in l: sum += h.hp[z]
+	await secs(1.0); var left := 0.0; for l in h.lists: for z in l: left += h.hp[z]
+	check(sum - left < 18.0 * 16.0 * 1.15 and sum - left > 18.0 * 8.0, "a pile of forty takes %.0f a second in all" % (sum - left)); h.clear()
+	var tar := b.place_free("tar_pit", Vector3(12, 0, edge - 2.0)); i = still(0, tar.position.x, tar.position.z); await steps(4); check(h.slow_v[i] >= 0.5 and h.slow_t[i] > 1.0, "tar is a real chill (%.2f for %.1f s)" % [h.slow_v[i], h.slow_t[i]])
+	h.clear(); hp = tar.hp; i = still(0, tar.position.x, tar.position.z); await steps(4); h.damage(i, 1e9); await steps(3); check(tar.hp < hp, "and wears with whoever dies in it (%.1f)" % (hp - tar.hp))
+	var gone := sp.uid; b._wear(gone, 1e6); await steps(2); check(not b.buildings.has(gone) and b.plan.lost.any(func(l: Dictionary) -> bool: return l.id == "spikes"), "worn out, it breaks, and can be rebuilt"); h.clear()
+	var g := b.place_free("gate", Vector3(-16, 0, edge + 1.0)); p.teleport(g.position + Vector3(0, 0.3, 2.2)); await secs(1.0); check(g.open == 1.0, "a gate opens for a friend"); p.teleport(ground(0, 26)); await secs(1.5); check(g.open == 0.0, "and shuts")
+	var sat := b.place_free("satellite_siren", Vector3(20, 0, 10)); check(is_equal_approx(b.usd_bonus(sat.position + Vector3(19, 0, 0)), 0.25) and b.usd_bonus(sat.position + Vector3(26, 0, 0)) == 0.0, "satellite: a kill within 20 m pays 25% more"); up(sat); check(is_equal_approx(b.usd_bonus(sat.position + Vector3(29, 0, 0)), 0.6), "and within 30 m 60% more at level 3")
+	var t := b.place_free("titan_wall", Vector3(-20, 0, 10)); var st := b.place_free("steel_wall", Vector3(-28, 0, 10)); for x: Building in [t, st]: b.damage_area(x.position, 5.0, 420.0, &"blast")
+	check(t.hp == t.max_hp() and st.hp < st.max_hp(), "a Sap-Bomb does nothing to a Titan Wall")
+	await sweep(); wake(false)
+
+## Building with zombies about.
+func _under_fire() -> void:
+	await sweep(); rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
+	var w := lay("steel_wall", Vector3(0, 0, -20)); check(is_equal_approx(w.ratio(), 1.0), "a wall in peace stands at once"); await sweep(); rich(); wake()
+	var i := still(0, 0, -26); await steps(4); w = lay("steel_wall", Vector3(0, 0, -20)); check(w != null and absf(w.ratio() - 0.35) < 0.03, "with a zombie 6 m away it starts at %.0f%%" % (w.ratio() * 100.0))
+	await secs(2.0); check(absf(w.ratio() - 0.675) < 0.04, "%.0f%% after two seconds" % (w.ratio() * 100.0)); await secs(2.2); check(w.ratio() > 0.999, "whole after four")
+	for id: String in ["steel_wall", "watchtower", "spikes"]: check(b.why_not(id, b.snap(Vector3(0, 0, -26), id, 0), 0) == "Zombies are standing there", "no %s on top of it" % DB.building(id).name)
+	wake(false); check(b.why_not("watchtower", b.snap(Vector3(0, 0, -26), "watchtower", 0), 0) == "", "a sleeper is pushed aside"); wake()
+	# The hall can be lost to a crowd however many hands mend it.
+	h.clear(); b._mend_room = 0.0; hall().hp = hall().max_hp() * 0.5; var hp := hall().hp
+	for k in 600:
+		b.damage(1, 20.0); for n in 4: b.heal(1, 11.25 * (1 if k % 15 == 0 else 0))
+		await get_tree().physics_frame
+	check(hall().hp < hp - 50.0, "four wrenches do not outmend a crowd (%.0f, was %.0f)" % [hall().hp, hp]); hall().hp = hall().max_hp(); await sweep(); wake(false)
 
 ## Place, upgrade, hurt, repair, sell, destroy: all 38 of them.
 func _life() -> void:
+	# The rock spurs are slow ground too.
+	var rough := 0; for c in h.nav.block.size(): if h.nav.haz_dps[c] > 0.001 or h.nav.haz_slow[c] > 0.001: rough += 1
 	var nodes := b.get_child_count(); var bad: Array[String] = []
 	for id: String in DB.buildings:
 		var d := DB.buildings[id]
@@ -46,7 +122,7 @@ func _life() -> void:
 	check(b.get_child_count() == nodes and b.count("relay") == 0, "and leaves nothing behind (%d nodes, was %d)" % [b.get_child_count(), nodes])
 	var free := 0
 	for c in h.nav.block.size(): if h.nav.haz_dps[c] > 0.001 or h.nav.haz_slow[c] > 0.001: free += 1
-	check(free == 0, "no hazard left on the ground (%d cells)" % free)
+	check(free == rough, "no hazard left on the ground (%d cells, %d before)" % [free, rough])
 	await sweep()
 
 func _economy() -> void:
@@ -62,8 +138,8 @@ func _economy() -> void:
 	Game.loot.drop(m.position + Vector3(0, 0.3, 28), "usd", 100)
 	await secs(2.5); check(Economy.bank.usd == usd + 300, "pylon banks what lies within 20 m, not 28 m (+%d)" % (Economy.bank.usd - usd))
 	await sweep()
-	var c := lay("ammo_crate", Vector3(0, 0, -22)); p.teleport(c.position + Vector3(0, 0.3, -3)); p.weapons.reserve.pistol = 3; await secs(0.6)
-	check(p.weapons.refilling and p.weapons.reserve.pistol == p.weapons.max_reserve("pistol"), "ammo crate fills the pockets")
+	var c := lay("ammo_crate", Vector3(0, 0, -22)); p.weapons.give("carbine"); p.teleport(c.position + Vector3(0, 0.3, -3)); p.weapons.reserve.carbine = 3; await secs(0.6)
+	check(p.weapons.refilling and p.weapons.reserve.carbine == p.weapons.max_reserve("carbine"), "ammo crate fills the pockets")
 	var l := lay("armory_link", Vector3(20, 0, 14)); p.teleport(l.position + Vector3(0, 0.3, 3.2)); await secs(0.4)
 	check(p._target.get("kind", "") == "armory", "armory link has a counter"); p.weapons.buy("pump"); check("pump" in p.weapons.owned, "and sells guns")
 	await sweep()
@@ -78,8 +154,8 @@ func _economy() -> void:
 
 func _siren() -> void:
 	rich(); s.volume = 100; s._set_relaxed(false)
-	var a := lay("amplifier", Vector3(16, 0, -14)); await secs(0.6)
-	check(absf(s.effective() - 120.0) < 0.1 and is_equal_approx(s.usd_mult(), 1.15), "amplifier: 100%% sounds like %.0f%%, coins x%.2f" % [s.effective(), s.usd_mult()])
+	await secs(0.6); var pays := s.usd_mult(); var a := lay("amplifier", Vector3(16, 0, -14)); await secs(0.6)
+	check(absf(s.effective() - 120.0) < 0.1 and absf(s.usd_mult() - pays - 0.15 * s.pay()) < 0.02, "amplifier: 100%% sounds like %.0f%%, coins x%.2f, were x%.2f" % [s.effective(), s.usd_mult(), pays])
 	b.damage(a.uid, 1e6); await secs(0.6); check(absf(s.effective() - 100.0) < 0.1, "its bonus dies with it")
 	# Satellite: count where they come from.
 	var cn := Terrain.canyon(); var r := lay("relay", OUT); check(r != null and b.border_distance(r.position - OUT.normalized() * 8.0) < 0.0, "relay goes outside the border and moves it")
@@ -116,11 +192,11 @@ func _travel() -> void:
 	p.teleport(r.position + Vector3(0, 0.4, 3.6)); await secs(0.3); Game.hud.open_travel(r); await secs(0.1); b.damage(r.uid, 1e6); await secs(1.5)
 	check(is_instance_valid(Game.hud.screen) == false or Game.hud.screen_name == "travel", "the relay falls while its map is open"); Game.hud.close_all()
 	# Dying with the spawn built over.
-	lay("tesla", Vector3(0, 0, -13.5), 0, 4.0); lay("gatling", Vector3(3, 0, -13.5), 0, 4.0); wake(); p.take_damage(500, &"hit"); await secs(6.0)
+	lay("tesla", Vector3(0, 0, -13.5), 0, 4.0); lay("gatling", Vector3(3, 0, -13.5), 0, 4.0); wake(); p._safe_t = 0.0; p.take_damage(500, &"hit"); await secs(1.0); await until(func() -> bool: return not p.downed, 12.0)
 	check(not p.downed and not inside(p), "respawn finds open ground (%s)" % p.global_position)
-	var c := lay("citadel", OUT); p.teleport(ground(c.position.x + 6, c.position.z + (-10 if Terrain.canyon() else 10))); await steps(3); p.take_damage(500, &"hit"); await secs(6.0)
-	check(not p.downed and not inside(p) and p.global_position.distance_to(c.position) < 9.0, "a citadel close to where you fell is where you get up (%.0f m away)" % p.global_position.distance_to(c.position))
-	p.teleport(ground(0, -20)); await steps(3); p.take_damage(500, &"hit"); await secs(6.0); check(p.global_position.length() < 24.0, "else the Town Hall"); wake(false)
+	var c := lay("citadel", OUT); p.teleport(ground(c.position.x + 6, c.position.z + (-10 if Terrain.canyon() else 10))); await steps(3); p._safe_t = 0.0; p.take_damage(500, &"hit"); await secs(1.0); await until(func() -> bool: return not p.downed, 12.0)
+	check(not p.downed and not inside(p) and p.global_position.distance_to(c.position) < 9.0, "a citadel close to where you fell is where you get up (%s, it stands at %s)" % [p.global_position, c.position])
+	p.teleport(ground(0, -20)); await steps(3); p._safe_t = 0.0; p.take_damage(500, &"hit"); await secs(1.0); await until(func() -> bool: return not p.downed, 12.0); check(p.global_position.length() < 24.0, "else the Town Hall"); wake(false)
 	await sweep()
 
 ## Is somebody standing in a building?
@@ -179,6 +255,7 @@ func _lines() -> void:
 		check(gaps.is_empty(), "a wall at z=%.0f closes the canyon (%d pieces, refused %s, gaps %s)" % [z, made, why, gaps])
 		var worst := 0.0
 		for x in b.of_kind("wall"):
+			if Terrain.on_spur(x.position.x, x.position.z, 3.0): continue  # Let into the stone there.
 			var arm := BuildSystem.wall_arm(x.rot)
 			for e: float in [-1.0, -0.5, 0.5, 1.0]: worst = maxf(worst, absf(x.position.y - Game.terrain.height_at(x.position.x + arm.x * e, x.position.z + arm.z * e)))
 		check(worst < 0.35, "its feet follow the ground (%.2f m off at most)" % worst)
@@ -199,8 +276,12 @@ func flood() -> String:
 			if not seen.has(c + o) and nav.block[c + o] == 0: seen[c + o] = true; todo.append(c + o)
 	return ""
 
+## The riflemen of a camp we took shoot at anything in reach, which spoils a measurement.
+func _posts(on: bool) -> void:
+	for v in get_tree().root.find_children("*", "ObjectivesView", true, false): v.set_physics_process(on)
+
 func _traps() -> void:
-	rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
+	_posts(false); rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
 	for q in [["spikes", 18.0], ["grinder", 140.0], ["mega_grinder", 900.0]]:
 		var x := lay(q[0], Vector3(0, 0, -20)); var i := still(0, x.position.x, x.position.z); var hp := h.hp[i]; await secs(2.0)
 		var dps := (hp - h.hp[i]) / 2.0; check(absf(dps - q[1]) < q[1] * 0.12, "%s bites for %.0f a second" % [q[0], dps])
@@ -214,12 +295,13 @@ func _traps() -> void:
 	await sweep(); wake(false)
 
 func _guns() -> void:
+	_posts(false)
 	rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
 	for id: String in ["watchtower", "gatling", "flamer", "frost", "railsniper", "tesla", "mortar", "artillery", "laser", "citadel"]:
 		for lv in [1, 3]:
 			var x := lay(id, Vector3(0, 0, -20)); up(x, lv); await secs(1.0)
 			var far: float = {"flamer": 9.0, "artillery": 60.0, "mortar": 32.0}.get(id, 20.0); var i := still(0, x.position.x, x.position.z - far)
-			var hp := h.hp[i]; await secs(12.0); var dps := (hp - h.hp[i]) / 12.0; var book: float = x.data.raw.turret.dps[lv - 1]
+			var hp := h.hp[i]; var span := 48.0 if id == "artillery" else 12.0; await secs(span); var dps := (hp - h.hp[i]) / span; var book: float = x.data.raw.turret.dps[lv - 1]
 			check(dps > book * 0.55, "%s level %d: %.0f a second on one target (book %.0f)" % [id, lv, dps, book])
 			h.clear(); b.cmd_sell(x.uid)
 	# Overclock

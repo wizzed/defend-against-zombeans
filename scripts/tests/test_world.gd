@@ -66,14 +66,14 @@ func _ready() -> void:
 	var fx := FXManager.new(); add_child(fx)
 	t0 = Time.get_ticks_usec(); var frames := 120
 	for f in frames:
-		for k in 25: fx.zombie_death(k % 5, Vector3(k, 0, -20), Vector3.ZERO, 1)
+		for k in 25: fx.zombie_death(k % 5, Vector3(k, 0, -20), Vector3.ZERO)
 		for k in 33: fx.tracer(Vector3(0, 2, 0), Vector3(k, 1, -40))
 		for k in 4: fx.explosion(Vector3(k * 3, 0, -30), 3.0)
 		for k in 15: fx.impact(Vector3(k, 1, -10)); fx.damage_number(Vector3(k, 1, -10), 10)
 		fx._process(1.0 / 60.0)
 	var per := (Time.get_ticks_usec() - t0) / 1000.0 / frames; var nodes := fx.get_child_count()
 	check(per < 1.5, "1,500 deaths + 2,000 tracers + 240 explosions a second cost %.2f ms a frame" % per)
-	for k in 5000: fx.explosion(Vector3(k % 50, 0, -30), 3.0); fx.zombie_death(0, Vector3(0, 0, -20), Vector3.ZERO, 25)
+	for k in 5000: fx.explosion(Vector3(k % 50, 0, -30), 3.0); fx.zombie_death(0, Vector3(0, 0, -20), Vector3.ZERO)
 	check(fx.get_child_count() == nodes and fx.stats().dropped > 5000, "overload drops instead of growing %s" % fx.stats())
 	fx.arc(PackedVector3Array()); fx.arc(PackedVector3Array([Vector3.ZERO])); fx.beam(Vector3.ZERO, Vector3.ZERO); fx.spray(Vector3.ZERO, Vector3.DOWN, 5, &"cryo"); fx.explosion(Vector3.ZERO, 2, &"nonsense")
 	fx.orbital(Vector3(0, 0, -30), 8, 1.0); fx.orbital(Vector3(9, 0, -30), 8, 1.0); fx.smoke_flare(Vector3.ZERO, 1.0); fx.text(Vector3.ZERO, "Hi")
@@ -88,6 +88,7 @@ func _canyon_ground(t: Terrain) -> void:
 	for k in 20000:
 		var x := randf_range(-45, 45); var z := randf_range(Terrain.TOP + 4.0, Terrain.YARD_BACK - 1.0); var h := t.height_at(x, z)
 		var s := maxf(absf(t.height_at(x + 2.0, z) - h), absf(t.height_at(x, z - 2.0) - h)) / 2.0
+		if Terrain.on_spur(x, z, 2.0): continue  # The rocks, see test_objectives.
 		if z > -34.0: yard = maxf(yard, absf(h))
 		elif z > Terrain.FRONT_MAX: climb = maxf(climb, s)
 		else: hill = maxf(hill, s)

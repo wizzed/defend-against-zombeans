@@ -11,7 +11,7 @@ func play() -> void:
 	check(g.step == 0 and not g.off, "the guide starts at the first task")
 	var arm := b.of_kind("armory")[0]; var side := (Basis(Vector3.UP, p.yaw).inverse() * (arm.position - hall().position)).x
 	var word := func(k: int) -> String: return Guide.STEPS[k].ring if Guide.STEPS[k].has("ring") and not Terrain.canyon() else Guide.STEPS[k].d
-	check(("right of" if side > 0.0 else "left of") in word.call(4), "the guide points to the side the Armory is on")
+	check(("right of" if side > 0.0 else "left of") in word.call(_step("gun")), "the guide points to the side the Armory is on")
 	side = (Basis(Vector3.UP, p.yaw).inverse() * (b.of_kind("siren")[0].position - p.global_position)).x
 	check(("your right" if side > 0.0 else "your left") in word.call(0), "and to the side the Siren is on")
 	await secs(3.0); p.bot_press("siren_console"); await secs(0.5); check(Game.hud.screen_name == "siren", "F opens the console at the spawn")
@@ -32,8 +32,12 @@ func play() -> void:
 			lay("gatling" if Economy.bank.usd > 900 else "watchtower", Vector3(-24 + (b.buildings.size() * 14) % 50, 0, -24) if Terrain.canyon() else Vector3(0, 0, -16).rotated(Vector3.UP, (b.buildings.size() * 2.4)))
 		if hall().ratio() < 0.6: for q in 5: cmd(&"build", &"cmd_repair", [1, 60.0])
 		if g.off: at[99] = GameState.run_time; break
-	check(at.get(3, 1e9) < 60.0, "five kills within a minute (%.0f s)" % at.get(3, 1e9)); check(at.get(4, 1e9) < 75.0, "the starting purse buys a Watchtower"); check(at.get(5, 1e9) < 180.0, "first gun within three minutes (%.0f s)" % at.get(5, 1e9))
-	check(at.get(6, 1e9) < 330.0, "second horn within five and a half (%.0f s)" % at.get(6, 1e9)); check(GameState.active(), "and the village stands"); check(g.off, "the guide ends within a quarter of an hour (step %d, %.0f s)" % [g.step, GameState.run_time])
+	# When the guide got to a step, or past it.
+	var reached := func(id: String) -> float: return at.keys().filter(func(k: int) -> bool: return k >= _step(id)).map(func(k: int) -> float: return at[k]).reduce(func(a: float, c: float) -> float: return minf(a, c), 1e9)
+	check(reached.call("hall") < 60.0, "five kills within a minute (%.0f s)" % reached.call("hall")); check(reached.call("loud") < 80.0, "the starting purse buys a Watchtower (%.0f s)" % reached.call("loud")); check(reached.call("mark") < 180.0, "first gun within three minutes (%.0f s)" % reached.call("mark"))
+	check(reached.call("runner") < 330.0, "second horn within five and a half (%.0f s)" % reached.call("runner")); check(GameState.active(), "and the village stands"); check(g.off, "the guide ends within a quarter of an hour (step %d, %.0f s)" % [g.step, GameState.run_time])
+
+static func _step(id: String) -> int: return Guide.STEPS.find_custom(func(t: Dictionary) -> bool: return t.id == id)
 
 func _next(g: Guide, arm) -> void:
 	match String(Guide.STEPS[g.step].id if g.step < Guide.STEPS.size() else ""):

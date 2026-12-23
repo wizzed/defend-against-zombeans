@@ -38,6 +38,13 @@ const FEEL := {
 ## How heavy a gun is, 0..1: camera punch, thump under the shot, how hard zombies are thrown.
 const HEFT := {"pistol": 0.30, "revolvers": 0.42, "magnum": 0.80, "autopistol": 0.28, "pump": 0.85, "doublebarrel": 1.0, "autoflak": 0.80, "scrapsmg": 0.24, "vector": 0.22, "plasmasmgs": 0.28,
 	"carbine": 0.40, "marksman": 0.62, "sniper": 1.0, "pulsedmr": 0.55, "flamethrower": 0.05, "cryo": 0.05, "acidhose": 0.05, "grenadelauncher": 0.80, "minigun": 0.50, "rocketpod": 1.0, "arccannon": 0.60, "railgun": 1.0}
+## Seconds of each reload sound: it is stretched so it ends with the reload.
+const RELOAD_LEN := {"shotgun": 1.2, "smg": 1.05, "rifle": 1.3, "spray": 1.75, "heavy": 1.8, "energy": 1.5}
+## Kills without a pause of 0.7 s at which the tick turns into a rising note.
+const STREAKS: Array[int] = [10, 25, 50, 100, 250, 500]
+## Zombies one shot has to fell for the low crunch, and for the floor to drop.
+const MANY := 5
+const LOTS := 20
 const SPRAY_KIND := {"flamethrower": &"fire", "cryo": &"frost", "acidhose": &"acid"}
 
 var player: PlayerController
@@ -67,6 +74,13 @@ var _left := false; var _nth := 0; var _last_slot := 2; var _aim_on := false; va
 var _cds := {}; var _batch := {}; var _snd_hit := 0.0; var _wrench_t := 0.0; var _last_throw := ""
 var _numbers := 0; var _jet := 10.0
 var _ramp := 0.0; var _frenzy := 0.0; var _pool_t := 0.0; var _pop_t := 0.0; var _streak := 0; var _streak_t := 0.0
+var _salvo := 0               ## Rounds left of an aimed burst (the Carbine's Mk III).
+var _both := false            ## This shell left together with its twin.
+var _shot_kills := 0; var _boom_t := 0.0   ## Killed by what went off since the last tick, all pellets, arcs and blasts together.
+var _guessed := 0             ## Client: kills already shown before the host confirmed them.
+var _guess_t := 0.0
+var _gave := -1
+var _tags := 0; var _tag_t := 0.0
 
 func _ready() -> void:
 	ammo["pistol"] = mag_size("pistol"); reserve["pistol"] = max_reserve("pistol")
@@ -90,17 +104,24 @@ func upgrade(id: String) -> void: GadgetSystem.cmd(&"cmd_upgrade_weapon", [id])
 func _gloves(key: String) -> float: return float(DB.gear_item("gloves", player.gear.gloves).get(key, 0.0)) if player else 0.0
 func mag_size(id: String) -> int:
 	var w := data(id)
+	if w and w.p("barrels", false): return w.mag  # Two barrels are two barrels.
 	return ceili(w.mag * (1.0 + _gloves("mag"))) if w else 0
 func max_reserve(id: String) -> int: return mag_size(id) * RESERVE_MAGS
 ## Spare rounds, or -1 when unlimited because you stand in a refill zone.
-func reserve_of(id: String) -> int: return -1 if refilling else int(reserve.get(id, 0))
+func reserve_of(id: String) -> int: return -1 if refilling or data(id) and data(id).endless else int(reserve.get(id, 0))
+## The gun in hand has room and rounds for it.
+func can_reload() -> bool:
+	var w := current_data()
+	return w != null and w.mag > 0 and int(ammo.get(w.id, 0)) < mag_size(w.id) and (refilling or int(reserve.get(w.id, 0)) > 0)
 func reload_time(id: String) -> float: return data(id).reload / (1.0 + _gloves("reload"))
 func fire_rate(w: WeaponData) -> float:
 	var hot := 1.0
 	if w.fx.has("ramp"): hot += float(w.fx.ramp.max) * _ramp
 	if _frenzy > 0.0 and w.fx.has("frenzy"): hot += float(w.fx.frenzy.rate)
-	return w.rate * (1.0 + _gloves("rate")) * hot
-func damage_mult() -> float: return 1.0 + _gloves("dmg")
+	# Gloves about reloading and magazines do something for a gun that has neither.
+	if w.endless: hot *= 1.0 + 0.4 * _gloves("reload") + 0.2 * _gloves("mag")
+	return w.rate * (1.0 + _gloves("rate")) * hot * Boons.mult(&"gun_rate")
+func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage")
 func move_mult() -> float:
 	var w := current_data()
 	return 1.0 + float(w.p("move")) if w else 1.0
@@ -120,6 +141,7 @@ func spread_deg() -> float:
 	if w.mode == "spray": return w.spread * 0.3
 	var move := Vector2(player.velocity.x, player.velocity.z).length() / 9.0
 	var s := w.spread * (1.0 + _bloom * 0.7 + move * 0.35 + (0.4 if not player.is_on_floor() else 0.0))
+	if w.fx.has("focus"): s *= lerpf(1.0, float(w.fx.focus.spread), _ramp)
 	return s * lerpf(1.0, 0.75 if w.pellets > 1 else 0.25, aim)
 func gadget_cd(id: String) -> float: return _cds.get(id, 0.0)
 func gadget_ready(id: String) -> bool: return id in gadgets and gadget_cd(id) <= 0.0
@@ -142,7 +164,7 @@ func on_upgraded(id: String, mk: int) -> void:
 	if not id in owned: return
 	ammo[id] = mag_size(id); reserve[id] = max_reserve(id); overheated = false; heat = 0.0
 	if current_id() == id: cancel(); player.rig.show_item(id)
-	Audio.play(&"upgrade", 0.0, 0.94 + 0.03 * mk); Audio.play(&"gun_thump", -2.0, 0.8)
+	Audio.play(&"upgrade", 0.0, 0.94 + 0.03 * mini(mk, 6)); Audio.play(&"gun_thump", -2.0, 0.8)
 	if mk == 3 or mk == WeaponData.MAX_MK: Audio.play(&"unlock")
 	upgraded.emit(id, mk); player.loadout_changed.emit()
 
@@ -186,7 +208,7 @@ func select(slot: int) -> void:
 func _draw(slot: int) -> void:
 	if slot != current: _last_slot = current
 	current = slot
-	cancel(); swap_t = SWAP; _cool = 0.0; _nth = 0; _bloom = 0.0; spin = 0.0; _ramp = 0.0; _frenzy = 0.0
+	cancel(); swap_t = SWAP; _cool = 0.0; _nth = 0; _salvo = 0; _bloom = 0.0; spin = 0.0; _ramp = 0.0; _frenzy = 0.0
 	if slot == 4 and slots[4] != "wrench": _last_throw = slots[4]
 	player.rig.show_item(current_id())
 	Audio.play(&"swap", -4.0)
@@ -216,8 +238,12 @@ func tick(dt: float) -> void:
 	_ramp = clampf(_ramp + (dt / 2.5 if _since < 0.2 else -dt * 1.2), 0.0, 1.0)
 	for k in _cds: _cds[k] = maxf(0.0, _cds[k] - dt)
 	if not _owed.is_empty() and Game.horde: _collect(dt)
-	heat = maxf(0.0, heat - dt * (0.42 if overheated else (0.30 if _since > 0.35 else 0.0)))
-	if overheated and heat <= 0.35: overheated = false
+	# Letting go in time cools faster than being vented.
+	heat = maxf(0.0, heat - dt * (WeaponData.COOL_VENT if overheated else (WeaponData.COOL_REST if _since > 0.35 else 0.0)))
+	if overheated and heat <= WeaponData.COOL_BACK: overheated = false
+	_boom_t -= dt; _tag_t -= dt; _guess_t -= dt
+	if _guess_t <= 0.0: _guessed = 0  # A turret got there first.
+	if _shot_kills > 0: _many(_shot_kills); _shot_kills = 0
 	_scan -= dt
 	if _scan <= 0.0: _scan = 0.25; _check_refill()
 	if not player.can_act() or player.build_mode:
@@ -261,6 +287,8 @@ func _shoot(dt: float, w: WeaponData) -> void:
 	var id := w.id
 	if w.p("spinup") > 0.0:
 		var warm := (held or player.pressed("alt_fire")) and reloading <= 0.0 and swap_t <= 0.0
+		if warm and spin <= 0.0: Audio.play(&"minigun_spinup", -4.0)
+		elif not warm and spin >= 1.0: Audio.play(&"minigun_spindown", -5.0)
 		spin = move_toward(spin, 1.0 if warm else 0.0, dt / (float(w.p("spinup")) if warm else 0.9))
 	if swap_t > 0.0 or reloading > 0.0: return
 	if w.p("alt", "") != "" and player.just("alt_fire") and _cool <= 0.0 and _has_ammo(w): _alt(w); return
@@ -273,19 +301,23 @@ func _shoot(dt: float, w: WeaponData) -> void:
 		elif not _reload() and _trigger > 0.0: Audio.play(&"dry_fire"); _trigger = 0.0; _cool = 0.25
 		return
 	if w.p("spinup") > 0.0 and spin < 1.0: return
-	# Holding a semi-automatic trigger repeats a little slower than tapping it.
+	# Holding the trigger is as good as tapping it: nobody should have to hammer a button for an hour.
 	var gap := 1.0 / fire_rate(w)
 	if w.mode == "burst":
 		if _burst <= 0: _burst = int(w.p("burst", 3))
 		_burst -= 1
 		if _burst == 0: gap *= 2.0
-	elif _trigger <= 0.0 and w.mode in ["semi", "rail"] and w.rate > 1.5: gap *= 1.15
+	elif w.fx.has("aimburst"):
+		# Aimed: a few quick rounds, then a breath.
+		if _salvo <= 0: _salvo = int(w.fx.aimburst.n) if aim > 0.6 else 1
+		_salvo -= 1
+		if _salvo > 0: gap /= float(w.fx.aimburst.rate)
 	_trigger = 0.0
 	_cool = maxf(_cool, -dt) + gap
 	_fire(w)
 	if ammo.get(id, 0) <= 0 and w.mag > 0: _burst = 0
 
-func _has_ammo(w: WeaponData) -> bool: return not overheated if w.mag == 0 else ammo.get(w.id, 0) > 0
+func _has_ammo(w: WeaponData) -> bool: return w.endless or (not overheated if w.mag == 0 else ammo.get(w.id, 0) > 0)
 
 func _alt(w: WeaponData) -> void:
 	var n := mini(int(ammo[w.id]), 2 if w.p("alt") == "both_barrels" else 4)
@@ -305,7 +337,7 @@ func _reload() -> bool:
 		return false
 	reload_total = reload_time(id); reloading = reload_total
 	player.rig.reload(id, reload_total)
-	Audio.play(StringName("reload_" + w.cat))
+	Audio.play(StringName("reload_" + w.cat), 0.0, clampf(float(RELOAD_LEN.get(w.cat, 1.3)) / reload_total, 0.7, 1.6))
 	reload_started.emit(id, reload_total)
 	return true
 
@@ -316,6 +348,7 @@ func _finish_reload() -> void:
 		need = mini(need, int(reserve.get(id, 0)))
 		reserve[id] = int(reserve.get(id, 0)) - need
 	ammo[id] = int(ammo.get(id, 0)) + need
+	Audio.play(&"reload_done", -5.0)
 
 func _check_refill() -> void:
 	var was := refilling
@@ -335,7 +368,7 @@ func _in_refill() -> bool:
 	if Vector2(p.x, p.z).length() < HALL_REFILL: return true
 	if Game.build == null: return false
 	for b in Game.build.of_kind("ammo"):
-		if b.global_position.distance_to(p) < float(b.data.p("radius", 6.0)) + 1.0: return true
+		if b.global_position.distance_to(p) < float(b.data.lv("radii", b.level, 8.0)): return true
 	for b in Game.build.of_kind("relay"):
 		if b.global_position.distance_to(p) < maxf(6.0, float(b.data.p("ammo", 6.0))): return true
 	return false
@@ -353,24 +386,26 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	var id := w.id; var f: Array = FEEL.get(id, FEEL.pistol); var heft: float = HEFT.get(id, 0.3)
 	_since = 0.0
 	if w.mag > 0: ammo[id] = maxi(0, int(ammo[id]) - 1)
-	else:
+	elif w.heats():
 		heat += float(w.p("heat", 0.07))
 		if heat >= 1.0: heat = 1.0; overheated = true; Audio.play(&"overheat"); player.rig.vent()
 	var left := false
 	if w.p("dual", false): _left = not _left; left = _left
 	elif n > 1: left = k % 2 == 1
-	_nth += 1
+	_nth += 1; _both = n > 1
 	player.rig.fire(id, f, left)
 	var ads := lerpf(1.0, 0.65, aim); var up := 1.0 + 0.05 * (w.mk - 1)
 	player.add_recoil(f[2] * 1.25 * ads * randf_range(0.85, 1.15), f[3] * ads * randf_range(-1.0, 1.0))
-	player.add_shake(f[4] * up)
+	# The gun's own knock on the view, on top of the climb: sideways and random, so a held trigger rattles instead of drifting.
+	player.add_punch(Vector2(randf_range(-1.0, 1.0), randf_range(0.2, 1.0)) * (0.12 + f[4] * 4.5) * ads * up * clampf(6.0 / fire_rate(w), 0.35, 1.0))
+	if heft >= 0.8 and k == 0: player.add_shake(f[4] * up)
 	# Big guns push the whole view back for a moment. Part of the screen shake option, and gentle through a scope.
 	if heft >= 0.5 and k == 0: player._kick_fov = maxf(player._kick_fov, (heft - 0.3) * 7.5 * up * float(Settings.get_v("shake")) / zoom_amount())
 	if k == 0: _bang(w, heft)
 	GameState.stat(player.peer, "shots")
 	var muzzle := player.rig.muzzle_pos(left)
 	var col := shot_color(w)
-	if Game.fx and w.mode != "spray": Game.fx.muzzle(muzzle, player.aim_dir(), f[5] * 0.36 * (1.0 + 0.08 * (w.mk - 1)) * clampf(20.0 / fire_rate(w), 0.45, 1.0), col)  # Close to the lens: a full-size star, or thirty small ones a second, would blind you.
+	if Game.fx and w.mode != "spray": Game.fx.muzzle(muzzle, player.aim_dir(), f[5] * 0.36 * clampf(20.0 / fire_rate(w), 0.45, 1.0), col)  # Close to the lens: a full-size star, or thirty small ones a second, would blind you.
 	match w.mode:
 		"spray": _spray(w)
 		"lob", "rocket": _launch(w, muzzle, k, n)
@@ -385,17 +420,23 @@ func _bang(w: WeaponData, heft: float) -> void:
 	if w.mode == "spray": return
 	Audio.play(&"gun_crack", lerpf(-15.0, -6.0, heft), lerpf(1.18, 0.9, heft))
 	if heft >= 0.3: Audio.play(&"gun_thump", lerpf(-13.0, 0.0, heft) + 0.6 * (w.mk - 1), lerpf(1.3, 0.82, heft))
+	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-14.0, -5.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
 
 func _dmg(w: WeaponData, target: int, head: bool) -> float:
 	var d := w.dmg * damage_mult()
 	if target <= -2: return d * float(w.p("boss_mult", 1.0))  # BigEnemy applies its own weak points.
-	return d * w.head if head else d
+	return d * w.head * Boons.mult(&"head") if head else d
 
 func _scatter(deg: float) -> Vector3:
 	var b := player.aim_basis()
 	if deg <= 0.0: return -b.z
 	var a := randf() * TAU; var r := tan(deg_to_rad(deg)) * sqrt(randf())
 	return (-b.z + b.x * cos(a) * r + b.y * sin(a) * r).normalized()
+
+## Fire does not go through HordeManager.damage, so it takes the daylight along when it is lit.
+func _sun() -> float: return Game.horde.hand_fury() if Game.horde else 1.0
+## A sleeper pays next to nothing, and the hit marker says so.
+func _cheap(id: int) -> bool: return id >= 0 and not Game.horde.awake(id)
 
 ## A perk that answers every Nth shot.
 func _due(w: WeaponData, perk: String) -> bool: return w.fx.has(perk) and _nth % int(w.fx[perk].every) == 0
@@ -407,14 +448,15 @@ func _shot_ray(a: Vector3, b: Vector3) -> Dictionary: return GadgetSystem.shot_r
 
 func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 	var from := player.eye_pos(); var hd := Game.horde
-	var pierce := int(w.p("pierce", 0)); var rail := w.mode == "rail"; var bore := float(w.p("bore", 0.5)) if rail else 0.12
+	var pierce := int(w.p("pierce", 0)) + Boons.pierce(w) + roundi(float(w.fx.get("focus", {}).get("pierce", 0)) * _ramp); var rail := w.mode == "rail"; var bore := float(w.p("bore", 0.5)) if rail else 0.12
 	var knock := float(w.p("knock", 0.0)); var frag := float(w.p("pellet_aoe", 0.0))
 	var spread := spread_deg(); var fx := Game.fx; var thick := trace_width(w); var heft: float = HEFT.get(w.id, 0.3)
 	var emp := int(w.p("nth_aoe", 0)); var emp_at := Vector3.INF
-	var bounce: Dictionary = w.fx.get("ricochet", {})
+	var bounce := Boons.bounce(w)
 	var puffs := 0; var end_at := Vector3.INF; var struck := -1; var heads := PackedVector3Array(); var seen := {}
+	var floors := float(w.fx.get("stagger", {}).get("time", 0.0))
 	_begin(w)
-	for k in w.pellets:
+	for k in w.pellets + Boons.pellets(w):
 		var dir := _scatter(spread)
 		var end := from + dir * w.range; var wall := {}
 		if not rail:
@@ -426,6 +468,7 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 		for h in hits:
 			_hit(h.id, _dmg(w, h.id, h.head), h.head, h.part, h.pos, false, dir)
 			if knock > 0.0: _shove(h.id, dir, knock * lerpf(1.0, 0.45, h.dist / w.range))
+			if floors > 0.0: _batch[h.id].stun = floors
 			if h.head: heads.append(h.pos)
 			# One thud per zombie, however many pellets it caught.
 			if fx and not seen.has(h.id) and seen.size() < 9: seen[h.id] = true; fx.thud(h.pos, dir, DB.tiers[hd.tier[h.id]].color if h.id >= 0 else Color("fff1d0"), clampf(heft * 0.7 + w.volley() / (DB.tiers[hd.tier[h.id]].hp if h.id >= 0 else 2000.0) * 0.35, 0.0, 1.0))
@@ -436,19 +479,24 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 		elif end_at == Vector3.INF and not wall.is_empty(): end_at = end
 		if struck < 0 and not hits.is_empty(): struck = hits[0].id
 		if frag > 0.0 and hd and (not hits.is_empty() or not wall.is_empty()):
-			for i in hd.in_radius(end, frag, 12):
+			# At the first body, like the EMP: with pierce the pellet itself may end on a hillside far behind.
+			var at := end if hits.is_empty() else (hits[0].pos as Vector3)
+			for i in hd.in_radius(at, frag, 12):
 				if hits.is_empty() or i != hits[0].id: _hit(i, w.dmg * damage_mult() * 0.5, false, "", hd.pos_of(i), true)
-			if fx and k % 3 == 0: fx.explosion(end, frag, &"fire")
-		if k == 0: emp_at = end
+			if fx and k % 3 == 0: fx.explosion(at, frag, &"fire")
+		if k == 0: emp_at = end if hits.is_empty() else hits[0].pos  # At the first body, however many the bullet goes through.
 		if int(w.p("chain", 0)) > 0 and not hits.is_empty() and hits[0].id >= 0 and hd: _hop(w, hits[0])
 		if not bounce.is_empty() and not hits.is_empty() and (hits[0].head or not bounce.get("head", false)): _bounce(w, bounce, hits, col, thick)
 		if k == 0 and w.fx.has("wake") and hd: _wake(w, from, dir, reach)
 		if fx:
 			if rail: fx.beam(muzzle, end, col, 0.28 * maxf(1.0, bore * 1.5), 0.35)
 			else: fx.tracer(muzzle, end, col, thick)
-	if w.fx.has("clap"): GadgetSystem.cmd(&"cmd_clap", [w.id, player.global_position, player.aim_dir()])
+	if w.fx.has("clap") and _both: GadgetSystem.cmd(&"cmd_clap", [w.id, player.global_position, player.aim_dir()])
 	var e := {}
-	if w.fx.has("ignite"): e.burn = [float(w.fx.ignite.dps) * w.dmg * damage_mult(), float(w.fx.ignite.time)]
+	if w.fx.has("ignite"): e.burn = [float(w.fx.ignite.dps) * w.dmg * damage_mult() * _sun(), float(w.fx.ignite.time)]
+	if w.p("slow") > 0.0: e.slow = [float(w.p("slow")), float(w.p("slow_time"))]
+	if w.p("acid") > 0.0: e.acid = [float(w.p("acid")), float(w.p("acid_time"))]
+	Boons.shot_effect(e, w)
 	var any_head := not heads.is_empty()
 	_after(w, _flush(float(w.p("armor_ignore", 0.0)), e), any_head)
 	if emp > 0 and _nth % emp == 0: GadgetSystem.cmd(&"cmd_blast", [w.id, emp_at])
@@ -508,9 +556,15 @@ func _spray(w: WeaponData) -> void:
 	_jet = reach
 	if hd == null: return
 	_begin(w)
-	for i in hd.in_cone(player.global_position, dir, reach, w.spread): _hit(i, _dmg(w, i, false), false, "", hd.pos_of(i), true, dir)
+	# Hottest at the nozzle, half as much at the end of the jet.
+	var wet := Array(hd.in_cone(player.global_position, dir, reach, w.spread))
+	if wet.size() > w.soaks():
+		wet.sort_custom(func(a: int, b: int) -> bool: return hd.pos_of(a).distance_squared_to(from) < hd.pos_of(b).distance_squared_to(from)); wet.resize(w.soaks())
+	for i: int in wet:
+		var at := hd.pos_of(i)
+		_hit(i, _dmg(w, i, false) * lerpf(1.0, 0.5, clampf(at.distance_to(from) / w.range, 0.0, 1.0)), false, "", at, true, dir)
 	var e := {}
-	if w.p("burn") > 0.0: e.burn = [float(w.p("burn")) * damage_mult(), float(w.p("burn_time"))]
+	if w.p("burn") > 0.0: e.burn = [float(w.p("burn")) * damage_mult() * _sun(), float(w.p("burn_time"))]
 	if w.p("slow") > 0.0: e.slow = [float(w.p("slow")), float(w.p("slow_time"))]
 	if w.p("acid") > 0.0: e.acid = [float(w.p("acid")), float(w.p("acid_time"))]
 	if w.fx.has("freeze"): e.stun = float(w.fx.freeze.time)
@@ -560,7 +614,7 @@ func _arc(w: WeaponData, muzzle: Vector3) -> void:
 		else: pts.append_array(GadgetSystem.last_chain)
 		Game.fx.arc(pts, col)
 		for p in pts.slice(1, 10): Game.fx.thud(p, Vector3.DOWN, Color("bfeaff"), 0.35)
-	_feedback(0 if hd.alive(first) else 1, false, false)
+	_feedback(maxi(GadgetSystem.last_kills, 0 if hd.alive(first) else 1), false, false)
 
 # ---------------------------------------------------------------- damage batching
 
@@ -596,30 +650,31 @@ func _flush(ignore: float, effect: Dictionary) -> Array[Dictionary]:
 	if _batch.is_empty() or Game.horde == null: return dead
 	var hd := Game.horde; var host := Net.is_host()
 	var ids := PackedInt32Array(); var amounts := PackedFloat32Array(); var flags := PackedInt32Array(); var parts := PackedStringArray(); var jolts := PackedFloat32Array()
-	var kills := 0; var head := false; var armor := false
+	var kills := 0; var head := false; var armor := false; var cheap := false
 	for id: int in _batch:
 		var b: Dictionary = _batch[id]
 		if not hd.alive(id): continue
 		var fl := HordeManager.HEAD if b.h else 0; var ar := 0.0; var full := 1e9; var left := 1e9
 		if id >= 0:
-			ar = DB.tiers[hd.tier[id]].armor; full = DB.tiers[hd.tier[id]].hp; left = hd.hp[id]
+			ar = hd.armor_from(id, player.global_position); full = DB.tiers[hd.tier[id]].hp; left = hd.hp[id]
 			if ar > 0.0 and ignore < 0.5: armor = true
 			if hd.acid_t[id] > 0.0: ar *= 1.0 - hd.acid_v[id]
-		var real: float = b.a * (1.0 - ar * (1.0 - ignore))
-		var lethal := real >= left
+		# What it will really take: shield, soft belly and daylight included. That is also the number shown.
+		var real: float = b.a * (1.0 - ar * (1.0 - ignore)) * hd.hand_fury()
+		if id >= 0 and hd.tier[id] == 4 and b.part == "belly": real *= float(DB.tiers[4].p("belly_mult", 2.0))
+		var lethal := real >= left; var dozed := lethal and _cheap(id)
 		var j := _jolt_of(b, real / full, lethal)
 		head = head or b.h
 		if host:
 			GameState.stat(player.peer, "damage", b.a)
 			if b.h: GameState.stat(player.peer, "headshots")
 		var show: bool = _numbers < (4 if b.q else 10)
-		if show and Settings.get_v("damage_numbers") and Game.fx: _numbers += 1; Game.fx.damage_number(b.pos, b.a, b.h)
+		if show and Settings.get_v("damage_numbers") and Game.fx: _numbers += 1; Game.fx.damage_number(b.pos, real, b.h)
 		if host:
 			if effect.has("burn"): hd.burn(id, effect.burn[0], effect.burn[1])
 			if effect.has("slow"): hd.slow(id, effect.slow[0], effect.slow[1])
 			if effect.has("acid"): hd.acid(id, effect.acid[0], effect.acid[1])
-			if effect.has("stun") and id >= 0: hd.stun_t[id] = maxf(hd.stun_t[id], effect.stun)
-			hd.jolt(id, j[0], j[1], j[2], j[3])
+			hd.jolt(id, j[0], j[1], j[2], maxf(j[3], float(effect.get("stun", 0.0))))
 			lethal = hd.damage(id, b.a, fl, HordeManager.Src.PLAYER, player.peer, ignore, b.part)
 		else:
 			ids.append(id); amounts.append(b.a); flags.append(fl); parts.append(b.part)
@@ -627,17 +682,21 @@ func _flush(ignore: float, effect: Dictionary) -> Array[Dictionary]:
 			# Health never travels, so a client keeps its own count of what it dealt. Without it only one-shot kills would feed
 			# the kill perks. A body it counts as dead waits for the host's word and is not counted twice.
 			if id >= 0:
-				real *= hd.fury * (1.35 if effect.has("slow") and effect.slow[0] >= 0.5 else 1.0)
+				if effect.has("slow") and effect.slow[0] >= 0.5: real *= 1.35
 				lethal = real >= left; hd.hp[id] = 1e9 if lethal else left - real
 				if lethal: _owed.erase(id)
 				else: _owed[id] = {"t": 0.35, "w": _bw, "dir": b.dir, "tier": hd.tier[id]}
 		if lethal:
 			kills += 1
+			if dozed:
+				cheap = true
+				if _tag_t <= 0.0: _tags = 0
+				if _tags < 3 and Game.fx: _tags += 1; _tag_t = 1.5; Game.fx.text(b.pos + Vector3.UP * 0.6, "%d%%" % roundi(HordeManager.SLEEPER_PAY * 100.0), Color("b9b2a6"))
 			if id >= 0: dead.append({"pos": b.pos, "dir": b.dir, "tier": hd.tier[id], "over": (real - left) / full})
 	if not host and not ids.is_empty():
 		var e := effect.duplicate(); e.jolts = jolts
 		Net.send_cmd(&"horde", &"cmd_hits", [ids, amounts, flags, ignore, parts, e])
-	_feedback(kills, head, armor)
+	_feedback(kills, head, armor, cheap)
 	_batch = {}
 	return dead
 
@@ -651,12 +710,15 @@ func _collect(dt: float) -> void:
 		_owed.erase(id)
 		if hd.live[id] == 0 and hd.last_hit[id] == player.peer and o.w != null: w = o.w; dead.append({"pos": hd.pos_of(id), "dir": o.dir, "tier": o.tier, "over": 0.0})
 	if w == null or w.id != current_id(): return
-	_feedback(dead.size(), false, false); _after(w, dead, false)
+	_after(w, dead, false)  # confirmed() has shown them.
 
 ## What kills give back, and how messy they look.
 func _after(w: WeaponData, dead: Array[Dictionary], head: bool) -> void:
 	var back: Dictionary = w.fx.get("refund", {})
 	var n := (1 if head else 0) if back.get("head", false) else dead.size()
+	if back.get("shot", false):  # Once per pull: both barrels are one.
+		n = 0 if _gave == Engine.get_physics_frames() else mini(n, 1)
+		if n > 0: _gave = Engine.get_physics_frames()
 	if not back.is_empty() and n > 0 and w.mag > 0:
 		var was := int(ammo.get(w.id, 0)); ammo[w.id] = mini(mag_size(w.id), was + int(back.rounds) * n)
 		if ammo[w.id] > was: Audio.play(&"ammo", -12.0, 1.3)
@@ -665,22 +727,44 @@ func _after(w: WeaponData, dead: Array[Dictionary], head: bool) -> void:
 	var heft: float = HEFT.get(w.id, 0.3); var shown := 0
 	for d in dead:
 		var power := clampf(heft * 0.55 + float(d.over) * 0.25, 0.0, 1.0)
-		if Game.fx and power > 0.3 and shown < 7 and w.mode != "spray": shown += 1; Game.fx.overkill(d.tier, d.pos, d.dir, power)
+		if Game.fx and power > 0.12 and shown < 10 and w.mode != "spray": shown += 1; Game.fx.overkill(d.tier, d.pos, d.dir, power)
 	if w.fx.has("killboom") and _pop_t <= 0.0:
 		_pop_t = 0.07
 		var pts := PackedVector3Array()
 		for d in dead.slice(0, int(w.fx.killboom.max)): pts.append(d.pos)
 		_burst_at(w, "killboom", pts)
 
-func _feedback(kills: int, head: bool, armor: bool) -> void:
-	if Game.hud: Game.hud.hitmarker(kills > 0, head)
+func _feedback(kills: int, head: bool, armor: bool, cheap := false) -> void:
+	if Game.hud: Game.hud.hitmarker(kills > 0, head, kills, cheap)
 	if kills > 0:
-		# A dry tick for every kill, climbing while they keep falling.
-		_streak = _streak + kills if _streak_t > 0.0 else kills; _streak_t = 0.7
-		Audio.play(&"kill_confirm", -6.0 if head else -8.0, 1.0 + 0.035 * mini(_streak - 1, 12))
+		if not Net.is_host(): _guessed += kills; _guess_t = 1.0
+		_shot_kills += kills
+		# A dry tick for every kill, climbing while they keep falling. Every so many the climb is crowned with a note of its own.
+		var was := _streak if _streak_t > 0.0 else 0
+		_streak = was + kills; _streak_t = 0.7
+		Audio.play(&"kill_confirm", -6.0 if head else -8.0, 0.7 if cheap else 1.0 + 0.035 * mini(_streak - 1, 12))
+		for k in range(STREAKS.size() - 1, -1, -1):
+			if was < STREAKS[k] and _streak >= STREAKS[k]: Audio.play(&"kill_streak", -5.0, pow(2.0, [0, 2, 4, 7, 9, 12][k] / 12.0)); break
 	if _snd_hit > 0.0 and kills == 0: return
 	_snd_hit = 0.045
 	Audio.play(&"hit_head" if head else (&"hit_armor" if armor else &"hit_flesh"), -4.0, randf_range(0.95, 1.08))
+
+## Kills of ours that did not come through _flush: shells, rockets, frags, blasts and lightning.
+func blast_kills(kills: int) -> void: if kills > 0: _feedback(kills, false, false)
+## Client: the host counted n of our kills. Whatever this machine had not seen coming is shown now.
+func confirmed(n: int) -> void:
+	var more := maxi(0, n - _guessed); _guessed = maxi(0, _guessed - n)
+	if more > 0: _feedback(more, false, false); _guessed = maxi(0, _guessed - more)
+
+## One shot, many zombies: deeper, louder and further into the shoulder the more there were.
+func _many(n: int) -> void:
+	if n < MANY or _boom_t > 0.0: return
+	_boom_t = 0.12
+	var k := clampf(log(n / float(MANY)) / log(12.0), 0.0, 1.0)
+	Audio.play(&"kill_crowd", lerpf(-9.0, -1.0, k), lerpf(1.2, 0.85, k))
+	if n >= LOTS: Audio.play(&"gun_sub", lerpf(-7.0, 0.0, k), 0.9)
+	player.add_punch(Vector2(randf_range(-0.5, 0.5), 1.0) * lerpf(0.5, 1.8, k)); player.add_shake(lerpf(0.12, 0.42, k))
+	Pad.rumble(0.3 + 0.4 * k, 0.3 + 0.6 * k, 0.1 + 0.15 * k)
 
 # ---------------------------------------------------------------- gadgets
 
@@ -706,9 +790,9 @@ func throw(id: String) -> bool:
 	# The host would ignore a marker with nothing left to answer it. Say so instead of eating the cooldown.
 	if Game.gadgets and not Game.gadgets._unlocked(id):
 		Audio.play(&"dry_fire", -6.0)
-		if Game.hud: Game.hud.toast("Needs a %s" % DB.building(DB.gadgets[id].needs).name, Color("ff9a5c"))
+		if Game.hud: Game.hud.toast("Build first: %s" % DB.building(DB.gadgets[id].needs).name, Color("ff9a5c"))
 		return false
-	_cds[id] = float(DB.gadgets[id].cd); _last_throw = id
+	_cds[id] = float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait"); _last_throw = id
 	var dir := player.aim_dir()
 	var from := player.eye_pos() + dir * 0.5 - Vector3.UP * 0.12
 	if not player.ray(player.eye_pos(), from).is_empty(): from = player.eye_pos()

@@ -78,7 +78,10 @@ func _movement() -> void:
 	var rim := Vector3(Terrain.HALF_W - 3.0 if TestMap.canyon() else 236.0, 0, 0); p.teleport(TestMap.ground(rim.x, 0) + Vector3.UP); p.bot_look(-PI / 2, 0); p.bot_move(Vector2(0, -1)); await steps(60)
 	check(Terrain.inside(p.global_position.x, p.global_position.z, -0.6), "stays inside the valley (x %.1f)" % p.global_position.x)
 	p.set_gear("boots", 2); home(); await steps(10)
-	p.bot_move(Vector2(0, -1)); p.bot_hold("sprint", true); await steps(2); a = p.global_position; p.bot_press("jump"); await steps(15)
+	p.bot_move(Vector2(0, -1)); p.bot_hold("sprint", true); await steps(2); p.bot_press("jump"); await steps(12)
+	check(p.dash_cd <= 0.0 and p.global_position.y > base + 0.8, "sprint and jump is a jump, with the boots on too (%.1f m up)" % (p.global_position.y - base)); await steps(40)
+	p.hp = p.max_hp; a = p.global_position; p.bot_press("dash"); await steps(4); p.take_damage(10.0); var kept := p.hp == p.max_hp; p.take_damage(10.0, &"hit"); var felt := p.hp < p.max_hp; await steps(11)
+	check(kept and felt, "bites slip off a dash, a blow does not"); p.hp = p.max_hp
 	check(p.global_position.distance_to(a) > 4.5 and p.dash_cd > 3.0, "dash covers %.1f m in 0.25 s" % p.global_position.distance_to(a))
 	p.set_gear("boots", 3); home(); await steps(30); base = p.global_position.y; p.dash_cd = 0.0
 	p.bot_hold("jump", true); top = 0.0
@@ -119,6 +122,7 @@ func _guns() -> void:
 		var ok := h.live[i] == 1 and dealt >= w.dmg * 0.55
 		check(ok, "%-16s dealt %7.0f in 1.5 s (book %6.0f), used %d" % [id, dealt, full, spent])
 		if w.mag > 0: check(spent > 0 or p.weapons.reloading > 0.0 or w.mag <= 2, "%s spends ammo" % id)
+		elif w.endless: check(p.weapons.reloading <= 0.0 and p.weapons.heat <= 0.0 and p.weapons.reserve_of(id) == -1, "%s has no ammo to spend" % id)
 		else: check(p.weapons.heat > 0.0, "arc cannon heats up")
 		if w.p("pierce", 0) > 0: check(h.hp[j] < 1e6, "%s goes through" % id)
 		if w.p("slow") > 0.0: check(h.slow_t[i] > 0.0, "cryo slows")
@@ -128,11 +132,13 @@ func _guns() -> void:
 	h.clear(); home(); p.weapons.equip(2, "pistol"); p.weapons.refill_all(); p.weapons.cancel(); await steps(25)
 	var i := dummy(0, 6.0, 0.0, 20.0); await steps(4); aim_at(i, 0.55); p.bot_press("fire"); await steps(4)
 	check(h.live[i] == 0, "one pistol headshot drops a Shambler")
-	var left: int = p.weapons.ammo.pistol; p.bot_press("reload"); await steps(5)
-	check(p.weapons.reloading > 0.0, "reload starts"); await steps(80)
-	check(p.weapons.ammo.pistol == 12 and left < 12, "reload fills the magazine")
-	var spare: int = p.weapons.reserve.pistol; check(p.weapons.refilling or spare == 72 - (12 - left), "reload uses spare rounds (%d left)" % spare)
-	p.weapons.ammo.pistol = 0; p.bot_fire(true); await steps(10); check(p.weapons.reloading > 0.0, "empty gun reloads by itself"); p.bot_fire(false); await steps(80)
+	p.bot_press("reload"); await steps(5); check(p.weapons.reloading <= 0.0, "a pistol never reloads"); var n0 := int(GameState.stats[p.peer].get("shots", 0)); p.bot_fire(true); await steps(600); p.bot_fire(false)
+	check(int(GameState.stats[p.peer].shots) - n0 > 35, "and never runs dry: %d shots in ten seconds" % (int(GameState.stats[p.peer].shots) - n0))
+	var mag := p.weapons.mag_size("carbine"); p.weapons.give("carbine"); await steps(25); p.weapons.ammo.carbine = mag - 9; p.weapons.reserve.carbine = mag * 6; p.bot_press("reload"); await steps(5)
+	check(p.weapons.reloading > 0.0, "reload starts"); await steps(110)
+	check(p.weapons.ammo.carbine == mag, "reload fills the magazine")
+	var spare: int = p.weapons.reserve.carbine; check(p.weapons.refilling or spare == mag * 6 - 9, "reload uses spare rounds (%d left)" % spare)
+	p.weapons.ammo.carbine = 0; p.bot_fire(true); await steps(10); check(p.weapons.reloading > 0.0, "empty gun reloads by itself"); p.bot_fire(false); await steps(80)
 	p.weapons.equip(1, "doublebarrel"); p.weapons.refill_all(); await steps(25); h.clear(); i = dummy(0, 4.0); await steps(4); aim_at(i)
 	p.bot_press("alt_fire"); await steps(3); check(p.weapons.ammo.doublebarrel == 0 and 1e6 - h.hp[i] > 120.0, "both barrels: %.0f" % (1e6 - h.hp[i])); await steps(20)
 	p.weapons.equip(3, "arccannon"); h.clear(); await steps(25)
@@ -144,7 +150,7 @@ func _guns() -> void:
 	for k in 4: p.bot_press("fire"); await steps(14)
 	check(h.stun_t[n] > 0.0 or h.hp[n] < 1e6, "every fourth pulse shot is an EMP")
 	p.weapons.equip(3, "rocketpod"); p.weapons.refill_all(); h.clear(); await steps(25); i = dummy(0, 18.0); await steps(4); aim_at(i); p.bot_press("alt_fire"); await steps(60)
-	check(p.weapons.ammo.rocketpod == 0 and 1e6 - h.hp[i] > 500.0, "salvo of four: %.0f" % (1e6 - h.hp[i]))
+	check(p.weapons.ammo.rocketpod == p.weapons.mag_size("rocketpod") - 4 and 1e6 - h.hp[i] > 500.0, "salvo of four: %.0f" % (1e6 - h.hp[i]))
 	p.weapons.equip(1, "sniper"); await steps(25); p.bot_hold("alt_fire", true); await steps(20); check(p.weapons.scoped() and p.weapons.zoom_amount() > 3.9, "sniper scope"); p.bot_hold("alt_fire", false); await steps(15)
 	h.clear()
 
@@ -156,7 +162,7 @@ func _gadgets() -> void:
 	check(Game.gadgets.live.size() == 1 and p.weapons.gadget_cd("frag") > 7.0, "frag is flying"); await steps(110)
 	check(h.hp[i] < 1e5, "frag hurts: %.0f" % (1e5 - h.hp[i]))
 	p.weapons.equip(4, "decoy"); await steps(20); p.bot_press("gadget"); await steps(60); h.clear()
-	var c := h.spawn(0, SPOT.x + 14, SPOT.z + 14); var at: Vector3 = Game.gadgets.live[0].p if Game.gadgets.live.size() else Vector3.INF
+	var c := h.spawn(0, SPOT.x + 9, SPOT.z + 9); var at: Vector3 = Game.gadgets.live[0].p if Game.gadgets.live.size() else Vector3.INF
 	p.teleport(Vector3(0, 3, -60)); await steps(200)
 	check(h.live[c] == 1 and Vector2(h.px[c] - at.x, h.pz[c] - at.z).length() < 6.0, "decoy lures"); await steps(420)
 	check(Game.gadgets.live.is_empty(), "decoy went off")
@@ -174,7 +180,10 @@ func _world() -> void:
 	while n < Game.terrain.nodes.size() and Game.terrain.nodes[n].taken: n += 1
 	var np: Vector3 = Game.terrain.nodes[n].pos; var was: int = Economy.bank[Game.terrain.nodes[n].res]; var res: String = Game.terrain.nodes[n].res
 	p.teleport(np + Vector3(-np.x, 0, -np.z).normalized() * 2.0 + Vector3.UP * 0.6); await steps(15)
-	p.bot_hold("interact", true); await steps(70); p.bot_hold("interact", false); check(Economy.bank[res] > was, "salvage: +%d %s" % [Economy.bank[res] - was, res])
+	p.bot_hold("interact", true); await steps(70); p.bot_hold("interact", false)
+	# What is found outside is carried, and counts once it is home.
+	check(Game.objectives.load_of(p.peer).get(res, 0) > 0 and Economy.bank[res] == was, "salvage is carried: %s" % Game.objectives.load_of(p.peer))
+	p.teleport(Vector3(0, 0.3, 14)); await steps(40); check(Economy.bank[res] > was and Game.objectives.load_of(p.peer).is_empty(), "salvage: +%d %s once home" % [Economy.bank[res] - was, res])
 	Economy.bank = {"usd": 999999, "scr": 9999, "cor": 9999, "hrt": 999}
 	var pad := Game.build.place_free("jump_pad", Vector3(-9, 0, 17)); await steps(3)
 	p.bot_look(PI, 0); p.teleport(pad.global_position + Vector3(0, 0.6, 0)); var a := p.global_position; var out := 0.0
@@ -201,9 +210,9 @@ func _health() -> void:
 	var t := 0
 	while not p.downed and t < 900: p.take_damage(8.0); p.take_damage(8.0); await steps(2); t += 2
 	check(t > 95 and t < 200, "a big crowd takes %.1f s to drop you" % (t / 60.0))
-	check(p.downed, "downed"); await steps(320)
-	check(not p.downed and is_equal_approx(p.hp, p.max_hp) and p.global_position.distance_to(Game.world.spawn_point()) < 5.0, "back at the Town Hall with full health")
-	p.take_damage(40.0); check(is_equal_approx(p.hp, 60.0), "one big hit lands in full"); await steps(480)
+	check(p.downed, "downed"); await steps(500)
+	check(not p.downed and p.hp >= p.max_hp * 0.5 and p.hp < p.max_hp * 0.7 and p.global_position.distance_to(Game.world.spawn_point()) < 5.0, "back at the Town Hall with half health")
+	p.hp = p.max_hp; p.take_damage(40.0); check(p.hp == p.max_hp, "nothing hurts in the first moments"); await steps(200); p.hp = p.max_hp; p.take_damage(40.0); check(is_equal_approx(p.hp, 60.0), "one big hit lands in full"); await steps(480)
 	check(p.hp > 90.0, "regenerates after five quiet seconds (%.0f)" % p.hp)
 	h.clear(); home(); await steps(3)
 	for k in 14: h.spawn(0, SPOT.x + randf_range(-3, 3), SPOT.z + 5 + randf() * 3)

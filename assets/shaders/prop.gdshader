@@ -7,6 +7,10 @@ uniform float roughness = 0.85;
 uniform float metallic = 0.0;
 uniform vec3 mood_tint = vec3(1.0);
 uniform float mood_sat = 1.0;
+// Banner cloth in the colour the player picked. PropLib marks the cloth with vertex alpha 0.
+uniform float dyed = 0.0;
+uniform vec3 dye : source_color = vec3(1.0);
+uniform float cloth_max = 1.0;
 varying float tone;
 
 void vertex() {
@@ -21,7 +25,9 @@ void vertex() {
 	}
 }
 void fragment() {
-	vec3 c = COLOR.rgb * (1.0 + tone * vary * 2.0);
+	vec3 c = COLOR.rgb;
+	if (dyed > 0.5 && COLOR.a < 0.5) c = dye * max(c.r, max(c.g, c.b)) / cloth_max;
+	c *= 1.0 + tone * vary * 2.0;
 	c = mix(c, c.grb * vec3(1.15, 0.95, 0.8), max(0.0, tone) * vary);
 	c = max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, mood_sat)) * mood_tint;
 	ALBEDO = c;

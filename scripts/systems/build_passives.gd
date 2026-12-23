@@ -2,7 +2,8 @@ class_name BuildPassives extends Node
 ## Everything buildings do just by standing there: bonuses, healing, interest, shields, auto-upgrades.
 ## Lists are rebuilt when the layout changes, so lookups stay cheap at horde speed.
 const INTEREST_EVERY := 10.0
-const INTEREST_CAP := 1500.0
+## Most coins at one payment, by Town Hall level: a full bank earns something at every size, and never replaces the horde.
+const INTEREST_CAP: Array[float] = [0.0, 1500.0, 6000.0, 25000.0]
 ## Kills a second that earn the full rate.
 const INTEREST_KPS := 4.0
 const SHIELD_REST := 5.0
@@ -33,6 +34,7 @@ func refresh() -> void:
 		for o in clocks:
 			if _flat(o.position, b.position) <= float(o.data.p("radius")): b.rate_bonus = maxf(b.rate_bonus, float(o.data.lv("boost", o.level)))
 		if Game.dawn and b.data.kind == "turret": b.rate_bonus += Game.dawn.works.overtime_at(b.position)
+		if Game.objectives and b.data.raw.has("turret"): b.rate_bonus += Game.objectives.rate_at(b.position)
 		for s in domes:
 			if _flat(s.position, b.position) <= float(s.data.p("radius")): b.shields.append(s)
 	var n := 0; _amp = {"vol": 0.0, "usd": 0.0}
@@ -72,7 +74,7 @@ func usd_bonus(pos: Vector3) -> float:
 	for h in sys.of_kind("hazard"):
 		if h.data.raw.has("usd_bonus") and h.edge_distance(pos) <= 1.0: return float(h.data.p("usd_bonus"))
 	for l in sys.of_kind("lure"):
-		if _flat(l.position, pos) <= float(l.data.p("bounty_radius", 0.0)): return float(l.data.lv("bounty", l.level))
+		if _flat(l.position, pos) <= float(l.data.lv("bounty_radii", l.level, l.data.p("bounty_radius", 0.0))): return float(l.data.lv("bounty", l.level))
 	return 0.0
 
 # ---------------------------------------------------------------- shields
@@ -144,6 +146,7 @@ func _medics(dt: float) -> void:
 
 ## One upgrade per relay every two seconds: worst level first, then cheapest.
 func _upgraders() -> void:
+	if not Treasury.may(&"upgrade"): return
 	for u in sys.of_kind("upgrader"):
 		var did := false
 		# A rich village gets a faster crew.
@@ -152,29 +155,40 @@ func _upgraders() -> void:
 
 func _upgrade_one(u: Building) -> bool:
 	# What the horde tore down comes first, in every resource.
-	var owed: Dictionary = Game.auto.owed() if Game.auto else {}
+	var owed: Dictionary = Game.auto.held() if Game.auto else {}; var bank := Treasury.of()
 	if Game.auto and Game.auto.rebuilding(): return false
 	var spare := int(Economy.bank.usd) - int(u.data.p("reserve", 1500)) - int(owed.get("usd", 0))
 	if spare <= 0: return false
+	# The standing order of the players: the burning engine grows on from a bank that hardly notices.
+	var sun: Dictionary = bank.feeding(owed) if bank else {}
+	if not sun.is_empty() and Treasury.pay(&"upgrade", sun):
+		bank.fed(); Game.auto.work.count("upgraded"); Net.broadcast(&"build", &"ev_upgraded", [Game.dawn.b.uid, Game.dawn.b.level + 1, u.owner_peer])
+		if Game.fx: Game.fx.beam(u.top(), Game.dawn.b.center(), Color("#ffc93c"), 0.4, 0.8)
+		return true
 	var best: Building = null; var score := INF; var price := {}
-	for b in sys.in_radius(u.position, float(u.data.p("radius", 30.0))):
+	# A village that runs itself is looked after everywhere, others within reach of a relay.
+	var reach: Array[Building] = []
+	if Game.auto and Game.auto.running(): reach.assign(sys.buildings.values())
+	else: reach.assign(sys.in_radius(u.position, float(u.data.p("radius", 30.0))))
+	for b in reach:
 		if b.data.preplaced or b.data.kind == "dawn" or b.level >= b.data.max_level(): continue
 		var c := b.data.upgrade_cost(b.level); var usd := float(c.get("usd", 0))
 		if usd > spare: continue
-		var s := b.level * 1e6 + usd
+		var s := bank.rank(b, usd) if bank else b.level * 1e7 + usd
 		if s < score and _can_spare(c, owed): score = s; best = b; price = c
 	# A village that looks after itself also looks after its hall, and in the light of the engine the endless machines
-	# grow on from a bank that hardly notices. The engine itself is the player's: nothing automatic ever raises it.
+	# grow on from a bank that hardly notices. The engine itself is the player's: nothing automatic ever lights it.
 	var lit := Game.dawn != null and Game.dawn.lit; var hall := sys.town_hall
 	if hall and not hall.dead and hall.level < hall.data.max_level() and (lit or (Game.auto and Game.auto.on(&"siren"))):
-		var c := hall.data.upgrade_cost(hall.level); var s := hall.level * 1e6 + float(c.get("usd", 0))
+		var c := hall.data.upgrade_cost(hall.level); var s := bank.rank(hall, float(c.get("usd", 0))) if bank else hall.level * 1e7 + float(c.get("usd", 0))
 		if s < score and spare >= int(c.get("usd", 0)) * 2 and _can_spare(c, owed): score = s; best = hall; price = c
 	if best == null and lit:
 		for b: Building in sys.buildings.values():
 			if b.data.kind == "dawn" or not b.data.raw.has("endless") or b.level < b.data.max_level() or b.level >= b.data.top_level(): continue
 			var c := b.data.upgrade_cost(b.level); var s := float(c.get("usd", 0))
 			if s < score and _can_spare(c, owed, 3): score = s; best = b; price = c
-	if best == null or not Economy.spend(price): return false
+	if best == null or not Treasury.pay(&"upgrade", price): return false
+	if Game.auto: Game.auto.work.count("upgraded")
 	Net.broadcast(&"build", &"ev_upgraded", [best.uid, best.level + 1, u.owner_peer])
 	if Game.fx: Game.fx.beam(u.top(), best.center(), Color("#8fd14f"), 0.25, 0.4)
 	return true
@@ -186,11 +200,12 @@ static func _can_spare(cost: Dictionary, owed: Dictionary, times := 1) -> bool:
 	return true
 
 func _smelt() -> void:
+	if not Treasury.may(&"smelt"): return
 	var used := 0
 	for r in sys.of_kind("refinery"):
 		if used >= int(r.data.p("smelt_max", 4)): break
 		used += 1
-		var spare := int(Economy.bank.usd) - int(r.data.p("reserve", 800))
+		var spare := int(Economy.bank.usd) - Treasury.least(&"smelt", int(r.data.p("reserve", 800)))
 		# The basic stock fills at full speed. Better furnaces keep a bigger yard, but fill the rest of it
 		# only from a fat bank (0.2% a batch), so they never eat the money for the next turret.
 		var yard: int = [1, 3, 6][r.level - 1]
@@ -203,7 +218,7 @@ func _smelt() -> void:
 				if Economy.bank[k] < int(SMELT_STOCK[k]) * yard: res = k; break
 		if res == "": continue
 		var n := mini(maxi(1, int(r.data.lv("smelt", r.level)) / (1 if res == "scr" else 4)), spare / int(SMELT_PRICE[res]))
-		if n > 0 and Economy.spend({"usd": n * int(SMELT_PRICE[res])}): Economy.earn(res, n)
+		if n > 0 and Treasury.pay(&"smelt", {"usd": n * int(SMELT_PRICE[res])}): Economy.earn(res, n)
 
 ## Paid every 10 s while the Town Hall stands, as a share of the bank.
 func _interest() -> void:
@@ -212,6 +227,7 @@ func _interest() -> void:
 	# A silent village earns nothing, or Relax Mode would be a bank you leave running overnight.
 	if Game.siren and Game.siren.relaxed: return
 	# The same goes for one that whispers: full interest takes about the crowd of volume 50.
-	var kills := GameState.kills - _kills; _kills = GameState.kills
+	var all := GameState.kills + GameState.after; var kills := all - _kills; _kills = all
 	var rate := float(hall.data.lv("interest", hall.level, 0.0)) * clampf(kills / (INTEREST_EVERY * INTEREST_KPS), 0.0, 1.0)
-	if rate > 0.0: Economy.earn("usd", minf(float(Economy.bank.usd) * rate, INTEREST_CAP))
+	if rate > 0.0: Economy.earn("usd", minf(float(Economy.bank.usd) * rate, interest_cap(hall)))
+static func interest_cap(hall: Building) -> float: return INTEREST_CAP[clampi(hall.level, 1, INTEREST_CAP.size()) - 1]

@@ -16,7 +16,7 @@ var now := 1.0
 var hot := false
 var _pools: Array[FXPool] = []
 var _death: FXPool; var _hit: FXPool; var _boom: FXPool; var _star: FXPool; var _trace: FXPool; var _beam: FXPool
-var _bolt: FXPool; var _ring: FXPool; var _scorch: FXPool; var _jet: FXPool; var _puff: FXPool; var _dust: FXPool
+var _bolt: FXPool; var _ring: FXPool; var _quake: FXPool; var _scorch: FXPool; var _jet: FXPool; var _puff: FXPool; var _dust: FXPool
 var _tier_col: Array[Color] = []
 var _tier_size: Array[float] = []
 var _lights: Array[OmniLight3D] = []
@@ -41,16 +41,24 @@ func _enter_tree() -> void:
 	_beam = _pool(FXMeshes.ribbon([1, 520]), "fx_line", 128, 32, {"style": 1})
 	_bolt = _pool(FXMeshes.ribbon([11, 11]), "fx_line", 512, 72, {"style": 2})
 	_ring = _pool(FXMeshes.disc(72, 5), "fx_ground", 96, 12, {"ring": true})
+	_quake = _pool(FXMeshes.disc(144, 5), "fx_ground", 12, 12, {"ring": true, "steady": true})
 	_scorch = _pool(FXMeshes.disc(28, 5), "fx_ground", 128, 10, {"ring": false})
 	_jet = _pool(FXMeshes.balls(4), "fx_spray", 1400, 60)
 	_puff = _pool(FXMeshes.balls(1, 14, 9), "fx_puff", 900, 40)
-	_scorch.sorting_offset = -20.0; _ring.sorting_offset = -10.0
-	for t in DB.tiers: _tier_col.append((t.color as Color).srgb_to_linear()); _tier_size.append(t.height / 1.7)
+	_scorch.sorting_offset = -20.0; _ring.sorting_offset = -10.0; _quake.sorting_offset = -10.0
+	for t in DB.tiers: _tier_size.append(t.height / 1.7)
+	_tint(); Settings.changed.connect(_tint)
 	for k in LIGHTS:
 		var l := OmniLight3D.new(); l.visible = false; l.shadow_enabled = false; l.omni_attenuation = 1.4; add_child(l); _lights.append(l)
 	_light_t.resize(LIGHTS); _light_life.resize(LIGHTS); _light_e.resize(LIGHTS)
 	for k in NUMBERS + TEXTS: _labels.append(_label(k >= NUMBERS))
 	for k in 2: _strikes.append(_strike_rig())
+
+## Bursts in the colours the badges use, colourblind sets included.
+func _tint(key := "colorblind") -> void:
+	if key != "colorblind": return
+	_tier_col.clear()
+	for t in DB.tiers.size(): _tier_col.append(UI.tier_color(t).srgb_to_linear())
 
 func _pool(mesh: Mesh, shader: String, cap: int, budget: int, params := {}) -> FXPool:
 	var p := FXPool.new(); p.setup(mesh, shader, cap, budget, params); add_child(p); _pools.append(p)
@@ -64,8 +72,19 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Game.fx == self: Game.fx = null
 
+## The player's "Flash strength", 0..1: lights, stars and sky flashes all follow it.
+static func soft() -> float: return clampf(Settings.amount("flash"), 0.0, 1.0)
+## Big flashes shrink with the setting, but never to nothing: they say where something happened.
+static func star() -> float: return 0.35 + 0.65 * soft()
+
 func _process(dt: float) -> void:
 	now += dt
+	# Below 4: one gun and a few turrets. From 26: the whole village fires.
+	FXPool.load_n *= exp(-dt * 2.0)
+	var full := smoothstep(4.0, 26.0, FXPool.load_n)
+	if GameState.phase == GameState.Phase.BOSS: full = maxf(full, 0.6)
+	if Game.player == null or not is_instance_valid(Game.player) or Game.player.camera == null or not Game.player.camera.current: full = 0.0  # Nobody aims.
+	FXPool.crowd = lerpf(FXPool.crowd, full, 1.0 - exp(-dt * 3.0))
 	for p in _pools: p.tick(now)
 	_new_labels = 0
 	var cam := get_viewport().get_camera_3d()
@@ -93,7 +112,8 @@ func _far(p: Vector3, d: float) -> bool: return _eye.distance_squared_to(p) > d 
 ## Behind the camera and not close: nobody will see it.
 func _hidden(p: Vector3, margin := 8.0) -> bool: return (p - _eye).dot(_look) < -margin
 func _light(p: Vector3, c: Color, energy: float, reach: float, life: float) -> void:
-	if _far(p, 110.0): return
+	energy *= soft()
+	if energy < 0.05 or _far(p, 110.0): return
 	# Keep a bright light alive over a weaker newcomer.
 	if _lights[_light_i].visible and _lights[_light_i].light_energy > energy: _light_i = (_light_i + 1) % LIGHTS; return
 	var l := _lights[_light_i]
@@ -116,19 +136,19 @@ func beam(from: Vector3, to: Vector3, color := Color.CYAN, width := 0.2, time :=
 	var fat := width >= 0.15 and time > 0.12
 	_beam.emit(now, _span(from, to, width), _lin(color, 1.5), maxf(time * (1.8 if fat else 1.0), 0.05), clampf(width * 5.0, 0.6, 2.2) if fat else 0.0)
 	if fat:
-		_star.emit(now, _at(to, width * 6.0), _lin(color, 1.5), 0.22)
-		_light(to, color, 3.0, 7.0, 0.25)
+		_star.emit(now, _at(to, width * 5.0 * star()), _lin(color, 1.3), 0.22)
+		_light(to, color, 2.4, 7.0, 0.25)
 
 func arc(points: PackedVector3Array, color := Color(0.6, 0.85, 1.0)) -> void:
 	var c := _lin(color, 1.5)
 	for k in points.size() - 1:
 		_bolt.emit(now, _span(points[k], points[k + 1], 0.13), c, 0.26)
-		if k < 6: _star.emit(now, _at(points[k + 1], 0.95), c, 0.2)
-	if points.size() > 1: _light(points[1], color, 3.5, 9.0, 0.22)
+		if k < 6: _star.emit(now, _at(points[k + 1], 0.8 * star()), c, 0.2)
+	if points.size() > 1: _light(points[1], color, 2.4, 9.0, 0.22)
 
 func muzzle(pos: Vector3, dir: Vector3, size := 1.0, color := Color(1, 0.8, 0.4)) -> void:
 	if _far(pos, 130.0) or _hidden(pos): return
-	var c := _lin(color, 1.4)
+	var c := _lin(color, 1.4); size *= star()
 	_star.emit(now, _at(pos + dir * 0.12 * size, 0.50 * size), c, 0.095)
 	_star.emit(now, _at(pos + dir * 0.40 * size, 0.32 * size), c, 0.075)
 	if size >= 1.0 and not _far(pos, 45.0):
@@ -150,10 +170,10 @@ func spray(from: Vector3, dir: Vector3, reach: float, kind: StringName = &"fire"
 
 # ---------------------------------------------------------------- hits, deaths and booms
 
-## glare below 1 dims and shrinks the white flash, for blasts that come many a second.
+## glare below 1 dims and shrinks the flash, for blasts that come many a second.
 ## Metres of explosion a 12 m block of air can hold in about half a second and still be looked through.
-const ROOM := 26.0
-const ROOM_BOSS := 13.0
+const ROOM := 10.0
+const ROOM_BOSS := 5.0
 var _heat := {}  # block -> Vector2(metres of explosion lately, when)
 ## How full the air is around pos, before this one. 1 is full. Two hundred turrets on one giant are a white wall otherwise.
 func _crowd(pos: Vector3, radius: float) -> float:
@@ -172,26 +192,24 @@ func explosion(pos: Vector3, radius: float, kind: StringName = &"fire", glare :=
 	glare *= clampf(1.15 - full, 0.0, 1.0)
 	var k: int = EXPLOSIONS.get(kind, 0); var col := EXPLOSION_COL[k]
 	if not _boom.emit(now, _at(pos + Vector3.UP * 0.2, radius), Color.WHITE, 0.85 + minf(radius, 14.0) * 0.06, k): return
-	if glare > 0.05: _star.emit(now, _at(pos + Vector3.UP * radius * 0.2, radius * 1.25 * lerpf(0.5, 1.0, glare)), _lin(col, 1.3 * glare), 0.17)
-	if glare > 0.6: _star.emit(now, _at(pos + Vector3.UP * radius * 0.2, radius * 2.2), _lin(col, 0.8), 0.30, 2.0)
-	if glare > 0.05: _light(pos + Vector3.UP * (0.8 + radius * 0.3), col, (4.0 + radius * 0.6) * glare, radius * 3.0 + 3.0, 0.38)
+	if glare > 0.05: _star.emit(now, _at(pos + Vector3.UP * radius * 0.2, minf(radius, 7.0) * 1.15 * lerpf(0.5, 1.0, glare) * star()), _lin(col, 1.1 * glare), 0.17)
+	if glare > 0.6: _star.emit(now, _at(pos + Vector3.UP * radius * 0.2, radius * 2.0 * star()), _lin(col, 0.7), 0.30, 2.0)
+	if glare > 0.05: _light(pos + Vector3.UP * (0.8 + radius * 0.3), col, (2.6 + minf(radius, 9.0) * 0.35) * glare, radius * 3.0 + 3.0, 0.38)
 	var ground: float = Game.terrain.height_at(pos.x, pos.z) if Game.terrain else 0.0
 	if pos.y - ground < radius * 0.7 + 0.5:
 		_ring.emit(now, _at(pos, radius * 1.25), _lin(col.lerp(Color.WHITE, 0.25)), 0.38)
 		if k != 5 and k != 3: _scorch.emit(now, _at(pos, radius * 0.85), _lin([Color(1, 0.4, 0.1), Color(0.45, 0.9, 0.1), Color(0.75, 0.95, 1.0)][mini(k % 4, 2)]), 13.0)
 	if radius >= 3.0: shake(clampf(radius * 0.05, 0.1, 0.9), pos)
 
-func zombie_death(tier: int, pos: Vector3, vel: Vector3, pack: int) -> void:
+func zombie_death(tier: int, pos: Vector3, vel: Vector3) -> void:
 	if _far(pos, 190.0): return
-	Audio.play_at(&"kill_pop_big" if tier >= 2 or pack > 1 else &"kill_pop", pos)
-	var s := minf(_tier_size[tier] * (1.0 + 0.12 * sqrt(pack - 1.0)), 2.3)
+	Audio.play_at(&"kill_pop_big" if tier >= 2 else &"kill_pop", pos)
+	var s := minf(_tier_size[tier], 2.3)
 	if _hidden(pos): return
 	var c := _tier_col[tier]
 	_death.emit(now, _at(pos + Vector3.UP * 0.75 * s, s, vel * 0.35 + Vector3.UP * 1.3), c, 0.72 + 0.1 * s)
-	if tier >= 2 or pack > 1:
-		_star.emit(now, _at(pos + Vector3.UP * 0.8 * s, 1.0 * s), Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), 0.16)
-		# Packs burst into gold too: that is the payday.
-		if pack > 1: _hit.emit(now, _at(pos + Vector3.UP * s, 1.7, Vector3.UP * 3.0), Color(1.0, 0.58, 0.05), 0.7, mini(4 + pack / 3, 10))
+	if tier >= 2:
+		_star.emit(now, _at(pos + Vector3.UP * 0.8 * s, 0.9 * s * star()), Color(c.r * 1.4, c.g * 1.4, c.b * 1.4), 0.16)
 	if tier == 4: _ring.emit(now, _at(pos, 4.5), c, 0.5); shake(0.25, pos)
 
 ## A shot that did far more than it had to. On top of the normal pop: bits thrown along the shot, a star, and for the
@@ -200,7 +218,7 @@ func overkill(tier: int, pos: Vector3, dir: Vector3, power: float) -> void:
 	if _far(pos, 90.0) or _hidden(pos): return
 	var c := _tier_col[tier]; var s := _tier_size[tier]
 	_death.emit(now, _at(pos, s * (0.8 + 0.5 * power), dir * (5.0 + 9.0 * power) + Vector3.UP * (1.5 + 2.5 * power)), c, 0.6 + 0.2 * power)
-	_star.emit(now, _at(pos, s * (0.9 + 1.3 * power)), Color(c.r * 1.3 + 0.15, c.g * 1.3 + 0.15, c.b * 1.3 + 0.1), 0.13)
+	_star.emit(now, _at(pos, s * (0.9 + 1.3 * power) * star()), Color(c.r * 1.3 + 0.15, c.g * 1.3 + 0.15, c.b * 1.3 + 0.1), 0.13)
 	if power > 0.7: _ring.emit(now, _at(pos, 1.6 + 1.6 * power), c, 0.28)
 
 ## A bullet landing, sized by how much it hurt. dir is the way it flew: sparks come back at the shooter.
@@ -232,6 +250,9 @@ func ground_fx(pos: Vector3, r: float, kind: String) -> float:
 
 func shockwave(pos: Vector3, radius: float, color := Color(1, 0.3, 0.2), time := 1.2) -> void:
 	_ring.emit(now, _at(pos, radius), _lin(color, 1.2), time)
+
+## A ring somebody has to jump over. Drawn exactly where it strikes, see BigEnemy.ring().
+func jump_ring(pos: Vector3, radius: float, color: Color, time: float) -> void: _quake.emit(now, _at(pos, radius), _lin(color, 1.5), time)
 
 func build_puff(pos: Vector3, size: Vector2) -> void:
 	var r := maxf(size.x, size.y) * 0.5
@@ -302,16 +323,16 @@ func _tick_strike(s: Dictionary, dt: float) -> void:
 	var power := 0.0; var wide := 0.02
 	if t < 0.0: power = 0.5 + 0.5 * s.t / ORBITAL_CHARGE; wide = 0.03 * (1.0 - 0.6 * s.t / ORBITAL_CHARGE)
 	elif t < s.time:
-		power = 1.0; wide = 0.55 * (1.0 - exp(-t * 14.0)) * (1.0 + 0.35 * exp(-t * 5.0)) + 0.02 * sin(now * 50.0)
+		power = 1.0; wide = 0.55 * (1.0 - exp(-t * 14.0)) * (1.0 + 0.35 * exp(-t * 5.0)) + 0.02 * sin(now * 16.0)
 		if not s.hit:
 			s.hit = true
-			_star.emit(now, _at(p + Vector3.UP * r * 0.4, r * 3.0), Color(1.5, 0.8, 0.35), 0.35); _star.emit(now, _at(p + Vector3.UP * r * 0.4, r * 5.0), Color(1.2, 0.5, 0.2), 0.7, 2.0)
+			_star.emit(now, _at(p + Vector3.UP * r * 0.4, r * 2.2 * star()), Color(1.2, 0.6, 0.22), 0.35); _star.emit(now, _at(p + Vector3.UP * r * 0.4, r * 4.0 * star()), Color(0.9, 0.38, 0.14), 0.7, 2.0)
 			_scorch.emit(now, _at(p, r * 1.3), Color(1.0, 0.25, 0.04), 20.0); shockwave(p, r * 3.2, Color(1.0, 0.5, 0.2), 1.1); shake(1.0, p)
-			if Game.env: Game.env.flash(1.6, Color(1.0, 0.55, 0.3))
+			if Game.env: Game.env.flash(0.8, Color(1.0, 0.55, 0.3))
 		s.tick -= dt
 		if s.tick <= 0.0:
-			s.tick = 0.13
-			_ring.emit(now, _at(p, r * randf_range(1.2, 2.0)), Color(1.3, 0.5, 0.15), 0.5)
+			s.tick = 0.13; s.n = int(s.get("n", 0)) + 1
+			if s.n % 3 == 0: _ring.emit(now, _at(p, r * randf_range(1.4, 2.0)), Color(1.0, 0.4, 0.12), 0.7)
 			for k in 4:
 				var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a))
 				puff(p + o * r * 0.95, o * r * randf_range(0.9, 1.7) + Vector3.UP * randf_range(1.5, 5.0), r * randf_range(0.10, 0.2), Color(0.42, 0.26, 0.24) if k % 2 == 0 else Color(1.0, 0.5, 0.2), 1.1, 0.0 if k % 2 == 0 else 2.0, 2.2)
@@ -325,7 +346,7 @@ func _tick_strike(s: Dictionary, dt: float) -> void:
 		var w: float = r * wide * [0.42, 0.85, 1.15][k]
 		(s.cols[k] as MeshInstance3D).scale = Vector3(w, 260.0, w); (s.cols[k] as MeshInstance3D).position.y = 128.0
 		(s.mats[k] as ShaderMaterial).set_shader_parameter("power", power); (s.mats[k] as ShaderMaterial).set_shader_parameter("now", now)
-	(s.light as OmniLight3D).light_energy = (14.0 if t >= 0.0 else 2.0) * power
+	(s.light as OmniLight3D).light_energy = (7.0 if t >= 0.0 else 2.0) * power * soft()
 
 # ---------------------------------------------------------------- numbers and words
 
@@ -352,8 +373,13 @@ func damage_number(pos: Vector3, amount: float, crit := false) -> void:
 	_labels[best].amount = amount; _labels[best].crit = crit
 
 func text(pos: Vector3, words: String, color := Color.WHITE) -> void:
-	var best := NUMBERS
+	var best := NUMBERS; var cam := get_viewport().get_camera_3d(); var eye := cam.global_position if cam else pos
+	# The same word over ten heads in a row is a yellow bar that hides the crowd: one per spot, three at once. Amounts all count.
+	var twins := 0; var amount := words.begins_with("+") or words.ends_with("%")
 	for k in range(NUMBERS, NUMBERS + TEXTS):
+		if not amount and _labels[k].t < 1.0 and (_labels[k].l as Label3D).text == words:
+			twins += 1
+			if twins >= 3 or pos.distance_to(_labels[k].p) < 4.0 + eye.distance_to(pos) * 0.3: return
 		if _labels[k].t > _labels[best].t: best = k
 	_show(_labels[best], pos, words, color, 1.5, 1.25)
 

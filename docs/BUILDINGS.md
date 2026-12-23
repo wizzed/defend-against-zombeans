@@ -1,144 +1,131 @@
-# Buildings, Fortifications & Automation Catalog
+# Buildings
 
-Buildings are organized into **8 clear categories**. Every structure snaps smoothly onto a forgiving grid (with free rotation in `45°` increments) and displays a **green/red 3D ghost preview** before placement.  
-Press **`V`** in Build Mode to pop into a crisp **Overhead Build Camera** for clean wall lines and turret grids without losing first-person immersion!
+Eight tabs, one grid. Pieces snap to 2 m, turn in steps of 45 degrees and show a hologram before they are placed. `V` looks at the base from above.
 
----
+The tables come from `data/buildings.json` through `python tools/docs/building_tables.py`. Never edit them by hand. Values with slashes are levels 1 / 2 / 3.
 
-## 1. Building Categories Overview
+## Rules
 
-1. **Core & Economy** — Town Hall, Armory, Bank/Multiplier upgrades.
-2. **Siren & Acoustics** — Master Siren Tower, Satellite Relay Sirens, Acoustic Dampers/Boosters.
-3. **Expansion & Travel** — Forward Relays, Jump Pads, Teleporter Gates.
-4. **Fortifications (Passive Defense)** — Walls, Reinforced Gates, Spike Strips, Slow Tar/Cryo Pits.
-5. **Turrets & Artillery (Active Defense)** — Watchtowers, Gatling, Flame, Tesla, Sniper, Mortar/Artillery.
-6. **Military / Barracks** — Trooper Barracks, Heavy Squad Hall, Field Medic Post, Rally Banners.
-7. **Automation & Logistics** — Scavenger Drone Hubs, Auto-Repair Drones, Auto-Builder, Overclock Beacons.
-8. **Super-Structures (Endgame)** — Orbital Ion Beacon, Mega Meat-Grinder Trap, Shield Dome Generator.
+- **Placing.** Inside the base only. Relays go further out, traps up to 6 m in front of the wall. Nothing can be placed where zombies stand; sleepers are pushed aside.
+- **Under fire.** A wall placed with zombies within 12 m starts at 35% health and hardens to full in 4 s.
+- **Upgrades** cost the coins of a level 1 times 1.4, then 2.6; scrap and cores times 1, then 1.5; hearts are never multiplied. Every level of a gun reaches, hits or holds more, and looks different.
+- **Copies.** Coins climb with every copy of a gun past the fourth: 7% each, 12% for Artillery and Lasers. Walls, gates and flags stay flat.
+- **Selling** gives 80% back, less what is broken. In Relax Mode the first 15 s give everything back.
+- **Repair** costs 10% of what a building cost for a full bar. The Town Hall is free. While it is being hit, all healing together stays below what a crowd can do to it.
+- **Moving the line** (`G`, canyon): the walls go to the new front and take every gun, barracks, crate, beacon, pylon and trap within 14 m behind them along, for the difference between selling and buying. What does not fit or cannot be paid stays.
 
-> **Upgrading Rule:** Almost every defense/production building upgrades **`Lv.1 → Lv.3`** directly in-world (`E` with Wrench or quick menu) with **visible 3D model changes** (extra barrels, thicker armor, glowing coils, taller masts!).
+## Town and economy
+<!-- table:1 -->
+| Building | Size | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- |
+| **Town Hall** | 8 x 8 m | free | $1,200 + 10 SCR<br>$20,000 + 40 SCR + 10 COR<br>$250,000 + 80 SCR + 40 COR + 4 HRT | 2,000 / 4,000 / 6,500 / 10,000 | The heart of the village. Lose it and the run ends. |
+| **Armory / Forge** | 5 x 5 m | free | none | 1,000 | Buy guns, gadgets and gear. |
+| **Armory Link** | 3 x 3 m | $300 + 8 SCR | none | 600 | A second Armory, closer to the fight. |
+| **Ammo & Supply Crate** | 2 x 2 m | $120 | $168<br>$312 | 250 / 500 / 900 | Refills ammo inside its ring. Upgrades widen the ring. |
+| **Salvage Refinery** | 4 x 4 m | $450 + 12 SCR | $630 + 12 SCR<br>$1,170 + 18 SCR | 500 / 900 / 1,400 | +15% scrap and core drops within 40m. Smelts spare coins into scrap, then cores from level 2. |
+<!-- /table -->
 
----
+## Sirens
+<!-- table:2 -->
+| Building | Size | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- |
+| **Master Siren** | 4 x 4 m | free | none | 99,999 | Calls the zombies. Louder brings more of them, and more coins. |
+| **Satellite Relay Siren** | 3 x 3 m | $2,500 + 12 SCR | $3,500 + 12 SCR<br>$6,500 + 18 SCR | 600 / 1,100 / 1,800 | Kills in its ring pay 25 to 60% more. Pulls some of them there. |
+| **Acoustic Amplifier** | 3 x 3 m | $8,000 + 18 SCR + 5 COR | none | 500 | Beside a Siren: +20% volume, +15% coins, and a bass drop that slows every zombie on the map. |
+| **Baffle / Hush Wall** | 4 x 2 m | $90 | $126<br>$234 | 700 / 1,300 / 2,200 | They walk around the quiet near it, into your main lane. |
+<!-- /table -->
 
-## 2. Category 1 — Core & Economy
-
-| Building | Footprint | Cost | HP | Function & Upgrades |
-| --- | --- | --- | --- | --- |
-| **Town Hall** *(Pre-placed)* | `8×8m` | — | `2,000 → 10,000` | Heart of the village, respawn point, main lose condition (`0 HP = defeat`). Upgrades add **HP**, **+5m base aura**, **faster nearby repair**, and **passive Village Interest** (`Lv.2–4`). |
-| **Armory / Forge** *(Pre-placed)* | `5×5m` | — | `1,000` | Craft & equip all weapons, gadgets, and personal armor/boots/gloves. Secondary Armory Links can be built in outer Rings (`$300 + 8 SCR`). |
-| **Ammo & Supply Crate** | `2×2m` | `$120` | `250` | Fast refill point for ammo & grenades near forward walls. Auto-generates ammo for free inside Build Border. |
-| **Salvage Refinery** | `4×4m` | `$450 + 12 SCR` | `500` | Converts excess `$` or passive zombie flow into **`+15%` SCR/COR drop yield** within `40m` (stacks up to 3!). |
-
----
-
-## 3. Category 2 — Siren & Acoustics (The Signature System)
-
-### Master Siren Tower *(Pre-placed beside Town Hall)*
-
-| Level | Max Volume Cap | Physical 3D Upgrade | Max Pull Radius | Upgrade Cost |
-| --- | --- | --- | --- | --- |
-| **Lv.1** | `100%` | Rusty mast + 2 megaphone cones + green/red bulb | `80m` | **Starter** |
-| **Lv.2** | `160%` | Taller steel truss + 3 horns + unlocks **Overdrive** | `115m` | `$450 + 8 SCR` |
-| **Lv.3** | `240%` | Reinforced lattice + 4 spinning horns + amber sweep | `155m` | `$1,300 + 20 SCR + 4 COR` |
-| **Lv.4** | `350%` | Twin-deck tower + 6 heavy horns + ground shockwave | `195m` | `$3,200 + 30 SCR + 10 COR` |
-| **Lv.5** | `500%` | Industrial broadcast spire + 8 angled horns + arc glow | `235m` | `$7,500 + 45 SCR + 22 COR + 2 HRT` |
-| **Lv.6** | `700%` | **Doom Array** — massive rotating ring + crimson sky pulse | `Full Map` | `$16,000 + 60 SCR + 40 COR + 5 HRT` |
-
-### Additional Acoustic Buildings
-
-| Building | Footprint | Cost | Function |
-| --- | --- | --- | --- |
-| **Satellite Relay Siren** | `3×3m` | `$600 + 12 SCR` | Placed in outer Rings 2–4 to **lure nearby spawns straight toward a chosen kill-box**! Adds `+25%` local wave density. |
-| **Acoustic Amplifier** | `3×3m` | `$1,400 + 18 SCR + 5 COR` | Placed next to any Siren → boosts its effective volume `+20%` and adds `+15%` Coin bonus to pulled zombies. |
-| **Baffle / Hush Wall** | `4×1.5m` | `$180` | Softens zombie aggro slightly behind it so flanking paths prefer your main kill corridor instead of chewing random back walls. |
-
----
-
-## 4. Category 3 — Expansion & Travel
-
-| Building | Footprint | Cost | HP | Function |
-| --- | --- | --- | --- | --- |
-| **Forward Relay** *(Core Expansion!)* | `3×3m` | `$350 + 6 SCR` | `700` | Can be placed up to **`24m` OUTSIDE** current Build Border! Expands build radius by **`+28m`**, unlocks **fast-travel pad**, acts as **Scavenger drop-off depot**, and shines bright beacon light. |
-| **Heavy Relay Citadel** | `4×4m` | `$1,200 + 18 SCR + 4 COR` | `2,200` | Bigger Ring 3–4 outpost: **`+42m` build radius**, built-in light turret + ammo refill + instant respawn option! |
-| **Boost Jump Pad** | `2×2m` | `$140` | `200` | Launches players `22m` forward/up over walls for rapid FPS rotations across giant bases. |
-| **Portal Link Pair** | `3×3m` | `$900 + 16 SCR + 3 COR` | `500` | Instant two-way teleporter connecting Town Hall ↔ any outer Ring (zero walk delay!). |
-
----
-
-## 5. Category 4 — Fortifications (Passive Defense)
-
-| Building | Footprint | Cost | HP (`Lv.1 → Lv.3`) | Function |
-| --- | --- | --- | --- | --- |
-| **Wood Wall** | `4×1.2m` | `$25` | `260 → 520 → 900` | Fast cheap early barrier. Players can **jump over** Lv.1 Wood Walls! |
-| **Reinforced Gate** | `4×1.6m` | `$75 + 2 SCR` | `400 → 850 → 1,400` | Auto-opens for players & Barracks soldiers; stays sealed against zombies! |
-| **Steel Bunker Wall** | `4×1.6m` | `$140 + 5 SCR` | `950 → 2,100 → 3,800` | Thick Ring 2–4 defense; shrugs off T3 acid splash & slows T4 knock-through. |
-| **Titan Bastion Wall** | `4×2.2m` | `$480 + 12 SCR + 2 COR` | `3,000 → 6,500 → 12,000` | Endgame wall built to survive mega-swarms and delay **The Colossus** briefly! |
-| **Spike Strip Floor** | `4×4m` | `$60` | `350` | Damages zombies walking over it (`18 → 42 DPS`) + slight bleed. Great at gates. |
-| **Tar / Cryo Slow Pit** | `4×4m` | `$160 + 4 SCR` | `450` | Slows all passing zombies by **`45% → 60%`** so turrets & Artillery shred them longer! |
-| **Sawblade Grinder** | `4×2m` | `$340 + 10 SCR + 2 COR` | `750` | Spinning industrial floor blades chewing frontline hordes (`140 → 320 DPS`). |
-
----
-
-## 6. Category 5 — Turrets & Artillery (Active Defense)
-
-*(All turrets stand down automatically during **Relax Mode `0%`**!)*
-
-| Building | Cost | Range | DPS (`Lv.1`) | Role & Upgrade Identity |
-| --- | --- | --- | --- | --- |
-| **Watchtower (Rifle)** | `$110` | `34m` | `28` | Cheap, accurate single-target bread-and-butter defense. Upgrades to dual barrels (`Lv.2`) & armored canopy (`Lv.3`). |
-| **Twin Gatling Turret** | `$320 + 8 SCR` | `30m` | `85` | Ultra-high fire rate horde melter; shreds `T1–T2` swarms effortlessly. |
-| **Flamer Pillbox** | `$380 + 10 SCR` | `15m` | `72` AoE + Burn | Infinite pierce cone at gates & chokepoints; devastating combined with Tar/Cryo Pits. |
-| **Frost Turret** | `$460 + 10 SCR + 2 COR` | `28m` | `35` + **50% Slow** | Chills packed lanes so nearby Artillery/Flamers deal massive bonus value. |
-| **Rail-Sniper Tower** | `$680 + 16 SCR + 4 COR` | `85m` | `160` (pierces 4) | Targets **highest-HP enemies first** (`T3`, `T4`, `T5`, Boss!). |
-| **Arc Tesla Coil** | `$950 + 18 SCR + 6 COR` | `26m` | `110 × 6 chains` | **Mid/Late MVP horde killer.** Electricity jumps between packed zombies, scaling kills/sec vertically! |
-| **Mortar Pit** | `$780 + 16 SCR + 4 COR` | `18–90m` | `135` (`6m` AoE) | Fires arcing shells over walls straight into thick clusters. |
-| **Heavy Artillery Battery** | `$2,200 + 30 SCR + 12 COR + 1 HRT` | `30–180m` | `420` (`11m` AoE) | Earth-shaking salvos across outer Rings! Responds to players' **Artillery Flare** calldowns! |
-| **Laser Prism Spire** | `$3,800 + 32 SCR + 20 COR + 2 HRT` | `55m` | `350 → 1,400` ramp | Continuous melting beam that ramps up DPS against `T5 Apex` & **The Colossus**! |
-
----
-
-## 7. Category 6 — Military & Barracks (Auto-Soldiers)
-
-AI soldiers are charming low-poly buddies (round heads, blue helmets, tiny round hands!) who **actually march out, patrol breaches, kite slightly, and push forward** along player-placed Rally Flags.
-
-| Building | Cost | Squad Output | Role |
-| --- | --- | --- | --- |
-| **Rifle Barracks** | `$260 + 4 SCR` | `3` Soldiers (auto-respawn `10s`) | Versatile patrol riflemen holding walls & killing leaks. Upgrades increase squad cap (`3 → 5 → 7`) & armor/gun tier. |
-| **Shotgun Breach Squad** | `$520 + 12 SCR` | `2` Shield/Shotgun Heavies | Tanky frontline knockback troopers planted right behind gates. |
-| **Rocket / Heavy Bay** | `$1,250 + 20 SCR + 6 COR` | `2` Heavy Troopers | Launches splash rockets & heavy MG fire; excels against `T3–T4` waves. |
-| **Field Medic Tent** | `$480 + 10 SCR` | Aura (`16m`) | Heals nearby Barracks soldiers (`+18 HP/s`) AND heals players (`+12 HP/s`). |
-| **Forward Rally Flag** | `$40` | Global / Linked | Drop anywhere inside Build Border — linked Barracks soldiers automatically push out and hold that line! |
-
----
-
-## 8. Category 7 — Automation & Logistics (The Machine!)
-
-This is what turns a good FPS tower defense into a **true automation game**:
-
-| Building | Cost | Function |
+The Master Siren:
+<!-- table:siren -->
+| Level | Loudest dial | Cost |
 | --- | --- | --- |
-| **Scavenger Drone Hub** | `$200 + 4 SCR` | Spawns **`2 → 4 → 6`** zippy yellow flying drones that automatically sweep dead hordes and haul **`$` + `SCR` + `COR` + `HRT`** straight back to the Town Hall or nearest Forward Relay! |
-| **Auto-Repair Drone Bay** | `$560 + 12 SCR + 2 COR` | Spawns flying repair bots that automatically patch damaged Walls, Turrets, and Relays within `42m` using a small trickle of village `$`. |
-| **Auto-Upgrader Relay** | `$1,800 + 24 SCR + 8 COR` | Lets you **queue/auto-upgrade** damaged or `Lv.1` walls/turrets inside its radius whenever village `$` passes a reserve threshold (so your inner rings take care of themselves while you push Ring 4!). |
-| **Siren Keeper** | `$60,000 + 60 SCR + 25 COR` | Holds the dial you chose. Turns it down in steps (never below 10) while the base is in trouble and back up when it is clear, also after a drop to 0 nobody chose. A volume that fails twice rests one step lower for a few minutes. Your own hand on the dial always wins, and a chosen 0 stays. See `docs/AUTOMATION.md`. |
-| **Overclock Beacon** | `$1,100 + 20 SCR + 6 COR` | Emits a glowing hum granting **`+30% → +50%` fire rate** to all Turrets & Barracks within `18m`! |
-| **Magnet Collector Pylon** | `$320 + 6 SCR` | Instant vacuum dome (`20m` radius) — pulls every drop directly into storage without drone travel time (ideal right behind high-volume kill-boxes!). |
+| 1 | 120 | free |
+| 2 | 200 | $2,200 + 6 SCR |
+| 3 | 300 | $30,000 + 20 SCR + 4 COR |
+| 4 | 430 | $700,000 + 250 SCR + 120 COR |
+| 5 | 600 | $6,000,000 + 600 SCR + 500 COR + 3 HRT |
+| 6 | 900 | $20,000,000 + 900 SCR + 1500 COR + 40 HRT |
+<!-- /table -->
 
----
+## Ground and travel
+<!-- table:3 -->
+| Building | Size | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- |
+| **Forward Relay** | 3 x 3 m | $350 + 6 SCR | $490 + 6 SCR<br>$910 + 9 SCR | 700 / 1,300 / 2,200 | Moves the front line 14m past itself. Goes up to 10m outside the base. You can travel to it. |
+| **Heavy Relay Citadel** | 4 x 4 m | $1,500 + 14 SCR + 2 COR | $2,100 + 14 SCR + 2 COR<br>$3,900 + 21 SCR + 3 COR | 2,200 / 4,000 / 6,500 | Pushes the line further than a relay. Own gun, ammo and respawn. |
+| **Boost Jump Pad** | 2 x 2 m | $140 | none | 200 | Throws you 22m, over the wall. |
+| **Portal Link** | 3 x 3 m | $1,500 + 16 SCR + 3 COR | none | 500 | Walk in to jump between it and the Town Hall. |
+<!-- /table -->
 
-## 9. Category 8 — Super-Structures (Endgame 1M Push & Boss Killers)
+On the round map a Forward Relay reaches 28 m and a Citadel 42 m to every side.
 
-Built in Phase 4 (`50–80 min`) to cross **500–1,500+ kills/sec** and stop **The Colossus**:
+## Walls and traps
+<!-- table:4 -->
+| Building | Size | Height | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Wood Wall** | 4 x 2 m | 1.1 m / 2.4 m / 2.8 m | $25 | $35<br>$65 | 380 / 760 / 1,300 | Cheap and quick. You can hop a level 1. |
+| **Reinforced Gate** | 4 x 2 m | 3 m | $75 + 2 SCR | $105 + 2 SCR<br>$195 + 3 SCR | 600 / 1,200 / 2,000 | Opens for friends, never for zombies. |
+| **Steel Bunker Wall** | 4 x 2 m | 3 m | $140 + 5 SCR | $196 + 5 SCR<br>$364 + 8 SCR | 1,500 / 3,000 / 5,000 | Shrugs off acid. |
+| **Titan Bastion Wall** | 4 x 2 m | 4.5 m | $900 + 12 SCR + 2 COR | $1,260 + 12 SCR + 2 COR<br>$2,340 + 18 SCR + 3 COR | 4,500 / 9,000 / 16,000 | Sap-Bombs do nothing to it. Tall: low guns cannot shoot over it. |
+| **Spike Strip** | 4 x 4 m | 0.4 m | $60 | $84<br>$156 | 350 / 600 / 900 | 18 / 28 / 42 damage a second, 16 bodies at once; up to 6 m outside the base; 1 HP gone per kill; Lay it in front of the wall. Stabs all who stand on it, and wears. |
+| **Tar Pit** | 4 x 4 m | 0.2 m | $160 + 4 SCR | $224 + 4 SCR<br>$416 + 6 SCR | 450 / 700 / 1,000 | slows 50% / 58% / 66%; up to 6 m outside the base; 0.3 HP gone per kill; The tarred crawl, take 35% more and burn twice as hot. |
+| **Sawblade Grinder** | 4 x 2 m | 0.8 m | $340 + 10 SCR + 2 COR | $476 + 10 SCR + 2 COR<br>$884 + 15 SCR + 3 COR | 750 / 1,300 / 2,000 | 140 / 220 / 320 damage a second, 8 bodies at once; up to 6 m outside the base; 0.5 HP gone per kill; Floor saws for the foot of the wall. Cut armor too, and wear. |
+<!-- /table -->
 
-| Building | Cost | Function |
-| --- | --- | --- |
-| **Mega Meat-Grinder Gate** | `$4,200 + 45 SCR + 18 COR + 2 HRT` | Massive twin-roller kill tunnel (`8×6m`) crushing up to `50` zombies simultaneously into instant `$` bursts (`900 DPS` AoE). |
-| **Aegis Shield Dome** | `$5,500 + 40 SCR + 22 COR + 3 HRT` | Projects a crisp translucent dome (`20m` radius) absorbing **`12,000` dmg** (recharges out of combat) — protects key Artillery clusters or Town Hall from acid/boss hits! |
-| **Orbital Ion Beacon** | `$8,500 + 60 SCR + 35 COR + 4 HRT` | Unlocks the player's **Orbital Ion Marker** calldown (`45s` CD) AND fires a periodic **auto-orbital beam every 60s** at the densest horde cluster on the map! |
+- **Traps wear.** Zombies never attack them, but every kill takes health, so a trap line lives off repairs. Its kills count for whoever laid it, and it bites harder under the Dawn Engine like every gun.
+- **Tar is a real chill.** It sticks for 1.5 s after they step off, and the chilled take 35% more from everything: put tar in front, teeth behind it. What burns on tar burns twice as hot.
 
----
+## Guns
+<!-- table:5 -->
+| Building | Cost | Upgrades | Damage a second, each | Hits | Aims at | Range | Extra | HP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Watchtower** | $110 | $154<br>$286 | 28 / 56 / 95 | 1 / 2 / 3 in a row | the nearest | 34 m / 38 m / 44 m | - | 300 / 520 / 850 |
+| **Twin Gatling** | $320 + 8 SCR | $448 + 8 SCR<br>$832 + 12 SCR | 85 / 160 / 270 | 2 / 3 / 4 in a row | the nearest | 30 m / 32 m / 35 m | slows 15% / 20% / 25% | 450 / 800 / 1,300 |
+| **Flamer Pillbox** | $380 + 10 SCR | $532 + 10 SCR<br>$988 + 15 SCR | 72 / 130 / 220 | up to 12 / 18 / 26, cone | the nearest | 15 m / 17 m / 20 m | burns for 12 / 20 / 32 | 700 / 1,200 / 1,900 |
+| **Frost Turret** | $600 + 10 SCR + 2 COR | $840 + 10 SCR + 2 COR<br>$1,560 + 15 SCR + 3 COR | 35 / 60 / 100 | up to 16 / 24 / 36, 4.5 m / 5.5 m / 7 m circle | the thickest crowd | 28 m | slows 50% / 60% / 70% | 450 / 800 / 1,300 |
+| **Rail-Sniper Tower** | $1,500 + 16 SCR + 4 COR | $2,100 + 16 SCR + 4 COR<br>$3,900 + 24 SCR + 6 COR | 160 / 300 / 520 | 6 / 10 / 16 in a row | the toughest | 85 m / 95 m / 110 m | ignores 80% of armor | 400 / 700 / 1,100 |
+| **Arc Tesla Coil** | $2,500 + 18 SCR + 6 COR | $3,500 + 18 SCR + 6 COR<br>$6,500 + 27 SCR + 9 COR | 110 / 200 / 340 | jumps to 6 / 9 / 13 | the thickest crowd | 26 m / 28 m / 31 m | - | 500 / 900 / 1,400 |
+| **Mortar Pit** | $1,800 + 16 SCR + 4 COR | $2,520 + 16 SCR + 4 COR<br>$4,680 + 24 SCR + 6 COR | 135 / 240 / 400 | up to 24 / 34 / 48, 6 m / 7 m / 8.5 m circle | the thickest crowd | 18 to 90 m | - | 550 / 950 / 1,500 |
+| **Heavy Artillery Battery** | $12,000 + 30 SCR + 12 COR | $16,800 + 30 SCR + 12 COR<br>$31,200 + 45 SCR + 18 COR | 420 / 760 / 1,250 | up to 50 / 70 / 100, 11 m / 12.5 m / 14 m circle | the thickest crowd | 30 to 180 m | - | 900 / 1,500 / 2,400 |
+| **Laser Prism Spire** | $15,000 + 32 SCR + 20 COR + 1 HRT | $21,000 + 32 SCR + 20 COR + 1 HRT<br>$39,000 + 48 SCR + 30 COR + 1 HRT | 350 / 600 / 1,000 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
+<!-- /table -->
 
-## 10. Clean Build Balance Rules
-- **Instant Refund (`80%`):** Demolishing/selling a building refunds `80%` of its `$` & mats (`100%` during **Relax Mode** within `15s` of placing so experimenting feels awesome!).
-- **Repair Tax:** Auto-Repair costs ~`10%` of a wall's purchase price per full HP bar — rewarding good kill-box geometry over brute-force wall spam.
-- **No Wire Spaghetti:** If a building sits inside the glowing Build Border ring, it is **automatically powered and connected** to the village bank.
+- **Walls in the way.** A gun shoots over every wall no taller than itself. Watchtower, Rail-Sniper, Tesla and Laser see over all of them, shells come down from above, a Gatling or Frost Turret needs a wall of 3 m or less, a Flamer 2.4 m or less, or a place in the line itself.
+- **Area guns have a ceiling** per shot or per bite. Guns that hit a row have none but the row.
+- **A Laser keeps its heat** from one target to the next and cools down only with nothing to burn.
+- **Frozen** (Frost Turret, tar, the bass drop) means 35% more damage from everything else. Tesla Coils look for frozen crowds by themselves.
+
+## Soldiers
+<!-- table:6 -->
+| Building | Size | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- |
+| **Rifle Barracks** | 5 x 4 m | $260 + 4 SCR | $364 + 4 SCR<br>$676 + 6 SCR | 600 / 1,000 / 1,600 | Three soldiers who hold the line and push out. |
+| **Shotgun Breach Squad** | 5 x 4 m | $520 + 12 SCR | $728 + 12 SCR<br>$1,352 + 18 SCR | 800 / 1,300 / 2,000 | Shields and shotguns. Their shield slam floors a whole pack. |
+| **Rocket / Heavy Bay** | 5 x 5 m | $2,400 + 20 SCR + 6 COR | $3,360 + 20 SCR + 6 COR<br>$6,240 + 30 SCR + 9 COR | 800 / 1,300 / 2,000 | Rocket soldiers, and a roof that fires barrages of 8 to 18 rockets. |
+| **Field Medic Tent** | 4 x 4 m | $480 + 10 SCR | $672 + 10 SCR<br>$1,248 + 15 SCR | 400 / 700 / 1,100 | Heals soldiers and you. |
+| **Forward Rally Flag** | 1 x 1 m | $40 | none | 120 | Soldiers move up and hold here. |
+<!-- /table -->
+
+## Automation
+<!-- table:7 -->
+| Building | Size | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- |
+| **Scavenger Drone Hub** | 3 x 3 m | $200 + 4 SCR | $280 + 4 SCR<br>$520 + 6 SCR | 350 / 600 / 950 | Yellow drones that haul loot home. |
+| **Auto-Repair Drone Bay** | 3 x 3 m | $1,200 + 12 SCR + 2 COR | $1,680 + 12 SCR + 2 COR<br>$3,120 + 18 SCR + 3 COR | 350 / 600 / 950 | Repair drones patch anything within 42m. |
+| **Auto-Upgrader Relay** | 3 x 3 m | $6,000 + 24 SCR + 8 COR | none | 500 | Upgrades everything within 45m. Nothing left? Turrets there fire 25% faster. |
+| **Siren Keeper** | 3 x 3 m | $60,000 + 60 SCR + 25 COR | none | 900 | Holds your dial. Turns it down when the base is in trouble, and back up when it is clear. |
+| **Overclock Beacon** | 2 x 2 m | $4,000 + 20 SCR + 6 COR | $5,600 + 20 SCR + 6 COR<br>$10,400 + 30 SCR + 9 COR | 400 / 700 / 1,100 | +30 to 50% fire rate within 18m. |
+| **Magnet Collector Pylon** | 2 x 2 m | $320 + 6 SCR | $448 + 6 SCR<br>$832 + 9 SCR | 350 / 600 / 950 | Banks every drop within 20m. |
+<!-- /table -->
+
+See `docs/AUTOMATION.md` for what these do together.
+
+## Super-structures
+<!-- table:8 -->
+| Building | Size | Cost | Upgrades | HP | What it does |
+| --- | --- | --- | --- | --- | --- |
+| **Mega Meat-Grinder Gate** | 8 x 6 m | $30,000 + 45 SCR + 18 COR + 2 HRT | $42,000 + 45 SCR + 18 COR + 2 HRT<br>$78,000 + 68 SCR + 27 COR + 2 HRT | 4,000 / 7,000 / 11,000 | Grinds all inside and throws giant saws 66m through the crowd. Upgrades never end. |
+| **Aegis Shield Dome** | 4 x 4 m | $35,000 + 40 SCR + 22 COR + 3 HRT | $49,000 + 40 SCR + 22 COR + 3 HRT<br>$91,000 + 60 SCR + 33 COR + 3 HRT | 1,500 / 2,500 / 4,000 | A 20m shield. Burns zombies that touch it and blasts back the damage it took. Upgrades never end. |
+| **Orbital Ion Beacon** | 6 x 6 m | $80,000 + 60 SCR + 35 COR + 4 HRT | $112,000 + 60 SCR + 35 COR + 4 HRT<br>$208,000 + 90 SCR + 53 COR + 4 HRT | 1,500 / 2,500 / 4,000 | A column of fire that walks through the crowd, on its own or on your Marker. Upgrades never end. |
+| **The Dawn Engine** | 8 x 8 m | $150,000 + 100 SCR + 40 COR | $500,000 + 150 SCR + 80 COR<br>$1,500,000 + 200 SCR + 150 COR<br>$4,000,000 + 300 SCR + 250 COR + 2 HRT<br>$9,000,000 + 400 SCR + 400 COR + 5 HRT | 3,000 / 5,000 / 8,000 / 12,000 / 20,000 | Build your own sun in five stages, at the front. Light it and hunt them. |
+<!-- /table -->

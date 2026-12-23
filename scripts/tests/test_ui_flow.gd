@@ -18,11 +18,11 @@ func _outlive() -> void:
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 func run() -> void:
 	await wait(1.0); var m := get_tree().current_scene
-	ok(m.menu is MainMenu, "main opens on the menu"); m.menu.go("solo"); m.menu._goal = 2; m.menu._seed_edit.text = "4821"
+	ok(m.menu is MainMenu, "main opens on the menu"); m.menu.go("solo"); m.menu._goal = 0; m.menu._seed_edit.text = "4821"
 	press(m.menu, "Crank the Siren"); await wait(1.2)
-	ok(m.world != null and m.menu == null, "Crank the Siren starts a run"); ok(GameState.goal == 10_000 and GameState.run_seed == 4821, "with the chosen goal and seed (%d, %d)" % [GameState.goal, GameState.run_seed])
+	ok(m.world != null and m.menu == null, "Crank the Siren starts a run"); ok(GameState.goal == 50_000 and GameState.run_seed == 4821, "with the chosen goal and seed (%d, %d)" % [GameState.goal, GameState.run_seed])
 	GameState.set_phase(GameState.Phase.DEFEAT); await wait(2.8); ok(Game.hud.screen_name == "defeat", "defeat card"); var old: Node = m.world
-	press(Game.hud.screen, "Try again"); await wait(1.2); ok(m.world != null and not is_instance_valid(old), "Try again builds a new world"); ok(GameState.active() and GameState.goal == 10_000 and not Game.hud.any_open(), "same goal, playing")
+	press(Game.hud.screen, "Try again"); await wait(1.2); ok(m.world != null and not is_instance_valid(old), "Try again builds a new world"); ok(GameState.active() and GameState.goal == 50_000 and not Game.hud.any_open(), "same goal, playing")
 	GameState.kills = 60; Game.hud.open_pause(); await wait(0.2); ok(get_tree().paused, "paused")
 	press(Game.hud.screen, "Leave the run"); await wait(0.2); ok(m.world != null, "a run worth keeping asks twice"); press(Game.hud.screen, "Really? Press again")
 	await wait(1.0); ok(m.menu is MainMenu and m.world == null and not get_tree().paused, "back on the title, unpaused")

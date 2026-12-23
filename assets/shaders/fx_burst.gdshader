@@ -59,7 +59,7 @@ void vertex() {
 		if (palette) {
 			float c = late * 1.9 + (k.z - 0.5) * 0.35;
 			tone = mix(mix(hot, mid, smoothstep(0.02, 0.28, c)), smoke * (0.8 + 0.5 * k.x), smoothstep(0.25, 0.75, c));
-			glow = mix(hot * 2.6, mid * 1.3, smoothstep(0.02, 0.28, c)) * (1.0 - smoothstep(0.18, 0.72, c));
+			glow = mix(hot * 1.6, mid * 1.1, smoothstep(0.02, 0.28, c)) * (1.0 - smoothstep(0.18, 0.72, c));
 		} else {
 			tone = mix(COLOR.rgb * 1.15, vec3(0.74, 0.66, 0.55), cream * (1.0 + k.x));
 			glow = tone * 0.25 * (1.0 - age) * min(cream * 3.0, 1.0);
@@ -68,12 +68,18 @@ void vertex() {
 		float e = 1.0 - exp(-t * 26.0);
 		pos = vec3(0.0, 0.25 * s, 0.0);
 		size = 0.62 * s * e * (1.0 - smoothstep(0.05, 0.22, t));
-		tone = hot; glow = mix(vec3(3.0), hot * 3.0, smoothstep(0.0, 0.10, t));
+		// The heart of a blast has its colour from the first frame. White is for nothing at all.
+		tone = hot; glow = mix(hot * 1.9, mix(hot, mid, 0.5) * 1.5, smoothstep(0.0, 0.10, t));
 	}
 	if (age < 0.0 || age >= 1.0) size = 0.0;
 	// Never let a puff swallow the camera: a close blast must not hide the fight.
 	float eye = distance(CAMERA_POSITION_WORLD, o + pos);
 	size *= clamp((eye - 1.2) / (1.5 + size * (type == 0 ? 0.6 : 2.2)), 0.0, 1.0);
+	// In a big fight blasts right on the crosshair stay small, or the thing aimed at is never seen.
+	if (palette && type > 0) {
+		vec3 at = (VIEW_MATRIX * vec4(o + pos, 1.0)).xyz; float off = length(at.xy) / max(0.5, -at.z);
+		size *= 1.0 - 0.6 * aim * (1.0 - smoothstep(0.06, 0.34, off)) * smoothstep(0.02, 0.08, size / eye);
+	}
 	VERTEX = (VIEW_MATRIX * vec4(o + pos + v * size, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 }

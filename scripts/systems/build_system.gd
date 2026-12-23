@@ -22,8 +22,14 @@ const HALL_LASTS := 75.0
 ## follows it, it needs about this many seconds of hammering for a full hall. SUN_DEPTH seconds of that may come in one blow.
 const SUN_LASTS := 360.0
 const SUN_DEPTH := 8.0
-## A wrench does this much of its work on a Town Hall that is being hit right now.
+## A wrench does this much of its work on a Town Hall that is being hit right now, and all wrenches and drones together
+## no more than this share of what a crowd can do to it. Four friends with wrenches cannot outmend a lost defense.
 const HALL_PATCH := 0.35
+const HALL_MEND := 0.6
+## A wall put up with zombies this close starts weak and hardens over a few seconds.
+const RAW_NEAR := 12.0
+const RAW_HP := 0.35
+const RAW_TIME := 4.0
 const LAYER_BUILDING := 2
 const LAYER_GATE := 8
 
@@ -57,6 +63,12 @@ var _debt := 0.0
 var _breach_at := {}
 ## Damage the crowd may still do to the Town Hall in this moment. One second deep.
 var _hall_room := 1e9
+## Healing it may still get while under attack. Two seconds deep.
+var _mend_room := 0.0
+## Host: walls that are still hardening, uid -> seconds left.
+var _raw := {}
+## Floor traps by nav cell, for wear.
+var _traps: Dictionary[int, int] = {}
 ## The same for the last fight in the light of the engine.
 var _sun_room := 1e9
 var _quiet := false
@@ -75,11 +87,15 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Game.build == self: Game.build = null
 
-## Every machine runs this, so the three starters always hold uids 1, 2 and 3.
+## The crate every village starts with: up front, where the shooting is.
+const CRATE := Vector3(7, 0, -20)
+
+## Every machine runs this, so the starters always hold uids 1 to 4.
 func setup() -> void:
 	_quiet = true
-	for s: Array in [["town_hall", Vector3.ZERO], ["siren", Vector3(11, 0, -8)], ["armory", Vector3(-11, 0, -6)]]:
-		_create(_next_uid, s[0], _ground(s[1]), 0, 1)
+	for s: Array in [["town_hall", Vector3.ZERO], ["siren", Vector3(11, 0, -8)], ["armory", Vector3(-11, 0, -6)], ["ammo_crate", CRATE]]:
+		var b := _create(_next_uid, s[0], _ground(s[1]), 4 if s[0] == "ammo_crate" else 0, 1)  # The crate opens toward the hall.
+		if s[0] == "ammo_crate": b.paid_usd = 0  # A gift: worth nothing when sold.
 	_quiet = false
 	_after_change()
 	if Game.siren:
@@ -197,6 +213,20 @@ func snap(pos: Vector3, id: String, rot: int) -> Vector3:
 
 func _ground(p: Vector3) -> Vector3:
 	return Vector3(p.x, Game.terrain.height_at(p.x, p.z) if Game.terrain else 0.0, p.z)
+## Lowest and highest ground under a footprint.
+static func lie(p: Vector3, size: Vector2, yaw: float) -> Vector2:
+	var t := Game.terrain; var out := Vector2(INF, -INF)
+	if t == null: return Vector2.ZERO
+	var ax := Vector2(cos(yaw), -sin(yaw)) * size.x * 0.5; var az := Vector2(sin(yaw), cos(yaw)) * size.y * 0.5
+	for i in [-1.0, 0.0, 1.0]:
+		for j in [-1.0, 0.0, 1.0]: var y := t.height_at(p.x + ax.x * i + az.x * j, p.z + ax.y * i + az.y * j); out = Vector2(minf(out.x, y), maxf(out.y, y))
+	return out
+## Walls run up and over the rock spurs: on the steep part one stands on its low end and is let into the stone.
+func _seat(b: Building) -> void:
+	if not is_wall(b.data) or not Terrain.on_spur(b.position.x, b.position.z, 3.0): return
+	var y := lie(b.position, b.data.size, b.yaw())
+	if y.y - y.x > STEEP: b.position.y = y.x
+const STEEP := 1.3
 
 static func _grid_snap(pos: Vector3, d: BuildingData, rot: int) -> Vector3:
 	# Odd-sized footprints round up to the next even size.
@@ -240,10 +270,11 @@ const GROWTH := {"turret": 1.07, "barracks": 1.12, "relay": 1.12, "hazard": 1.04
 ## more: how many further copies are already planned.
 func price(id: String, more := 0) -> Dictionary:
 	var d := DB.building(id); var out := d.cost.duplicate()
-	var g: float = GROWTH.get(d.kind, 1.15)
+	if d.kind == "dawn": out = GameState.priced(out)
+	var g: float = d.raw.get("grow", GROWTH.get(d.kind, 1.15))
 	var listed := 0 if g >= 1.4 else FLAT_COPIES - 1  # Super-structures climb from the second one.
 	if out.has("usd") and g > 1.0: out.usd = int(snappedf(float(out.usd) * pow(g, maxi(0, count(id) + more - listed)), 5.0 if out.usd < 10000 else 100.0))
-	return out
+	return Boons.cheaper(out, &"build_cost")
 
 ## A starter building that was destroyed may be put back. The hall and the Siren never fall without ending the run.
 func lost_starter(d: BuildingData) -> bool: return d.preplaced and not d.kind in ["core", "siren"] and count(d.id) == 0
@@ -255,14 +286,20 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 	if d.preplaced and not lost_starter(d): return "You already have one"
 	if GameState.phase == GameState.Phase.DEFEAT or GameState.phase == GameState.Phase.VICTORY: return "The run is over"
 	if not Terrain.inside(pos.x, pos.z, 1.5 if Terrain.canyon() else 13.0): return "Too close to the cliffs"
-	if Terrain.canyon() and pos.z < Terrain.FRONT_MAX - 12.0: return "The Evil Towers would flatten it"
+	if Terrain.canyon() and pos.z < Terrain.FRONT_MAX - 12.0: return "The Dread Towers would flatten it"
 	if d.kind == "dawn" and DawnEngine.why_not(pos) != "": return DawnEngine.why_not(pos)
 	var out := border_distance(pos); var allow := float(d.p("outside", 0.0))
-	if out > allow: return "Outside the Build Border" if allow <= 0.0 else "Too far from the Build Border"
+	# The last wall of a row may touch the cliff, a step past the yard. Else every line has a hole at both ends.
+	if Terrain.canyon() and is_wall(d) and absf(pos.x) > Terrain.YARD_W and pos.z >= front() and pos.z <= Terrain.YARD_BACK: allow = maxf(allow, 1.1)
+	if out > allow: return "Outside the base" if allow <= 0.0 else "Too far from the base"
+	if not is_wall(d) and Terrain.on_spur(pos.x, pos.z, 6.0):
+		var y := lie(pos, d.size, rot * PI * 0.25)
+		if y.y - y.x > STEEP: return "Too steep here. The top of the rocks is flat"
 	var hit := _overlap(d, pos, rot)
 	if hit: return "Blocked by %s" % hit.data.name
 	if d.kind == "amplifier" and not _near_siren(pos, float(d.p("radius", 14.0))): return "Needs a Siren within %dm" % int(d.p("radius", 14.0))
 	if _solid(d) and _on_player(d, pos, rot): return "Someone is standing there"
+	if _on_zombie(d, pos, rot): return "Zombies are standing there"
 	return short_of(price(id))
 
 ## "" when the bank can pay, else what is missing.
@@ -288,6 +325,46 @@ func _on_player(d: BuildingData, pos: Vector3, rot: int) -> bool:
 		var dx := g.x - pos.x; var dz := g.z - pos.z
 		if absf(dx * cs - dz * sn) < d.size.x * 0.5 + 0.4 and absf(dx * sn + dz * cs) < d.size.y * 0.5 + 0.4: return true
 	return false
+
+## Nobody builds on top of a zombie. Sleepers are pushed aside.
+func _on_zombie(d: BuildingData, pos: Vector3, rot: int) -> bool:
+	var h := Game.horde
+	if h == null or h.relaxed: return false
+	var cs := cos(rot * PI * 0.25); var sn := sin(rot * PI * 0.25)
+	for i in h.in_radius(pos, d.size.length() * 0.5 + 0.3):
+		var dx := h.px[i] - pos.x; var dz := h.pz[i] - pos.z
+		if absf(dx * cs - dz * sn) < d.size.x * 0.5 + 0.2 and absf(dx * sn + dz * cs) < d.size.y * 0.5 + 0.2: return true
+	for g in h.bigs:
+		if g and not g.dead and Vector2(g.global_position.x - pos.x, g.global_position.z - pos.z).length() < g.radius + minf(d.size.x, d.size.y) * 0.5: return true
+	return false
+
+## Host: a new wall with zombies about starts at a third of its health. It hardens by itself, see _harden().
+func soften(b: Building) -> void:
+	var h := Game.horde
+	if not Net.is_host() or not is_wall(b.data) or h == null or h.relaxed or h.in_radius(b.position, RAW_NEAR, 1).is_empty(): return
+	b.hp = b.max_hp() * RAW_HP; _raw[b.uid] = RAW_TIME; _dirty[b.uid] = true
+
+func _harden(dt: float) -> void:
+	for uid: int in _raw.keys():
+		var b: Building = buildings.get(uid); var t := minf(dt, _raw[uid]); _raw[uid] -= dt
+		if b and not b.dead: b.hp = minf(b.max_hp(), b.hp + b.max_hp() * (1.0 - RAW_HP) * t / RAW_TIME); _dirty[uid] = true
+		if b == null or _raw[uid] <= 0.0: _raw.erase(uid)
+
+## Host: somebody died on a floor trap. Teeth wear with everyone they kill, tar with everyone who stays in it.
+## Returns who gets the credit: whoever hurt them last, or else the one who laid the trap.
+func trap_fed(cell: int, bitten: bool, peer: int) -> int:
+	var b: Building = buildings.get(_traps.get(cell, 0))
+	if b == null or b.dead: return peer
+	var teeth := float(b.data.lv("dps", b.level, 0.0)) > 0.0
+	if bitten or not teeth: _wear.call_deferred(b.uid, float(b.data.p("wear", 0.0)))
+	return b.owner_peer if bitten and teeth and peer == 0 else peer
+
+## Not an attack: it raises no alarm and does not keep the crew away.
+func _wear(uid: int, amount: float) -> void:
+	var b: Building = buildings.get(uid)
+	if b == null or b.dead or amount <= 0.0: return
+	b.hp -= amount; _dirty[uid] = true
+	if b.hp <= 0.0: b.hp = 0.0; Net.broadcast(&"build", &"ev_removed", [uid, true])
 
 ## skip: uids that do not count, because they are about to move too.
 func _overlap(d: BuildingData, pos: Vector3, rot: int, skip := {}) -> Building:
@@ -333,6 +410,7 @@ func cmd_place(id: String, pos: Vector3, rot: int) -> void:
 	var cost := price(id); var uid := _next_uid
 	if not Economy.spend(cost): return
 	Net.broadcast(&"build", &"ev_placed", [uid, id, at, rot, Net.cmd_sender])
+	if buildings.has(uid): soften(buildings[uid])
 	plan.remember_one(uid, cost)
 
 ## Orders for more than one building. BuildPlan holds the rules; the host plans each again before paying.
@@ -375,7 +453,8 @@ func cmd_repair(uid: int, amount: float) -> void:
 	if Net.cmd_sender != 1:
 		var b: Building = buildings.get(uid); var who: Node3D = Game.players.get(Net.cmd_sender)
 		if b == null or who == null or b.edge_distance(who.global_position) > 9.0: return
-	heal(uid, clampf(amount, 0.0, 2000.0))
+	amount = clampf(amount, 0.0, 2000.0)
+	heal(uid, Game.gadgets.mend(Net.cmd_sender, amount) if Game.gadgets is GadgetSystem else amount)
 
 func _deny(why: String) -> void: Net.send_to(Net.cmd_sender, &"build", &"ev_denied", [why])
 
@@ -400,15 +479,19 @@ func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
 	# The Colossus is down: stragglers and falling debris cannot take the win away.
 	if b.data.kind == "core" and Game.bosses and Game.bosses.finale in [BossManager.Finale.OVERLOAD, BossManager.Finale.SILENCE, BossManager.Finale.DONE]: return
 	if source == &"acid": amount *= 1.0 - float(b.data.p("acid_resist", 0.0))
-	if not b.shields.is_empty():
+	elif source == &"blast": amount *= 1.0 - float(b.data.p("blast_resist", 0.0))
+	if amount <= 0.0: return
+	# "siege": what The Colossus throws at the hall of a village that was not ready for it. Nothing stops that but a good shot.
+	if not b.shields.is_empty() and source != &"siege":
 		amount = passives.absorb(b, amount)
 		if amount <= 0.0: return
-	if Game.dawn and source != &"boss":
+	if Game.dawn and not source in [&"boss", &"siege"]:
 		# A crowd on a dark engine would keep it dark for ever.
 		if b.data.kind == "dawn" and Game.dawn.lit and Game.dawn.dim: return
 		amount *= Game.dawn.guard()
 	# Scripted ends and tests hit far harder than anything that walks, and go through.
-	if b == town_hall and GameState.phase == GameState.Phase.BOSS and amount < 1e5 and Game.dawn and Game.dawn.lit:
+	if source == &"siege": pass
+	elif b == town_hall and GameState.phase == GameState.Phase.BOSS and amount < 1e5 and Game.dawn and Game.dawn.lit:
 		amount = minf(amount, _sun_room); _sun_room -= amount
 		if amount <= 0.0: b.last_hurt = clock; return
 	elif b == town_hall and source != &"boss" and amount < b.max_hp() * 0.5:
@@ -442,7 +525,9 @@ func heal(uid: int, amount: float) -> void:
 	if b == null or b.dead or b.hp >= b.max_hp(): return
 	# A better Town Hall also means better tools for everything around it.
 	if town_hall and town_hall.level > 1 and b.position.distance_to(town_hall.position) < hall_radius(): amount *= 1.0 + 0.2 * (town_hall.level - 1)
-	if b == town_hall and clock - b.last_hurt < 3.0: amount *= HALL_PATCH
+	if b == town_hall and clock - b.last_hurt < 3.0:
+		amount = minf(amount * HALL_PATCH, _mend_room); _mend_room -= amount
+		if amount <= 0.0: return
 	amount = minf(amount, b.max_hp() - b.hp)
 	if b.data.kind != "core":
 		_debt += float(b.invested().get("usd", 0)) * 0.1 * amount / b.max_hp()
@@ -457,9 +542,13 @@ func hall_radius() -> float: return 28.0 + float(town_hall.data.lv("aura", town_
 
 func _physics_process(dt: float) -> void:
 	clock += dt; _sync_t += dt
+	if not failing.is_empty() and failing.any(func(f: Dictionary) -> bool: return clock >= f.until):
+		failing = failing.filter(func(f: Dictionary) -> bool: return clock < f.until); _after_change()
 	if town_hall:
 		_hall_room = minf(_hall_room + town_hall.max_hp() / HALL_LASTS * dt, town_hall.max_hp() / HALL_LASTS)
+		_mend_room = minf(_mend_room + town_hall.max_hp() / HALL_LASTS * HALL_MEND * dt, town_hall.max_hp() / HALL_LASTS * HALL_MEND * 2.0)
 		_sun_room = minf(_sun_room + town_hall.max_hp() / SUN_LASTS * dt, town_hall.max_hp() / SUN_LASTS * SUN_DEPTH)
+	if not _raw.is_empty(): _harden(dt)
 	if _sync_t < SYNC: return
 	_sync_t = 0.0
 	if _dirty.is_empty(): return
@@ -498,6 +587,9 @@ func ev_lost(list: Array) -> void: plan.on_lost(list)
 func ev_removed(uid: int, destroyed: bool) -> void:
 	var b: Building = buildings.get(uid)
 	if b == null: return
+	if destroyed and b.data.kind == "relay" and b.connected and grace > 0.0:
+		failing.append({"uid": uid, "z": b.position.z, "center": Vector2(b.position.x, b.position.z), "border": float(b.data.p("border", 14.0)), "until": clock + grace})
+		if Game.objectives: Game.objectives.relay_fell(b)
 	_forget(b)
 	_after_change()
 	removed.emit(b, destroyed)
@@ -539,9 +631,11 @@ func net_state() -> Variant:
 func net_apply(state: Variant) -> void:
 	_quiet = true
 	var keep := {}
-	for r: Array in state: keep[r[0]] = r[1]
+	for r: Array in state: keep[r[0]] = r
 	for uid: int in buildings.keys():
-		if keep.get(uid, "") != buildings[uid].data.id:
+		# The gift crate is there from the start and can be moved: one that stands elsewhere is built anew.
+		var is_: Array = keep.get(uid, []); var at: Vector3 = is_[2] if not is_.is_empty() else Vector3.INF
+		if is_.is_empty() or is_[1] != buildings[uid].data.id or at.distance_to(buildings[uid].position) > 0.1:
 			var old := buildings[uid]; _forget(old); removed.emit(old, false); old.queue_free()
 	for r: Array in state:
 		var b: Building = buildings.get(r[0]); var fresh := b == null
@@ -559,7 +653,7 @@ func net_apply(state: Variant) -> void:
 func save_state() -> Dictionary:
 	var each := {}
 	for uid in buildings: each[uid] = [buildings[uid].paid_usd, buildings[uid].last_hurt]
-	return {"own": RunSave.pick(self, ["clock", "_next_uid", "_debt", "_hall_room", "_sun_room"]), "passives": RunSave.pick(passives, ["_t_medic", "_t_up", "_t_interest", "_t_smelt", "_kills"]), "each": each, "lost": plan.lost_rows()}
+	return {"own": RunSave.pick(self, ["clock", "_next_uid", "_debt", "_hall_room", "_sun_room", "_mend_room", "_raw"]), "passives": RunSave.pick(passives, ["_t_medic", "_t_up", "_t_interest", "_t_smelt", "_kills"]), "each": each, "lost": plan.lost_rows()}
 func save_apply(s: Dictionary) -> void:
 	RunSave.put(self, s.own); RunSave.put(passives, s.passives)
 	for uid: int in s.each:
@@ -571,6 +665,7 @@ func save_apply(s: Dictionary) -> void:
 ## Host helper for tests, maps and scripted set pieces: no cost, no rules.
 func place_free(id: String, pos: Vector3, rot := 0, level := 1) -> Building:
 	var uid := _next_uid
+	if DB.building(id).kind == "relay" and Game.objectives: Game.objectives.claim_to(pos.z - float(DB.building(id).p("border", 14.0)))
 	Net.broadcast(&"build", &"ev_placed", [uid, id, snap(pos, id, rot), posmod(rot, 8), 1])
 	if level > 1: Net.broadcast(&"build", &"ev_upgraded", [uid, level, 1])
 	return buildings.get(uid)
@@ -582,8 +677,8 @@ func _create(uid: int, id: String, pos: Vector3, rot: int, peer: int) -> Buildin
 	var b := Building.new()
 	b.name = "%s_%d" % [id, uid]
 	b.uid = uid; b.data = d; b.rot = rot; b.owner_peer = peer; b.placed_at = GameState.run_time
-	b.hp = d.max_hp(1); b.position = pos; b.rotation.y = rot * PI * 0.25
-	b.cells = FlowField.rect_cells(pos, d.size, b.yaw())
+	b.hp = b.max_hp(); b.position = pos; b.rotation.y = rot * PI * 0.25
+	b.cells = _cells_of(b, pos); _seat(b)
 	buildings[uid] = b
 	of_kind(d.kind).append(b)
 	_counts[id] = count(id) + 1
@@ -610,14 +705,23 @@ func _forget(b: Building) -> void:
 	if b.body: b.body.queue_free(); b.body = null
 	passives.gone(b)
 
+## The nav cells a building stands on. A wall that ends one cell short of the cliff closes that cell too: nobody squeezes by.
+static func _cells_of(b: Building, at: Vector3) -> PackedInt32Array:
+	var out := FlowField.rect_cells(at, b.data.size, b.yaw())
+	if not Terrain.canyon() or not is_wall(b.data): return out
+	for c in out.duplicate():
+		var q := FlowField.cell_pos(c); if absf(q.x) < Terrain.HALF_W - 3.5 or absf(q.x) > Terrain.HALF_W - 2.0: continue
+		var n := FlowField.cell_of(q.x + 2.0 * signf(q.x), q.y); if not out.has(n): out.append(n)
+	return out
+
 ## Takes a building off the grid and the nav map, and puts it back somewhere else. It stays the same building.
 func _lift(b: Building) -> void:
 	_nav_remove(b)
 	(_grid[_bc(b.position.z) * BN + _bc(b.position.x)] as Array).erase(b)
 	removed.emit(b, false)
 func _land(b: Building, at: Vector3) -> void:
-	b.position = at
-	b.cells = FlowField.rect_cells(at, b.data.size, b.yaw())
+	b.position = at; _seat(b)
+	b.cells = _cells_of(b, at)
 	var g := _bc(at.z) * BN + _bc(at.x)
 	if _grid[g] == null: _grid[g] = []
 	_grid[g].append(b)
@@ -696,6 +800,7 @@ func _nav_add(b: Building) -> void:
 		"lure": nav.set_source(b.uid, b.cells, hall * [0.4, 0.3, 0.2][clampi(b.level - 1, 0, 2)])
 		"hazard":
 			nav.add_hazard(b.cells, float(b.data.lv("dps", b.level)), _slow_of(b))
+			for c in b.cells: _traps[c] = b.uid; nav.tar[c] = 1 if b.data.raw.has("slows") else 0
 	if b.data.raw.has("hush"): _add_hush(b, 1.0)
 	if b.blocks():
 		for c in b.cells:
@@ -707,7 +812,9 @@ func _nav_remove(b: Building) -> void:
 	var nav := _nav()
 	if nav == null: return
 	if b.data.kind in ["core", "relay", "lure"]: nav.remove_source(b.uid)
-	if b.data.kind == "hazard": nav.add_hazard(b.cells, -float(b.data.lv("dps", b.level)), -_slow_of(b))
+	if b.data.kind == "hazard":
+		nav.add_hazard(b.cells, -float(b.data.lv("dps", b.level)), -_slow_of(b))
+		for c in b.cells: if _traps.get(c, 0) == b.uid: _traps.erase(c); nav.tar[c] = 0
 	if b.data.raw.has("hush"): _add_hush(b, -1.0)
 	if b.blocks():
 		for c in b.cells:
@@ -754,14 +861,17 @@ func _update_border() -> void:
 	var line := Terrain.FRONT - (hall_radius() - 28.0)
 	var rest: Array[Building] = of_kind("relay").duplicate()
 	rest.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z > b.position.z)
+	# Ground under enemy banners is not for sale: the line stops where the first zone begins that nobody has taken yet.
+	var stop := Game.objectives.held_line() if Game.objectives else -INF
 	for b in rest:
-		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5
-		if b.connected: line = minf(line, b.position.z - float(b.data.p("border", 14.0)))
+		var to := maxf(b.position.z - float(b.data.p("border", 14.0)), stop)
+		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5 and (to < line - 0.5 or b.position.z > line + 1.0)
+		if b.connected: line = minf(line, to)
+	for f in failing: if f.z > line - 11.5: line = minf(line, maxf(f.z - f.border, stop))
 	line = maxf(line, Terrain.FRONT_MAX)
 	var box := Rect2(-Terrain.YARD_W, line, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - line)
 	if box == _yard and _yard_done: return
 	_yard = box; _yard_done = true
-	if Game.horde: Game.horde.rush_z = line - 34.0
 	var nav := _nav()
 	if nav:
 		nav.border.fill(0)
@@ -770,6 +880,10 @@ func _update_border() -> void:
 	border.rebuild()
 	border_changed.emit()
 var _yard_done := false
+## Relays that fell a moment ago: {uid, z or center, border, until}. Their ground holds until then, so there is time to rebuild one.
+var failing: Array[Dictionary] = []
+## Seconds that takes. Tests that want the line to fall at once set it to 0.
+var grace := 20.0
 
 ## Every relay that touches the hall's circle, or another that does, adds its own.
 func _update_bubbles() -> void:
@@ -777,6 +891,7 @@ func _update_bubbles() -> void:
 	if town_hall: all.append({"center": Vector2(town_hall.position.x, town_hall.position.z), "radius": hall_radius(), "uid": town_hall.uid})
 	var rest: Array[Building] = of_kind("relay").duplicate()
 	for b in rest: b.connected = false
+	for f in failing: all.append({"center": f.center, "radius": f.border, "uid": f.uid})
 	# Flood out from the Town Hall through touching bubbles.
 	var i := 0
 	while i < all.size():

@@ -20,7 +20,7 @@ func _ready() -> void:
 	GameState.reset(7)
 	add_child(Terrain.new())
 	h = HordeManager.new(); add_child(h); h.set_physics_process(false)
-	b = BuildSystem.new(); add_child(b); b.set_physics_process(false); b.passives.set_physics_process(false)
+	b = BuildSystem.new(); b.grace = 0.0; add_child(b); b.set_physics_process(false); b.passives.set_physics_process(false)
 	add_child(LootManager.new()); add_child(SirenController.new())
 	Economy.reset(); b.setup()
 	GameState.phase = GameState.Phase.PLAYING
@@ -38,15 +38,15 @@ func _placement() -> void:
 	check(put("watchtower", Vector3(0, 0, 15)) == null and Economy.bank.usd == 10, "poor bank builds nothing and pays nothing")
 	rich()
 	check(b.why_not("watchtower", Vector3(1, 0, 1), 0) == "Blocked by Town Hall", "overlap reason")
-	check(b.why_not("watchtower", Vector3(1, 0, -35), 0) == "Outside the Build Border", "border reason")
+	check(b.why_not("watchtower", Vector3(1, 0, -35), 0) == "Outside the base", "border reason")
 	check(b.why_not("town_hall", Vector3(15, 0, 15), 0) != "", "no second Town Hall")
 	if TestMap.canyon():
 		var ahead: float = DB.building("relay").p("outside"); check(b.why_not("relay", Vector3(0, 0, b.front() - ahead + 1.0), 0) == "", "relay may sit %d m ahead of the line" % ahead)
-		check(b.why_not("relay", Vector3(0, 0, b.front() - ahead - 2.0), 0) == "Too far from the Build Border", "but not further")
+		check(b.why_not("relay", Vector3(0, 0, b.front() - ahead - 2.0), 0) == "Too far from the base", "but not further")
 		check(b.why_not("wood_wall", Vector3(49.5, 0, 0), 0) == "Too close to the cliffs" and b.why_not("wood_wall", Vector3(0, 0, Terrain.BACK + 3.0), 0) == "Too close to the cliffs", "nothing in the cliffs")
 	else:
 		check(b.why_not("relay", Vector3(50, 0, 0), 0) == "", "relay may sit 22 m outside")
-		check(b.why_not("relay", Vector3(54, 0, 0), 0) == "Too far from the Build Border", "relay not 26 m outside")
+		check(b.why_not("relay", Vector3(54, 0, 0), 0) == "Too far from the base", "relay not 26 m outside")
 	check(b.why_not("amplifier", Vector3(-20, 0, 10), 0).begins_with("Needs a Siren"), "amplifier needs a siren")
 	check(b.why_not("amplifier", Vector3(16, 0, -14), 0) == "", "amplifier beside the siren")
 	var p := PlayerController.new(); add_child(p); p.global_position = Vector3(1, 0.2, 15); Game.players[1] = p
@@ -116,7 +116,7 @@ func _walls() -> void:
 	for x in b.of_kind("wall").duplicate(): b.cmd_sell(x.uid)
 	var left := 0; var cost := 0.0
 	for c in FlowField.N * FlowField.N:
-		if h.nav.block[c] > 3: left += 1
+		if h.nav.block[c] > 4: left += 1
 		if h.nav.block[c] == 0: cost += h.nav.extra[c]
 	check(left == 0 and is_zero_approx(cost), "all wall cells freed, no leftover cost (%d, %.2f)" % [left, cost])
 
@@ -125,11 +125,11 @@ func _border() -> void:
 	var n := [0]; b.border_changed.connect(func() -> void: n[0] += 1)
 	var reach: float = DB.building("relay").p("border"); var first := b.front()
 	check(is_equal_approx(first, Terrain.FRONT) and b.inside_border(Vector3(40, 0, -29)) and not b.inside_border(Vector3(0, 0, -31)) and b.border_distance(Vector3(0, 0, -40)) == 10.0, "the first line stands at %.0f, cliff to cliff" % first)
-	var r1 := put("relay", Vector3(11, 0, -37)); var r2 := put("relay", Vector3(-21, 0, -57))
+	var r1 := put("relay", Vector3(11, 0, -37)); var r2 := put("relay", Vector3(-5, 0, -57))
 	check(r1 and r2 and n[0] == 2 and is_equal_approx(b.front(), r2.position.z - reach), "two relays carry it to %.0f" % b.front())
 	check(b.inside_border(Vector3(40, 0, -60)) and h.nav.border[FlowField.cell_of(40, -60)] == 1, "over the whole width, and the border bytes follow")
 	check(h.nav.sources.has(r1.uid) and h.nav.sources[r1.uid].offset > 5.0, "relay is a flow source")
-	check(is_equal_approx(h.rush_z, b.front() - 34.0), "zombies stampede until just ahead of the line")
+	h.tick(); check(absf(h.pace_at(0, b.front() + 4.0) - 1.0) < 0.03 and h.pace_at(0, Terrain.DREAD) > 1.45, "zombies run by the portal and walk at the line")
 	var alarm := [0]; b.breached.connect(func(_x: Building) -> void: alarm[0] += 1)
 	for k in 10: b.damage(r1.uid, 5.0)
 	check(alarm[0] == 1, "breach alarm is rate limited")
@@ -144,7 +144,7 @@ func _border() -> void:
 		var x := put("relay", Vector3([-31.0, 1.0, 31.0][k % 3], 0, b.front() - 5.0))
 		if x: chain.append(x)
 	check(is_equal_approx(b.front(), Terrain.FRONT_MAX), "however many, never past %.0f (%d more relays, at %.0f)" % [Terrain.FRONT_MAX, chain.size(), b.front()])
-	check(b.why_not("artillery", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "" and b.why_not("citadel", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0).begins_with("The Evil Towers"), "nothing goes up under the Evil Towers")
+	check(b.why_not("artillery", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "" and b.why_not("citadel", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0).begins_with("The Dread Towers"), "nothing goes up under the Evil Towers")
 	for x in chain: b.cmd_sell(x.uid)
 	b.cmd_sell(r2.uid); b.cmd_sell(r3.uid)
 	check(b.front() == first, "selling them all brings the first line back")
@@ -289,7 +289,7 @@ func _passive() -> void:
 	b.passives._interest()
 	check(Economy.bank.usd == 10000 + int(10000 * float(b.town_hall.data.lv("interest", 3))), "interest %d" % Economy.bank.usd)
 	for x: Building in rs + ([o, t, a, l, u] as Array[Building]): b.cmd_sell(x.uid)
-	check(b.buildings.size() == 3, "all sold")
+	check(b.buildings.size() == 4, "all sold but what every village starts with")
 
 func _snapshot() -> void:
 	var w := b.place_free("steel_wall", Vector3(0, 0, 21), 0, 2); b.damage(w.uid, 300.0)

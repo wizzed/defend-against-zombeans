@@ -28,7 +28,7 @@ func _offer_lost() -> void:
 			if Game.player.build_id == id: Game.player.select_building(current())
 
 ## Where the tray begins on screen. The purse beside it keeps clear of this.
-func tray_left() -> float: return global_position.x + size.x * 0.5 + 52.0 - 498.0
+func tray_left() -> float: return global_position.x + (size.x * 0.5 + 52.0 - 498.0) * get_global_transform().get_scale().x
 
 func current() -> String: return _lists[cat][_pick[cat]]
 func select_cat(c: int) -> void:
@@ -114,32 +114,58 @@ func _draw() -> void:
 ## What one more of these costs now. Coin prices climb with every copy owned.
 static func price(id: String) -> Dictionary: return Game.build.price(id) if Game.build else DB.building(id).cost
 
+## Upper edge of the card on screen: the prompt under the crosshair stays above it.
+var _top := 28.0
+func card_top() -> float: return (get_global_transform() * Vector2(0, _top)).y
 ## The big card above the tray.
 func _card(ci: RID, at: Vector2, id: String) -> void:
-	var d := DB.building(id); var w := 830.0; var h := 172.0; var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h)
+	var d := DB.building(id); var rows := stats(d); var w := 830.0; var h := maxf(172.0 if not Pad.active else 200.0, (112.0 if BuildPlan.can_run(d) else 72.0) + mini(8, rows.size()) * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h
 	UI.plate(ci, r, UI.CREAM, {"r": 24, "inset": UI.RED, "wonk": 3.0, "seed": 61, "screws": false, "shine": false})
 	UI.rr(ci, Rect2(r.position + Vector2(18, 18), Vector2(132, 128)), 16, UI.CREAM_2)
 	UI.icon(ci, id, Rect2(r.position + Vector2(22, 20), Vector2(124, 122)))
 	var x := r.position.x + 168; var y := r.position.y
 	UI.text(ci, Vector2(x, y + 36), d.name, 32, UI.INK, 0, UI.black)
 	UI.cost(ci, Vector2(r.end.x - 26, y + 36), price(id), 24, UI.INK, 2)
-	UI.para(ci, Vector2(x, y + 56), d.p("desc", ""), 350, 20, UI.PLUM_3)
+	UI.para(ci, Vector2(x, y + 56), d.p("desc", ""), 326, 21, UI.PLUM_3)
 	# Level table: only what this building actually has.
-	var rows := stats(d); var tx := r.end.x - 214
-	for k in mini(4, rows.size()):
-		var ry := y + 70 + k * 23
+	var tx := r.end.x - 214
+	for k in mini(8, rows.size()):
+		var ry := y + 66 + k * (23 if rows.size() < 5 else 21)
 		UI.text(ci, Vector2(tx - 6, ry), rows[k][0], 18, UI.PLUM_3, 2)
+		# Words need the room of all three levels.
+		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
-	UI.rich(ci, Vector2(x, y + 140), ("[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else "") + ("[rotate_build] Turn   [sell] Sell   [build_cam] Overhead" if not Pad.active else "[rotate_build] Turn   Hold [sell] Sell   [build_cam] Overhead   [dash] Done"), 19, UI.PLUM_3)
+	# The pad's words are longer: they take two lines, or they would run into the table.
+	var drag := "[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else ""
+	if Pad.active: UI.rich(ci, Vector2(x, y + h - 60.0), drag + "[rotate_build] Turn   Hold [sell] Sell", 20, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] Overhead   [dash] Done", 20, UI.PLUM_3)
+	else: UI.rich(ci, Vector2(x, y + h - 32.0), drag + "[rotate_build] Turn   [sell] Sell   [build_cam] Overhead", 20, UI.PLUM_3)
 
 ## [[label, [value per level]]...]. Shared with the inspect card.
 static func stats(d: BuildingData) -> Array:
 	var out: Array = []; var t: Dictionary = d.p("turret", {})
 	var put := func(label: String, v: Variant, f := "%s") -> void:
 		var a: Array = v if v is Array else [v]
-		out.append([label, a.map(func(x: Variant) -> String: return f % (UI.commas(int(x)) if float(x) == floorf(float(x)) else str(x)))])
-	if not t.is_empty(): put.call("Damage/s", t.dps); put.call("Range", t.range, "%sm")
-	if d.p("dps", null) is Array and float(d.raw.dps[0]) > 0: put.call("Damage/s", d.raw.dps)
+		out.append([label, a.map(func(x: Variant) -> String: return x if x is String else f % (UI.commas(int(x)) if float(x) == floorf(float(x)) else str(x)))])
+	var pct := func(v: Variant) -> Variant: return v.map(func(x: float) -> int: return roundi(x * 100)) if v is Array else roundi(float(v) * 100)
+	if not t.is_empty():
+		# What a gun is for: how many it hits, how hard each of them, and whom it picks.
+		var wide: bool = t.has("aoe") or t.has("cone")
+		put.call("Damage/s each" if wide or t.has("pierce") or t.has("chain") else "Damage/s", t.dps)
+		if t.has("cap"): put.call("Hits up to", t.cap)
+		elif t.has("chain"): put.call("Jumps to", t.chain)
+		else: put.call("Hits in a row", t.get("pierce", 1))
+		if t.has("aoe"): put.call("Blast" if t.fx == "shell" else "Circle", t.aoe, "%sm")
+		put.call("Aims at", {"nearest": "the nearest", "strongest": "the toughest", "densest": "the thickest crowd"}[t.mode])
+		var far: Array = range(1, t.range.size() + 1 if t.range is Array else 2).map(func(l: int) -> int: return roundi(TurretRig.reach_at(t, l)))
+		if t.has("min_range"): put.call("Range", "%d to %dm" % [int(t.min_range), far[0]])
+		else: put.call("Range", far, "%sm")
+		if t.has("slow"): put.call("Slow", pct.call(t.slow), "%s%%")
+		if t.has("ramp"): put.call("When hot", [t.ramp], "x%s")
+		if t.has("armor_ignore"): put.call("Ignores armor", pct.call(t.armor_ignore), "%s%%")
+		put.call("Shoots over", "every wall" if t.fx == "shell" or d.h >= 4.5 else "walls up to %sm" % snappedf(d.h, 0.1))
+	if BuildSystem.is_wall(d): put.call("Height", d.raw.get("heights", d.h), "%sm")
+	if d.p("dps", null) is Array and float(d.raw.dps[0]) > 0:
+		put.call("Damage/s each", d.raw.dps); put.call("Bites at once", int(d.size.x * d.size.y / 4.0 * HordeManager.BITE))
 	if d.raw.has("slows"): put.call("Slow", d.raw.slows.map(func(v: float) -> int: return roundi(v * 100)), "%s%%")
 	if d.raw.has("squad"): put.call("Soldiers", d.raw.squad)
 	if d.raw.has("drones"): put.call("Drones", d.raw.drones)
@@ -150,6 +176,7 @@ static func stats(d: BuildingData) -> Array:
 	if d.raw.has("density"): put.call("Lure", d.raw.density.map(func(v: float) -> int: return roundi(v * 100)), "%s%%")
 	if d.raw.has("radii"): put.call("Radius", d.raw.radii, "%sm")
 	elif d.raw.has("radius") and t.is_empty(): put.call("Radius", d.raw.radius, "%sm")
-	if d.raw.has("border"): put.call("Border", d.p("border"), "+%sm")
-	put.call("HP", d.hp)
+	if d.raw.has("border"): put.call("Base grows", d.p("border"), "+%sm")
+	put.call("Health", d.hp)
+	if d.raw.has("wear"): put.call("Health per kill", d.raw.wear)
 	return out

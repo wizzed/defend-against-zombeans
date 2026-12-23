@@ -1,0 +1,20 @@
+{
+  "_": "Reasons to leave the base, see scripts/systems/objectives.gd. Lists run by Siren level 1 to 6. A prize is worth `near` at the edge of the base and `far` right at the portal (or out in the wild).",
+  "first": 60, "gap": [18, 34], "active": [2, 2, 3, 3, 3, 3], "lasts": 240, "near": 1.0, "far": 2.5,
+  "loot": {
+    "wreck": {"scr": [12, 22, 45, 90, 150, 240]},
+    "fissure": {"cor": [3, 6, 16, 40, 90, 180]},
+    "raid": {"scr": [8, 12, 20, 40, 60, 100], "cor": [2, 5, 12, 30, 60, 120], "hrt": [0, 0, 1, 2, 5, 10]},
+    "crate": {"usd": [150, 900, 5000, 25000, 90000, 300000], "scr": [15, 25, 50, 100, 160, 260], "cor": [3, 6, 15, 35, 80, 160]},
+    "crater": {"cor": [2, 5, 12, 30, 60, 120], "hrt": [0, 1, 1, 3, 6, 12]}
+  },
+  "hold": {"wreck": 2.5, "fissure": 3.0, "raid": 3.0, "crate": 1.0, "crater": 5.0, "banner": 2.0, "bag": 0.5},
+  "raid_speed": 1.15, "raid_reach": 34, "rally": 0.25, "rally_time": 45, "plug_time": 90, "crater_every": 2.2, "crater_max": 14,
+  "refill": 360,
+  "danger_pay": 0.5,
+  "zone_siren": [1, 2, 3, 5],
+  "sniper": {"range": 72, "every": 2.4, "damage": [60, 90, 240, 600, 1200, 2400]},
+  "guardian": {"radius": 38, "rate": 0.15, "every": 12, "slow": 0.4, "slow_time": 3.0},
+  "tower_rest": 2.0,
+  "recall": {"hold": 3.0, "cooldown": 30}
+}

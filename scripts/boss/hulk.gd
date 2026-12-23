@@ -1,9 +1,17 @@
 class_name SiegeHulk extends BigEnemy
 ## Armored battering ram. Picks the outpost or wall at the end of its lane, paws the ground, then charges 35 m
 ## in a straight line. The lane is painted on the ground: everybody has a second and a half to be somewhere else.
-## Hit the eyes hard enough while it paws or runs and it trips over its own ram.
+## Hit the eyes hard enough while it paws or runs and it trips over its own ram. One charge is for you, the next for the village.
+## Whoever stands next to it gets both fists on the ground: jump over the ring.
 const CHARGE_RANGE := 35.0
 const CHARGE_SPEED := 15.0
+## A player this near is charged. The hunters among them want one, the others only who stands outside the base.
+const HUNT := 48.0
+## A ring like this for whoever comes this near, not more often than this. And it runs after nobody for longer than CHASE.
+const SMASH_NEAR := 12.0
+const SMASH_R := 17.0
+const SMASH_EVERY := 9.0
+const CHASE := 12.0
 
 var _target: Building
 var _look_t := 0.0
@@ -13,14 +21,21 @@ var _from := Vector3.ZERO
 var _tick := 0.0
 var _lane: GroundWarn
 var _slide := 0.0
+## Likes players better than walls.
+var _hunt := false
+var _smash_t := 3.0
+var _chase_t := 0.0
+## Players this charge has already hit.
+var _mown := {}
 
 func _init() -> void:
 	kind = "hulk"; display_name = "Siege Hulk"
-	max_hp = 9000.0; height = 6.5; radius = 2.3; base_speed = 2.4; grit = 12.0
-	loot = {"usd": 2500, "cor": 12, "hrt": 1}
+	max_hp = 8000.0; height = 6.5; radius = 2.3; base_speed = 2.9; grit = 40.0; player_grit = 90.0
+	loot = {"pay": 1.0, "cor": 12, "hrt": 1}
 
 func _setup() -> void:
 	weak_point("Eyes", 2.0, Color("#ffd23f"), true, 0.0, 0.5)
+	_hunt = uid % 2 == 0
 
 ## Nearest relay or wall; the Town Hall when there is nothing else.
 func pick_target() -> Building:
@@ -45,15 +60,23 @@ func _aim_at(b: Building) -> Vector3:
 	return b.global_position - off * minf(1.0, half / maxf(off.length(), 0.01))
 
 func _think(dt: float) -> void:
-	_look_t -= dt; _rest_t -= dt
+	_look_t -= dt; _rest_t -= dt; _smash_t -= dt
 	if _target == null or not is_instance_valid(_target) or _target.dead or _look_t <= 0.0: _look_t = 1.5; _target = pick_target()
 	if act == &"charge": _charging(dt); return
+	# Somebody in the open is worth more than any wall.
+	var p := prey(HUNT)
+	if p and _smash_t <= 0.0 and p.global_position.distance_to(global_position) < SMASH_NEAR: _smash_t = SMASH_EVERY; do_act(&"smash", p.global_position); return
+	if p and _rest_t <= 0.0 and _chase_t < CHASE and (_hunt or HordeManager.exposed(p)):
+		_chase_t += dt
+		var at := p.global_position
+		if at.distance_to(global_position) < CHARGE_RANGE and turn_to(at, dt, 1.6) < 0.12: _from = global_position; do_act(&"windup", at); return
+		if at.distance_to(global_position) > 9.0 and not bump(dt, 260.0 * might, 260.0 * might): advance(at, speed(), dt); return
 	var to := _aim_at(_target) if _target else Vector3.ZERO
 	var gap := _target.edge_distance(global_position) if _target else hall_distance()
 	if gap < CHARGE_RANGE and gap > 7.0 and _rest_t <= 0.0 and turn_to(to, 0.0) < 0.12:
 		_from = global_position; do_act(&"windup", to); return
 	if gap < radius + 1.2:
-		if turn_to(to, dt, 1.5) < 0.4 and _rest_t <= 0.0: _rest_t = 1.9; do_act(&"bash", to)
+		if turn_to(to, dt, 1.5) < 0.4 and _rest_t <= 0.0: _rest_t = 1.0; do_act(&"bash", to)
 		return
 	if bump(dt, 260.0 * might, 260.0 * might): turn_to(to, dt); return
 	advance(to, speed(), dt)
@@ -61,11 +84,12 @@ func _think(dt: float) -> void:
 func _begin(a: StringName) -> void:
 	match a:
 		&"windup": Audio.play_at(&"miniboss_roar", aim_point())
-		&"charge": _run = 0.0; _from = global_position
-		&"bash": GroundWarn.disc(get_parent(), global_position + forward() * (radius + 1.0), 3.2, 0.75)
+		&"smash": blow_ring(global_position, SMASH_R, 1.0, float(ACTS[a][1]), 260.0, 0.35)
+		&"charge": _hunt = not _hunt; _chase_t = 0.0; _run = 0.0; _from = global_position; _mown.clear(); struck = true
+		&"bash": blow_disc(global_position + forward() * (radius + 1.0), 3.6, float(ACTS[a][1]), 1000.0, 0.4); _chase_t = 0.0
 		&"die": Audio.play_at(&"miniboss_roar", aim_point(), 4.0, 0.7)
 	if a == &"windup":
-		_unlane(); _lane = GroundWarn.lane(get_parent(), global_position + forward() * radius, global_position + forward() * (CHARGE_RANGE + radius), radius * 0.95)
+		_unlane(); _lane = GroundWarn.lane(get_parent(), global_position + forward() * radius, global_position + forward() * (CHARGE_RANGE + radius), radius + 0.4)
 	elif a != &"charge": _unlane()
 	if a == &"windup" and Game.fx: Game.fx.build_puff(global_position - forward() * 2.0, Vector2(4, 4))
 
@@ -107,26 +131,28 @@ func _charging(dt: float) -> void:
 	global_position += forward() * step; _run += step; _tick -= dt
 	if Game.horde and _tick <= 0.0:
 		_tick = 0.12
-		Game.horde.hurt_attractors(global_position + forward() * 1.5 + Vector3.UP, radius + 0.6, 30.0)
+		maul(global_position + forward() * 1.5 + Vector3.UP, radius + 0.4, 0.5, _mown)
 		if Game.fx: Game.fx.build_puff(global_position, Vector2(3, 3))
 	if Game.build:
 		var nose := global_position + forward() * radius * 0.7
 		for b: Building in Game.build.in_radius(nose, radius + 6.0):
 			if b.dead or b.data.walkable or b.data.kind == "siren" or b.edge_distance(nose) > radius * 0.6: continue
-			Game.build.damage(b.uid, 1100.0 * might, &"boss")
+			wreck(b, 1800.0 * might, true)
 			# Smashes straight through weak walls; anything that holds stops it cold.
 			if not b.dead: _stop(); return
 	if _run > CHARGE_RANGE or not Terrain.inside(global_position.x, global_position.z, 4.0): _stop()
 
+func _staggered() -> void: _rest_t = 3.0
+func _provoked() -> void: _rest_t = 0.0
+
 func _stop() -> void:
-	_rest_t = 5.0
+	_rest_t = 2.0
 	do_act(&"dazed", global_position + forward() * radius)
 
 func _land(a: StringName) -> void:
 	var front := global_position + forward() * (radius + 1.0)
 	match a:
-		&"dazed": strike(front, 3.6, 260.0, 35.0)
-		&"bash": strike(front, 3.2, 420.0, 30.0)
+		&"dazed": strike(front, 4.5, 700.0, 0.0)
 		&"die":
 			strike(front, 5.0, 0.0, 0.0)
 			# The boiler was never going to survive that.

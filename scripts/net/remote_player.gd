@@ -4,7 +4,6 @@ class_name RemotePlayer extends Node3D
 ## forwarded to the machine that owns the health bar.
 const DELAY := 0.11              ## seconds of buffer: two states, so one lost packet never shows
 const STEP := 0.05
-const LURE := 12.0
 const BODY := 0.6
 const ARM := 0.32
 ## First-person guns look like toys of toys on a full body.
@@ -126,7 +125,7 @@ func recent_weapons() -> Array:
 	if out.is_empty() and weapon_id != "": out.append(weapon_id)
 	return out
 
-func take_damage(amount: float, source: StringName = &"contact") -> void:
+func take_damage(amount: float, source: StringName = &"contact", _from := Vector3.INF) -> void:
 	if not Net.is_host() or downed: return
 	# The rule of PlayerController.take_damage has to see single blows. A tenth of a second of crowd in one packet looks like a big one.
 	var big := source == &"hit" or (amount >= 18.0 and _clock - _last_hit > 0.12 and _clock - _last_big > 0.6)
@@ -144,7 +143,7 @@ func on_revived() -> void:
 
 func _physics_process(dt: float) -> void:
 	if not visible: return
-	if Game.horde and not downed: Game.horde.add_attractor(global_position, LURE, self if Net.is_host() else null, BODY)
+	if Game.horde and not downed and not DreadGate._spared(peer, self): Game.horde.add_attractor(global_position, HordeManager.sense(global_position), self if Net.is_host() else null, BODY, true)
 	if not Net.is_host(): return
 	_hurt_t -= dt; _clock += dt
 	if _hurt_t > 0.0: return

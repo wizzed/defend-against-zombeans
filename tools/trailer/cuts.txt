@@ -1,0 +1,5 @@
+[("siren", .2, 3.2, "One quiet village", 1.00), ("siren", 5.3, 4.8, "One very loud siren", 1.60),
+ ("early", 2.6, 2*B, "Every zombie counts", 1.20), ("canyon", 20.2, B, "Hold the canyon", 1.00), ("canyon", 5.6, B, "", 1.10), ("ring", 12.2, 2*B, "Or get surrounded", 0.90),
+ ("canyon", 9.1, B, "Build it up", 1.00), ("canyon", 3.0, B, "Gun them down", 1.10), ("canyon", 23.15, B, "", 1.10), ("canyon", 36.3, B, "", 1.10),
+ ("siren", 8.1, C, "Ring for the boss", 1.60), ("hulk", 5.1, C, "", 1.08), ("minis", 5.1, C, "", 1.08), ("brood", 5.1, C, "", 1.08), ("boss", 12.1, 2*C, "", 1.44), ("boss", 18.2, C, "", 0.88), ("boss", 23.9, 2*C, "", 0.96), ("boss", 33.2, C, "", 0.88),
+ ("dawn", 5.6, 2*B, "Light the sun", 0.95), ("dawn", 21.0, 2*B, "Then let it run itself", 0.95), ("giants", 3.5, 2*B, "Too easy? Try five million", 1.68), ("title", 3.0, 2.5*B, "Solo or co-op, up to four", 0.80)]

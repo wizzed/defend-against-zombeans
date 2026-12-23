@@ -2,9 +2,10 @@ class_name Hype extends Node
 ## What effort does once the Dawn Engine is lit: the harder the crew fights by hand, the more of the horde comes
 ## running, up to DawnEngine.CALL. See docs/AUTOMATION.md. Host counts, everyone sees it.
 ##
-## It measures how much of the time somebody is really fighting, not how much a gun kills. Each hit on the crowd is worth
-## a fraction of a second of effort, a few hits a second are a full second's worth, and nothing is ever worth more. So a
-## pistol, a rocket every other second and a minigun all fill it, and no number a client sends can fill it faster.
+## Two halves. Being in the fight: each hit on the crowd is worth a fraction of a second of effort, a few hits a second are
+## a full second's worth, and nothing is ever worth more. That alone fills the meter to THERE, with any gun. The rest is what
+## the shooting does: zombies killed by hand, all players together, HAND of them a second for a full meter. So a held trigger
+## on a pistol calls in a few more, and somebody who mows them down calls in twice as many.
 ## Turrets, soldiers, fire and automatic sweeps never count.
 signal step_changed(n: int)
 
@@ -28,7 +29,12 @@ const FULL := 0.4
 ## Seconds from empty to full at best, seconds of rest it forgives, seconds from full to empty after that.
 const FILL := 42.0
 const GRACE := 20.0
-const DRAIN := 90.0
+const DRAIN := 60.0
+## How far being there fills it, and the kills by hand per second (over about HAND_OVER seconds) that fill the rest. The first
+## ones count most: ten a second are a third of the way, not a tenth.
+const THERE := 0.45
+const HAND := 90.0
+const HAND_OVER := 12.0
 const REVIVE := 0.2
 const REVIVE_GAP := 60.0
 ## A sweep aimed by hand that really burned something.
@@ -49,6 +55,9 @@ var step := 0
 var _deep := {}
 ## peer -> effort over the last OVER seconds, 0..1.
 var _busy := {}
+## Zombies killed by hand a second, the whole crew.
+var hand := 0.0
+var _hand_n := 0
 var _low := 0.0
 var _seen := {}      ## peer -> revives already counted
 var _thanks := 0.0   ## Until the next revive counts.
@@ -91,6 +100,8 @@ func hands_off() -> float: return _still
 ## A player's own shot, gadget, strike or aimed sweep hurt something. Called by HordeManager.damage.
 func hit(peer: int, amount: float, killed: bool, head := false, weak := false) -> void:
 	if peer <= 0 or not amount >= TICKLE or float(_awake.get(peer, 0.0)) <= 0.0: return
+	# A sweep aimed by hand burns hundreds and has its own reward.
+	if killed and not (Game.dawn and Game.dawn.sweeping and Game.dawn.shooter == peer): _hand_n += 1
 	_add(peer, (1.0 + (KILL if killed else 0.0) + (HEAD if head else 0.0) + (WEAK if weak else 0.0)) / NEED)
 
 func _add(peer: int, seconds: float) -> void:
@@ -128,6 +139,7 @@ func _count(dt: float) -> void:
 		_busy[p] = lerpf(float(_busy.get(p, 0.0)), used / dt, 1.0 - exp(-dt / OVER))
 		# Everybody's effort adds up. Someone resting adds nothing and costs nothing.
 		sum += float(_busy[p])
+	hand = lerpf(hand, _hand_n / dt, 1.0 - exp(-dt / HAND_OVER)); _hand_n = 0
 	_thanks -= dt
 	for p: int in GameState.stats:
 		var r := float(GameState.stats[p].get("revives", 0.0))
@@ -136,7 +148,7 @@ func _count(dt: float) -> void:
 	if Game.dawn == null or not Game.dawn.lit: value = 0.0
 	elif Game.dawn.dim or (Game.horde and Game.horde.relaxed): pass  # Nobody can fight for it now, so it waits.
 	else:
-		var want := minf(1.0, sum / FULL)
+		var want := minf(1.0, sum / FULL) * THERE + sqrt(clampf(hand / HAND, 0.0, 1.0)) * (1.0 - THERE)
 		if want >= value: value = minf(want, value + dt / FILL); _low = minf(_low + dt, 0.0)
 		else:
 			_low += dt
@@ -146,7 +158,8 @@ func _count(dt: float) -> void:
 	if _sync <= 0.0 and absf(value - _sent) > 0.004: _sync = 0.4; _sent = value; Net.broadcast_others(&"hype", &"ev_value", [value])
 func ev_value(v: float) -> void: _to = v
 
-## Who is really there? Judged from what the host sees of everybody, so it is the same rule for all.
+## Who is really there? Judged from what the host sees of everybody, so it is the same rule for all. A view that turns the
+## same way all the time is a stick somebody leaned on, and so is a body that walks one way for ever: only a change counts.
 func _watch(dt: float) -> void:
 	for p: int in Game.players:
 		var n: Node3D = Game.players[p]
@@ -157,8 +170,10 @@ func _watch(dt: float) -> void:
 		if not was.is_empty():
 			var at: Vector3 = was[0]; var yaw: float = was[1]; var pit: float = was[2]
 			if at.distance_to(n.global_position) < 1.0 and absf(angle_difference(yaw, n.rotation.y)) < 0.05 and absf(pit - up) < 0.05: continue
-			_awake[p] = AWAKE
-		_pose[p] = [n.global_position, n.rotation.y, up]
+			var way := [(n.global_position - at).normalized() if at.distance_to(n.global_position) >= 0.3 else Vector3.ZERO, signf(snappedf(angle_difference(yaw, n.rotation.y), 0.02)), signf(snappedf(up - pit, 0.02))]
+			if was[3].is_empty() or (way[0] as Vector3).distance_to(was[3][0]) > 0.6 or way[1] != was[3][1] or way[2] != was[3][2]: _awake[p] = AWAKE
+			_pose[p] = [n.global_position, n.rotation.y, up, way]
+		else: _pose[p] = [n.global_position, n.rotation.y, up, []]
 
 func _steps() -> void:
 	var n := 0
@@ -180,8 +195,12 @@ func _input(e: InputEvent) -> void:
 		_nudge += e.relative.length()
 		if _nudge > NUDGE: _touch()
 	elif e is InputEventJoypadMotion:
-		if absf(e.axis_value) > 0.5: _touch()
+		# A stick that rests off its middle sends about the same value again and again.
+		if absf(e.axis_value - float(_stick.get(e.axis, 0.0))) > 0.3:
+			_stick[e.axis] = e.axis_value
+			if absf(e.axis_value) > 0.5: _touch()
 	elif e.is_pressed() and not e.is_echo() and not (e.is_action("pause") or e.is_action("ui_cancel")): _touch()
+var _stick := {}
 func _touch() -> void:
 	_still = 0.0; _alone = false; _nudge = 0.0; _awake[Net.my_id()] = AWAKE
 
@@ -192,5 +211,5 @@ func net_apply(s: Dictionary) -> void:
 	value = s.v; _to = value; _sent = value; _lit_t = s.t; _sum = s.s; _full_t = s.f
 	step = 0
 	for i in STEPS.size(): if value >= STEPS[i]: step = i + 1
-func save_state() -> Dictionary: return RunSave.pick(self, ["_busy", "_low", "_seen", "_thanks", "_still", "_alone"])
+func save_state() -> Dictionary: return RunSave.pick(self, ["_busy", "hand", "_low", "_seen", "_thanks", "_still", "_alone"])
 func save_apply(s: Dictionary) -> void: RunSave.put(self, s)

@@ -2,7 +2,7 @@ extends PadDriver
 ## How the controller feels in play: sticks, aim help, shared buttons, building from above, rumble.
 func _ready() -> void: outlive()
 func run() -> void:
-	await wait(0.8); RunFlow.start(7, 10_000, false); await wait(1.6)
+	await wait(0.8); RunFlow.start(7, 10_000); await wait(1.6)
 	var p := Game.player; var h := Game.horde; var hud := Game.hud
 	p.teleport(Vector3(0, 0.3, -30)); p.yaw = 0.0; p.pitch = 0.0; await wait(0.2)
 	# Walk and look
@@ -18,15 +18,24 @@ func run() -> void:
 		var to := h.pos_of(id) - p.eye_pos(); p.pitch = atan2(to.y, Vector2(to.x, to.z).length()); p.yaw = atan2(-to.x, -to.z); await get_tree().physics_frame; await get_tree().physics_frame
 		y = p.yaw; stick(true, Vector2(0.6, 0)); await frames(6); turned.append(absf(angle_difference(y, p.yaw))); stick(true, Vector2.ZERO); await frames(2)
 	ok(turned[1] < turned[0] * 0.75 and turned[1] > 0.0, "assist slows the turn on a target (%.3f, off %.3f)" % [turned[1], turned[0]])
+	var full := []
+	for how in [0, 1, 2]:
+		Settings.set_v("aim_assist", how); h.clear(); var id := h.spawn(0, 0.0, -42.0); await frames(2); p.yaw = 0.0
+		var to := h.pos_of(id) - p.eye_pos(); p.pitch = atan2(to.y, Vector2(to.x, to.z).length()); p.yaw = atan2(-to.x, -to.z); await frames(2)
+		y = p.yaw; stick(true, Vector2(1, 0)); await frames(3); full.append(absf(angle_difference(y, p.yaw))); stick(true, Vector2.ZERO); await wait(0.2)
+	ok(full[1] > full[0] * 0.95 and full[2] > full[0] * 0.95, "a full push is never slowed (%.3f, light %.3f, strong %.3f)" % full); Settings.set_v("aim_assist", 1)
+	h.clear(); var small := h.spawn(0, 0.0, -40.0); var tall := h.spawn(3, 0.9, -42.0); h.hp[small] = 1e6; h.hp[tall] = 1e6; await frames(2); var aim_at := h.pos_of(small) - p.eye_pos(); p.pitch = atan2(aim_at.y, Vector2(aim_at.x, aim_at.z).length()); p.yaw = atan2(-aim_at.x, -aim_at.z); await frames(3)
+	ok(p._as_id == tall, "between a Shambler and a Heavy it helps with the Heavy")
 	h.clear(); var t := h.spawn(0, 0.55, -42.0); await frames(2); p.yaw = 0.0; p.pitch = -0.05; await frames(20); ok(is_zero_approx(p.yaw), "never aims by itself")
 	stick(false, Vector2(-0.4, 0)); await frames(12); stick(false, Vector2.ZERO); ok(not h.alive(t) or p.yaw < -0.002, "leans after it while you move (%.4f)" % p.yaw); h.clear()
 	# X: tap or hold
-	p.teleport(Vector3(0, 0.3, -30)); await wait(0.3); p.weapons.ammo["pistol"] = 3; button(JOY_BUTTON_X, true); await frames(3); ok(p.weapons.reloading > 0.0, "nothing near: X reloads on the press"); button(JOY_BUTTON_X, false); await wait(1.6)
-	p.teleport(Game.build.of_kind("siren")[0].global_position + Vector3(0, 0.3, 5.5)); await wait(0.4); p.weapons.ammo["pistol"] = 3
+	p.teleport(Vector3(0, 0.3, -30)); p.weapons.give("carbine"); await wait(0.5); p.weapons.ammo["carbine"] = 3; button(JOY_BUTTON_X, true); await frames(3); ok(p.weapons.reloading > 0.0, "nothing near: X reloads on the press"); button(JOY_BUTTON_X, false); await wait(1.6)
+	p.teleport(Game.build.of_kind("siren")[0].global_position + Vector3(0, 0.3, 5.5)); await wait(0.4); p.weapons.ammo["carbine"] = 3
 	button(JOY_BUTTON_X, true); await frames(5); ok(p.weapons.reloading <= 0.0 and p.hold_progress > 0.0, "near the Siren the press waits, with a ring"); button(JOY_BUTTON_X, false); await frames(4); ok(p.weapons.reloading > 0.0 and not hud.any_open(), "let go early: reload"); await wait(1.6)
-	button(JOY_BUTTON_X, true); await wait(0.35); ok(hud.screen_name == "siren", "held: console"); button(JOY_BUTTON_X, false); await wait(0.4); await tap(JOY_BUTTON_B); await wait(0.1); ok(not hud.any_open(), "closed again")
+	button(JOY_BUTTON_X, true); await wait(0.55); ok(hud.screen_name == "siren", "held: console"); button(JOY_BUTTON_X, false); await wait(0.4); await tap(JOY_BUTTON_B); await wait(0.1); ok(not hud.any_open(), "closed again")
+	p.weapons.equip(2, "pistol"); await wait(0.3); button(JOY_BUTTON_X, true); await frames(4); ok(hud.screen_name == "siren", "a gun that never reloads: the console opens on the press"); button(JOY_BUTTON_X, false); await wait(0.3); await tap(JOY_BUTTON_B); await wait(0.2); ok(not hud.any_open(), "and closes")
 	# Weapons
-	p.weapons.give("carbine"); p.weapons.give_gadget("frag"); await wait(0.3); var w0 := p.weapons.current; await tap(JOY_BUTTON_Y); ok(p.weapons.current != w0, "Y next weapon"); await tap(JOY_BUTTON_DPAD_LEFT); ok(p.weapons.current == w0, "D-pad left goes back")
+	p.weapons.equip(2, "pistol"); p.weapons.give_gadget("frag"); await wait(0.3); var w0 := p.weapons.current; await tap(JOY_BUTTON_Y); ok(p.weapons.current != w0, "Y next weapon"); await tap(JOY_BUTTON_DPAD_LEFT); ok(p.weapons.current == w0, "D-pad left goes back")
 	await tap(JOY_BUTTON_DPAD_RIGHT); ok(p.weapons.current == 4, "D-pad right takes the gadget"); var g0 := p.weapons.current_id(); await tap(JOY_BUTTON_DPAD_RIGHT); ok(p.weapons.current_id() != g0, "and again walks through them"); await tap(JOY_BUTTON_Y); await wait(0.3)
 	axis(JOY_AXIS_TRIGGER_LEFT, 1.0); await wait(0.3); ok(p.weapons.aim > 0.9, "LT aims"); axis(JOY_AXIS_TRIGGER_LEFT, 0.0); await wait(0.3); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(p.weapons.gadget_cd("frag") > 0.0, "LB throws")
 	# Dash, scoreboard, ping
@@ -46,6 +55,9 @@ func run() -> void:
 	var o := p._over_pos; stick(false, Vector2(-1, 0)); await wait(0.2); stick(false, Vector2.ZERO); ok(p._over_pos.x < o.x - 1.0, "left stick moves the view"); hud.build_bar.select_id("watchtower")
 	var n := Game.build.count("watchtower"); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "RT places at the pointer (%s)" % hud.reticle.prompt_text)
 	await tap(JOY_BUTTON_X); await wait(0.1); ok(Game.build.count("watchtower") == n, "tapping X takes the last one back"); await wait(0.3); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "and RT builds it again"); await tap(JOY_BUTTON_X, 0.5); await wait(0.2); ok(Game.build.count("watchtower") == n, "holding X sells what you point at")
+	await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); var tw: Building = Game.build.of_kind("turret").filter(func(q: Building) -> bool: return q.data.id == "watchtower")[-1]; hud.build_bar.select_id(""); await wait(0.1)
+	await tap(JOY_BUTTON_A); await wait(0.2); ok(tw.level == 2, "tapping A upgrades the one you point at (level %d)" % tw.level)
+	tw.hp = tw.max_hp() * 0.4; await tap(JOY_BUTTON_LEFT_STICK); await wait(0.2); ok(tw.hp > tw.max_hp() * 0.4, "an L3 click fixes it (%.0f of %.0f)" % [tw.hp, tw.max_hp()])
 	await tap(JOY_BUTTON_B); ok(not p.overhead and p.build_mode, "B comes down"); await tap(JOY_BUTTON_B); ok(not p.build_mode, "B again stops building")
 	# Unplugged
 	Input.joy_connection_changed.emit(0, false); await wait(0.1); ok(hud.screen_name == "pause" and get_tree().paused and not Pad.active, "pulling the plug pauses")
