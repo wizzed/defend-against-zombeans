@@ -29,7 +29,8 @@ const BRACE := 0.4
 const HURRY := 1.8
 const BRACE_TIME := 25.0
 ## In the canyon one steps out of the dark in front of its gate: where it stands then, and how far that is.
-const ENTRY_Z := Terrain.DREAD + 2.0
+static var ENTRY_Z: float:
+	get: return Terrain.DREAD + 2.0
 const ENTRY_WALK := 10.0
 ## On foot none of them is ever as fast as a Shambler (3.6), not even in the middle of a step. Painted charges are.
 const PACE := 3.4
@@ -136,7 +137,7 @@ var _hall := Vector3.ZERO
 var _poise := 0.0
 ## Digs itself out of the ground instead of walking out of a gate.
 var _digs := false
-var _gate := 0
+
 var _puff_t := 0.0
 
 # ---------------------------------------------------------------- setup
@@ -157,8 +158,8 @@ func _enter() -> void:
 	if final_boss or Game.horde == null: return
 	if Terrain.canyon():
 		if global_position.z >= Terrain.DREAD: return
-		var side := (Terrain.GATES.size() - 1) / 2; _gate = clampi(roundi(global_position.x / 28.0), -side, side)
-		global_position.x = _gate * 33.3; global_position.z = ENTRY_Z - ENTRY_WALK; rotation.y = PI
+		# Always the middle one.
+		global_position.x = 0.0; global_position.z = ENTRY_Z - ENTRY_WALK; rotation.y = PI
 	elif hall_distance() < 80.0: return
 	else: _digs = true; _pos.Root = Vector3(0, -height * 1.15, 0)
 	begin_act(&"enter", global_position)
@@ -206,7 +207,7 @@ func _entering(dt: float) -> void:
 			Game.fx.shake(0.18, global_position)
 		return
 	if act_t < 3.2: global_position.z += dt * ENTRY_WALK / 3.2
-	if beat and act_t < 2.0 and Game.dread: Game.dread.splash(_gate + (Terrain.GATES.size() - 1) / 2, 1.0)
+	if beat and act_t < 2.0 and Game.dread: Game.dread.splash((Terrain.GATES.size() - 1) / 2, 1.0)
 
 ## The moment it stands in the open. Every machine.
 func _arrive() -> void:

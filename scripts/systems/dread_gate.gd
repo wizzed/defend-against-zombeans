@@ -7,11 +7,10 @@ class_name DreadGate extends Node3D
 ## from the tower to your feet, then the bolt flies and the disc under it fills up. South of the dread line, leaving the
 ## disc saves you. North of it the disc is spiked and comes along.
 ## Host picks targets and deals damage; every machine draws the aim and flies the bolts it is told about.
-## One between every two gates, and one in front of each cliff.
+## One between the gates on the ground, and one in front of each cliff.
 static func spots() -> Array[Vector2]:
-	var out: Array[Vector2] = [Vector2(12.0 - Terrain.HALF_W, -160)]
-	for k in Terrain.GATES.size() - 1: out.append(Vector2(Terrain.GATES[k] + Land.GATE_STEP * 0.5, -166))
-	out.append(Vector2(Terrain.HALF_W - 12.0, -160)); return out
+	var a := Terrain.DREAD - 8.0; var b := Terrain.DREAD - 14.0
+	return [Vector2(-38, a), Vector2(-14, b), Vector2(14, b), Vector2(38, a)]
 ## Short of FRONT_MAX by a hair: a finished front line is safe, anything built ahead of it is not.
 const RANGE := 41.0
 const SIGHT := 90.0
@@ -48,17 +47,18 @@ func _exit_tree() -> void:
 	if Game.dread == self: Game.dread = null
 
 func _ready() -> void:
-	for x in Terrain.GATES:
+	for q: Vector3 in Land.portals():
+		var x := q.x
 		var g := ModelLib.make("dread/dread_gate", Vector3(32, 18, 6), Color("3a2b45")); add_child(g)
 		# Models face -Z; the fortress looks south at the village.
-		g.position = Vector3(x * 1.19, _y(x, Terrain.GATE_Z) - 0.6, Terrain.GATE_Z - 7.0); g.rotation.y = PI
+		g.position = Vector3(x, _y(x * 0.84, Terrain.GATE_Z) - 0.6 + q.y, Terrain.GATE_Z - (7.0 if q.y == 0.0 else 12.0)); g.rotation.y = PI; g.scale = Vector3.ONE * q.z
 		var m := ShaderMaterial.new(); m.shader = load("res://assets/shaders/portal.gdshader")
 		var p := g.find_child("Portal", true, false) as MeshInstance3D
 		if p: p.material_override = m
 		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.25, 0.6); l.omni_range = 26.0; l.light_energy = 0.0; l.shadow_enabled = false
 		add_child(l); l.position = g.position + Vector3(0, 5.5, 5.0)
 		gates.append({"mat": m, "light": l, "power": 0.0, "since": 9.0})
-		_solid(g.position + Vector3(0, 9, 0), Vector3(33.4, 20, 6))
+		if q.y == 0.0: _solid(g.position + Vector3(0, 9, 0), Vector3(33.4, 20, 6))
 	var list := spots()
 	for i in list.size():
 		var at := list[i]; var n := ModelLib.make("dread/evil_tower", Vector3(5, 16, 5), Color("3a2b45")); add_child(n)
@@ -269,7 +269,7 @@ func _process(dt: float) -> void:
 		for t in towers: _face(t, dt)
 	_fog -= dt
 	if _fog <= 0.0 and Game.fx and _heat > 0.05:
-		_fog = lerpf(0.4, 0.12, _heat); var x: float = Terrain.GATES[randi() % Terrain.GATES.size()] * 1.19 + randf_range(-7, 7)
+		_fog = lerpf(0.4, 0.12, _heat); var x: float = (randi() % 3 - 1) * 33.3 + randf_range(-7, 7)
 		Game.fx.puff(Vector3(x, _y(x, Terrain.GATE_Z) + 0.4, Terrain.GATE_Z - 3.0), Vector3(randf_range(-1, 1), 0.5, 4.5), randf_range(0.8, 1.7), Color("#4a1f52"), 2.0, 0.15, 0.8)
 	_warn -= dt; _told -= dt
 	var p := Game.player

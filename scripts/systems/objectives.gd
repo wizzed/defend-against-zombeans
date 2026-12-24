@@ -15,7 +15,7 @@ signal zone_taken(k: int)
 signal banked(peer: int, loot: Dictionary)
 
 ## Where each zone starts, and what it is called.
-const ZONES: Array[float] = [-30.0, -52.0, -74.0, -96.0]
+static var ZONES: Array[float] = [-30.0, -52.0, -74.0, -96.0]  # Terrain.measure() moves them in a longer canyon.
 const ZONE_NAMES: Array[String] = ["Meadow", "Pines", "Scrap yard", "Hilltop"]
 const GIFTS: Array[String] = ["The watch posts shoot for you now", "The stone guardian slows the horde", "Two more watch posts shoot for you", "The second guardian slows the Dread Towers"]
 ## What the next zone taken will give, said when somebody walks into one.
@@ -135,7 +135,7 @@ func raids() -> Array[Vector3]:
 func shut(x: float, z: float, r := 12.0) -> bool:
 	for q in plugs: if Vector2(q.pos.x - x, q.pos.z - z).length() < r: return true
 	return false
-func shut_gate(x: float) -> bool: return Terrain.canyon() and plugs.any(func(q: Dictionary) -> bool: return absf(q.gate - x) < 13.0)
+func shut_gate(x: float) -> bool: return Terrain.canyon() and plugs.any(func(q: Dictionary) -> bool: return absf(q.gate - x) < Land.gate_step * 0.46)
 
 ## Nearest thing to hold E at, for PlayerController. {} when there is none.
 func use_target(p: Vector3, key: String) -> Dictionary:
@@ -317,7 +317,7 @@ func _physics_process(dt: float) -> void:
 		# A run from before there were banners, or a bot's snapshot: the land it had stays its own.
 		_fresh = false
 		var far := INF
-		if Game.build: for b in Game.build.of_kind("relay"): far = minf(far, b.position.z - float(b.data.p("border", 14.0)))
+		if Game.build: for b in Game.build.of_kind("relay"): far = minf(far, b.position.z - BuildSystem.carry(b.data))
 		if far < INF: claim_to(far)
 	_near_t -= dt
 	if _near_t <= 0.0 and GameState.active(): _near_t = 0.25; _look_around()

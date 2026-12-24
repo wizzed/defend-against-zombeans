@@ -223,7 +223,7 @@ func _land() -> void:
 	var canyon := Terrain.canyon()
 	for k in roundi(620 * (1.0 + 0.3 * Land.step())):
 		var x: float; var z: float; var far: float
-		if canyon: z = -_rng.randf_range(35.0, 150.0); x = _rng.randf_range(Terrain.yard_at(z).x, Terrain.yard_at(z).y); far = clampf((-z - 30.0) / 95.0, 0.0, 1.0)
+		if canyon: z = -Land.north(_rng.randf_range(35.0, 150.0)); x = _rng.randf_range(Terrain.yard_at(z).x, Terrain.yard_at(z).y); far = clampf((Land.drawn(-z) - 30.0) / 95.0, 0.0, 1.0)
 		else: var a := _rng.randf() * TAU; var r := sqrt(_rng.randf_range(36.0 * 36.0, pow(Land.far(175.0), 2.0))); x = cos(a) * r; z = sin(a) * r; far = clampf((Land.old(r) - 35.0) / 120.0, 0.0, 1.0)
 		if terrain.path_dist(x, z) < 3.5 or not terrain.scenery.clear_spot(x, z, 1.2): continue
 		# The middle stays low, so the horde can be read.
@@ -244,7 +244,7 @@ func _commit() -> void:
 		for i in list.size(): list[i].mm = mm; list[i].i = i; _show(list[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = id
 		# Hidden ones wait below ground, so give the bounds by hand.
-		mi.custom_aabb = AABB(Vector3(-190, -4, -190), Vector3(380, 50, 380))
+		mi.custom_aabb = Land.box(-4, 50)
 		if id.begins_with("villager"): mi.material_override = PropLib.folk(id)
 		if id in ["bloom", "ash_heap", "thorn_b", "planter"]: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)

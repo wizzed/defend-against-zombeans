@@ -342,12 +342,7 @@ func _raise_colossus() -> void:
 	# It steps out of the middle gate, past the veil, where the whole village can see it.
 	var pos := Vector3(0, 0, Terrain.DREAD + 4.0)
 	if not Terrain.canyon():
-		# In front of the host's eyes if possible: this is the shot everybody waited for.
-		var a := randf_range(-PI, PI)
-		if Game.player and Game.player.camera:
-			var f := -Game.player.camera.global_basis.z
-			if Vector2(f.x, f.z).length() > 0.2: a = atan2(f.x, f.z)
-		pos = Vector3(sin(a), 0, cos(a)) * ROAR_AT
+		pos = Vector3(0, 0, -ROAR_AT)  # Up the north road, where every boss comes from.
 	if Game.terrain: pos.y = Game.terrain.height_at(pos.x, pos.z)
 	_uid += 1; _crew = clampi(Net.player_count(), 1, 4)
 	var hp := Colossus.HP * _coop() * goal_scale()
@@ -371,7 +366,7 @@ func surge_up() -> void:
 	if d == null or colossus == null or not Net.is_host(): return
 	var n := SURGE * might_scale(); var t := clampi(colossus.phase - 1, 0, 1); n *= SURGE_RAGE if t else 1.0; var at := colossus.global_position
 	for k in 3:
-		var from := Vector3((k - 1) * Land.GATE_STEP, 0, WaveDirector.SPAWN_NEAR - 6.0)
+		var from := Vector3((k - 1) * 28.0, 0, WaveDirector.SPAWN_NEAR - 6.0)
 		if not Terrain.canyon():
 			from = Vector3(at.x, 0, at.z).rotated(Vector3.UP, (k - 1) * 0.4); from = from.normalized() * minf(from.length() + 14.0, Land.valley - 23.0)
 		d.spawn_group(from, 12.0, roundi(n * 0.24), t); d.spawn_group(from, 12.0, roundi(n * 0.1), t + 1)

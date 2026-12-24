@@ -6,9 +6,8 @@ var from: Building
 var _stops: Array[Dictionary] = []
 var _hot := -1
 ## Meters from the middle of the dial to its edge. In the round valley it zooms to fit the flags.
-var _reach := 134.0
-var _mid := MID if Terrain.canyon() else Vector2.ZERO
-const MID := Vector2(0, (Terrain.TOP + Terrain.BACK) * 0.5)
+var _reach := 134.0 + Land.longer * 0.5
+var _mid := Vector2(0, (Terrain.TOP + Terrain.BACK) * 0.5) if Terrain.canyon() else Vector2.ZERO
 func _ready() -> void:
 	stage.mouse_filter = MOUSE_FILTER_PASS; stage.draw.connect(_draw_map); stage.gui_input.connect(_click)
 	var b := Game.build
@@ -113,9 +112,15 @@ func _draw_map() -> void:
 			var q := _at(n.pos)
 			if not n.taken and q.distance_to(C) < R - 12: UI.circle(ci, q, 6.5, UI.INK); UI.circle(ci, q, 4.0, Radar.SALVAGE[n.res])
 	if Game.objectives:
+		var named := false
 		var said: Array[Vector2] = []  # Names that would lie on each other are left out, the sign says it too.
 		for o: Dictionary in Game.objectives.items.values():
-			if o.zone >= 0 and o.zone != Game.objectives.next_zone(): continue
+			if o.kind == "banner":
+				# All of them, the next area's a bit bigger and with a name.
+				var next: bool = o.zone == Game.objectives.next_zone(); var f := _at(o.pos)
+				Glyphs.draw(ci, "flag", f, 38.0 if next else 30.0, Objectives.LOOKS.banner.color, 4.5)
+				if next and not named: named = true; UI.text(ci, Vector2(_at(Vector3(Terrain.HALF_W, 0, 0)).x + 74.0, f.y), "Enemy flags", 24, Objectives.LOOKS.banner.color)
+				continue
 			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _at(o.pos)
 			if q.distance_to(C) > R - 26: q = C + (q - C).normalized() * (R - 26)
 			UI.circle(ci, q, 19, UI.INK); UI.circle(ci, q, 16, UI.PLUM_3); Glyphs.draw(ci, look.glyph, q, 24, look.color, 3)

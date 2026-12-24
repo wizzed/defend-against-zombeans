@@ -91,8 +91,8 @@ func _pick(a: Array) -> String: return a[rng.randi() % a.size()]
 static func _north(r: float) -> float:
 	const A := [0.0, 28.0, 60.0, 105.0, 160.0, 232.0]; const B := [0.0, 30.0, 58.0, 88.0, 118.0, 150.0]
 	for i in range(1, 6):
-		if r <= A[i]: return lerpf(B[i - 1], B[i], (r - A[i - 1]) / (A[i] - A[i - 1]))
-	return B[5]
+		if r <= A[i]: return Land.north(lerpf(B[i - 1], B[i], (r - A[i - 1]) / (A[i] - A[i - 1])))
+	return Land.north(B[5])
 func _polar(r0: float, r1: float) -> Vector2:
 	var z := -rng.randf_range(_north(r0), _north(r1)); return Vector2(rng.randf_range(Land.at(Land.west, z), Land.at(Land.east, z)), z)
 
@@ -131,7 +131,7 @@ func _salvage() -> void:
 		for k in roundi(spec[4] * (1.0 + 0.3 * Land.step())):
 			for attempt in 30:
 				# Left and right in turn, clear of the road.
-				var z := -rng.randf_range(spec[5], spec[6]); var x := rng.randf_range(12.0, absf(Land.at(Land.east if k % 2 == 0 else Land.west, z)) - 7.0) * (1 if k % 2 == 0 else -1)
+				var z := -Land.north(rng.randf_range(spec[5], spec[6])); var x := rng.randf_range(12.0, absf(Land.at(Land.east if k % 2 == 0 else Land.west, z)) - 7.0) * (1 if k % 2 == 0 else -1)
 				if attempt < 29 and (terrain.path_dist(x, z) < 6.0 or not _free(x, z, 3.0) or Terrain.on_spur(x, z, 2.5)): continue
 				_node(spec[0], spec[1], spec[2], spec[3], x, z, spec[7])
 				break
@@ -168,7 +168,7 @@ func _village() -> void:
 func _meadow() -> void:
 	# Fence ruins: broken lines that hint at old fields.
 	for k in 6:
-		var side := 1 if k % 2 == 0 else -1; var z := -rng.randf_range(36.0, 55.0); var x0 := rng.randf_range(27.0, 33.0)
+		var side := 1 if k % 2 == 0 else -1; var z := -Land.north(rng.randf_range(36.0, 55.0)); var x0 := rng.randf_range(27.0, 33.0)
 		for i in rng.randi_range(4, 7): _try("fence_broken" if rng.randf() < 0.45 else "fence", (x0 + i * 2.45) * side, z, rng.randf_range(-0.08, 0.08))
 	_strew(["stone_ruin_a", "stone_ruin_b"], 3, 42, 58, 0.9, 1.1, 6)
 	_strew(["tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_a", "tree_round_b"], 34, 32, 60, 0.9, 1.35, 5)
@@ -178,14 +178,15 @@ func _meadow() -> void:
 
 func _pines() -> void:
 	# Landmarks first; the woods fill in around them.
-	for along: float in [62.0, 82.0]:
+	for at: float in [62.0, 82.0]:
+		var along := Land.north(at)
 		var p := terrain.road_point(3, along, rng.randf_range(3.6, 4.6) * (1 if rng.randf() < 0.5 else -1))
 		_put("road_sign", p.x, p.z, _road_yaw(3, along) + PI)
-	for side: int in [-1, 1]: _try(_pick(["car_wreck_a", "car_wreck_b"]), side * rng.randf_range(26.0, 34.0), -rng.randf_range(66.0, 84.0))
+	for side: int in [-1, 1]: _try(_pick(["car_wreck_a", "car_wreck_b"]), side * rng.randf_range(26.0, 34.0), -Land.north(rng.randf_range(66.0, 84.0)))
 	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 20, 62, 106, 1.0, 1.9, 6)
 	# Thick along the cliffs, thinning toward the open middle.
 	for k in 420 + 260 * Land.step():
-		var z := -rng.randf_range(56.0, 94.0); var wide := absf(Land.at(Land.east if k % 2 == 0 else Land.west, z)); var x := rng.randf_range(24.0, wide - 1.0) * (1 if k % 2 == 0 else -1)
+		var z := -Land.north(rng.randf_range(56.0, 94.0)); var wide := absf(Land.at(Land.east if k % 2 == 0 else Land.west, z)); var x := rng.randf_range(24.0, wide - 1.0) * (1 if k % 2 == 0 else -1)
 		if rng.randf() > smoothstep(22.0, wide - 6.0, absf(x)) * 0.9: continue
 		_try(_pick(["pine_a", "pine_b", "pine_c"]), x, z, INF, rng.randf_range(0.8, 1.45), 6.5)
 	_strew(["bush_a", "bush_b"], 26, 62, 108, 0.8, 1.3)
@@ -231,6 +232,7 @@ func _mountains() -> void:
 	for row: Array in [[318.0, 22, 62.0, 100.0], [430.0, 20, 105.0, 175.0]]:
 		for k: int in row[1]:
 			var a: float = (k + rng.randf_range(-0.3, 0.3)) * TAU / row[1]; var c: Vector3 = Vector3(cos(a), 0, sin(a)) * (row[0] + rng.randf_range(-14, 14))
+			if c.z < 0.0: c.z *= 1.0 + Land.longer / 318.0
 			var h := rng.randf_range(row[2], row[3]); var w := h * rng.randf_range(0.75, 1.0); const SIDES := 9
 			var rings: Array[PackedVector3Array] = []
 			for lv: Vector2 in [Vector2(1.0, -0.1), Vector2(0.62, 0.36), Vector2(0.34, 0.68), Vector2(0.14, 0.92)]:

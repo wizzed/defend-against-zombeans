@@ -160,7 +160,7 @@ func gather() -> Dictionary:
 ## What the menu shows.
 func summary() -> Dictionary:
 	var s := Game.siren; var b := Game.build
-	return {"twists": SeedTwist.on(), "talents": {"team": Talents.team, "rid": Talents.rid}, "map": String(GameState.map), "size": String(GameState.size), "plain": GameState.plain, "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
+	return {"twists": SeedTwist.on(), "talents": {"team": Talents.team, "rid": Talents.rid}, "map": String(GameState.map), "size": String(GameState.size), "land": 2, "plain": GameState.plain, "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
 		"when": int(Time.get_unix_time_from_system()), "siren": s.level if s else 1, "volume": s.volume if s else 0, "usd": int(Economy.bank.usd),
 		"buildings": b.buildings.size(), "hall": b.town_hall.ratio(), "guns": Game.player.weapons.owned.size()}
 
@@ -238,6 +238,7 @@ static func _read(path: String) -> Dictionary:
 ## The file is whole. Does this version of the game still know everything in it?
 static func _check(d: Dictionary) -> String:
 	const OLD := "This run was saved by another version of the game and cannot be opened."
+	if d.get("head") is Dictionary and int(d.head.get("land", 1)) < 2 and str(d.head.get("size", "small")) != "small" and str(d.head.get("map", "canyon")) != "ring": return "The bigger canyons have a new shape, so this run cannot be opened any more."
 	if not (d.get("head") is Dictionary and d.get("net") is Dictionary and d.get("own") is Dictionary): return DAMAGED
 	if not d.head.has_all(["map", "kills", "goal", "time", "continued", "when", "siren", "volume", "usd", "buildings", "hall", "guns"]): return OLD
 	if not GameState.MAPS.has(StringName(d.head.map)): return OLD

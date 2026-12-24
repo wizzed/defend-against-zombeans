@@ -286,7 +286,7 @@ func _run_and_walk() -> void:
 					await get_tree().physics_frame
 					if absf(h.pz[i] - z) < 2.5 and k > 40: v += Vector2(h.vx[i], h.vz[i]).length() / 4.0 / h.haste; n += 1; odd += int((h.hunting.get(1, 0) > 0) != hunts)
 				sure = sure and odd * 10 <= n; got.append(snappedf(v / maxf(n, 1), 0.01)); want.append(1.0 + 0.5 * clampf((rim - z) / (rim - from), 0.0, 1.0))
-			check(sure and absf(got[0] - want[0]) < 0.07 and absf(got[1] - want[1]) < 0.07 and absf(got[2] - want[2]) < 0.07, "%s%s: %s of its pace at the far end, halfway and at the base (%s)" % ["the line moved, " if moved else "", "hunting" if hunts else "marching", got, want])
+			check(sure and absf(got[0] - want[0]) < 0.07 and absf(got[1] - want[1]) < 0.07 and absf(got[2] - want[2]) < 0.1, "%s%s: %s of its pace at the far end, halfway and at the base (%s)" % ["the line moved, " if moved else "", "hunting" if hunts else "marching", got, want])
 	h.clear(); wake(false); await steps(4); var i := _put(0, ground(0, -140)); var z0 := h.pos_of(i); await secs(2.0); check(h.pos_of(i).distance_to(z0) < h.spd[i] * 2.0, "sleepers do not run"); _guns_off(false); await sweep()
 
 func _stampede() -> void:

@@ -5,7 +5,7 @@ extends PlayKit
 const SEEDS: Array[int] = [0, 7, 4242, 909090]
 
 func play() -> void:
-	for part: Array in [["shape", _shape], ["ways", _ways], ["march", _march], ["more", _more], ["old", _old]]:
+	for part: Array in [["flood", _flood], ["shape", _shape], ["ways", _ways], ["march", _march], ["more", _more], ["old", _old]]:
 		if want(part[0]): await (part[1] as Callable).call()
 
 func on(size: StringName, seed_value: int) -> void:
@@ -60,7 +60,7 @@ func _more() -> void:
 	var seen: Array[int] = []; var fronts: Array[int] = []
 	for size: StringName in GameState.SIZES:
 		await on(size, 0); wake(true); Game.director.process_mode = PROCESS_MODE_INHERIT; s.level = 5; s.unlocked = 5; s.cmd_set_volume(500); Game.director.heard = 500.0; await secs(16.0); seen.append(h.alive_count)
-		var where := {}; for i in h.live.size(): if h.live[i] == 1: where[roundi(h.px[i] / 28.0) if Terrain.canyon() else roundi(atan2(h.px[i], h.pz[i]) * 4.0)] = true
+		var where := {}; for i in h.live.size(): if h.live[i] == 1: where[HordeFx.gate_of(h.px[i]) if Terrain.canyon() else roundi(atan2(h.px[i], h.pz[i]) * 4.0)] = true
 		fronts.append(where.size())
 	check(seen[1] > seen[0] * 1.1 and seen[2] > seen[1], "more of them on bigger land: %s" % str(seen)); check(fronts[2] >= fronts[0], "from more places: %s" % str(fronts))
 
@@ -68,3 +68,29 @@ func _old() -> void:
 	await on(&"small", 4242); var bent := print_of(); GameState.plain = true; Land.lay_out(); var plain := print_of(); GameState.plain = false; Land.lay_out(); check(print_of() == bent, "back again")
 	await on(&"small", 0); check(print_of() == plain, "a run from before seeds shaped the land stands on the plain one"); if Terrain.canyon(): check(bent != plain, "which is another land than its seed gives today")
 	check(Records.key(1, 1_000_000, &"canyon", &"small") == Records.key(1, 1_000_000, &"canyon") and Records.key(1, 1_000_000, &"canyon", &"large") != Records.key(1, 1_000_000, &"canyon", &"small"), "records: small keeps its old names, large has its own")
+
+## The dial at its end: every portal pours without a pause, a lot more of them than a notch lower. A boss takes the middle.
+func _flood() -> void:
+	for size: StringName in GameState.SIZES:
+		await on(size, 0); wake(true); Game.director.process_mode = PROCESS_MODE_INHERIT; s.level = 4; s.unlocked = 4; var d := Game.director
+		s.cmd_set_volume(s.cap() - 10); d.heard = float(s.volume); await secs(1.0); var calm := d.spawn_rate(); check(not d.full, "%s: one notch below is no flood" % size); h.clear()
+		s.cmd_set_volume(s.cap()); d.heard = float(s.volume); await secs(1.0); check(d.full and d.spawn_rate() > calm * 1.3, "%s: at the end of the dial %.0f a second come instead of %.0f" % [size, d.spawn_rate(), calm])
+		if not Terrain.canyon(): await _burrows(size); continue
+		var born := PackedInt32Array(); born.resize(24); var gaps := PackedInt32Array(); gaps.resize(24); var longest := 0
+		for k in 12:
+			var now := PackedInt32Array(); now.resize(24); var was := d.spawned_bodies
+			for t in 10: await steps(6); for i in h.live.size(): if h.live[i] == 1 and h.pz[i] < Terrain.DREAD - 5.0: now[HordeFx.gate_of(h.px[i])] += 1
+			for g in 24: born[g] += now[g]; gaps[g] = 0 if now[g] > 0 else gaps[g] + 1; if g < Terrain.GATES.size(): longest = maxi(longest, gaps[g])
+			if d.spawned_bodies == was: longest = maxi(longest, 9)
+		check(longest <= 1, "%s: every portal keeps pouring (longest pause %d s) %s" % [size, longest, str(born.slice(0, Terrain.GATES.size()))])
+		var at := d.pick_site(90.0); check(absf(at.x) < 0.1, "%s: a boss comes from the middle (%.0f, %.0f)" % [size, at.x, at.z])
+		s.cmd_set_volume(s.cap() / 2); await secs(1.0); check(not d.full and d.fronts.all(func(f: Dictionary) -> bool: return not f.get("pin", false) and f.life < 60.0 + f.t), "%s: turned down, the portals take turns again" % size); h.clear()
+
+func _burrows(size: StringName) -> void:
+	var d := Game.director as RingDirector; var all := Game.terrain.sources().filter(d._open_source); var busy := {}
+	for k in 60:
+		await steps(6)
+		for i in h.live.size():
+			if h.live[i] == 1 and h.rise[i] > 0.0: for j in all.size(): if not busy.has(j) and Vector2(h.px[i] - all[j].x, h.pz[i] - all[j].y).length() < 16.0: busy[j] = true
+	check(all.size() > 15 and busy.size() == all.size(), "%s: %d of %d burrows pour" % [size, busy.size(), all.size()])
+	var at := d.pick_site(90.0); check(absf(at.x) < absf(at.z) * 0.6 and at.z < 0.0, "%s: a boss comes down the north road (%.0f, %.0f)" % [size, at.x, at.z]); h.clear()

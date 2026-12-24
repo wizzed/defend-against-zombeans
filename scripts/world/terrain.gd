@@ -4,18 +4,19 @@ class_name Terrain extends Node3D
 ## Everything comes from GameState.run_seed, so machines sharing a seed build the same valley.
 signal harvested(index: int, res: String, amount: int, pos: Vector3)
 
-## The playable canyon: between the cliffs (Land.west, Land.east), TOP < z < BACK. HALF_W is half of its widest part, the hill.
-static var HALF_W := 50.0
-const TOP := -200.0
+## The playable canyon: between the cliffs (Land.west, Land.east), TOP < z < BACK. HALF_W is half of it at the yard and on the hill.
+const HALF_W := 50.0
+## TOP, FRONT_MAX, DREAD, GATE_Z and RINGS lie further north in a longer canyon, see measure().
+static var TOP := -200.0
 const BACK := 42.0
 ## The village yard reaches from cliff to cliff, YARD_GAP short of either. Relays move its front edge north, never past FRONT_MAX.
 const YARD_GAP := 3.0
 const YARD_BACK := 38.0
 const FRONT := -30.0
-const FRONT_MAX := -118.0
+static var FRONT_MAX := -118.0
 ## North of this line the horde is veiled (cannot be hurt) and the Evil Towers hit whatever they see.
-const DREAD := -152.0
-const GATE_Z := -186.0
+static var DREAD := -152.0
+static var GATE_Z := -186.0
 static var GATES: Array[float]:
 	get: return Land.gates
 ## Rock spurs left and right of the middle split the approach into three lanes, one below each gate. Each: metres north where
@@ -23,7 +24,11 @@ static var GATES: Array[float]:
 const SPUR_X := 21.0
 const SPURS: Array[Vector4] = [Vector4(56, 62, 68, 2.9), Vector4(76, 82, 90, 3.2), Vector4(98, 104, 112, 3.0)]
 ## Land zones by distance north of the Town Hall: yard, meadow, pines, scrap yard, scorched hill.
-const RINGS: Array[float] = [30.0, 58.0, 88.0, 118.0, 200.0]
+static var RINGS: Array[float] = [30.0, 58.0, 88.0, 118.0, 200.0]
+## Land.lay_out() calls this as soon as it knows how long the canyon is.
+static func measure() -> void:
+	TOP = -Land.north(200.0); FRONT_MAX = -Land.north(118.0); DREAD = -Land.north(152.0); GATE_Z = -Land.north(186.0)
+	RINGS.assign([30.0, 58.0, 88.0, 118.0, 200.0].map(Land.north)); Objectives.ZONES.assign([30.0, 52.0, 74.0, 96.0].map(func(o: float) -> float: return -Land.north(o)))
 ## The other map: a round valley with the village in the middle. Everything above is canyon only.
 static var VALLEY_R: float:
 	get: return Land.valley
@@ -111,7 +116,7 @@ static func inside(x: float, z: float, margin := 0.0) -> bool: return rim(x, z) 
 static func spur(x: float, z: float) -> float:
 	if not canyon(): return 0.0
 	var n := -z
-	if n < 54.0 or n > 116.0: return 0.0
+	if n < 54.0 or n > 116.0 + Land.longer: return 0.0
 	for q in Land.rocks:
 		var side := clampf((5.0 - absf(x - float(q[0]))) * 0.5, 0.0, 1.0); var s: Vector4 = q[1]
 		if side > 0.0 and n > s.x and n < s.z + 2.0: return s.w * side * minf(clampf((n - s.x) / (s.y - s.x), 0.0, 1.0), clampf((s.z + 2.0 - n) * 0.5, 0.0, 1.0))
@@ -262,8 +267,8 @@ func _build_heights() -> void:
 			var x := i * STEP - HALF; var z := j * STEP - HALF; var n := -z
 			if _round: _h[j * G + i] = _valley_height(x, z, swell, peaks); continue
 			# Level yard, a gentle climb you can build on, then the steep hill the horde pours down.
-			var y := 0.034 * clampf(n - 36.0, 0.0, 84.0) * smoothstep(36.0, 60.0, n) + 10.5 * smoothstep(120.0, 168.0, n)
-			y += swell.get_noise_2d(x, z) * 0.7 * smoothstep(50.0, 100.0, n) + spur(x, z)
+			var o := Land.drawn(n); var y := 0.034 * clampf(o - 36.0, 0.0, 84.0) * smoothstep(36.0, 60.0, o) + 10.5 * smoothstep(120.0, 168.0, o)
+			y += swell.get_noise_2d(x, z) * 0.7 * smoothstep(50.0, 100.0, o) + spur(x, z)
 			# The slope starts behind the foot of the stone wall (CanyonWall), so it never pokes through.
 			var e := rim(x, z) - 2.0 - absf(swell.get_noise_2d(x * 3.0, z * 3.0)) * 2.0
 			if e > 0.0: y += smoothstep(0.0, 11.0, e) * (20.0 + peaks.get_noise_2d(x, z) * 10.0) + maxf(0.0, e - 11.0) * 0.22
@@ -340,7 +345,7 @@ func _material(shader: String, height: Texture2D) -> ShaderMaterial:
 	m.set_shader_parameter("paint_tex", _mipped("ground_paint")); m.set_shader_parameter("cobble_tex", _mipped("ground_cobble"))
 	m.set_shader_parameter("height_tex", height); m.set_shader_parameter("mask_tex", _mask_tex)
 	m.set_shader_parameter("path_phase", phases); m.set_shader_parameter("ring_map", not canyon())
-	m.set_shader_parameter("land_half", HALF); m.set_shader_parameter("valley", VALLEY_R); m.set_shader_parameter("edge_tex", edges())
+	m.set_shader_parameter("longer", Land.longer); m.set_shader_parameter("land_half", HALF); m.set_shader_parameter("valley", VALLEY_R); m.set_shader_parameter("edge_tex", edges())
 	return m
 
 ## The cliffs as a strip of pixels, two metres each from north to south: r west, g east. For the shaders.

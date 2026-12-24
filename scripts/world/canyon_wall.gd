@@ -6,11 +6,22 @@ const TIERS: Array[Vector2] = [Vector2(0.34, 0.7), Vector2(0.68, 4.2), Vector2(1
 const CORNER := 3.0
 const LEDGE := 7.5
 ## Places with a shape of their own: x side, z, half width, how far the rock steps back.
+## All of them as in the small canyon; a longer one draws them out and adds MORE.
 const FALLS: Array = [[-1, 14.0, false], [1, -46.0, false], [-1, -80.0, false], [1, -138.0, true], [-1, -166.0, true]]
 const NICHES: Array = [[-1, -44.0], [1, -107.0]]
 const POSTS: Array = [[1, -26.0, 1], [-1, -28.0, 1], [1, -70.0, 1], [-1, -104.0, 1]]
 ## Spans tell you how far you have pushed: [model, z, deck height over the canyon floor].
 const SPANS: Array = [["span_rail", -90.0, 15.5], ["span_bones", -122.0, 13.0]]
+## Falls, watch posts and spans that only a longer canyon has room for, by size, where they stand there.
+const MORE: Array[Array] = [[[], [], []], [[[1, -128.0, false]], [[-1, -78.0, 1]], []], [[[-1, -108.0, false], [1, -172.0, false]], [[-1, -92.0, 1], [1, -194.0, 1]], [["span_rail", -106.0, 15.5]]]]
+var falls: Array = []
+var niches: Array = []
+var posts: Array = []
+var spans: Array = []
+static func _placed(list: Array, more: Array) -> Array:
+	var out := []
+	for q: Array in list: var o := q.duplicate(); o[1] = -Land.north(-float(q[1])); out.append(o)
+	return out + more
 
 var terrain: Terrain
 ## {node: Node3D, z: float, x: float}: their `Glow` lights once the land before them is ours (see VillageLife).
@@ -24,7 +35,8 @@ var _spans: Array[Dictionary] = []
 var _check := 0.0
 
 func build(t: Terrain, seed_value: int) -> void:
-	terrain = t; _rng.seed = seed_value * 53 + 17
+	terrain = t; _rng.seed = seed_value * 53 + 17; var extra := MORE[Land.step()]
+	falls = _placed(FALLS, extra[0]); niches = _placed(NICHES, []); posts = _placed(POSTS, extra[1]); spans = _placed(SPANS, extra[2])
 	_trace(); _lay_blocks(); LoadingScreen.beat("wall"); _mesh(); LoadingScreen.beat("wall mesh"); _dress(); _falls(); LoadingScreen.beat("falls"); _landmarks(); _plateau(); LoadingScreen.beat("plateau"); _smoulder()
 
 # ---------------------------------------------------------------- the line of the cliff
@@ -57,8 +69,8 @@ func _foot(s: float) -> float: var p := _p[posmod(int(s), _p.size())]; return te
 ## Each row is cut into blocks of its own, so the joints never line up.
 func _lay_blocks() -> void:
 	var fixed: Array[Dictionary] = []
-	for f: Array in FALLS: var s := _at(f[0], f[1]); fixed.append({"a": s - 9.0, "b": s + 9.0, "push": 1.6, "kind": "fall"})
-	for f: Array in NICHES: var s := _at(f[0], f[1]); fixed.append({"a": s - 15.0, "b": s + 15.0, "push": 5.4, "kind": "niche"})
+	for f: Array in falls: var s := _at(f[0], f[1]); fixed.append({"a": s - 9.0, "b": s + 9.0, "push": 1.6, "kind": "fall"})
+	for f: Array in niches: var s := _at(f[0], f[1]); fixed.append({"a": s - 15.0, "b": s + 15.0, "push": 5.4, "kind": "niche"})
 	fixed.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.a < b.a)
 	var total := float(_p.size())
 	for t in TIERS.size():
@@ -97,7 +109,8 @@ func ledge(side: int, z: float, tier: int, lean := 0.0) -> Transform3D:
 
 # ---------------------------------------------------------------- stone
 
-static func _ramp(stops: Array, n: float) -> Color:
+static func _ramp(stops: Array, d: float) -> Color:
+	var n := Land.drawn(d)
 	for i in range(1, stops.size()):
 		if n < stops[i][0]: return (stops[i - 1][1] as Color).lerp(stops[i][1], clampf((n - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]), 0.0, 1.0))
 	return stops[-1][1]
@@ -106,7 +119,7 @@ static func rock(n: float) -> Color: return _ramp([[-60.0, Color("d0aa84")], [40
 static func moss(n: float) -> Color: return _ramp([[-60.0, Color("8abb52")], [50.0, Color("7fae4c")], [72.0, Color("5b8f49")], [92.0, Color("7f8a4a")], [108.0, Color("a07a4c")], [130.0, Color("5d4b55")], [170.0, Color("43343f")]], n)
 
 func _mesh() -> void:
-	const PARTS := 14
+	var PARTS := 14 + 4 * Land.step()
 	var v: Array[PackedVector3Array] = []; var n: Array[PackedVector3Array] = []; var c: Array[PackedColorArray] = []
 	for k in PARTS: v.append(PackedVector3Array()); n.append(PackedVector3Array()); c.append(PackedColorArray())
 	var solid := PackedVector3Array(); var total := float(_p.size())
@@ -175,7 +188,7 @@ func _dress() -> void:
 	for row: Array in _rows:
 		for b: Dictionary in row:
 			if b.kind != "": continue
-			var north := -_pos(b.mid, 0, 0).z; var w: float = (b.b - b.a) * 0.5
+			var north := Land.drawn(-_pos(b.mid, 0, 0).z); var w: float = (b.b - b.a) * 0.5
 			if b.t < 3 and _rng.randf() < (0.62 if north < 94.0 else 0.0 if north < 112.0 else 0.5):
 				var s: float = b.mid + _rng.randf_range(-0.3, 0.3) * w; var k := _rng.randf_range(0.8, 1.25)
 				_add(spots, "vine" if north < 94.0 else "vine_dead", Transform3D(Basis(Vector3.UP, _yaw(s)).scaled(Vector3(clampf(w / 6.0, 0.7, 1.5), k, 1.0)), _pos(s, b.out + 0.9, b.top - 0.1)))
@@ -188,16 +201,16 @@ func _dress() -> void:
 				if id.begins_with("far"): size *= 0.72
 				_add(spots, id, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), at))
 	# Fallen stones soften the line where wall meets floor.
-	for k in 150:
+	for k in roundi(150 * (1.0 + Land.longer / 242.0)):
 		var s := _rng.randf() * _p.size(); var at := _pos(s, _rng.randf_range(-0.6, 0.8), 0.0); at.y = terrain.height_at(at.x, at.z) - 0.15
-		_add(spots, ["rock_a", "rock_b"][_rng.randi() % 2] if -at.z < 100.0 else "rock_d", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.5, 0.95)), at))
-	for q: Array in POSTS: _add(spots, "watchpost", ledge(q[0], q[1], q[2], 1.6))
+		_add(spots, ["rock_a", "rock_b"][_rng.randi() % 2] if Land.drawn(-at.z) < 100.0 else "rock_d", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.5, 0.95)), at))
+	for q: Array in posts: _add(spots, "watchpost", ledge(q[0], q[1], q[2], 1.6))
 	_scatter(spots)
 
 # ---------------------------------------------------------------- falls
 
 func _falls() -> void:
-	for f: Array in FALLS:
+	for f: Array in falls:
 		var s := _at(f[0], f[1]); var hot: bool = f[2]; var line: Array[Vector2] = []; var feet: Array[Vector3] = []
 		for t in [2, 1, 0]:
 			var b := block(f[0], f[1], t); var down: float = float(block(f[0], f[1], t - 1).top) + 0.35 if t > 0 else _foot(s) + 0.1
@@ -234,9 +247,9 @@ func _mist(at: Vector3, r: float, hot: bool) -> void:
 # ---------------------------------------------------------------- landmarks
 
 func _landmarks() -> void:
-	for q: Array in SPANS:
+	for q: Array in spans:
 		var n := ModelLib.make("props/" + q[0]); n.position = Vector3((Land.at(Land.west, q[1]) + Land.at(Land.east, q[1])) * 0.5, terrain.height_at(0, q[1]) + q[2], q[1]); n.scale.x = (Land.at(Land.east, q[1]) - Land.at(Land.west, q[1])) / 100.0; add_child(n); _spans.append({"node": n, "z": q[1]})
-	for q: Array in NICHES:
+	for q: Array in niches:
 		var s := _at(q[0], q[1]); var g := ModelLib.make("props/guardian"); g.position = _pos(s, 3.9, _foot(s) + 0.5); g.rotation.y = _yaw(s); add_child(g)
 		var glow := g.find_child("Glow", true, false) as Node3D
 		if glow: glow.hide()
@@ -261,24 +274,24 @@ func _process(dt: float) -> void:
 ## The plateau is wooded, thinning to dead trunks and black spires toward the gate.
 func _plateau() -> void:
 	var spots := {}; var clump := FastNoiseLite.new(); clump.seed = terrain.seed_value + 21; clump.frequency = 0.02; clump.fractal_octaves = 2
-	for k in 5200:
-		var x := _rng.randf_range(-190.0, 190.0) * (1.0 + 0.15 * Land.step()); var z := _rng.randf_range(-254.0, 170.0); var e := Terrain.rim(x, z); var north := -z
+	for k in roundi(5200 * (1.0 + Land.longer / 424.0)):
+		var x := _rng.randf_range(-190.0, 190.0); var z := _rng.randf_range(-254.0 - Land.longer, 170.0); var e := Terrain.rim(x, z); var north := Land.drawn(-z)
 		if e < 19.0 or _rng.randf() > 1.12 - e / 150.0 or clump.get_noise_2d(x, z) + 0.22 < _rng.randf_range(-0.05, 0.22) + smoothstep(90.0, 130.0, north) * 0.24: continue
 		var id := "far_round" if _rng.randf() < 0.7 - north / 90.0 else "far_pine"
 		if _rng.randf() < smoothstep(88.0, 122.0, north): id = "far_dead"
 		_add(spots, id, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(1.0, 1.9)), Vector3(x, terrain.height_at(x, z), z)))
 	for k in 90:
-		var x := _rng.randf_range(-150.0, 150.0); var z := _rng.randf_range(-252.0, 110.0); var e := Terrain.rim(x, z)
-		if e < 22.0 or (z > -110.0 and k % 3 > 0): continue
-		_add(spots, "spire_a" if z > -108.0 else "spire_b", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.7)), Vector3(x, terrain.height_at(x, z), z)))
+		var x := _rng.randf_range(-150.0, 150.0); var z := _rng.randf_range(-252.0 - Land.longer, 110.0); var e := Terrain.rim(x, z); var near := Land.drawn(-z) < 109.0
+		if e < 22.0 or (near and k % 3 > 0): continue
+		_add(spots, "spire_a" if near else "spire_b", Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.7)), Vector3(x, terrain.height_at(x, z), z)))
 	_scatter(spots, false)
 
 ## Smoke behind the gates, embers and falling ash over the hill.
 func _smoulder() -> void:
 	for x: float in [-58.0, 6.0, 64.0]:
-		var p := _particles(46, 17.0, Vector3(9, 2, 5), Color(0.15, 0.09, 0.15, 0.42), 34.0, Vector3(1.3, 4.6, 0.6), 0.5); p.position = Vector3(x, terrain.height_at(x, -222.0) + 3.0, -222.0); add_child(p)
-	var ash := _particles(260, 9.0, Vector3(Terrain.HALF_W - 2.0, 9, 38), Color(0.62, 0.55, 0.58, 0.85), 0.16, Vector3(0.5, -0.9, 0.5), 0.5); ash.position = Vector3(0, 15.0, -148.0); add_child(ash)
-	var hot := _particles(200, 6.0, Vector3(Terrain.HALF_W - 3.0, 2, 36), Color(4.0, 1.1, 0.25, 1.0), 0.15, Vector3(0.7, 1.7, 0.5), 0.8); hot.position = Vector3(0, 8.5, -150.0); add_child(hot)
+		var p := _particles(46, 17.0, Vector3(9, 2, 5), Color(0.15, 0.09, 0.15, 0.42), 34.0, Vector3(1.3, 4.6, 0.6), 0.5); var z := Terrain.TOP - 22.0; p.position = Vector3(x, terrain.height_at(x, z) + 3.0, z); add_child(p)
+	var ash := _particles(260, 9.0, Vector3(Terrain.HALF_W - 2.0, 9, 38), Color(0.62, 0.55, 0.58, 0.85), 0.16, Vector3(0.5, -0.9, 0.5), 0.5); ash.position = Vector3(0, 15.0, Terrain.DREAD + 4.0); add_child(ash)
+	var hot := _particles(200, 6.0, Vector3(Terrain.HALF_W - 3.0, 2, 36), Color(4.0, 1.1, 0.25, 1.0), 0.15, Vector3(0.7, 1.7, 0.5), 0.8); hot.position = Vector3(0, 8.5, Terrain.DREAD + 2.0); add_child(hot)
 
 func _particles(amount: int, life: float, box: Vector3, col: Color, size: float, drift: Vector3, turb: float) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = amount; p.lifetime = life; p.preprocess = life; p.fixed_fps = 0

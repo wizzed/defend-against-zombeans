@@ -94,7 +94,7 @@ func tick(dt: float, here: bool) -> void:
 	var bad := trouble()
 	if bad > 0: _bad_t += dt; _clear_t = 0.0
 	else: _bad_t = maxf(0.0, _bad_t - dt); _clear_t += dt
-	var lit := Game.dawn != null and Game.dawn.lit; var away := auto.crew_idle() >= AWAY; var most := mini(AWAY_LIT, s.cap())
+	var lit := Game.dawn != null and Game.dawn.lit; var away := auto.crew_idle() >= AWAY; var most := mini(AWAY_LIT, s.cap() - 10)  # Never the very end: there the portals flood, and that is for somebody who watches.
 	_ring(dt, bad, lit, away)
 	if hush > 0: _wait(dt, bad, lit, away); return
 	if _hand_t > 0.0: return

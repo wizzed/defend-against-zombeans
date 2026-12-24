@@ -96,7 +96,7 @@ func _away() -> void:
 	crowd(80); await until(func() -> bool: return s.volume <= 100, 60.0); h.clear(); Game.auto._idle = 100.0; await secs(60.0)
 	check(s.volume == SirenKeeper.AWAY_DARK, "nobody home before the engine is lit: it climbs back to %d only (%d)" % [SirenKeeper.AWAY_DARK, s.volume])
 	s.cmd_set_volume(100); await secs(20.0); check(s.volume == 100, "and leaves a low dial low (%d)" % s.volume)
-	await sun(5); await secs(1.0); check(Game.auto.running(), "engine lit"); Game.auto._idle = 100.0; await secs(40.0); check(s.volume == mini(SirenKeeper.AWAY_LIT, s.cap()), "lit: a dial left at 100 goes to %d (%d)" % [SirenKeeper.AWAY_LIT, s.volume])
+	await sun(5); await secs(1.0); check(Game.auto.running(), "engine lit"); Game.auto._idle = 100.0; await secs(40.0); check(s.volume == mini(SirenKeeper.AWAY_LIT, s.cap() - 10), "lit: a dial left at 100 goes to %d (%d)" % [SirenKeeper.AWAY_LIT, s.volume])
 	Game.auto._idle = 0.0; s.cmd_set_volume(100); await until(func() -> bool: Game.auto._idle = 0.0; return false, 30.0); check(s.volume == 100, "but never against somebody at the keys (%d)" % s.volume)
 
 ## The legal spot nearest to x, z.

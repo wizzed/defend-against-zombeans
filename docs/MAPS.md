@@ -34,14 +34,18 @@ The user wants both, chosen by the player when starting a game. The lead owns th
 
 | | small | medium | large |
 | --- | --- | --- | --- |
-| Canyon: gates | 3 | 5 | 7 |
-| Canyon: hill, cliff to cliff | 100 m | 167 m | 233 m |
+| Canyon: portals | 3 | 5 | 7 |
+| Canyon: length, always 100 m wide | 242 m | 306 m | 370 m |
 | Round valley: radius | 238 m | 300 m | 362 m |
 | Bodies per second | x1 | x1.35 | x1.7 |
-| Bodies alive at once | x1 | x1.2 | x1.35 |
+| Bodies alive at once, canyon | x1 | x1.5 | x2 |
+| Bodies alive at once, round valley | x1 | x1.2 | x1.35 |
 
 `scripts/world/land.gd` (`Land`) owns all of it and is laid out before anything else of the world. Seed 0 is the plain layout. A typed seed bends the cliffs, moves and drops rock spurs and shuffles the burrows. The village itself is the same on every map.
 
+- A bigger canyon is longer, never wider. Everything between z=-30 and the hill was drawn for the small one: `Land.north(o)` turns a distance from there into one here, `Land.drawn(d)` is the way back (also in `ground_common.gdshaderinc`). `Terrain.TOP`, `DREAD`, `GATE_Z`, `FRONT_MAX`, `RINGS` and `Objectives.ZONES` are set from it by `Terrain.measure()`, so they are not constants. Relays carry the line `Land.push()` times as far.
+- Extra portals stand in a second row on top of the fortress (`Land.PORTALS`). The middle one is on the ground and every boss comes through it; on the round map bosses come down the north road.
+- With the dial at the very end (`WaveDirector.full`) every portal, or every open burrow, pours at once: 1.4 times as many come and 1.6 times as many may be alive. The Siren Keeper stays one notch below while the crew is away.
 - Never write a map size as a number. Ask `Land` (`half`, `valley`, `gates`, `box()`, `far(r)` and `old(r)` for the round valley) or `Terrain.yard_at(z)`.
 - Tests get the plain land. `--land` asks for the one the seed gives, `--size=` for a size. `test_sizes.tscn` checks them all.
 - `GameState.plain` marks runs saved before seeds shaped the land.

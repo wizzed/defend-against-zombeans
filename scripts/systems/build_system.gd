@@ -638,7 +638,7 @@ func ev_removed(uid: int, destroyed: bool) -> void:
 	var b: Building = buildings.get(uid)
 	if b == null: return
 	if destroyed and b.data.kind == "relay" and b.connected and grace > 0.0:
-		failing.append({"uid": uid, "z": b.position.z, "center": Vector2(b.position.x, b.position.z), "border": float(b.data.p("border", 14.0)), "until": clock + grace})
+		failing.append({"uid": uid, "z": b.position.z, "center": Vector2(b.position.x, b.position.z), "border": carry(b.data), "until": clock + grace})
 		_fell = b
 	_forget(b)
 	_after_change()
@@ -724,7 +724,7 @@ func save_apply(s: Dictionary) -> void:
 ## Host helper for tests, maps and scripted set pieces: no cost, no rules.
 func place_free(id: String, pos: Vector3, rot := 0, level := 1) -> Building:
 	var uid := _next_uid
-	if DB.building(id).kind == "relay" and Game.objectives: Game.objectives.claim_to(pos.z - float(DB.building(id).p("border", 14.0)))
+	if DB.building(id).kind == "relay" and Game.objectives: Game.objectives.claim_to(pos.z - carry(DB.building(id)))
 	Net.broadcast(&"build", &"ev_placed", [uid, id, snap(pos, id, rot), posmod(rot, 8), 1])
 	if level > 1: Net.broadcast(&"build", &"ev_upgraded", [uid, level, 1])
 	return buildings.get(uid)
@@ -833,6 +833,8 @@ func relays_at(pos: Vector3) -> Array[Building]:
 	var out: Array[Building] = []
 	for r in of_kind("relay"): if not r.dead and BuildPassives._flat(r.position, pos) <= power_radius(r.data): out.append(r)
 	return out
+## Metres a relay carries the front line past itself, or the radius of its ground in the round valley.
+static func carry(d: BuildingData) -> float: return float(d.p("border", 14.0)) * (Land.push() if Terrain.canyon() else 1.0)
 func powered_at(pos: Vector3) -> bool: return home(pos) or not relays_at(pos).is_empty()
 
 func _update_power() -> void:
@@ -994,7 +996,7 @@ func _update_border() -> void:
 	var rest: Array[Building] = of_kind("relay").duplicate()
 	rest.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z > b.position.z)
 	for b in rest:
-		var to := b.position.z - float(b.data.p("border", 14.0))
+		var to := b.position.z - carry(b.data)
 		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5 and (to < line - 0.5 or b.position.z > line + 1.0)
 		if b.connected: line = minf(line, to)
 	for f in failing: if f.z > line - 19.5: line = minf(line, f.z - f.border)
@@ -1019,7 +1021,7 @@ var grace := 300.0
 
 ## Meters a relay built here would move things out: the canyon's front line, or the edge of the round base on this side.
 func push_of(d: BuildingData, pos: Vector3) -> float:
-	var r := float(d.p("border", 14.0))
+	var r := carry(d)
 	return maxf(0.0, front() - maxf(pos.z - r, Terrain.FRONT_MAX)) if Terrain.canyon() else maxf(0.0, border_distance(pos + outward(pos) * r))
 
 ## The hall's circle and one for every relay.

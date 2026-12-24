@@ -37,6 +37,9 @@ func _ready() -> void:
 	if Game.terrain:
 		for m in Game.terrain._mats: m.set_shader_parameter("tread_tex", _tex)
 	_burrow = horde.veil_z == -INF
+	var gates := PackedVector3Array(); var foot := Terrain.GATE_Z - 5.0
+	for q: Vector3 in Land.portals(): gates.append(Vector3(q.x, q.y, foot - (4.0 if q.y > 0.0 else 0.0)))
+	var side := (gates.size() - 1) * 0.5; gates.resize(7)
 	for t in 5:
 		var d := DB.tiers[t]
 		for l in HordeView.LEVELS:
@@ -44,6 +47,7 @@ func _ready() -> void:
 			var m: ShaderMaterial = horde.view.mats[t][l]; var two := 2.0 if l >= HordeView.LOW else 1.0
 			m.set_shader_parameter("pace", d.speed / 30.0); m.set_shader_parameter("ticks", two); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
 			m.set_shader_parameter("var_a", VAR_A[t]); m.set_shader_parameter("leaps", 1.0 if t == 1 else 0.0)
+			m.set_shader_parameter("gate_at", gates); m.set_shader_parameter("gate_side", side); m.set_shader_parameter("gate_step", Land.gate_step)
 			m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE * two); m.set_shader_parameter("burrow", _burrow)
 	_dye(""); Settings.changed.connect(_dye)
 
@@ -111,7 +115,7 @@ func _births(eye: Vector3) -> void:
 			if out[g] > 0: Game.dread.splash(g, 0.35 + out[g] * 0.08)
 
 ## The gate somebody at x came through.
-static func gate_of(x: float) -> int: return clampi(roundi(x / Land.GATE_STEP + (Terrain.GATES.size() - 1) * 0.5), 0, Terrain.GATES.size() - 1)
+static func gate_of(x: float) -> int: return clampi(roundi(x / Land.gate_step + (Terrain.GATES.size() - 1) * 0.5), 0, Terrain.GATES.size() - 1)
 func _land(eye: Vector3) -> void:
 	for k in range(_drops.size() - 1, -1, -1):
 		var d := _drops[k]

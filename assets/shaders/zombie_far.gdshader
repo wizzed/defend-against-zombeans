@@ -20,7 +20,9 @@ uniform float gloom = 0.0;
 uniform float blink = 1.0;
 uniform float chill = 0.65;
 uniform float repaint = 0.0;
-const float PORTAL_Z = -191.0;
+uniform vec3 gate_at[7];              // the portals from west to east: x, metres above the hill, z
+uniform float gate_side = 1.0;        // portals on either side of the middle one
+uniform float gate_step = 28.0;       // metres between the lanes below them
 varying vec3 glow;
 
 void vertex() {
@@ -48,7 +50,7 @@ void vertex() {
 		if (burrow) v.y -= (1.0 - smoothstep(0.0, 0.85, k)) * height * 1.2;
 		else {
 			float late = fract(ph * 3.7) * 0.24; float fly = toss.x > 0.1 ? clamp((k - late) / (0.76 - late), 0.0, 1.0) : k;
-			float gx = clamp(round(base.x / 28.0), -1.0, 1.0) * 33.3; vec3 from = vec3(gx + clamp((base.x - gx) * 0.45, -6.5, 6.5), base.y + (toss.x > 0.1 ? 1.4 : 0.0), PORTAL_Z);
+			vec3 gate = gate_at[int(clamp(round(base.x / gate_step), -gate_side, gate_side) + gate_side)]; vec3 from = vec3(gate.x + clamp((base.x - gate.x) * 0.45, -6.5, 6.5), base.y + gate.y + (toss.x > 0.1 ? 1.4 : 0.0), gate.z);
 			float turn = -6.2831 * toss.y * fly; v.y = height * 0.5 + (v.y - height * 0.5) * cos(turn); v *= smoothstep(-0.02, 0.3, fly);
 			shift = (from - base) * (1.0 - fly) + vec3(0.0, 4.0 * toss.x * (0.65 + 0.7 * fract(ph * 5.3)) * fly * (1.0 - fly), 0.0);
 			fresh = 1.0 - smoothstep(0.1, 0.95, fly);

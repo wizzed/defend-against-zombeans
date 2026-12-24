@@ -27,8 +27,10 @@ const WAKE_KNOWN := 30.0
 ## stops coping the siege levels off instead of growing until nothing could save it.
 const LIVE: Array[Vector2] = [Vector2(0, 14), Vector2(10, 30), Vector2(50, 170), Vector2(100, 330), Vector2(120, 440), Vector2(180, 900), Vector2(240, 1800), Vector2(300, 2900), Vector2(350, 4000), Vector2(450, 5600), Vector2(500, 6500), Vector2(600, 7300), Vector2(900, 7400)]
 ## Zombies step out behind the veil line, between these two depths.
-const SPAWN_NEAR := Terrain.DREAD - 7.0
-const SPAWN_FAR := Terrain.GATE_Z + 2.0
+static var SPAWN_NEAR: float:
+	get: return Terrain.DREAD - 7.0
+static var SPAWN_FAR: float:
+	get: return Terrain.GATE_Z + 2.0
 ## Coins per kill by Siren level, like RingDirector.PAY.
 const LANE_PAY := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 ## The most bodies a mix of tough zombies may cost. Weak mixes never bring extra bodies: they are safety, not speed.
@@ -37,8 +39,12 @@ const TOUGH_COST := 0.9
 const RISE_AT: Array[int] = [450_000, 600_000, 750_000, 900_000]
 const RISE := 0.13
 const RISE_PACE := 0.06
-static var LANE: float:
-	get: return Terrain.HALF_W - 8.0
+const LANE := Terrain.HALF_W - 8.0
+## The dial at its very end: every portal pours, nobody waits for a turn, the lulls are short, and there are this many more of
+## them, under way and at once.
+const FLOOD := 1.4
+const FLOOD_ALIVE := 1.6
+const FLOOD_LULL := 0.4
 const PLAYER_GAP := 22.0
 const ORB_MAX := 160
 const VAR_LEAPER := 1; const VAR_SPITTER := 2; const VAR_SAPPER := 3; const VAR_HERALD := 4
@@ -54,6 +60,11 @@ var known := 0.0
 ## valley tops out near 350 kills a second, however loud the dial and whatever stands beside the Siren.
 var flood := 1.0
 var _now := 0.0
+## The dial stands at its end and the valley has heard it.
+var full := false
+var _look_t := 0.0
+var _told_flood := 0.0
+var _pinned := 0
 var spawned_bodies := 0
 var _tide_t := 0.0
 var _was_surge := false
@@ -125,7 +136,7 @@ func spawn_rate() -> float:
 	return kills_per_second(heard if heard > 0.0 else float(s.volume), s.level, SeedTwist.crowd(s.mix)) * s.call_mult() * (1.0 + _lure_bonus()) * flood * supply()
 
 ## Share of the curve that this map sends, times the late answer of the gates.
-func supply() -> float: return share_of_map() * Land.crowd() * (1.0 + RISE * risen()) * crew() * Boons.mult(&"supply")
+func supply() -> float: return (FLOOD if full else 1.0) * share_of_map() * Land.crowd() * (1.0 + RISE * risen()) * crew() * Boons.mult(&"supply")
 ## More players, more zombies and so more coins. Tougher ones too, see coop_hp and GameState.fists().
 const CREW: Array[float] = [1.0, 1.35, 1.7, 2.0]
 static func crew() -> float: return CREW[clampi(Net.player_count() - 1, 0, 3)]
@@ -169,6 +180,8 @@ func _physics_process(dt: float) -> void:
 	if _lure_t <= 0.0: _lure_t = 1.0; _read_lures()
 	_drive_spitters(dt)
 	var dial := _listen(float(Game.siren.volume), dt); var v := dial * Game.siren.call_mult(); _now = v
+	var was := full; full = dial > 0.0 and not Game.siren.dead and Game.siren.volume >= Game.siren.cap() and dial >= Game.siren.cap() * 0.98
+	if full and not was and GameState.run_time >= _told_flood: _told_flood = GameState.run_time + 90.0; Net.broadcast(&"director", &"ev_flood", [])
 	var on := v > 0.0 and GameState.phase == GameState.Phase.PLAYING and not Game.siren.dead
 	if on and not _was_on: _open_night(v)
 	_was_on = on
@@ -197,6 +210,7 @@ func _advance_fronts(dt: float, v: float) -> void:
 	_tide_t += dt
 	# Two beating sines: long swells with an uneven rhythm, mean 1. Loud sirens never let up as much.
 	var deep := lerpf(0.62, 0.38, clampf(v / 500.0, 0.0, 1.0)); var period := lerpf(46.0, 30.0, clampf(v / 500.0, 0.0, 1.0))
+	if full: deep *= FLOOD_LULL
 	tide = 1.0 + deep * sin(_tide_t * TAU / period) + deep * 0.4 * sin(_tide_t * TAU / (period * 0.37) + 1.0)
 	var high := tide > 1.0 + deep * 0.9
 	if high and not _was_surge: surge.emit()
@@ -204,6 +218,14 @@ func _advance_fronts(dt: float, v: float) -> void:
 	var want := 1 if v < 60 else 2 if v < 120 else 3 if v < 240 else 4 if v < 350 else 5 if v < 500 else 7
 	# More gates and burrows, more of them open at once.
 	want += Land.step() * (0 if v < 60 else 1 if v < 240 else 2)
+	if full:
+		# There may be a hundred burrows: looking twice a second will do.
+		_look_t -= dt
+		if _look_t <= 0.0: _look_t = 0.5; _pinned = _all_open()
+		want = _pinned
+	else:
+		_look_t = 0.0
+		for f in fronts: if f.get("pin", false): f.pin = false; f.life = f.t + rng.randf_range(4.0, 16.0)
 	for f in fronts: f.t += dt; _drift(f, dt)
 	fronts = fronts.filter(func(f): return f.t < f.life and (f.lure < 0 or f.lure < _lures.size()))
 	var free := 0
@@ -212,6 +234,19 @@ func _advance_fronts(dt: float, v: float) -> void:
 	while free < want: _open_front(v, -1); free += 1
 	for l in _lures.size():
 		if not fronts.any(func(f): return f.lure == l): _open_front(v, l)
+
+## Every portal has a front of its own that stays. How many fronts that takes; on the round map it is as many as fit around it.
+func _all_open() -> int:
+	for x in Terrain.GATES:
+		var shut: bool = Game.objectives != null and Game.objectives.shut_gate(x); var mine := false
+		for f in fronts:
+			if f.get("pin", false) and is_equal_approx(f.gate, x):
+				mine = true
+				if shut: f.life = 0.0
+		if mine or shut: continue
+		fronts.append({"x": x, "gate": x, "pin": true, "dx": 0.0, "w": minf(9.0, Land.gate_step * 0.4), "t": 0.0, "life": INF, "ph": rng.randf() * TAU, "acc": 0.0, "lure": -1})
+		front_opened.emit(atan2(x, Terrain.GATE_Z), false)
+	return 0
 
 func _open_front(v: float, lure: int) -> void:
 	var loud := clampf(v / 450.0, 0.0, 1.0)
@@ -237,7 +272,7 @@ func _emit(dt: float, dial: float, v: float) -> void:
 	if h.capacity_left() < 64: return
 	var more := Game.siren.call_mult()
 	# A stampede may crowd the valley: half as many again, or it would drown in its own first ranks.
-	var limit := mini(LIVE_MAX, int(live_cap(dial) * live_share() * Land.alive() * more * crew() * (1.5 if stampeding() and _tense() else 1.0)))
+	var limit := mini(LIVE_MAX, int(live_cap(dial) * live_share() * Land.alive() * more * crew() * (FLOOD_ALIVE if full else 1.0) * (1.5 if stampeding() and _tense() else 1.0)))
 	var gate := clampf((limit - h.alive_count) / (limit * 0.12), 0.0, 1.0)
 	var kps := kills_per_second(dial, level, mix) * more * (1.0 + _lure_bonus()) * flood * supply()
 	var points := points_per_second(dial, level, mix) * more * (1.0 + _lure_bonus()) * flood * supply() * stampede() * tide * gate * dt
@@ -261,7 +296,7 @@ func _raw_density() -> float:
 	for l in _lures: s += l.density
 	return s
 ## Fronts take turns being the dangerous one.
-func _swell(f: Dictionary) -> float: return 0.25 + maxf(0.0, sin(f.t * 0.32 + f.ph)) * 1.5
+func _swell(f: Dictionary) -> float: return 1.0 if full else 0.25 + maxf(0.0, sin(f.t * 0.32 + f.ph)) * 1.5
 
 ## One rank of zombies, shoulder to shoulder, facing home.
 func _rank(f: Dictionary, v: float, mix: PackedInt32Array) -> void:
@@ -346,9 +381,9 @@ func _settle(q: Vector2) -> Vector2:
 		if q.y < SPAWN_FAR: q.y = SPAWN_NEAR - rng.randf() * 6.0; q.x = rng.randf_range(-LANE, LANE)
 	return Vector2.INF
 
-## Big ones march out of the gate like everybody else.
+## Big ones always march out of the middle gate.
 func pick_site(_want := 0.0) -> Vector3:
-	var x := _free_lane(); var z := Terrain.DREAD - 12.0
+	var x := 0.0; var z := Terrain.DREAD - 12.0
 	return Vector3(x, Game.terrain.height_at(x, z) if Game.terrain else 0.0, z)
 
 ## Escorts and crawlers. Returns the ids. Not limited to legal wave sites, but never in cliffs or walls.
@@ -404,7 +439,7 @@ func stampede() -> float:
 ## Factor on one front's share of them: nearly everything goes down the chosen one.
 func stampede_share(f: Dictionary) -> float:
 	if _stamp_t < STAMPEDE_CALL or _stamp_t >= STAMPEDE_CALL + STAMPEDE_TIME: return 1.0
-	return 8.0 if f.get("rush", -1.0) == _stamp_id else 0.1
+	return (3.0 if full else 8.0) if f.get("rush", -1.0) == _stamp_id else 0.6 if full else 0.1
 
 func _on_peak() -> void:
 	if not Net.is_host() or _now < STAMPEDE_AT or _stamp_t >= 0.0: return
@@ -423,6 +458,10 @@ func ev_stampede(bearing: float) -> void:
 	Audio.play(&"horde_howl", 4.0, 0.8); Audio.play(&"herald_horn", 4.0)
 	if Game.hud: Game.hud.banner("STAMPEDE", "They all come down one road" if Game.siren.level < 3 or not _tense() else "A big one, and all down one road", Color("#e8423a"), "horn")
 	front_opened.emit(bearing, false)
+
+func ev_flood() -> void:
+	Audio.play(&"horde_howl", 3.0, 0.9)
+	if Game.hud: Game.hud.banner("EVERY %s IS OPEN" % ("PORTAL" if Terrain.canyon() else "BURROW"), "Turn the Siren down a notch to slow them", Color("#e8423a"), "horn")
 
 func _events(dt: float) -> void:
 	if Game.bosses and Game.bosses.fighting(): return

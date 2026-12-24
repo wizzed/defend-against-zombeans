@@ -75,6 +75,17 @@ func _open_front(v: float, lure: int) -> void:
 	if src != Vector4.ZERO: fronts[-1].src = src
 	front_opened.emit(a, lure >= 0)
 
+## Every burrow and crater that is open pours. Without any, a front every few metres of the way round.
+func _all_open() -> int:
+	var many := 0
+	for s in (Game.terrain.sources() if Game.terrain else [] as Array[Vector4]):
+		if not _open_source(s): continue
+		many += 1
+		if fronts.any(func(f: Dictionary) -> bool: return f.get("pin", false) and f.src == s): continue
+		var a := atan2(s.x, s.y)
+		fronts.append({"a": a, "da": 0.0, "w": 0.1, "r": Vector2(s.x, s.y).length(), "pin": true, "src": s, "t": 0.0, "life": INF, "ph": rng.randf() * TAU, "acc": 0.0, "lure": -1})
+	return 0 if many > 0 else 14
+
 func _free_bearing() -> float:
 	var best := 0.0; var score := -INF
 	for k in 10:
@@ -137,7 +148,8 @@ func _settle(q: Vector2) -> Vector2:
 func pick_site(want_r := 120.0) -> Vector3:
 	var best := Vector2.INF
 	for k in 24:
-		var a := _free_bearing() if Game.siren else rng.randf_range(-PI, PI)
+		# Straight up the north road, and only as far beside it as it takes to find room.
+		var a := PI + (k + 1) / 2 * 0.06 * (1 if k % 2 == 0 else -1)
 		var r := clampf(maxf(want_r, _radius_at(a) + 6.0), MIN_R, MAX_R - 6.0)
 		best = _settle(Vector2(sin(a), cos(a)) * r)
 		if best != Vector2.INF: break

@@ -15,11 +15,14 @@ func _ready() -> void:
 		for k in 8:
 			var a := TAU * k / 8.0 + 0.2; var id: String = ["watchtower", "gatling", "mortar", "tesla"][k % 4]
 			b.place_free(id, b.snap(Vector3(sin(a), 0, cos(a)) * 19.5, id, 0), 0, 1)
-	var s := Game.siren; s.level = 4; s.unlocked = 4; s.mix = PackedInt32Array([50, 30, 10, 10, 0]); s.cmd_set_volume(300); Game.director.heard = 300.0
+	var s := Game.siren; s.level = int(Game.arg("level", "4")); s.unlocked = mini(5, s.level); s.mix = PackedInt32Array([50, 30, 10, 10, 0]); s.cmd_set_volume(int(Game.arg("volume", "300"))); Game.director.heard = float(s.volume)
 	Game.hud.guide.skip()
 	await get_tree().create_timer(float(Game.arg("wait", "17"))).timeout
 	var cam := Camera3D.new(); cam.fov = 70; cam.far = 1200; add_child(cam); cam.make_current(); Game.hud.hide()
 	var shots := [["wall", Vector3(3, 4.5, -20), Vector3(0, 6, -120)], ["hill", Vector3(12, 14, -92), Vector3(0, 10, -190)], ["base", Vector3(0, 46, 62), Vector3(0, 0, -60)], ["top", Vector3(0, 150, -40), Vector3(0, 0, -81)], ["gate", Vector3(-10, 14, -140), Vector3(0, 18, -190)]]
+	if Terrain.canyon() and Game.flag("long"):
+		var l := Land.longer
+		shots = [["wall", Vector3(3, 6.5, -20), Vector3(0, 8, -120)], ["hill", Vector3(9, 20, -100 - l), Vector3(0, 14, -196 - l)], ["gates", Vector3(0, 30, -138 - l), Vector3(0, 16, -200 - l)], ["fly", Vector3(0, 62, 60), Vector3(0, 0, -90 - l * 0.6)]]
 	if not Terrain.canyon():
 		shots = [["wall", Vector3(-4, 5, 20), Vector3(10, 5, 90)], ["base", Vector3(0, 62, 74), Vector3(0, 0, -6)], ["top", Vector3(0, 190, 0.1), Vector3.ZERO]]
 	if Game.flag("all"):

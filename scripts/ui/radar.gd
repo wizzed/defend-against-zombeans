@@ -5,7 +5,7 @@ class_name Radar extends HudPart
 const SHADER := "shader_type canvas_item;
 uniform sampler2D horde : filter_nearest;
 uniform vec4 yard;  // west, north, east, south
-uniform float land_half = 256.0; uniform float valley = 238.0; uniform sampler2D edge_tex : repeat_disable, filter_linear;  // See Land.
+uniform vec3 marks = vec3(58.0, 88.0, 118.0); uniform float dread = 152.0; uniform float top = 200.0; uniform float land_half = 256.0; uniform float valley = 238.0; uniform sampler2D edge_tex : repeat_disable, filter_linear;  // See Land.
 uniform vec4 bub[64]; uniform int bubs = 0; uniform bool ring_map = false;  // The round valley.
 
 uniform vec2 me; uniform float yaw; uniform float range_m = 88.0; uniform float t; uniform float danger; uniform float pulse; uniform float edge = 0.0;  // 1 just after the player crossed the border, or the border moved.
@@ -38,11 +38,11 @@ void fragment() {
 		vec2 ends = texture(edge_tex, vec2(0.5, ((w.y + land_half) * 0.5 + 0.5) / (land_half + 1.0))).rg;
 		float b = max(max(ends.x + 3.0 - w.x, w.x - ends.y + 3.0), max(yard.y - w.y, w.y - yard.w));
 		col = mix(col, grass, smoothstep(px, -px, b));
-		col = mix(col, col + 0.10, smoothstep(px * 1.6, px * 0.6, min(abs(w.y + 58.0), min(abs(w.y + 88.0), abs(w.y + 118.0)))));
+		col = mix(col, col + 0.10, smoothstep(px * 1.6, px * 0.6, min(abs(w.y + marks.x), min(abs(w.y + marks.y), abs(w.y + marks.z)))));
 		// The Evil Towers' ground, and the cliffs.
-		col = mix(col, vec3(0.36, 0.08, 0.20), smoothstep(-px, px, -152.0 - w.y) * 0.8);
-		col = mix(col, vec3(0.95, 0.2, 0.35), smoothstep(px * 2.4, px * 1.0, abs(w.y + 152.0)));
-		if (max(max(w.x - ends.y, ends.x - w.x), max(-200.0 - w.y, w.y - 42.0)) > 0.0) col = deep * 0.4;
+		col = mix(col, vec3(0.36, 0.08, 0.20), smoothstep(-px, px, -dread - w.y) * 0.8);
+		col = mix(col, vec3(0.95, 0.2, 0.35), smoothstep(px * 2.4, px * 1.0, abs(w.y + dread)));
+		if (max(max(w.x - ends.y, ends.x - w.x), max(-top - w.y, w.y - 42.0)) > 0.0) col = deep * 0.4;
 		else col = rim(col, w, b, px);
 	}
 	// Horde: a jittered dot per 4 m patch, more of them where the 8 m cell is fuller.
@@ -77,6 +77,7 @@ func _ready() -> void:
 	_dial = ColorRect.new(); _dial.material = _mat; _dial.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_dial)
 	_dial.position = _mid() - Vector2(R, R); _dial.size = Vector2(R, R) * 2.0
 	_tex = ImageTexture.create_from_image(Image.create_empty(Land.hn, Land.hn, false, Image.FORMAT_RGBA8))
+	_mat.set_shader_parameter("marks", Vector3(Terrain.RINGS[1], Terrain.RINGS[2], Terrain.RINGS[3])); _mat.set_shader_parameter("dread", -Terrain.DREAD); _mat.set_shader_parameter("top", -Terrain.TOP)
 	_mat.set_shader_parameter("land_half", Land.half); _mat.set_shader_parameter("valley", Land.valley); _mat.set_shader_parameter("edge_tex", Terrain.edges())
 	for kv in [["horde", _tex], ["grass", Color("4d6b38")], ["deep", Color("33262f")], ["gold", UI.GOLD], ["zed", Color("a8e060")], ["hot", Color("ff6a3c")]]: _mat.set_shader_parameter(kv[0], kv[1])
 	_marks = Control.new(); _marks.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_marks); _marks.draw.connect(_draw_marks)
@@ -156,6 +157,8 @@ func _to_dial(w: Vector3, clamp_edge := false) -> Vector2:
 	if d.length() > 0.93: return _mid() + d.normalized() * 0.93 * R if clamp_edge else Vector2.INF
 	return _mid() + d * R
 
+static func _flag(ci: RID, at: Vector2, size: float) -> void: Glyphs.draw(ci, "flag", at, size, Objectives.LOOKS.banner.color, 3.5)
+
 const KIND_COLOR := {"wall": Color("d8c8b4"), "gate": Color("d8c8b4"), "turret": Color("ffc93c"), "barracks": Color("7fb4ee"), "hazard": Color("ff8f4a"), "core": Color("fbf5ea")}
 const SALVAGE := {"scr": Color("ffb45c"), "cor": Color("c77bff"), "hrt": Color("ff4f6d")}
 func _draw_marks() -> void:
@@ -182,9 +185,17 @@ func _draw_marks() -> void:
 			if n.taken: continue
 			var q := _to_dial(n.pos)
 			if q != Vector2.INF: UI.circle(ci, q, 5.0, UI.INK); UI.circle(ci, q, 3.2, SALVAGE[n.res])
-	# Side goals wait for the first steps, and the banners for their turn, see ObjectivesView.lit().
+	# Side goals wait for the first steps, see ObjectivesView.lit(). Every enemy flag is a red flag; the nearest one sticks to the
+	# rim while it is out of range, so there is always a way to go.
 	if Game.objectives:
+		var next := {}; var bd := INF
 		for o: Dictionary in Game.objectives.items.values():
+			if o.kind == "banner" and p.global_position.distance_squared_to(o.pos) < bd: bd = p.global_position.distance_squared_to(o.pos); next = o
+		for o: Dictionary in Game.objectives.items.values():
+			if o.kind == "banner":
+				var at := _to_dial(o.pos, o == next)
+				if at != Vector2.INF: _flag(ci, at, 24.0 if o == next else 20.0)
+				continue
 			if not Game.objectives.view.listed(o): continue
 			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _to_dial(o.pos, o.zone < 0)
 			if q != Vector2.INF: UI.circle(ci, q, 13.0 + 1.5 * sin(clock * 4.0), Color(look.color, 0.3)); Glyphs.draw(ci, look.glyph, q, 22, look.color, 3)

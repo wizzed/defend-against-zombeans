@@ -152,7 +152,7 @@ func _limits() -> void:
 func _finale() -> void:
 	world(); h.clear(); b.town_hall.hp = 1e6
 	for k in 40: h.spawn(0, randf_range(-40, 40), -80)
-	b.place_free("wood_wall", Vector3(0, 0, -100)); var cor: int = Economy.bank.cor
+	b.place_free("wood_wall", Vector3(0 if TestMap.canyon() else 40, 0, -100)); var cor: int = Economy.bank.cor
 	var late := call_in("hulk", Vector3(0, 0, -120)); var said := [0]; m.miniboss_defeated.connect(func(_x: BigEnemy) -> void: said[0] += 1)
 	GameState.kills = GameState.GOAL - 1; GameState._next_ms = 99; GameState.add_kills(1)
 	check(Game.siren.dead and m.finale == BossManager.Finale.OVERLOAD and GameState.phase == GameState.Phase.PLAYING and GameState.goal_time >= 0.0, "one million: the Siren overloads")
