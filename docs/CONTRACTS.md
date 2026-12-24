@@ -91,7 +91,9 @@ Navigation is `horde.nav` (`FlowField`): `rect_cells`, `set_block(cells, buildin
 Costs: zombie sim is about 2 ms per tick for 6,000. `raycast` ~20 us, `find_target` ~4 us. Budget your system in the same spirit: hundreds of turrets, 1,500 kills/s.
 
 ## Boons (`scripts/systems/boons.gd`, `data/boons.json`)
-At kill milestones the crew picks one of three. Read them anywhere, they are neutral without boons: `Boons.mult(&"gun_rate")` (a factor, 1.0) and `Boons.plus(&"squad")` (a sum, 0.0). `Game.boons.taken` is the list of ids; `BoonScreen.shelf(...)` and `BoonScreen.pin_at(...)` draw them.
+The crew has one level, 1 to 30, read from the kills that count (`Boons.LEVELS`, `Boons.level_of(kills)`, `Game.boons.level`): it is not in the net state or the save. Every level adds `Boons.HEALTH` of a bean's own health (`PlayerController._max_hp()`), and the levels in `CARDS_AT` deal a hand: the crew picks one of three. Read the cards anywhere, they are neutral without any: `Boons.mult(&"gun_rate")` (a factor, 1.0) and `Boons.plus(&"squad")` (a sum, 0.0). `Game.boons.taken` is the list of ids and `Game.boons.grade(i)` the grade of each; `BoonScreen.shelf(...)` and `BoonScreen.pin_at(...)` draw them.
+- Hands from level 10 are grade II, from 20 grade III. The data holds the numbers of grade I; `Boons.effect(id, grade)` makes the others and keeps them inside `LEAST`, `MOST` and `FLOOR`. A trade names its bad side in `"bad"`, which grows more slowly.
+- `text` in the data is a template, so the card always says the number the game uses: `{key}`, `{key%}` in percent, `{key#}` as in "6th", `{key|one|many}` for the word after a number. Show `Boons.text(id, grade)`, never the raw text. A card has room for two short lines, about 45 letters.
 - A new boon is a line in the data, a read where it matters and a line in `test_boons.gd`, which fails for a boon nobody tries.
 - Copies of a number (turret stats, health, squads) are read again in `Boons._spread()`.
 - Tests of other systems run without boons. `--boons=on` deals them, `--boons=all` or a list of ids takes them at the start, `--boons=none` turns them off (bot runs deal by default).

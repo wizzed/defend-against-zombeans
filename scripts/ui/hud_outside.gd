@@ -1,5 +1,10 @@
 class_name HudOutside extends HudPart
 ## What you carry, over the bank, and the way home, over the hotbar once you have something to lose. Empty and invisible inside the base.
+## Is there a line over the hotbar?
+func says() -> bool:
+	if not visible or Game.objectives == null or Game.player == null: return false
+	var r := Game.objectives.recall
+	return (r.showing() and r.held > 0.0) or ((r.cooldown > 0.0 or not Game.objectives.load_of(Net.my_id()).is_empty() or Game.player.hp < Game.player.max_hp * 0.5) and Game.build != null and Game.build.border_distance(Game.player.global_position) > 6.0)
 func _process(dt: float) -> void:
 	clock += dt
 	var o := Game.objectives; var p := Game.player

@@ -1,5 +1,5 @@
 extends PlayKit
-## Boons: the deal, picking by hand, by itself, by vote and with real keys, rerolls, saving, and every single boon doing
+## Levels and the health they give, grades and what the cards say about them. Boons: the deal, picking by hand, by itself, by vote and with real keys, rerolls, saving, and every single boon doing
 ## what its card says.
 ##   tools/gd.sh <box> --headless --fixed-fps 60 res://scripts/tests/test_boons.tscn -- --test [--map=ring] [--only=deal,pick,...]
 var o: Boons
@@ -8,12 +8,14 @@ func _init() -> void: Boons.always = true
 
 func play() -> void:
 	if want("deal"): _deal()
+	if want("grades"): _grades()
+	if want("levels"): await _levels()
 	if want("pick"): await _pick()
 	if want("afk"): await _afk()
 	if want("keys"): await _keys()
 	if want("vote"): await _vote()
 	if want("each"): await _each()
-	if Game.arg("only") == "thorns": await begin(5); o.next = 11; wake(); p.teleport(ground(10, 20)); await _thorns()
+	if Game.arg("only") == "thorns": await begin(5); o.next = Boons.CARDS_AT.size(); wake(); p.teleport(ground(10, 20)); await _thorns()
 	if want("save"): await _save()
 
 ## The kit always starts in the canyon; this one goes where --map says.
@@ -33,7 +35,7 @@ func _deal() -> void:
 	var ids := {}; var bad := []; var glyph := Glyphs._build("no such glyph").hash()
 	for d in Boons.all:
 		ids[d.id] = true
-		if not d.rarity in ["common", "rare", "epic"] or not (d.has("mul") or d.has("add")) or not String(d.text).ends_with(".") or RegEx.create_from_string("[0-9]").search(d.text) == null: bad.append(d.id)
+		if not d.rarity in ["common", "rare", "epic"] or not (d.has("mul") or d.has("add")) or not String(d.text).ends_with(".") or RegEx.create_from_string("[0-9]").search(Boons.text(d.id)) == null: bad.append(d.id)
 		for g: String in [d.icon, d.get("mark", "star")]: if Glyphs._build(g).hash() == glyph and g != "star": bad.append(g)
 	check(ids.size() == Boons.all.size() and ids.size() >= 45 and bad.is_empty(), "%d boons, each with a sentence, a number, an effect and a drawn icon %s" % [ids.size(), bad])
 	var a := Boons.deal(77); var hands := {}; var dup := 0; var early := 0; var same_cat := 0
@@ -50,8 +52,85 @@ func _deal() -> void:
 	check(hands.size() > 50 and dup == 0 and early == 0 and same_cat == 0, "60 seeds: %d different first hands, %d repeats, %d too early, %d hands about one thing" % [hands.size(), dup, early, same_cat])
 	check(Boons.majority({1: 2, 2: 0}) == 0 and Boons.majority({1: 2, 2: 2, 3: 0}) == 2 and Boons.majority({1: 1}) == 1, "majority wins, a tie goes to the first card dealt")
 	var sup := 1.0
-	for d in Boons.all: sup *= float(d.get("mul", {}).get("supply", 1.0))
+	for d in Boons.all: sup *= float(Boons.effect(d.id, 3).mul.get("supply", 1.0))
 	check(sup <= 1.4, "all boons together call %d%% more zombies" % roundi((sup - 1.0) * 100.0))
+
+# ---------------------------------------------------------------- grades
+
+## Every card at every grade: stronger than before, inside its limits, and its sentence says the very numbers the game uses.
+func _grades() -> void:
+	Boons.load_data(); var hands := range(Boons.CARDS_AT.size()).map(func(n: int) -> int: return Boons.grade_of(n))
+	check(hands == [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3], "hands at levels %s are of grade %s" % [Boons.CARDS_AT, hands])
+	var same := []; var weak := []; var wild := []; var lies := []; var silent := []; var num := RegEx.create_from_string("[0-9]+(\\.[0-9]+)?")
+	for d in Boons.all:
+		var last := {}; var bad: Array = d.get("bad", [])
+		for g in [1, 2, 3]:
+			var e := Boons.effect(d.id, g); var said := Boons.text(d.id, g); var told := num.search_all(said).map(func(m: RegExMatch) -> float: return m.get_string().to_float())
+			if said.contains("{") or said.contains("}"): lies.append("%s: %s" % [d.id, said])
+			for kind: String in ["mul", "add"]:
+				if e[kind].size() != d.get(kind, {}).size(): lies.append(d.id)
+				for k: String in e[kind]:
+					var v: float = e[kind][k]; var raw := float(d[kind][k]); var far := absf(v - 1.0) if kind == "mul" else v
+					if g == 1 and not is_equal_approx(v, raw): same.append(k)
+					# The number a reader sees, as a plain number or in percent.
+					var sees: Array[float] = [v, far * 100.0]
+					if not sees.any(func(x: float) -> bool: return told.any(func(y: float) -> bool: return absf(x - y) < 0.001)): lies.append("%s %s %s: %s" % [d.id, k, v, said])
+					if v <= 0.0 or not is_finite(v) or (kind == "mul" and ((raw < 1.0) != (v < 1.0) or v < Boons.LEAST.get(k, 0.1) - 0.0001)) or v > Boons.MOST.get(k, INF) + 0.0001: wild.append("%s %s" % [k, v])
+					if kind == "add" and raw >= 1.0 and v != floorf(v): wild.append("%s %s is no whole number" % [k, v])
+					# Better every time; only a floor may stop it. The bad side never outgrows the good one.
+					if g > 1 and not k in bad:
+						var better: bool = v < last[k] if k == "gun_pop" or raw < 1.0 and kind == "mul" else v > last[k]
+						if not better and not (is_equal_approx(v, last[k]) and (is_equal_approx(v, Boons.LEAST.get(k, -1.0)) or is_equal_approx(v, Boons.MOST.get(k, -1.0)))): weak.append("%s %d" % [k, g])
+					if g > 1 and k in bad and absf(v - 1.0) > absf(raw - 1.0) * Boons.BAD[g - 1] + 0.006: weak.append("%s is too mean" % k)
+					last[k] = v
+		if d.cat == "trade" and bad.is_empty(): silent.append(d.id)
+	check(same.is_empty(), "grade I is what the data says %s" % [same]); check(weak.is_empty(), "every grade is stronger than the one before %s" % [weak]); check(wild.is_empty(), "nothing goes past its floor or cap %s" % [wild])
+	check(lies.is_empty(), "every sentence says the true number at every grade %s" % [lies]); check(silent.is_empty(), "every trade names its bad side %s" % [silent])
+	check(Boons.text("rubber_bullets", 1).contains("1 more zombean ") and Boons.text("rubber_bullets", 2).contains("2 more zombeans ") and Boons.text("party_poppers", 3).contains("3rd") and Boons.text("party_poppers", 1).contains("6th"), "one zombean, two zombeans; every 6th, every 3rd")
+	for id: String in ["hair_trigger", "party_poppers", "thick_skin", "bulk_buyer", "glass_cannon"]: note("%s | %s | %s" % [Boons.text(id, 1), Boons.text(id, 2), Boons.text(id, 3)])
+	# Cards on top of a full beanstalk still do what they say. Only a twisted seed on top of both meets the last floor.
+	var low := []; var grown := {}
+	for t: Dictionary in Talents.all: for k: String in t.get("mul", {}): grown[k] = grown.get(k, 1.0) * (1.0 + float(t.mul[k]) * int(t.ranks))
+	for k: String in Boons.FLOOR:
+		var x: float = minf(1.0, grown.get(k, 1.0))
+		for d in Boons.all: if d.get("mul", {}).has(k): x *= minf(1.0, Boons.effect(d.id, 3).mul[k])
+		if x < Boons.FLOOR[k] - 0.0001: low.append("%s %.3f" % [k, x])
+	check(low.is_empty(), "cards and talents together stay above the last floor %s" % [low])
+
+# ---------------------------------------------------------------- levels
+
+func _levels() -> void:
+	var L := Boons.LEVELS; var gaps := range(1, L.size()).map(func(i: int) -> int: return L[i] - L[i - 1])
+	check(L.size() == 30 and L[0] == 0 and range(2, gaps.size()).all(func(i: int) -> bool: return gaps[i] >= gaps[i - 1]), "30 levels, every step at least as long as the one before %s" % [gaps])
+	check(Boons.CARDS_AT.map(func(l: int) -> int: return L[l - 1]) == [1_000, 2_500, 7_500, 15_000, 35_000, 60_000, 100_000, 150_000, 250_000, 400_000, 700_000], "the cards come at the kills they always came at")
+	for goal: int in [10_000, 50_000, 300_000, 1_000_000, 5_000_000]:
+		await fresh(goal, 5); o = Game.boons; o.next = Boons.CARDS_AT.size(); var ok := o.level == 1 and is_equal_approx(p.max_hp, 100.0); var at := []
+		for l in range(2, 31):
+			at.append(Boons.need(l)); ok = ok and at[-1] > Boons.need(l - 1) and at[-1] < goal and Boons.level_of(at[-1] - 1) == l - 1 and Boons.level_of(at[-1]) == l and Boons.progress(at[-1]) < 0.001 or (ok and l == 30 and Boons.progress(at[-1]) == 1.0)
+		ok = ok and Boons.level_of(goal) == 30 and Boons.level_of(goal * 9) == 30
+		check(ok, "a run to %s: level 30 at %s, and no further %s" % [UI.commas(goal), UI.commas(at[-1]), at])
+	await begin(); o.next = Boons.CARDS_AT.size(); var told := []; o.leveled.connect(func(l: int, by: float) -> void: told.append([l, roundi(by)]))
+	p.hp = 40.0; p._regen_wait = 1e6; GameState.kills = L[1] - 1; await steps(3); check(o.level == 1 and p.max_hp == 100.0 and told.is_empty(), "one kill short of it nothing happens")
+	GameState.kills = L[1]; await steps(3); check(o.level == 2 and near(p.max_hp, 104.0) and near(p.hp, 44.0) and told == [[2, 4]], "level 2: %d of %d health, the new part filled %s" % [p.hp, p.max_hp, told])
+	var table := []
+	for l: int in [10, 20, 30]: GameState.kills = L[l - 1]; await steps(3); table.append(roundi(p.max_hp))
+	check(table == [136, 176, 216] and near(p.hp, 156.0), "health at 10, 20 and 30: %s, and the wounds are still there (%d)" % [table, p.hp])
+	p.set_gear("vest", 1); check(near(p.max_hp, 266.0), "a vest comes on top: %d" % p.max_hp); p.set_gear("vest", 0)
+	GameState.kills = 0; await steps(3); p.hp = p.max_hp; p._regen_wait = 0.0; p._safe_t = 0.0; p.call("_go_down"); GameState.kills = L[4]; await steps(3); check(p.downed and p.hp == 0.0 and near(p.max_hp, 116.0), "a level does not get anybody up"); p.revive(); check(near(p.hp, 58.0), "but counts once they stand")
+	# Kills past a closed gate are not counted, so they make no level.
+	await begin(); o.next = Boons.CARDS_AT.size(); GameState._gated = true; GameState._next_ms = 0; GameState.kills = GameState.cap() - 1; await steps(3); var l5 := o.level
+	GameState.add_kills(50_000); await steps(3); check(GameState.kills == GameState.boss_at(0) and o.level == l5 and l5 == 5, "50,000 more behind a closed gate: still level %d" % o.level)
+	# Somebody who joins late gets the state first and the kills after it, see NetworkManager.apply_snapshot.
+	await begin(); o.next = Boons.CARDS_AT.size(); GameState.kills = L[11]; await steps(3); o.ev_taken("hair_trigger", 0, "hand"); o.ev_taken("thick_skin", 4, "hand"); var snap := bytes_to_var(var_to_bytes(Net.snapshot())) as Dictionary
+	await fresh(); o = Game.boons; var news := []; o.leveled.connect(func(l: int, _by: float) -> void: news.append(l)); Net.apply_snapshot(snap); await steps(4)
+	check(o.level == 12 and near(p.max_hp, 144.0) and near(p.hp, p.max_hp) and news.is_empty(), "joining late: level %d and %d health at once, without a fanfare" % [o.level, p.max_hp])
+	check(o.taken == ["hair_trigger", "thick_skin"] and o.grades == [1, 2] and near(Boons.mult(&"hurt"), Boons.effect("thick_skin", 2).mul.hurt), "and the crew's cards with their grades: %s %s" % [o.taken, o.grades])
+	GameState.kills = L[12]; await steps(3); check(news == [13], "the next level is news")
+	# A run from before there were grades and levels.
+	var old: Dictionary = snap.sys[&"boons"]; old.erase("grades"); await fresh(); o = Game.boons; Net.apply_snapshot(snap); await steps(4)
+	check(o.taken.size() == 2 and o.grade(0) == 1 and o.grade(1) == 1 and near(Boons.mult(&"hurt"), 0.75) and o.level == 12, "an old save: its cards are grade I, its level comes from its kills")
+	o.ev_taken("light_feet", 9, "hand"); check(o.grades.size() == 3 and o.grade(1) == 1 and o.grade(2) == 3 and near(Boons.mult(&"walk"), Boons.effect("light_feet", 3).mul.walk), "a card taken after that keeps its own grade")
+	var cards := BoonScreen.CARD * Vector2(3, 1); check(cards.x * cards.y < 330.0 * 3.0 * 214.0 * 0.45, "three cards take %d%% of the room they took" % roundi(cards.x * cards.y / (330.0 * 3.0 * 214.0) * 100.0))
 
 # ---------------------------------------------------------------- picking
 
@@ -81,7 +160,7 @@ func _pick() -> void:
 		await until(func() -> bool: return not o.offer.is_empty(), 8.0); cmd(&"boons", &"cmd_pick", [o.offer_n, 0]); await steps(2); o._quiet = 0.0
 	await secs(1.0); var u := {}
 	for id in o.taken: u[id] = true
-	check(o.taken.size() == 11 and u.size() == 11 and o.offer.is_empty(), "11 milestones, 11 different boons, then no more")
+	check(o.taken.size() == 11 and u.size() == 11 and o.offer.is_empty(), "11 hands, 11 different boons, then no more"); check(o.grades == [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3], "each remembers its grade: %s" % [o.grades])
 	await fresh(10_000, 5); o = Game.boons; o._quiet = 0.0; GameState.kills = 9; await secs(0.2); var none := o.offer.is_empty(); GameState.kills = 10; await secs(0.2)
 	check(none and not o.offer.is_empty(), "a run to 10,000 offers the first at 10 kills"); check(Boons.mult(&"gun_rate") == 1.0 and o.taken.is_empty(), "a new run starts without boons")
 
@@ -132,13 +211,13 @@ func _vote() -> void:
 # ---------------------------------------------------------------- saving
 
 func _save() -> void:
-	Game.args["save"] = "1"; RunSave.erase(); await begin(); bar(1); o.next = 1; o.ev_taken("glass_cannon", 0, "hand"); o.ev_taken("thick_planks", 0, "hand"); await steps(2); var w := lay_wall(); o._quiet = 0.0
+	Game.args["save"] = "1"; RunSave.erase(); await begin(); bar(1); o.next = 1; o.ev_taken("glass_cannon", 0, "hand"); o.ev_taken("thick_planks", 5, "hand"); await steps(2); var w := lay_wall(); o._quiet = 0.0
 	await until(func() -> bool: return not o.offer.is_empty(), 3.0); Economy.bank.usd = 9000; cmd(&"boons", &"cmd_reroll", [1]); await secs(2.0)
 	var was := o.net_state(); var hp := p.max_hp; var wall := w.hp; var uid := w.uid
 	Game.hud.open_pause(); await steps(3); RunSave._join(); var ok := RunSave.save_now(); RunSave._join(); note("saved: %s %s" % [ok, RunSave.blocked()])
 	RunFlow.leave(); await secs(1.0); check(Boons.mult(&"gun_damage") == 1.0, "the menu knows no boons")
 	RunFlow.resume(); await steps(8); grab(); o = Game.boons; Game.hud.close_all(); var now := o.net_state(); was.t = now.t
-	check(now == was, "loaded: same boons, same cards, rerolled as before\n      %s\n      %s" % [was, now])
+	check(now == was and o.grades == [1, 2] and near(Boons.mult(&"wall_hp"), 1.75), "loaded: same boons of the same grades, same cards, rerolled as before\n      %s\n      %s" % [was, now])
 	check(Boons.mult(&"gun_damage") == 1.5 and near(p.max_hp, hp) and near(b.buildings[uid].hp, wall) and near(b.buildings[uid].ratio(), 1.0), "and they work: %d health, wall %d of %d" % [p.max_hp, b.buildings[uid].hp, b.buildings[uid].max_hp()])
 	cmd(&"boons", &"cmd_pick", [1, 0]); await steps(2); check(o.taken.size() == 3, "the cards that waited can be picked"); var next_hand: Array = Boons.deal(77)[0][2]
 	o._quiet = 0.0; bar(2); await secs(0.3); check(Array(o.offer) == next_hand, "and the next ones are still the seed's"); RunSave.erase(); Game.args.erase("save")
@@ -148,8 +227,8 @@ func _save() -> void:
 const Z := -26.0
 func lay_wall() -> Building: return b.place_free("wood_wall", b.snap(Vector3(0, 0, -14), "wood_wall", 0))
 ## Takes these boons and no others, the way the game does it.
-func have(ids: Array) -> void:
-	var walls := Boons.mult(&"wall_hp"); o.taken.assign(ids); o.times.resize(ids.size())
+func have(ids: Array, g := 1) -> void:
+	var walls := Boons.mult(&"wall_hp"); o.taken.assign(ids); o.grades.resize(ids.size()); o.grades.fill(g); o.times.resize(ids.size())
 	o._sum(); o._spread(Boons.mult(&"wall_hp") / walls); o._pops.clear(); o._shot = 0; o._jack = 0; await steps(3)
 ## What fn says without and with a boon.
 func both(id: String, fn: Callable) -> Array:
@@ -159,7 +238,7 @@ func ratio(id: String, fn: Callable, want_: float, tol := 0.02) -> bool:
 	return check(near(got, want_, tol), "%s: %s to %s, x%.2f" % [_say(id), snappedf(r[0], 0.01), snappedf(r[1], 0.01), got])
 func more(id: String, fn: Callable, want_: float, tol := 0.02) -> bool:
 	var r := await both(id, fn); return check(near(float(r[1]) - float(r[0]), want_, tol), "%s: %s to %s" % [_say(id), snappedf(r[0], 0.01), snappedf(r[1], 0.01)])
-func _say(id: String) -> String: _done[id] = true; return "%s (%s)" % [Boons.by_id[id].name, Boons.by_id[id].text]
+func _say(id: String) -> String: _done[id] = true; return "%s (%s)" % [Boons.by_id[id].name, Boons.text(id)]
 var _done := {}
 func clean() -> void: h.clear(); await steps(3)
 ## Shoots once along a row of zombies. Health each of them lost.
@@ -199,7 +278,7 @@ func _thorns() -> void:
 	for x in pen: cmd(&"build", &"cmd_sell", [x.uid])
 
 func _each() -> void:
-	await begin(5); o.next = Boons.MILES.size(); wake(); await clean(); p.max_hp = p._max_hp(); p.hp = p.max_hp; var row: Array[Vector3] = [Vector3(0, 0, -4), Vector3(0, 0, -5.2), Vector3(0, 0, -6.4), Vector3(0, 0, -7.6), Vector3(0, 0, -8.8)]
+	await begin(5); o.next = Boons.CARDS_AT.size(); wake(); await clean(); p.max_hp = p._max_hp(); p.hp = p.max_hp; var row: Array[Vector3] = [Vector3(0, 0, -4), Vector3(0, 0, -5.2), Vector3(0, 0, -6.4), Vector3(0, 0, -7.6), Vector3(0, 0, -8.8)]
 	# Guns
 	await more("long_nails", func() -> float: return float((await shot("pistol", row)).filter(func(x: float) -> bool: return x > 0.5).size()), 2.0)
 	await ratio("hair_trigger", func() -> float: return p.weapons.fire_rate(DB.weapon("pistol")), 1.12)
@@ -310,9 +389,9 @@ func _each() -> void:
 	var boss := func() -> BigEnemy: Game.bosses.spawn_miniboss("hulk", Vector3(30, 0, -60)); await steps(2); return Game.bosses.active[-1]
 	await ratio("big_game", func() -> float: var g: BigEnemy = await boss.call(); return g.max_hp, 1.5); await ratio("big_game", func() -> float: var g: BigEnemy = Game.bosses.active[-1]; return coins(func() -> void: Game.bosses._pay(g)), 3.0, 0.03)
 	var missing := Boons.all.map(func(x: Dictionary) -> String: return x.id).filter(func(id: String) -> bool: return not _done.has(id)); check(missing.is_empty(), "every boon was tried %s" % [missing])
-	await have(Boons.by_id.keys()); await clean()
+	await have(Boons.by_id.keys(), 3); await clean()
 	for k in 300: h.spawn(k % 5, randf_range(-20, 20), -60 + randf_range(-10, 10))
 	await secs(3.0); var kills := GameState.kills; var alive := h.alive_count
 	for i: int in h.lists[0].duplicate(): h.damage(i, 1e9, 0, HordeManager.Src.PLAYER, 1)
-	await secs(1.0); check(GameState.kills - kills <= alive and GameState.kills > kills, "all fifty at once: %d dead of %d, one kill each" % [GameState.kills - kills, alive])
+	await secs(1.0); check(GameState.kills - kills <= alive and GameState.kills > kills, "all fifty at once, at grade III: %d dead of %d, one kill each" % [GameState.kills - kills, alive])
 	await have([]); check(Boons.mult(&"coins") == 1.0 and Boons.plus(&"squad") == 0.0 and not Boons.thorny and not Boons.shocking, "without boons everything is neutral")

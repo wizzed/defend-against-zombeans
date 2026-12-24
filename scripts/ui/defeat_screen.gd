@@ -83,7 +83,7 @@ func _draw_card() -> void:
 	if Talents.gained > 0: SummaryScreen.seeds(ci, Vector2(1440, 330), _t)
 	UI.text(ci, Vector2(548, 802), _line, 22, UI.MUTE)
 	UI.text(ci, Vector2(1246, 802), "World " + GameState.seed_text(), 26, UI.CREAM, 2, UI.black)
-	if Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Vector2(1630, 400), 390, _t, UI.CREAM, stage.get_local_mouse_position())
+	if Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Game.boons.grades, Vector2(1630, 400), 390, _t, UI.CREAM, stage.get_local_mouse_position())
 	if Net.is_host():
 		var w := UI.rich(ci, Vector2(960, 1024), "Hold [reload] to restart right now", 26, UI.CREAM, 1, 5)
 		if _hold > 0.0: UI.bar(ci, Rect2(960 - w * 0.5, 1048, w, 14), _hold / HOLD, UI.GOLD)

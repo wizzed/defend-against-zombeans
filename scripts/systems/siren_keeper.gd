@@ -13,6 +13,8 @@ const DEEP := 7.0
 const AWAY := 60.0
 const AWAY_DARK := 240
 const AWAY_LIT := 500
+## A mini-boss drives the horde on. With nobody around it goes down to this until the boss has fallen.
+const AWAY_BOSS := 40
 const RECALL := 360.0
 ## After a cut: seconds the base has to be clear, the volume it starts again with, and when a stray sleeper in the base
 ## no longer keeps it waiting.
@@ -97,6 +99,7 @@ func tick(dt: float, here: bool) -> void:
 	if hush > 0: _wait(dt, bad, lit, away); return
 	if _hand_t > 0.0: return
 	if lit and away and want < most: want = most; auto.say("away", want)
+	if away and _raging() and s.volume > AWAY_BOSS: _down = true; _dial(AWAY_BOSS); return
 	if s.volume <= 0:
 		if _clear_t >= 5.0: _dial(mini(30, goal(lit, away)))
 	elif bad > 0: _back_off(bad)
@@ -144,7 +147,10 @@ func _come_back(lit: bool, away: bool) -> void:
 ## The volume to be at when all is well right now.
 func goal(lit: bool, away: bool) -> int:
 	var g := mini(mini(want, _ceil), Game.siren.cap())
+	if away and _raging(): return mini(g, AWAY_BOSS)
 	return g if lit or not away else mini(g, maxi(AWAY_DARK, Game.siren.volume))
+
+static func _raging() -> bool: return Game.bosses != null and Game.bosses.rage() > 0.0
 
 func _dial(v: int) -> void:
 	v = clampi(v, FLOOR, Game.siren.cap())

@@ -169,7 +169,7 @@ func _physics_process(dt: float) -> void:
 	if _lure_t <= 0.0: _lure_t = 1.0; _read_lures()
 	_drive_spitters(dt)
 	var dial := _listen(float(Game.siren.volume), dt); var v := dial * Game.siren.call_mult(); _now = v
-	var on := v > 0.0 and not (Game.bosses and Game.bosses.fighting()) and GameState.phase == GameState.Phase.PLAYING and not Game.siren.dead
+	var on := v > 0.0 and GameState.phase == GameState.Phase.PLAYING and not Game.siren.dead
 	if on and not _was_on: _open_night(v)
 	_was_on = on
 	if not on: fronts.clear(); return

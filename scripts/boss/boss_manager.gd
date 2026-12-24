@@ -209,8 +209,7 @@ func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might:
 	_uid = maxi(_uid, uid)
 	var scene := BossIntro.wanted()
 	add_child(b); active.append(b)
-	# From here on the field belongs to the big ones: whoever was out there already stops and watches.
-	if Game.horde and Game.horde.halt < 0.0: Game.horde.halt = Game.horde._t
+	if not RunSave.loading and active.size() == 1 and not b.final_boss: _cry = 1.2
 	if Game.horde:
 		while Game.horde.bigs.size() <= slot: Game.horde.bigs.append(null)
 		Game.horde.bigs[slot] = b; b.horde_id = -slot - 2
@@ -227,9 +226,23 @@ func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might:
 		miniboss_started.emit(b)
 	if scene: BossIntro.play(b)
 
-## Is any big one alive? Then the Siren calls nobody, and the horde that is already here stands still. What the big ones bring
-## themselves comes as always (HordeManager.halted).
 func fighting() -> bool: return not active.is_empty()
+
+## A mini-boss drives the whole horde on: while one lives they run, hit and last this much more, RAGE.x at the first gate up to
+## RAGE.y at the last one. The Siren keeps calling meanwhile, so the crew turns it down or holds against both. The Colossus
+## brings a rush of its own instead (surge_up), and the gates are shut by then.
+const RAGE := Vector2(0.1, 0.5)
+func rage() -> float:
+	if active.is_empty() or finale != Finale.NONE: return 0.0
+	return snappedf(lerpf(RAGE.x, RAGE.y, clampf(GameState.gates() / maxf(1.0, GameState.boss_count() - 1), 0.0, 1.0)), 0.01)
+## Seconds of play until the crew is told. The scene of its arrival comes first.
+var _cry := 0.0
+func _tell_rage(dt: float) -> void:
+	if _cry <= 0.0: return
+	_cry -= dt
+	if _cry > 0.0 or rage() <= 0.0 or Game.hud == null: return
+	var loud := Game.siren != null and Game.siren.volume > 0
+	Game.hud.banner("THE HORDE RAGES", "%d%% faster and stronger until the boss falls%s" % [roundi(rage() * 100.0), ". Fight, or turn the Siren down" if loud else ""], Color("#ffc93c"), "horns", 4, &"")
 
 func ev_act(uid: int, a: StringName, to: Vector3, seconds: float) -> void:
 	var b := by_uid(uid)
@@ -387,9 +400,10 @@ func _process(_dt: float) -> void:
 	if _slowmo and Time.get_ticks_msec() >= _slowmo_end: Engine.time_scale = 1.0; _slowmo = false
 
 func _physics_process(dt: float) -> void:
-	if active.is_empty() and Game.horde and not is_instance_valid(HallFall.now): Game.horde.halt = -1.0
+	if Game.horde and not is_instance_valid(HallFall.now): Game.horde.halt = -1.0
+	_tell_rage(dt)
 	_horn_t = maxf(0.0, _horn_t - dt)
-	if Game.horde: Game.horde.haste = _haste()
+	if Game.horde: Game.horde.rage = rage(); Game.horde.haste = _haste()
 	if colossus and is_instance_valid(colossus) and colossus.dead: _sweep(dt)
 	for i in range(_corpses.size() - 1, -1, -1):
 		if _corpses[i].act_t > _corpses[i].act_len + 0.2: _bury(_corpses[i]); _corpses.remove_at(i)
@@ -427,7 +441,7 @@ func _haste() -> float:
 	var h := 1.0
 	if colossus and is_instance_valid(colossus) and not colossus.dead: h = [0.85, 0.85, 1.1][colossus.phase]
 	if Game.director: h *= Game.director.pace()
-	h *= Boons.mult(&"zombie_speed")
+	h *= Boons.mult(&"zombie_speed") * (1.0 + rage())
 	return maxf(h, _horn_haste) if _horn_t > 0.0 else h
 
 var _sweep_r := 0.0

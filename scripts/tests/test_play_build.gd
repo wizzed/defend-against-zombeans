@@ -5,6 +5,7 @@ func _out() -> Vector3: return Vector3(0, 0, Terrain.FRONT - 6.0) if Terrain.can
 ## Every building does what its card says, in the real world with a real player walking about.
 
 func play() -> void:
+	BuildSystem.mains = true
 	await fresh(); rich(); wake(false); Game.director.process_mode = PROCESS_MODE_DISABLED
 	if want("life"): await _life()
 	if want("economy"): await _economy()

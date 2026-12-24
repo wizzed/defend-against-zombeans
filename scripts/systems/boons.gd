@@ -1,6 +1,9 @@
 class_name Boons extends Node
-## At kill milestones the crew picks one of three boons for the rest of the run. This node deals the cards, runs the
-## vote and holds what was taken. What a boon does is data (data/boons.json): "mul" are factors, "add" are sums.
+## The crew's level, 1 to 30, and the cards that come with it. The level is read from the kills that count, never stored:
+## saves, late joiners and a closed boss gate need no care. Every level gives health, some deal cards: the crew picks one of
+## three boons for the rest of the run. This node deals them, runs the vote and holds what was taken. What a boon does is
+## data (data/boons.json): "mul" are factors, "add" are sums, both for a card of grade I. Later hands are of a higher grade
+## and do more, see effect(). The sentence on the card is filled in from the same numbers, see text().
 ##
 ## Every other system reads them through a few functions that are neutral while nothing is taken:
 ##   Boons.mult(&"gun_rate")      a factor, 1.0 without boons
@@ -12,18 +15,34 @@ class_name Boons extends Node
 signal offered
 signal voted
 signal taken_changed(id: String)
+## The crew went up to this level, and this much health came with it. Not for a run that was joined or loaded.
+signal leveled(level: int, health: float)
 
-## Kills, for a goal of a million. Shorter runs scale them.
-const MILES: Array[int] = [1_000, 2_500, 7_500, 15_000, 35_000, 60_000, 100_000, 150_000, 250_000, 400_000, 700_000]
+## Kills that make each level, for a goal of a million. Shorter runs scale them. No step is shorter than the one before.
+const LEVELS: Array[int] = [0, 1_000, 1_700, 2_500, 3_800, 5_500, 7_500, 9_700, 12_200, 15_000, 21_000, 27_600, 35_000, 42_700, 51_000,
+	60_000, 71_500, 84_800, 100_000, 115_500, 132_000, 150_000, 177_000, 210_000, 250_000, 293_000, 343_000, 400_000, 530_000, 700_000]
+## The levels that deal a hand of cards. The place in this list is the number of the hand, which saves remember.
+const CARDS_AT: Array[int] = [2, 4, 7, 10, 13, 16, 19, 22, 25, 28, 30]
+## Health a level adds, as a share of what a bean has without a vest: 2.16 times as much at level 30.
+const HEALTH := 0.04
+## First level of each grade of cards. The same card is worth this much more: its good side, and the price of a risky one.
+const GRADES: Array[int] = [1, 10, 20]
+const GOOD: Array[float] = [1.0, 1.5, 2.1]
+const BAD: Array[float] = [1.0, 1.2, 1.4]
+## As far as one card goes. LEAST for factors that shrink something, MOST for everything that grows.
+const LEAST := {"hurt": 0.5, "armor": 0.1, "runner_speed": 0.55, "siren_cost": 0.65, "overdrive_wait": 0.3, "gadget_wait": 0.4, "build_cost": 0.75, "player_hp": 0.4, "wall_hp": 0.5}
+const MOST := {"jump": 1.8, "cold_lead": 0.6, "shambler_pop": 0.7, "cashback": 0.5, "porcupine": 0.5}
+## As far as cards, talents and a twisted seed go together: a card never pushes a factor below this.
+const FLOOR := {"hurt": 0.35, "armor": 0.1, "runner_speed": 0.5, "siren_cost": 0.5, "overdrive_wait": 0.2, "gadget_wait": 0.25, "build_cost": 0.6, "player_hp": 0.4, "wall_hp": 0.35}
 const CARDS := 3
-## Coins for three other cards, once per pick, by milestone.
+## Coins for three other cards, once per pick, by hand.
 const REROLL: Array[int] = [250, 600, 2_000, 4_000, 12_000, 30_000, 80_000, 150_000, 400_000, 900_000, 2_000_000]
 ## Seconds a crew has to vote, and seconds without a touch on the controls after which the cards pick themselves.
 const VOTE := 15.0
 const AFK := 25.0
 ## Bosses, new Siren levels and First Light have the stage to themselves for this long.
 const QUIET := 6.0
-## How likely each rarity is, at the first milestone and at the last.
+## How likely each rarity is, in the first hand and in the last.
 const WEIGHT := {"common": [1.0, 0.35], "rare": [0.45, 1.0], "epic": [0.2, 1.3]}
 const TRADE := "trade"
 ## Pops, fires and chills handled per tick. A crowd that dies at once goes off like a string of crackers, not in one frame.
@@ -40,22 +59,27 @@ static var always := false  ## Deal even in a test run.
 static var shocking := false
 static var thorny := false
 
-## Taken so far, in order, and when (run seconds).
+## The crew's level. Follows the kills, see _rise().
+var level := 1
+## Taken so far, in order, of which grade, and when (run seconds).
 var taken: Array[String] = []
+var grades: Array[int] = []
 var times: Array[float] = []
-## The cards on the table, empty when there is nothing to pick. n is their milestone.
+## The cards on the table, empty when there is nothing to pick. n is the number of the hand.
 var offer: Array[String] = []
 var offer_n := -1
 var offer_t := 0.0
 var rerolled := false
 ## peer -> card 0..2
 var votes: Dictionary[int, int] = {}
-## The next milestone that has not dealt yet.
+## The next hand that was not dealt yet.
 var next := 0
 
-var _deal: Array = []      ## one list of cards per milestone
+var _deal: Array = []      ## one list of cards per hand
 var _spare: Array[String] = []
 var _dealt_for := 0
+## Just joined: the level the others have is no news.
+var _joining := false
 var _quiet := QUIET
 var _still := 0.0
 var _shot := 0; var _jack := 0
@@ -80,10 +104,10 @@ func _ready() -> void:
 	# Measuring: --boons=none turns them off, --boons=all or a list of ids takes them at the start.
 	var want := Game.arg("boons", "")
 	# Tests of other systems count coins and shots: no surprises there. test_boons sets always.
-	if want == "none" or (Game.flag("test") and want == "" and not always): next = MILES.size()
+	if want == "none" or (Game.flag("test") and want == "" and not always): next = CARDS_AT.size()
 	elif want != "":
 		for d in all:
-			if want == "all" or String(d.id) in want.split(","): taken.append(String(d.id)); times.append(0.0)
+			if want == "all" or String(d.id) in want.split(","): taken.append(String(d.id)); times.append(0.0); grades.append(clampi(int(Game.arg("grade", "1")), 1, 3))
 		_spread.call_deferred()
 		_sum()
 func _listen() -> void:
@@ -95,6 +119,81 @@ func _hush() -> void: _quiet = QUIET
 
 static func _forget() -> void:
 	_mul.clear(); _add.clear(); shocking = false; thorny = false; _cache = {}
+
+# ---------------------------------------------------------------- levels
+
+## Kills that make this level in the run being played.
+static func need(l: int) -> int: return GameState.mile(LEVELS[clampi(l, 1, LEVELS.size()) - 1])
+static func level_of(kills: int) -> int:
+	var l := 1
+	while l < LEVELS.size() and kills >= need(l + 1): l += 1
+	return l
+## How far it is to the next level, 0..1. 1 at the top.
+static func progress(kills: int) -> float:
+	var l := level_of(kills); var a := need(l)
+	return 1.0 if l >= LEVELS.size() else clampf((kills - a) / maxf(1.0, need(l + 1) - a), 0.0, 1.0)
+## What the crew's level makes of a bean's own health.
+static func vigor() -> float: return 1.0 + HEALTH * ((Game.boons.level if Game.boons else 1) - 1)
+
+## Every machine by itself: all of them have the same kills. The new health comes filled.
+func _rise() -> void:
+	var l := level_of(GameState.kills)
+	if l == level and not _joining: return
+	var up := l > level and not _joining; var p := Game.player; var was := p._max_hp() if p else 0.0
+	level = l; _joining = false
+	var more := p._max_hp() - was if p else 0.0
+	if p and p.is_node_ready(): p.grow(more)
+	if not up: return
+	# A hand of cards has a sound of its own.
+	if not l in CARDS_AT or _busy(): Audio.play(&"upgrade", -8.0)
+	leveled.emit(l, more)
+
+# ---------------------------------------------------------------- what a card does
+
+## Grade of a hand, 1 to 3.
+static func grade_of(n: int) -> int:
+	var l := CARDS_AT[clampi(n, 0, CARDS_AT.size() - 1)]; var g := 1
+	while g < GRADES.size() and l >= GRADES[g]: g += 1
+	return g
+## Grade of a card that was taken.
+func grade(i: int) -> int: return grades[i] if i < grades.size() else 1
+## Cards from before there were grades are grade I.
+func _plain() -> void: while grades.size() < taken.size(): grades.append(1)
+
+## What a card of this grade does: {"mul": {key: factor}, "add": {key: sum}}, rounded to what its sentence says.
+static func effect(id: String, g := 1) -> Dictionary:
+	var d: Dictionary = by_id.get(id, {}); var out := {"mul": {}, "add": {}}; g = clampi(g, 1, GOOD.size()) - 1
+	for k: String in d.get("mul", {}):
+		var v := snappedf(1.0 + (float(d.mul[k]) - 1.0) * (BAD if k in d.get("bad", []) else GOOD)[g], 0.01)
+		out.mul[k] = maxf(v, LEAST.get(k, 0.1)) if v < 1.0 else minf(v, MOST.get(k, INF))
+	for k: String in d.get("add", {}):
+		var v := float(d.add[k])
+		# "Every 6th" gets better by getting smaller. Whole things round up, shares go by the hundredth.
+		if k == "gun_pop": out.add[k] = maxf(2.0, roundf(v / GOOD[g]))
+		elif v >= 1.0: out.add[k] = ceilf(v * GOOD[g] - 0.001)
+		else: out.add[k] = minf(snappedf(v * GOOD[g], 0.01), MOST.get(k, INF))
+	return out
+
+static var _texts := {}
+static var _token: RegEx
+## The sentence on a card. The data has places for the numbers: {key} as it is, {key%} in percent, {key#} as in "6th",
+## {key|one|many} the word that goes with the number.
+static func text(id: String, g := 1) -> String:
+	var at := "%s%d" % [id, g]
+	if _texts.has(at): return _texts[at]
+	if _token == null: _token = RegEx.create_from_string("\\{(\\w+)([%#]?)(?:\\|([^|}]*)\\|([^}]*))?\\}")
+	var t := String(by_id.get(id, {}).get("text", "")); var e := effect(id, g); var out := t
+	for m in _token.search_all(t):
+		var k := m.get_string(1); var factor: bool = e.mul.has(k); var v: float = e.mul[k] if factor else e.add.get(k, 0.0); var s := ""
+		if m.get_string(3) != "": s = m.get_string(3) if v == 1.0 else m.get_string(4)
+		elif m.get_string(2) == "%": s = "%d%%" % roundi((absf(v - 1.0) if factor else v) * 100.0)
+		elif m.get_string(2) == "#": s = "%d%s" % [int(v), {1: "st", 2: "nd", 3: "rd"}.get(int(v) % 10, "th") if int(v) / 10 % 10 != 1 else "th"]
+		else: s = str(int(v)) if is_equal_approx(v, roundf(v)) else str(snappedf(v, 0.01))
+		out = out.replace(m.get_string(), s)
+	_texts[at] = out
+	return out
+## "Long Nails", "Long Nails II".
+static func title(id: String, g := 1) -> String: return String(by_id[id].name) + ("" if g <= 1 else " " + WeaponData.roman(g))
 
 # ---------------------------------------------------------------- readings
 
@@ -161,15 +260,16 @@ static func prick(h: HordeManager, i: int, uid: int) -> void:
 
 # ---------------------------------------------------------------- the deal
 
-static func at(n: int) -> int: return GameState.mile(MILES[n])
+## Kills at which hand n comes.
+static func at(n: int) -> int: return need(CARDS_AT[n])
 static func reroll_price(n: int) -> int: return int(snappedf(maxf(50.0, REROLL[clampi(n, 0, REROLL.size() - 1)] * minf(2.0, GameState.goal / float(GameState.GOAL))), 10.0))
 
-## All cards of a run: [[three ids per milestone], [the rest, for new cards]]. No boon is dealt twice.
+## All cards of a run: [[three ids per hand], [the rest, for new cards]]. No boon is dealt twice.
 static func deal(run_seed: int) -> Array:
 	load_data()
 	var rng := RandomNumberGenerator.new(); rng.seed = hash([run_seed, "boons"])
 	var pool: Array[Dictionary] = all.duplicate(); var hands := []
-	for n in MILES.size():
+	for n in CARDS_AT.size():
 		var hand: Array[String] = []; var cats := {}
 		while hand.size() < CARDS:
 			var d := _draw(pool, rng, n, cats)
@@ -182,7 +282,7 @@ static func deal(run_seed: int) -> Array:
 
 ## One card, the rare ones more likely later on. Three cards of a hand are about three different things.
 static func _draw(pool: Array[Dictionary], rng: RandomNumberGenerator, n: int, cats: Dictionary) -> Dictionary:
-	var f := n / float(MILES.size() - 1)
+	var f := n / float(CARDS_AT.size() - 1)
 	for strict: bool in [true, false]:
 		var sum := 0.0; var w: Array[float] = []
 		for d in pool:
@@ -223,12 +323,12 @@ func _busy() -> bool: return _quiet > 0.0 or (Game.bosses != null and not Game.b
 
 func _physics_process(dt: float) -> void:
 	if not GameState.active() or RunSave.loading: return
-	_quiet -= dt; _still += dt
+	_quiet -= dt; _still += dt; _rise()
 	if not offer.is_empty(): offer_t += dt
 	if not Net.is_host(): return
 	_work(dt)
 	if not offer.is_empty(): _settle()
-	elif next < MILES.size() and GameState.phase == GameState.Phase.PLAYING and GameState.kills >= at(next) and not _busy():
+	elif next < CARDS_AT.size() and GameState.phase == GameState.Phase.PLAYING and GameState.kills >= at(next) and not _busy():
 		Net.broadcast(&"boons", &"ev_offer", [next, _cards(next), false])
 
 ## Time to close the vote?
@@ -283,14 +383,14 @@ func ev_votes(v: Dictionary) -> void: votes.assign(v); voted.emit()
 func ev_denied(why: String) -> void:
 	Audio.ui(&"ui_deny")
 	if Game.hud: Game.hud.toast(why, Color("#e8423a"))
-func ev_taken(id: String, _n: int, how: String) -> void:
+func ev_taken(id: String, n: int, how: String) -> void:
 	offer.clear(); votes.clear(); rerolled = false
 	if not by_id.has(id) or id in taken: return
-	taken.append(id); times.append(GameState.run_time)
+	var g := grade_of(n); _plain(); taken.append(id); grades.append(g); times.append(GameState.run_time)
 	var walls := mult(&"wall_hp")
 	_sum(); _spread(mult(&"wall_hp") / walls)
 	Audio.play(&"unlock", -2.0)
-	if Game.hud: Game.hud.toast("%s: %s" % [by_id[id].name, by_id[id].text] if how != "self" else "Picked for you: %s" % by_id[id].name, UI.GOLD)
+	if Game.hud: Game.hud.toast("%s: %s" % [title(id, g), text(id, g)] if how != "self" else "Picked for you: %s" % title(id, g), UI.GOLD)
 	taken_changed.emit(id)
 ## Pictures of pops on every machine.
 func ev_pops(kinds: PackedInt32Array, pts: PackedVector3Array, r: PackedFloat32Array) -> void:
@@ -309,10 +409,12 @@ func _sum() -> void:
 	var grown := Talents.effects("mul"); var more := Talents.effects("add")
 	for k: StringName in grown: _mul[k] = mult(k) * float(grown[k])
 	for k: StringName in more: _add[k] = plus(k) + float(more[k])
-	for id in taken:
-		var d: Dictionary = by_id.get(id, {})
-		for k: String in d.get("mul", {}): _mul[StringName(k)] = mult(k) * float(d.mul[k])
-		for k: String in d.get("add", {}): _add[StringName(k)] = plus(k) + float(d.add[k])
+	for i in taken.size():
+		var e := effect(taken[i], grade(i))
+		for k: String in e.mul:
+			var was := mult(k); var now: float = was * e.mul[k]
+			_mul[StringName(k)] = maxf(now, minf(was, FLOOR.get(k, 0.1))) if now < was else now
+		for k: String in e.add: _add[StringName(k)] = plus(k) + float(e.add[k])
 	shocking = _mul.has(&"shock"); thorny = _add.has(&"thorns"); _cache = {}
 	_deadly = ["shambler_pop", "bloater_pop", "gun_pop", "wildfire", "cold_shoulder", "jackpot"].any(func(k: String) -> bool: return _add.has(StringName(k)))
 
@@ -396,10 +498,12 @@ func _input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- joining and saving
 
-func net_state() -> Dictionary: return {"taken": taken.duplicate(), "times": times.duplicate(), "offer": offer.duplicate(), "n": offer_n, "t": offer_t, "again": rerolled, "votes": votes.duplicate(), "next": next}
+func net_state() -> Dictionary: return {"taken": taken.duplicate(), "grades": range(taken.size()).map(grade), "times": times.duplicate(), "offer": offer.duplicate(), "n": offer_n, "t": offer_t, "again": rerolled, "votes": votes.duplicate(), "next": next}
 func net_apply(s: Dictionary) -> void:
-	taken.assign(s.taken); times.assign(s.times); offer.assign(s.offer); offer_n = s.n; offer_t = s.t; rerolled = s.again; votes.assign(s.votes); next = s.next
+	# A run saved before there were grades: every card is what it was, grade I.
+	taken.assign(s.taken); grades.assign(s.get("grades", [])); _plain(); times.assign(s.times); _joining = true; offer.assign(s.offer); offer_n = s.n; offer_t = s.t; rerolled = s.again; votes.assign(s.votes); next = s.next
 	_sum(); _spread()
 	if not offer.is_empty(): offered.emit()
 func save_state() -> Dictionary: return RunSave.pick(self, ["_quiet", "_still", "_shot", "_jack"])
-func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
+## The kills are back by now, and the player reads their health right after this.
+func save_apply(s: Dictionary) -> void: RunSave.put(self, s); level = level_of(GameState.kills); _joining = false

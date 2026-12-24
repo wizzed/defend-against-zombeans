@@ -277,7 +277,7 @@ func cmd_overdrive() -> void:
 	if level < int(o.min_level): _deny("Overdrive needs a level %d Siren" % int(o.min_level)); return
 	if volume <= 0: _deny("Turn the Siren on first"); return
 	if overdrive > 0.0: return
-	# It only brings more zombeans, and those stand still while a boss is here. Bosses come by the bell alone, see cmd_ring.
+	# One rush at a time: the boss drives them on already. Bosses come by the bell alone, see cmd_ring.
 	if Game.bosses and Game.bosses.fighting(): _deny("Not while a boss is here"); return
 	if overdrive_cd > 0.0: _deny("Overdrive ready in %d s" % ceili(overdrive_cd)); return
 	GameState.stat(Net.cmd_sender, "siren")

@@ -859,6 +859,35 @@ func open_spot(at: Vector3) -> Vector3:
 			if Terrain.inside(q.x, q.z, 1.0) and _room_at(q, r > 0): return _ground(q)
 	return _ground(at)
 
+## Where somebody gets back up: the nearest open ground around at that has no zombeans on it and no big one near it. It looks
+## all over the base, then beside every relay, and with a base full of them it takes the emptiest place it has seen.
+const QUIET := 7.0
+func quiet_spot(at: Vector3) -> Vector3:
+	var best := open_spot(at); var least := crowd_at(best); var r := 3.0
+	if least == 0.0: return best
+	while r <= 60.0:
+		var n := maxi(8, int(r * 1.4))
+		for k in n:
+			var a := TAU * (k + 0.5 * fposmod(r, 2.0)) / n; var q := at + Vector3(cos(a), 0, sin(a)) * r
+			if not Terrain.inside(q.x, q.z, 2.0) or border_distance(q) > -1.0 or not _room_at(q, true): continue
+			var c := crowd_at(q)
+			if c < least: least = c; best = _ground(q)
+			if c == 0.0: return best
+		r += 3.0
+	for b in of_kind("relay"):
+		var q := open_spot(b.position + Vector3(0, 0, b.data.size.y * 0.5 + 2.0)); var c := crowd_at(q)
+		if c < least: least = c; best = q
+	return best
+## How bad it is to stand here: zombeans close by, the nearest ones count more, and every big one within reach of a blow.
+func crowd_at(q: Vector3) -> float:
+	var h := Game.horde; var out := 0.0
+	if h == null: return out
+	for i in h.in_radius(q, QUIET): out += 2.0 - Vector2(h.px[i] - q.x, h.pz[i] - q.z).length() / QUIET
+	if Game.bosses:
+		for b in Game.bosses.active:
+			if BuildPassives._flat(b.global_position, q) < 24.0: out += 40.0
+	return out
+
 func _room_at(q: Vector3, strict: bool) -> bool:
 	# The nav grid knows trees and rocks, but it is coarse, so the wanted spot itself is not held to it.
 	if strict and Game.horde and Game.horde.nav and Game.horde.nav.block[FlowField.cell_of(q.x, q.z)] != 0: return false

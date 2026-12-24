@@ -33,9 +33,10 @@ static func stop_text() -> String: return "Hold [siren_console] to stop it" if P
 ## The words beside the pill, "" for none.
 func side_text() -> String:
 	var s := Game.siren; var p := Game.player
-	if s == null or s.dead or not GameState.active() or (Game.bosses and Game.bosses.fighting()): return ""
+	if s == null or s.dead or not GameState.active(): return ""
 	if stop_shown(): return stop_text()
 	if s.volume > 0 and not GameState.waiting(): return "Hold [siren_console] Stop" if Pad.active else "[siren_cut] Stop"
+	if Game.bosses and Game.bosses.fighting(): return ""
 	# Too far out nobody hears the key.
 	if outside and p and not p.has_remote() or not Guide.may_dial(): return ""
 	return "" if key() == "" else "Ring for the boss" if GameState.waiting() else "Ring the Siren"
@@ -75,10 +76,10 @@ func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	var face := UI.GREEN; var txt := "RELAX"; var big := "0%"; var g := "horn_off"; var zeds := false
 	var od: Dictionary = DB.siren.overdrive; var on := s.overdrive > 0.0 and not s.dead; var n := Game.horde.alive_count if Game.horde else 0
 	if s.dead: face = UI.PLUM_3; txt = "KAPUT"; big = ""
-	elif Game.bosses and Game.bosses.fighting(): face = UI.PLUM_3; txt = "THEY WATCH"; big = ""; g = "horns"
 	elif s.volume > 0:
 		face = UI.RED.lerp(UI.RED.lightened(0.28), 0.5 + 0.5 * sin(clock * (4.0 + s.effective() * 0.012))); txt = "SIREN"; big = "%d%%" % roundi(s.effective()); g = "horn"
 		if _jam_t > 0.0: txt = "JAMMED"; g = "warn"
+		elif Game.horde and Game.horde.rage > 0.0: txt = "RAGE +%d%%" % roundi(Game.horde.rage * 100.0); g = "horns"
 		elif on: face = Color("e8661a"); txt = "OVERDRIVE"; g = "bolt"
 	elif not s.relaxed: face = UI.GOLD; txt = "STOPPING"; big = UI.commas(n); g = "warn"; zeds = true
 	elif n > 0: big = "%s asleep" % UI.commas(n)

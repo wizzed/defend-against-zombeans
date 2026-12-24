@@ -581,7 +581,7 @@ func bob_amount() -> float: return _bob_amt * Settings.amount("camera_bob")
 # ---------------------------------------------------------------- health
 
 func _solo() -> bool: return Net.player_count() <= 1
-func _max_hp() -> float: return (float(DB.gear.base_hp) + float(DB.gear_item("vest", gear.vest).get("hp", 0.0))) * Boons.mult(&"player_hp")
+func _max_hp() -> float: return (float(DB.gear.base_hp) * Boons.vigor() + float(DB.gear_item("vest", gear.vest).get("hp", 0.0))) * Boons.mult(&"player_hp")
 func magnet_radius() -> float:
 	return float(DB.gear_item("magnet", gear.magnet).get("radius", DB.gear.base_magnet)) + Boons.plus(&"magnet")
 func has_remote() -> bool: return DB.gear_item("magnet", gear.magnet).get("remote", false)
@@ -642,6 +642,10 @@ func _nearest_threat() -> Vector3:
 		if Game.horde.alive(id): return Game.horde.pos_of(id)
 	return global_position
 
+## The crew's level changed, see Boons._rise(). New health comes filled. Whoever is down gets it when they stand up.
+func grow(by: float) -> void:
+	max_hp = maxf(1.0, max_hp + by)
+	if not downed and not dead: hp = clampf(hp + by, minf(hp, 1.0), max_hp)
 func heal(amount: float) -> void:
 	if can_act(): hp = minf(max_hp, hp + amount)
 
@@ -687,7 +691,7 @@ func revive(fraction := 0.5) -> void:
 
 func _respawn() -> void:
 	downed = false; dead = false; hp = max_hp * 0.5; stamina = 1.0; _regen_wait = 0.0; _contact = 0.0
-	teleport(_open(_spawn_at()) + Vector3.UP * 0.2)
+	var at := _spawn_at(); teleport((Game.build.quiet_spot(at) if Game.build else at) + Vector3.UP * 0.2)
 	# No free refill: the crate is around the corner, and the pistol never runs dry.
 	_safe_t = FRESH; _plow(7.0, 14.0)
 	if Game.fx: Game.fx.shockwave(global_position, 7.0, Color("ffe49b"), 0.5)

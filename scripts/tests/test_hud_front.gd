@@ -52,7 +52,7 @@ func _map() -> void:
 	check(n[0] >= 40, "turning: %d times" % n[0]); r._marks.draw.disconnect(on)
 	var was := r.range_m; lay("relay", Vector3(4, 0, Terrain.FRONT - 6.0) if Terrain.canyon() else Vector3(0, 0, -44)); await secs(4.0); check(r.range_m >= was and r.range_m >= minf(150.0, f.far() * 0.7), "the border stays on the dial: %.0f m to the edge, dial %.0f m" % [f.far(), r.range_m])
 	# Outside, it says how fast the danger climbs, and that it goes back at home.
-	cmd(&"siren", &"cmd_set_volume", [30]); s.danger = 0.0; p.teleport(ground(0, b.front() - 5.0) if Terrain.canyon() else ground(0, 50.0 if b.border_distance(Vector3(0, 0, 50)) > 0.0 else 62.0)); await secs(1.5); var c := f._chip_now(); check(c.get("up", 0) == 1 and String(c.t).begins_with("OUTSIDE"), "a step outside: one arrow %s" % str(c))
+	cmd(&"siren", &"cmd_set_volume", [30]); s.danger = 0.0; p.teleport(ground(40, b.front() - 5.0) if Terrain.canyon() else ground(0, 50.0 if b.border_distance(Vector3(0, 0, 50)) > 0.0 else 62.0)); await secs(1.5); var c := f._chip_now(); check(c.get("up", 0) == 1 and String(c.t).begins_with("OUTSIDE"), "a step outside: one arrow %s" % str(c))
 	p.teleport(ground(4, Terrain.DREAD + 8.0) if Terrain.canyon() else ground(0, 125.0)); await secs(1.0); c = f._chip_now(); check(c.get("up", 0) == 3, "far out: three %s" % str(c)); p.teleport(ground(0, 10)); await secs(0.6); c = f._chip_now(); check(c.get("up", 0) == -1 and c.t == "CALMING DOWN", "home: %s" % str(c)); await secs(13.0); check(not f._chip_now().has("up"), "until it is calm")
 
 ## A wall falls with zombies inside: the alarm names that side, and does not nag.

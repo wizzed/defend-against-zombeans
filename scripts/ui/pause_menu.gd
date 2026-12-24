@@ -96,7 +96,7 @@ func _draw_stage() -> void:
 	if GameState.active(): UI.text(ci, Vector2(256, 376), RunSave.status(), 22, UI.CREAM, 0, null, 5)
 	if _settings == null and _keys: _draw_keys(ci); return
 	if _settings == null: _draw_recent(ci)
-	if _settings == null and Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Vector2(1240, 140), 620, Time.get_ticks_msec() / 1000.0, UI.CREAM, stage.get_local_mouse_position(), 46)
+	if _settings == null and Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Game.boons.grades, Vector2(1240, 140), 620, Time.get_ticks_msec() / 1000.0, UI.CREAM, stage.get_local_mouse_position(), 46)
 	if _settings == null and Net.online: _draw_crew(ci)
 	elif _settings == null and RunSave.fresh: _draw_next(ci)
 	elif _settings == null:

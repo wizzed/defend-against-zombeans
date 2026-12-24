@@ -16,7 +16,7 @@ The owner: "all the mini bosses have to spawn using the siren", "those milestone
 - With `--test` the gates are off (`GameState._gated`) unless a suite sets `BossManager.patient`. `test_ring` covers them.
 
 ## While a boss lives
-The Siren sends nobody, and whoever was already there stands still (`HordeManager.halt`). What the boss brings moves. On arrival the world stops for a short scene (`BossIntro`). Overdrive's 45 seconds start when its boss is dead.
+A mini-boss drives the horde on: everybody runs, hits and lasts 10% more at the first gate, up to 50% more at the last (`BossManager.rage`). The Siren keeps calling, so the crew turns it down or fights both. A village with nobody there turns itself down to 40. The Colossus brings its own rush and no rage. On arrival the world stops for a short scene (`BossIntro`). Overdrive's 45 seconds start when its boss is dead.
 
 ## Tiers 6 to 15 (only in 5M)
 The same five models: giants (6 to 10) and titans (11 to 15). The model tier stays 0..4 everywhere; a grade 0..2 sits in the status bits (`HordeManager.grade`), so saves, shader and network carry it.

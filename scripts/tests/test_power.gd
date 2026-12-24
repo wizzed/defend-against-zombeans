@@ -3,7 +3,7 @@ extends PlayKit
 ## which reaches the whole village but only works in peace. Both maps: --map=ring or canyon, --only=<part>.
 
 func play() -> void:
-	for part: Array in [["circle", _circle], ["dark", _dark], ["fix", _fix], ["trouble", _trouble], ["clock", _clock], ["keep", _keep]]:
+	for part: Array in [["circle", _circle], ["dark", _dark], ["fix", _fix], ["trouble", _trouble], ["clock", _clock], ["again", _again], ["keep", _keep]]:
 		if want(part[0]): await _new(); await (part[1] as Callable).call()
 
 func _new() -> void:
@@ -78,3 +78,16 @@ func _keep() -> void:
 	var r := await build("relay", spot("relay", far())); var g := await build("gatling", spot("gatling", r.position + Vector3(0, 0, 9), 8.0)); var lit: Array = bytes_to_var(var_to_bytes(b.net_state()))
 	b.damage(r.uid, 1e7); await steps(3); var dark: Array = bytes_to_var(var_to_bytes(b.net_state())); check(not g.powered, "saved once with power, once without")
 	for on: bool in [true, false]: b.net_apply(lit if on else dark); await steps(3); check(b.of_kind("turret").size() == 1 and b.of_kind("turret")[0].powered == on, "loaded: the gun %s" % ("runs" if on else "is dark"))
+
+## Getting back up: never on top of zombeans, wherever they stand.
+func _again() -> void:
+	await fresh(); rich(); Game.director.process_mode = PROCESS_MODE_DISABLED; h.clear(); await steps(4); var from := Game.world.spawn_point(); var usual := b.open_spot(from)
+	check(b.quiet_spot(from).distance_to(usual) < 0.1, "nobody about: the usual place")
+	for k in 160: var a := k * 2.4; var r := sqrt(k / 160.0) * 15.0; still(0, usual.x + cos(a) * r, usual.z + sin(a) * r)
+	await steps(4); p._go_down(); p._respawn(); await steps(2); var at := p.global_position
+	check(h.count_in_radius(at, 6.0) == 0 and b.border_distance(at) < 0.0, "a crowd on it: an empty place at home, %.0f m away, %d within 6 m" % [at.distance_to(usual), h.count_in_radius(at, 6.0)])
+	# The whole yard is full: a relay out there will do.
+	for x in range(-60, 61, 3): for z in range(-60, 61, 3): if b.border_distance(Vector3(x, 0, z)) < 4.0: still(0, x, z)
+	await steps(4); var t0 := Time.get_ticks_usec(); var worst := b.crowd_at(usual); at = b.quiet_spot(usual); var ms := (Time.get_ticks_usec() - t0) / 1000.0; check(b.crowd_at(at) <= worst and ms < 60.0, "a full base: the emptiest place (%.1f against %.1f), found in %.0f ms" % [b.crowd_at(at), worst, ms])
+	var far := ground(18, -95) if Terrain.canyon() else ground(0, 100); b.place_free("relay", far); await steps(4); at = b.quiet_spot(usual); check(Vector2(at.x - far.x, at.z - far.z).length() < 8.0 and b.crowd_at(at) == 0.0, "or the relay outside, which is empty (%.0f m from it)" % Vector2(at.x - far.x, at.z - far.z).length())
+	h.clear(); await steps(4); Game.bosses.spawn_miniboss("hulk"); await steps(3); var big: BigEnemy = Game.bosses.active[0]; big.global_position = usual; at = b.quiet_spot(usual); check(Vector2(at.x - usual.x, at.z - usual.z).length() > 20.0, "and never at the feet of a boss (%.0f m away)" % Vector2(at.x - usual.x, at.z - usual.z).length())

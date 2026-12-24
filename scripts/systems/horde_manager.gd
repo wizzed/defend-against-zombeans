@@ -307,7 +307,9 @@ func _roll_grade() -> int:
 	var l := clampi((Game.siren.level if Game.siren else 1) - 1, 0, 5); var r := randf()
 	return 2 if r < TITANS[l] else 1 if r < GIANTS[l] else 0
 
-## While a big enemy lives, whoever came before it stands still. -1: nobody does. `born` is the tick each of them came.
+## What a living mini-boss adds to all of them, 0 to 0.5: speed, blows and staying power. See BossManager.rage().
+var rage := 0.0
+## When the Town Hall has fallen, everybody stands still for the dance (HallFall). -1: nobody does. `born` is the tick each of them came.
 var halt := -1.0
 var born := PackedFloat32Array()
 func halted(id: int) -> bool: return born[id] <= halt
@@ -495,6 +497,7 @@ func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, ar
 	if slow_v[id] >= 0.5 and slow_t[id] > 0.0: amount *= 1.35
 	if Boons.shocking: amount *= Boons.shock(self, id)
 	amount *= hand_fury() if src == Src.PLAYER else fury
+	if rage > 0.0 and src != Src.CHEAT: amount /= 1.0 + rage
 	hp[id] -= amount
 	# A blink, sized by how much the hit hurt. Never refreshed mid-blink, or steady fire turns a crowd solid white.
 	var blink := clampf(amount / DB.tiers[tier[id]].hp * 2.5, 0.25, 0.9)
@@ -945,7 +948,7 @@ func _sim(j: int) -> void:
 	var HALF := HordeManager.HALF; var west := Land.west; var east := Land.east
 	var l := lists[t]; var cruise := _cruise; var beat := _beat
 	var block := nav.block; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
-	var mad := fury
+	var mad := fury / (1.0 + rage)
 	var hmap := nav.height; var border := nav.border; var leap := nav.leap; var dens := _dens
 	var dead := PackedInt32Array(); var atk := PackedInt32Array()
 	var agile: float = [0.20, 0.26, 0.12, 0.12, 0.10][t]
@@ -1224,7 +1227,7 @@ func net_apply_birth(b: PackedByteArray, o: int) -> int:
 	spawn(t, net_uq(p & 4095), net_uq(p >> 12 & 4095), mini(k & 7, DB.variants.size() - 1), mini(k >> 3 & 3, 2))
 	_net_apply = false
 	spd[i] = _base_speed(i) * (0.8 + b[o + 6] / 637.5); phase[i] = b[o + 7] / 256.0
-	# Whoever comes in during a boss fight has to be told who came before the boss: those stand still.
+	# Whoever comes in during the last dance has to be told who stands still.
 	if k & 32: halt = maxf(halt, 0.0); born[i] = 0.0
 	elif halt >= 0.0: born[i] = maxf(born[i], halt + DT)
 	_net_ex[i] = 0.0; _net_ez[i] = 0.0

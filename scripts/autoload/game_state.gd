@@ -144,7 +144,7 @@ func gates() -> int: return clampi(_next_ms, 0, boss_count())
 const GRIT := 0.06
 ## Every friend makes them hit harder too, in every length. Their health: coop_hp in data/zombies.json.
 const FRIEND_FISTS := 0.15
-func fists() -> float: return (1.0 + (grit() - 1.0) * 2.0) * (1.0 + FRIEND_FISTS * (Net.player_count() - 1))
+func fists() -> float: return (1.0 + (grit() - 1.0) * 2.0) * (1.0 + FRIEND_FISTS * (Net.player_count() - 1)) * (1.0 + (Game.horde.rage if Game.horde else 0.0))
 func grit() -> float: return 1.0 + GRIT * gates() if learning() else 1.0
 ## The 50,000 is the easy game: nothing makes the zombeans tougher there, and its card says so.
 static func hard(kills_wanted: int) -> bool: return kills_wanted >= 300_000
