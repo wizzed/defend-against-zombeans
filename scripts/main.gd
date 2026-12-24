@@ -30,6 +30,7 @@ func start_run(run_seed := 0) -> void:
 	_drop_world()
 	if menu: menu.queue_free(); menu = null
 	GameState.reset(run_seed if run_seed else int(Game.arg("seed", "0")))
+	if Game.flag("bot") and Game.flag("talents") and Net.session.is_empty(): Talents.begin(Talents.pack())  # A measured run has no session.
 	world = GameWorld.new(); world.name = "World"; add_child(world)
 	LoadingScreen.close.call_deferred()
 
