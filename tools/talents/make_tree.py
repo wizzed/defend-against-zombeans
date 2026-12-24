@@ -177,9 +177,9 @@ BRANCHES = [
   [t("extra_tent", "Extra Tent", "cat6", "squad", 1, 1, 24), t("wanted_posters", "Wanted Posters", "horns", "boss_pay", .05, 3, 6), t("glass_polish", "Glass Polish", "sun", "lens", .03, 4, 5)],
   [f("piggy_bank", "Piggy Bank", "usd", "base", 45, "Every game starts with 300 more coins.")]]),
 ]
-TRUNK = [(t("green_thumb", "Green Thumb", "seed", "seeds", .05, 4, 4), 0, -240, []), (t("deep_roots", "Deep Roots", "heart", "player_hp", .02, 3, 4), -70, -540, ["green_thumb"]),
-         (t("good_sap", "Good Sap", "leaf", "regen", .002, 3, 4), 70, -700, ["green_thumb"]), (t("crown_bud", "Crown Bud", "leaf", "magnet", 1, 2, 4), 0, -1010, ["deep_roots", "good_sap"])]
-CENTER = (0.0, -1300.0)
+TRUNK = [(t("green_thumb", "Green Thumb", "seed", "seeds", .05, 4, 4), 0, -560, []), (t("deep_roots", "Deep Roots", "heart", "player_hp", .02, 3, 4), -72, -1000, ["green_thumb"]),
+         (t("good_sap", "Good Sap", "leaf", "regen", .002, 3, 4), 72, -1260, ["green_thumb"]), (t("crown_bud", "Crown Bud", "leaf", "magnet", 1, 2, 4), 0, -2000, ["deep_roots", "good_sap"])]
+CENTER = (0.0, -2000.0)
 GENERAL = ("gunner", "veteran", "builder", "commander")
 
 def finish(d, branch, x, y, frm, flower=False):
@@ -193,30 +193,43 @@ def finish(d, branch, x, y, frm, flower=False):
     if d.get("big"): o["big"] = True
     elif flower: o["flower"] = True
     return o
-def spot(b, row, col, n):
-    ang, gen = b[5], b[0] in GENERAL
-    r = (1110 + row * 190) if gen else (700 + row * 222)
-    lat = (col - (n - 1) / 2) * min(240.0, max(158.0, r * 0.15)) * (1.0 if n != 2 else 1.12)
-    # The outer ones hang back a little and every bough has a bend of its own, or it looks like a table.
-    r += -26 * abs(col - (n - 1) / 2) + 16 * math.sin(row * 2.1 + col * 1.7 + ang)
-    a = math.radians(ang + 2.6 * math.sin(row * 0.8) * (1 if ang >= 0 else -1) * min(1.0, abs(ang) / 26))
-    d = (math.sin(a), -math.cos(a)); p = (-d[1], d[0])
-    return CENTER[0] + d[0] * r + p[0] * lat, CENTER[1] + d[1] * r + p[1] * lat
+# The fan (owner's rule, after Survive Against Zombeans): every bough starts from one hub on top of the trunk, all are equally
+# long and evenly spaced, the general ones in between the elements. Three talents out to a knot, then straight limbs, and
+# the tips of all limbs together make one round edge.
+FAN = ["fire", "gunner", "sun", "storm", "veteran", "wind", "builder", "frost", "acid", "commander", "earth"]; STEP = 26.0; K = 1.15
+STEM = [430, 700, 1010]
+# A limb: how far out each talent sits. Two at the same place stand side by side, "m" is a bigger one.
+LIMBS = {7: [1340, 1550, "m1775", 2010, 2010, "m2245", 2500], 6: [1340, 1590, "m1840", 2140, 2140, "m2480"], "general": [1340, 1600, 1880, 1880, "m2180", 2500]}
+PAIR = 84.0
+def limbs(b):
+    r = b[6]
+    if b[0] in GENERAL:
+        return [r[0][0], r[0][1], r[0][2]], [(-5.8, "general", [r[1][1], r[1][0], r[2][0], r[2][1], r[4][0], r[3][0]]), (5.8, "general", [r[4][1], r[4][2], r[5][0], r[5][2], r[5][1], r[6][0]])]
+    # Yours to the left with the flower at its tip, the gun class in the middle with the big one, towers and base to the right.
+    return [r[0][0], r[1][0], r[1][1]], [(-8.67, 7, [r[2][0], r[3][0], r[4][0], r[5][0], r[5][1], r[6][0], r[7][0]]), (0.0, 7, [r[3][1], r[4][1], r[8][0], r[8][1], r[9][1], r[9][0], r[10][0]]), (8.67, 6, [r[2][1], r[2][2], r[3][2], r[4][2], r[5][2], r[6][1]])]
+def spot(ang, r, side=0.0):
+    a = math.radians(ang); d = (math.sin(a), -math.cos(a)); r *= K
+    return CENTER[0] + d[0] * r - d[1] * side, CENTER[1] + d[1] * r + d[0] * side
 out = [finish(d, "trunk", x, y, fr) for d, x, y, fr in TRUNK]; branches = [{"id": "trunk", "name": "Trunk", "glyph": "leaf", "color": "#9bd45a", "dark": "#5f9a2f", "angle": 0, "general": True}]
-for b in BRANCHES:
-    branches.append({"id": b[0], "name": b[1], "glyph": b[2], "color": b[3], "dark": b[4], "angle": b[5], "general": b[0] in GENERAL, "guns": GUNS.get(b[0], "")}); rows = b[6]
-    for i, row in enumerate(rows):
-        for c, d in enumerate(row):
-            if i == 0: fr = [] if b[0] in GENERAL else ["crown_bud"]
-            else:
-                up = rows[i - 1]; n, m = len(row), len(up)
-                # Whoever stands above it. From three to two and back both neighbours count.
-                at = (c - (n - 1) / 2) / max(1, n) * max(n, m); fr = [q["id"] for k, q in enumerate(up) if abs((k - (m - 1) / 2) - at) <= (0.8 if n != m else 0.3) or n == 1 or m == 1]
-            x, y = spot(b, i, c, len(row)); out.append(finish(d, b[0], x, y, fr, "key" not in d and i >= 3))
-# Bridges: from one bough to the next, half way out.
-LEFT_TO_RIGHT = ["fire", "sun", "storm", "wind", "frost", "acid", "earth"]; BY = {o["id"]: o for o in out}; ROW = {b[0]: b[6][4] for b in BRANCHES}
-for a, b in zip(LEFT_TO_RIGHT, LEFT_TO_RIGHT[1:]): BY[ROW[a][-1]["id"]]["bridge"] = [ROW[b][0]["id"]]
-BY[ROW["gunner"][-1]["id"]]["bridge"] = [ROW["fire"][0]["id"]]; BY[ROW["builder"][0]["id"]]["bridge"] = [ROW["earth"][-1]["id"]]
+by_name = {b[0]: b for b in BRANCHES}; edge = {}
+for at, name in enumerate(FAN):
+    b = by_name[name]; mid = (at - (len(FAN) - 1) / 2) * STEP; stem, arms = limbs(b); start = len(out)
+    branches.append({"id": b[0], "name": b[1], "glyph": b[2], "color": b[3], "dark": b[4], "angle": mid, "general": b[0] in GENERAL, "guns": GUNS.get(b[0], "")}); fr = [] if b[0] in GENERAL else ["crown_bud"]
+    for i, d in enumerate(stem):
+        out.append(finish(d, name, *spot(mid, STEM[i]), fr)); fr = [d["id"]]
+    out[-1]["mid"] = True; pairs = []
+    for off, kind, row in arms:
+        fr = [stem[-1]["id"]]; slots = LIMBS[kind]; assert len(slots) == len(row), name; i = 0
+        while i < len(row):
+            r = slots[i]; m = isinstance(r, str); r = int(str(r).lstrip("m")); two = i + 1 < len(row) and slots[i + 1] == slots[i]
+            for k in ((0, 1) if two else (0,)):
+                d = row[i + k]; tip = i == len(row) - 1; o = finish(d, name, *spot(mid + off, r, (-PAIR, PAIR)[k] if two else 0.0), fr, "key" not in d and tip); out.append(o)
+                if m: o["mid"] = True
+            fr = [q["id"] for q in row[i:i + 1 + two]]; pairs += [fr] if two else []; i += 1 + two
+    edge[name] = (pairs[0][0], pairs[-1][1]); assert len(out) - start == sum(len(r) for r in b[6]), name
+# Bridges: from one bough to the next, half way out along the limbs.
+BY = {o["id"]: o for o in out}
+for a, b in zip(FAN, FAN[1:]): BY[edge[a][1]]["bridge"] = [edge[b][0]]
 ids = [o["id"] for o in out]; assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
 assert all(q in ids for o in out for q in o["from"]) and all(o["from"] or o["branch"] in GENERAL + ("trunk",) for o in out)
 near = min((math.hypot(a["x"] - b["x"], a["y"] - b["y"]), a["id"], b["id"]) for i, a in enumerate(out) for b in out[:i]); assert near[0] > 150, near
@@ -226,7 +239,7 @@ cost = {b["id"]: sum(o["ranks"] * o["price"] for o in out if o["branch"] == b["i
 print(len(out), "talents", sum(o["ranks"] for o in out), "ranks", sum(cost.values()), "seeds", cost, "closest", near, "box", min(o["x"] for o in out), max(o["x"] for o in out), min(o["y"] for o in out), max(o["y"] for o in out))
 if len(sys.argv) > 1:
     from PIL import Image, ImageDraw
-    k = 0.26; im = Image.new("RGB", (1500, 1060), (40, 50, 60)); d = ImageDraw.Draw(im); P = lambda o: (750 + o["x"] * k, 960 + o["y"] * k); by = {o["id"]: o for o in out}; col = {b["id"]: b["color"] for b in branches}
+    k = 0.2; im = Image.new("RGB", (1500, 1060), (40, 50, 60)); d = ImageDraw.Draw(im); P = lambda o: (750 + o["x"] * k, 960 + o["y"] * k); by = {o["id"]: o for o in out}; col = {b["id"]: b["color"] for b in branches}
     for o in out:
         for q in o["from"] + o.get("bridge", []): d.line([P(o), P(by[q])], fill=(120, 120, 120), width=2)
     for o in out: x, y = P(o); r = 17 if o.get("flower") else 12; d.ellipse([x - r, y - r, x + r, y + r], fill=col[o["branch"]])

@@ -284,9 +284,9 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on one great tree over the whole window: wheel, pinch or right stick zoom, dragging moves. 1,000 seeds can be in the ground at once, about a fifth of the tree, and digging up is free, all of it or one rank with a right click.
 
-- 225 talents on a trunk and eleven boughs. A talent opens once one next to it has grown, whichever way you came, and bridges join neighbouring boughs.
-- **Seven elements in the crown**, each with a class of guns: Fire (heavy weapons), Sun (pistols), Storm (rifles), Wind (SMGs), Frost (snipers), Acid (sprayers), Earth (shotguns). Half way out blooms a flower with an effect of its own, and at the tip sits a big one that changes how those guns play, often at a price.
-- **Four general boughs** below: Gunner, Veteran, Builder, Commander. Their inner rows are the stalks of before, with the same ranks and prices. An old garden keeps what still hangs together and gets the rest back.
+- 225 talents on a trunk and a fan of eleven boughs (owner's rule, after Survive Against Zombeans): all start from one hub, are equally long and evenly spaced, the general ones in between the elements. Each runs over three talents to a knot and splits into straight limbs, so that all tips make one round edge. An element has three: for yourself, for its class of guns with the big talent at the tip, for towers. A general one has two. A talent opens once one next to it has grown, whichever way you came, and bridges join neighbouring boughs.
+- **Seven elements**, each with a class of guns: Fire (heavy weapons), Sun (pistols), Storm (rifles), Wind (SMGs), Frost (snipers), Acid (sprayers), Earth (shotguns). One limb ends in a flower with an effect of its own, and at the tip of the middle one sits a big one that changes how those guns play, often at a price.
+- **Four general boughs** in between: Gunner, Veteran, Builder, Commander. An old garden keeps what still hangs together and gets the rest back.
 - The tree is made by `tools/talents/make_tree.py`. Rules: `scripts/systems/talents.gd`. Page: `scripts/ui/talent_page.gd`. Tests: `test_talents`, `test_talents_net`, pictures: `view_tree`.
 
 Whose a talent is stands on its card:

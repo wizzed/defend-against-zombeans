@@ -1,11 +1,16 @@
 class_name TalentPage extends Control
-## The great tree, over the whole window: a trunk, four general boughs and seven elements in the crown. Wheel, pinch or right
+## The great tree, over the whole window: a fan of eleven boughs from one hub, general ones in between the elements. Wheel, pinch or right
 ## stick zoom, dragging moves, a click plants one rank, a right click takes one back. From far away a click flies closer.
 ## World units are pixels at full zoom, see tools/talents/make_tree.py. The art is drawn once and again when something grew.
 const NEAR := 1.25
 const PLANT_FROM := 0.42        ## seen from further away, pods are too small to aim at
 const GROUND := 330.0
 const POD := 94.0
+const MID := 118.0
+const HUB := Vector2(0, -2000)     ## CENTER in make_tree.py
+const REACH := 2783.0          ## how far the bare boughs go
+const RING := 3190.0           ## where the names hang, past every tip
+const TINY := 0.3              ## from this far away the pods are drawn a little larger
 const FLOWER := 128.0
 const BIG := 156.0
 var pods: Array[TalentPod] = []
@@ -14,7 +19,7 @@ var on_b: TinButton; var dig_b: TinButton; var back_b: TinButton
 var leave := Callable()
 var world: Control; var art: Array[Node2D] = []; var minis: Array[Node2D] = []
 ## From afar the pods are drawn a branch at a time, and only keep listening themselves.
-var simple := true; var front: Control; var chips: Array[Chip] = []
+var simple := true; var tiny := true; var front: Control; var chips: Array[Chip] = []
 var box := Rect2()
 var at := Vector2.ZERO; var zoom := 0.28; var to := Vector2.ZERO; var want := 0.28
 var _t := 0.0; var _sure := 0.0; var _hot: TalentPod; var _card := 0.0; var _news := ""; var _news_t := 0.0
@@ -36,11 +41,11 @@ func _ready() -> void:
 	for b in Talents.branches: _piece(_draw_ways.bind(b))
 	for b in Talents.branches: _piece(_draw_minis.bind(b)); minis.append(art[-1])
 	for t in Talents.all:
-		var p := TalentPod.new(); p.page = self; p.data = t; p.col = Color(Talents.branch[t.branch].color); var d := BIG if t.get("big", false) else FLOWER if t.get("flower", false) else POD
+		var p := TalentPod.new(); p.page = self; p.data = t; p.col = Color(Talents.branch[t.branch].color); var d := BIG if t.get("big", false) else FLOWER if t.get("flower", false) else MID if t.get("mid", false) else POD
 		p.set_meta("pad_round", true); p.position = Vector2(t.x, t.y) - Vector2(d, d) * 0.5; p.size = Vector2(d, d); p.pivot_offset = p.size * 0.5; world.add_child(p); pods.append(p); by[t.id] = p
 		p.pressed.connect(_press.bind(p)); p.focus_entered.connect(func() -> void: if _keyed: follow(p))
 		box = Rect2(p.position, p.size) if pods.size() == 1 else box.merge(Rect2(p.position, p.size))
-	box = box.grow(120.0); box.end.y = GROUND + 190.0
+	box = Rect2(-RING, HUB.y - RING, RING * 2.0, RING - HUB.y + GROUND + 60.0)
 	_shape(); front = Control.new(); front.mouse_filter = MOUSE_FILTER_IGNORE; front.draw.connect(_draw_front); add_child(front)
 	back_b = TinButton.make("Back", UI.RED, func() -> void: if leave.is_valid(): leave.call(), "", 28); add_child(back_b)
 	on_b = TinButton.make("", UI.GREEN, func() -> void: Talents.want(not Talents.wanted()), "", 22); add_child(on_b)
@@ -49,7 +54,7 @@ func _ready() -> void:
 		var c := Chip.new(); c.data = b; c.set_meta("pad_skip", true); c.focus_mode = FOCUS_NONE; add_child(c); chips.append(c); c.pressed.connect(func() -> void: Audio.ui(&"ui_click"); fly(b.id))
 	_count(); _place(); fly("", true)
 	if Talents.garden().get("moved", false):
-		Talents.garden().erase("moved"); Platform.local.save(); _news = "The four stalks grew into one tree. You have %d seeds to plant." % Talents.left(); _news_t = 9.0
+		Talents.garden().erase("moved"); Platform.local.save(); _news = "The tree grew into a new shape. You have %d seeds to plant." % Talents.left(); _news_t = 9.0
 
 func _piece(how: Callable) -> void:
 	# Not a Control: those are skipped as soon as their own box is out of sight, whatever they draw beyond it.
@@ -58,8 +63,8 @@ func _piece(how: Callable) -> void:
 # ---------------------------------------------------------------- the camera
 
 func far() -> bool: return zoom < maxf(PLANT_FROM, fit() * 1.1)
-func fit() -> float: return minf(size.x / box.size.x, (size.y - 186.0) / box.size.y)
-func _middle(k: float) -> Vector2: return box.get_center() + Vector2(0, 28.0 / k)
+func fit() -> float: return minf(size.x / box.size.x, (size.y - 196.0) / box.size.y)
+func _middle(k: float) -> Vector2: return box.get_center() + Vector2(0, 14.0 / k)
 func to_screen(p: Vector2) -> Vector2: return size * 0.5 + (p - at) * zoom
 func to_world(p: Vector2) -> Vector2: return at + (p - size * 0.5) / zoom
 ## A whole branch, or "" for the tree.
@@ -68,8 +73,10 @@ func fly(id: String, now := false) -> void:
 	else:
 		var r := Rect2(); for p in pods: if p.data.branch == id: r = Rect2(p.position, p.size) if not r.has_area() else r.merge(Rect2(p.position, p.size))
 		r = r.grow(70.0); want = clampf(minf((size.x - 260.0) / r.size.x, (size.y - 270.0) / r.size.y), maxf(PLANT_FROM, fit() * 1.1) + 0.05, NEAR); to = r.get_center()
-		# A tall one that does not fit shows the end by the trunk, where it starts to grow.
-		var tall := (size.y - 270.0) / want; if r.size.y > tall and to.y < -1300.0: to.y = r.end.y - tall * 0.5
+		# One that does not fit shows the end by the hub, where it starts to grow.
+		var room := (size - Vector2(260, 270)) / want
+		if r.size.y > room.y: to.y = r.end.y - room.y * 0.5 if to.y < HUB.y else r.position.y + room.y * 0.5
+		if r.size.x > room.x: to.x = r.end.x - room.x * 0.5 if to.x < HUB.x else r.position.x + room.x * 0.5
 	if now: at = to; zoom = want; _put()
 func follow(p: Control) -> void:
 	if not p is TalentPod: return
@@ -87,6 +94,10 @@ func _keep() -> void:
 	var half := Vector2(maxf(0.0, box.size.x * 0.5 - 0.3 * size.x / want), maxf(0.0, box.size.y * 0.5 - 0.3 * size.y / want)); if want <= fit() * 1.02: half = Vector2.ZERO
 	to = to.clamp(_middle(want) - half, _middle(want) + half)
 func _simplify() -> void:
+	var small := zoom < (TINY + 0.02 if tiny else TINY - 0.02)
+	if small != tiny:
+		tiny = small
+		for m in minis: m.queue_redraw()
 	var now := zoom < (0.56 if simple else 0.52)
 	if now == simple: return
 	simple = now
@@ -178,20 +189,13 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- pictures
 
-## Where every bough runs: through the middle of its rows, out of the trunk.
+## Where every bough runs: straight out from the hub, with a hint of a bend.
 func _shape() -> void:
 	for b in Talents.branches:
 		if b.id == "trunk": continue
-		var rows := {}
-		for t in Talents.all: if t.branch == b.id: var d := Vector2(t.x, t.y).distance_to(Vector2(0, -1300)); var r := roundi(d / 95.0); rows.get_or_add(r, []).append(Vector2(t.x, t.y))
-		var pts := PackedVector2Array(); var keys := rows.keys(); keys.sort()
-		for r: int in keys:
-			var m := Vector2.ZERO
-			for q: Vector2 in rows[r]: m += q / rows[r].size()
-			if pts.is_empty() or pts[-1].distance_to(m) > 130.0: pts.append(m)
-		var a := deg_to_rad(float(b.angle)); var out := Vector2(sin(a), -cos(a)); var foot := Vector2(0, -1010) if not b.general else Vector2(signf(out.x) * 60.0, -930.0 if absf(b.angle) < 120 else -640.0)
-		var c := Curve2D.new(); c.add_point(foot, Vector2.ZERO, Vector2(out.x * 130, -150)); var mid := pts[0].lerp(pts[-1], 0.5)
-		c.add_point(mid, -out * 330.0, out * 330.0); c.add_point(pts[-1]); _bough[b.id] = c.tessellate(4, 3.0); _name_at[b.id] = pts[-1]
+		var out := Vector2.UP.rotated(deg_to_rad(float(b.angle))); var pts := PackedVector2Array()
+		for k in 17: pts.append(HUB + out * REACH * k / 16.0 + out.orthogonal() * sin(k / 16.0 * TAU) * (14.0 if hash(b.id) % 2 else -14.0))
+		_bough[b.id] = pts; _name_at[b.id] = HUB + out * RING
 	seed(7)
 	for k in 44: var b: Dictionary = Talents.branches[1 + k % (Talents.branches.size() - 1)]; _motes.append([b.id, randf(), randf_range(-210, 210), randf(), randf_range(0.6, 1.3)])
 	randomize()
@@ -228,35 +232,39 @@ func _draw_hill(ci: RID) -> void:
 		pts.append(Vector2(pts[-1].x, 3000.0)); pts.append(Vector2(pts[0].x, 3000.0)); RenderingServer.canvas_item_add_polygon(ci, pts, PackedColorArray([q[2]]))
 ## Bare wood: the nodes carry the colors (owner's rule), nothing is painted behind them.
 func _draw_bough(ci: RID, b: Dictionary) -> void:
-	var o := Soup.new(); o.strip(_bough[b.id], 92.0, 34.0, UI.INK); o.strip(_bough[b.id], 70.0, 16.0, BARK_2.lerp(Color(b.dark), 0.25)); o.pour(ci)
+	var o := Soup.new(); o.strip(_bough[b.id], 142.0, 46.0, UI.INK); o.strip(_bough[b.id], 118.0, 24.0, BARK_2.lerp(Color(b.dark), 0.25)); o.pour(ci)
 func _draw_trunk(ci: RID) -> void:
 	var o := Soup.new()
-	var up := PackedVector2Array(); for i in 13: var k := i / 12.0; up.append(Vector2(sin(k * 5.0) * 16.0, lerpf(GROUND + 70.0, -1090.0, k)))
+	var up := PackedVector2Array(); for i in 17: var k := i / 16.0; up.append(Vector2(sin(k * PI * 2.0) * 16.0, lerpf(GROUND + 70.0, HUB.y, k)))
 	for r: Array in [[-1.0, 330.0, 90.0], [1.0, 350.0, 84.0], [-1.0, 190.0, 110.0], [1.0, 200.0, 112.0]]:
 		var c := Curve2D.new(); c.add_point(Vector2(r[0] * 60.0, GROUND - 190.0), Vector2.ZERO, Vector2(r[0] * 20.0, 130)); c.add_point(Vector2(r[0] * r[1], GROUND + r[2] - 30.0), Vector2(-r[0] * 120.0, -20)); var q := c.tessellate(4, 3.0); o.strip(q, 150.0, 40.0, UI.INK); o.strip(q, 128.0, 20.0, BARK_2)
 	var side := PackedVector2Array(); for p in up: side.append(p + Vector2(62, 0))
 	o.strip(up, 330.0, 196.0, UI.INK); o.strip(up, 306.0, 172.0, BARK); o.strip(side, 150.0, 60.0, BARK_2)
-	for k in 9: var y := GROUND - 60.0 - k * 146.0; var x := -80.0 + 47.0 * (k % 3); o.strip(PackedVector2Array([Vector2(x, y), Vector2(x + 7, y - 42), Vector2(x - 3, y - 96)]), 9.0, 7.0, BARK_2.lerp(BARK, 0.2))
+	for k in 14: var y := GROUND - 60.0 - k * 146.0; var x := -80.0 + 47.0 * (k % 3); o.strip(PackedVector2Array([Vector2(x, y), Vector2(x + 7, y - 42), Vector2(x - 3, y - 96)]), 9.0, 7.0, BARK_2.lerp(BARK, 0.2))
+	# The hub, where every bough begins.
+	o.dot(HUB, 172.0, UI.INK, 48); o.dot(HUB, 159.0, BARK, 48); o.dot(HUB, 118.0, BARK_2, 48); o.dot(HUB, 100.0, BARK_2.darkened(0.35), 48)
 	o.pour(ci)
 func _draw_minis(ci: RID, b: Dictionary) -> void:
 	var o := Soup.new(); var mine: Array[TalentPod] = []
+	var grown := 1.35 if tiny else 1.0
 	for p in pods: if p.data.branch == b.id: mine.append(p)
 	for p in mine:
-		var c := p.position + p.size * 0.5; var d := p.size.x * 0.5; var face := p.face()
+		var c := p.position + p.size * 0.5; var d := p.size.x * 0.5 * grown; var face := p.face()
 		if p.data.has("big") or p.data.has("flower"):
 			for ink in 2: for k in 8: o.dot(c + Vector2.from_angle(k * TAU / 8.0 + 0.39) * d * 0.9, d * 0.4 + (7.0 if ink == 0 else 0.0), UI.INK if ink == 0 else UI.GOLD if p._r > 0 and p.data.has("big") else face.darkened(0.12), 10, 4.0)
 		o.dot(c + Vector2(0, 5), d + 9.0, UI.INK, 24, 4.0); o.dot(c, d, UI.GOLD if p._r >= int(p.data.ranks) else face.darkened(0.25), 24, 4.0); o.dot(c - Vector2(0, 3), d - 7.0, face, 24, 4.0)
 	o.pour(ci)
-	for p in mine: Glyphs.draw(ci, p.data.glyph, p.position + p.size * 0.5 - Vector2(0, 5), p.size.x * 0.62, p.ink(), 0.0)
+	for p in mine: Glyphs.draw(ci, p.data.glyph, p.position + p.size * 0.5 - Vector2(0, 5), p.size.x * 0.62 * grown, p.ink(), 0.0)
 ## The ways from talent to talent.
 func _draw_ways(ci: RID, b: Dictionary) -> void:
 	var col := Color(b.color); var under := Soup.new(); var over := Soup.new()
 	for t in Talents.all:
 		if t.branch != b.id: continue
 		var a := Vector2(t.x, t.y); var mine := Talents.rank(t.id) > 0
-		for id: String in t.from + t.get("bridge", []):
-			var f := Talents.by_id[id]; if f.branch != t.branch and id in t.from: continue
-			var c := Vector2(f.x, f.y); var half := Talents.rank(id) > 0; var on := mine and half; half = half or mine; var line := PackedVector2Array(); var n := (a - c).orthogonal().normalized() * (10.0 if hash(t.id) % 2 else -10.0)
+		var ends: Array = t.from + t.get("bridge", [])
+		if t.branch != "trunk" and (t.from.is_empty() or t.from[0] == "crown_bud"): ends = [""]  # Out of the hub.
+		for id: String in ends:
+			var c := HUB if id == "" else Vector2(Talents.by_id[id].x, Talents.by_id[id].y); var half := Talents.reached(t.id) if id == "" else Talents.rank(id) > 0; var on := mine and half; half = half or mine; var line := PackedVector2Array(); var n := (a - c).orthogonal().normalized() * (10.0 if hash(t.id) % 2 else -10.0)
 			for i in 9: var k := i / 8.0; line.append(c.lerp(a, k) + n * sin(k * PI))
 			var w := 14.0 if on else 9.0; under.strip(line, 24.0, 24.0, UI.INK); over.strip(line, w, w, col if on else col.lerp(UI.PLUM_2, 0.6) if half else UI.PLUM_2)
 	under.pour(ci); over.pour(ci)
@@ -265,11 +273,10 @@ func _draw() -> void:
 	var ci := get_canvas_item(); var h := size.y; var low := Color("e7a87c"); var hi := Color("3d3566"); var mid := Color("8f6a9c")
 	RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, h * 0.55), Vector2(0, h * 0.55)]), PackedColorArray([hi, hi, mid, mid]))
 	RenderingServer.canvas_item_add_polygon(ci, PackedVector2Array([Vector2(0, h * 0.55), Vector2(size.x, h * 0.55), Vector2(size.x, h), Vector2(0, h)]), PackedColorArray([mid, mid, low, low]))
-## The name of a branch hangs just past its tip, where it covers nothing.
+## The names hang in a ring around the fan, pushed outwards so that they clear the tips.
 func _plate(id: String) -> Rect2:
-	var b := Talents.branch[id]; var a := deg_to_rad(float(b.angle)); var w := maxf(UI.width(b.name, 27, UI.black), UI.width(_worth(b), 17)) + 78.0; var d := (BIG if not b.general else FLOWER) * 0.5 * zoom + 14.0
-	var way := Vector2(sin(a), -cos(a)) if absf(b.angle) < 40.0 else Vector2(signf(b.angle), 0.0)  # Up for those that grow up, else to the side.
-	var c := to_screen(_name_at[id]) + way * d + Vector2(way.x * w * 0.5, way.y * 32.0); return Rect2(c.x - w * 0.5, c.y - 32.0, w, 64)
+	var b := Talents.branch[id]; var w := maxf(UI.width(b.name, 27, UI.black), UI.width(_worth(b), 17)) + 78.0; var out := Vector2.UP.rotated(deg_to_rad(float(b.angle)))
+	var c := to_screen(_name_at[id]) + out * Vector2(w * 0.5, 32.0); return Rect2(c.x - w * 0.5, c.y - 32.0, w, 64)
 func _worth(b: Dictionary) -> String: return (String(b.guns) + "  " if String(b.get("guns", "")) != "" else "") + "%d / %d" % _sum[b.id]
 
 func _draw_front() -> void:

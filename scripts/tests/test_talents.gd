@@ -54,10 +54,10 @@ func _tree() -> void:
 	garden(Talents.CAP); for id: String in ["steady_hands", "itchy_finger", "deep_pockets"]: Talents.plant(id)
 	var over := []
 	for t in Talents.all: for id: String in t.get("bridge", []): garden(Talents.CAP, {t.id: 1}); if Talents.reached(id): garden(Talents.CAP, {id: 1}); if Talents.reached(t.id): over.append(id)
-	check(over.size() == 8, "%d bridges, open from both sides" % over.size())
+	check(over.size() == 10, "%d bridges, open from both sides" % over.size())
 	# A garden from before the tree: what still hangs together stays, the rest comes back.
 	Platform.local.garden = {"seeds": 300, "planted": {"steady_hands": 5, "itchy_finger": 4, "tax_day": 5, "gone_by_now": 2}, "given": {}}
-	check(Talents.rank("steady_hands") == 5 and Talents.rank("itchy_finger") == 4 and Talents.rank("tax_day") == 0 and Talents.left() == 300 - 20 - 24, "old gardens move over: %d left" % Talents.left()); check(Platform.local.garden.get("moved", false), "and the page says so")
+	check(Talents.rank("steady_hands") == 5 and Talents.rank("itchy_finger") == 0 and Talents.rank("tax_day") == 0 and Talents.left() == 300 - 20, "old gardens move over: %d left" % Talents.left()); check(Platform.local.garden.get("moved", false), "and the page says so")
 	check(Talents.clean({"drill": 99, "steady_hands": 3, "nonsense": 1, "tax_day": "x", 5: 2}) == {"drill": 5}, "a set from elsewhere is cleaned")
 	check(Talents.worth(50000, 3, true, 50000) == 29 and Talents.worth(1000000, 6, true, 1000000) in range(80, 90) and Talents.worth(3000, 0, false, 50000) == 2, "pay: %d, %d, %d" % [Talents.worth(50000, 3, true, 50000), Talents.worth(1000000, 6, true, 1000000), Talents.worth(3000, 0, false, 50000)])
 

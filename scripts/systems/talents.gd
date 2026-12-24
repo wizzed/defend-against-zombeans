@@ -14,7 +14,7 @@ class_name Talents
 ## for a board of its own as well.
 const CAP := 1000                                      ## seeds that can be planted at once: about a quarter of the tree
 const KEEP := 60
-const SHAPE := 2                                       ## of the tree, see _tidy()
+const SHAPE := 3                                       ## of the tree, see _tidy()
 const NIGHT_HEAL := 0.004                              ## of a building's health a second
 const PIGGY := 300
 
@@ -54,7 +54,7 @@ static func planted(b := "") -> int:
 	for id: Variant in set_in: if by_id.has(id) and (b == "" or by_id[id].branch == b): n += rank(id) * int(by_id[id].price)
 	return n
 static func left() -> int: return maxi(0, mini(seeds(), CAP) - planted())
-## The four stalks became one tree in December 2026. What still hangs together stays where it is, the rest is back in the hand.
+## The tree got its fan in December 2026. What still hangs together stays where it is, the rest is back in the hand.
 static func _tidy(g: Dictionary) -> void:
 	load_data(); g["shape"] = SHAPE; var was: Dictionary = g.get("planted", {})
 	if was.is_empty(): return
