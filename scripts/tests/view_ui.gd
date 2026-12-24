@@ -9,7 +9,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
 	_records(); if Game.flag("pad"): Pad.use(true)
 	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_tip0", _goal_tips.bind(0)], ["menu_tip3", _goal_tips.bind(3)], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
-		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
+		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["build_cards", _build_cards], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
 	for s in shots:
 		if only.size() > 0 and not s[0] in only: continue
 		await s[1].call()
@@ -151,6 +151,17 @@ func _build_rich() -> void:
 	await _build()
 	for id: String in DB.buildings: Game.build._counts[id] = 45
 	Economy.bank.usd = 48_213_000; hud.vitals._shown.usd = 48_213_000.0
+## Every building's card on one sheet, saved next to the other pictures. Says which texts had to shrink.
+func _build_cards() -> void:
+	await _build(); var ids: Array = []; var shots: Array[Image] = []; var bar: BuildBar = hud.build_bar
+	for l: Array in bar._lists.values(): ids.append_array(l)
+	for id: String in ids:
+		bar.select_id(id); await get_tree().create_timer(0.35, true, false, true).timeout; await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image(); shots.append(im.get_region(Rect2i(560, 565, 550, 165)))
+		if UI.width(DB.building(id).p("desc", ""), 20, UI.bold) > 584.0: print("LONG ", id)
+	var sheet := Image.create(550 * 3, 165 * ceili(shots.size() / 3.0), false, shots[0].get_format())
+	for i in shots.size(): sheet.blit_rect(shots[i], Rect2i(0, 0, 550, 165), Vector2i(i % 3 * 550, i / 3 * 165))
+	sheet.save_png(out + "_cards_sheet.png")
 func _siren_rich() -> void:
 	await _mid(); Game.siren.level = 5; Game.siren.unlocked = 4; hud.open_siren(); await get_tree().create_timer(0.8).timeout; Game.siren.ev_denied("Not enough. Needs $3,500,000")
 func _pause() -> void: await _mid(); hud.open_pause()

@@ -121,18 +121,23 @@ var _top := 28.0
 func card_top() -> float: return (get_global_transform() * Vector2(0, _top)).y
 ## The big card above the tray.
 func _card(ci: RID, at: Vector2, id: String) -> void:
-	var d := DB.building(id); var rows := stats(d); var w := 760.0; var h := maxf(164.0, 66.0 + mini(6, rows.size()) * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h
+	var d := DB.building(id); var rows := brief(d); var w := 760.0; var h := maxf(172.0, 106.0 + rows.size() * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h
 	UI.plate(ci, r, UI.CREAM, {"r": 24, "inset": UI.RED, "wonk": 3.0, "seed": 61, "screws": false, "shine": false})
 	UI.rr(ci, Rect2(r.position + Vector2(18, 18), Vector2(116, 112)), 16, UI.CREAM_2)
 	UI.icon(ci, id, Rect2(r.position + Vector2(22, 20), Vector2(108, 104)))
 	var x := r.position.x + 150; var y := r.position.y
-	UI.text(ci, Vector2(x, y + 36), d.name, 32, UI.INK, 0, UI.black)
-	UI.cost(ci, Vector2(r.end.x - 26, y + 36), price(id), 24, UI.INK, 2)
-	UI.para(ci, Vector2(x, y + 50), d.p("desc", ""), 300, 20, UI.PLUM_3)
+	# A long name makes way for a long price.
+	var paid := UI.cost(ci, Vector2(r.end.x - 26, y + 36), price(id), 24, UI.INK, 2); var ns := 32
+	while ns > 20 and UI.width(d.name, ns, UI.black) > r.end.x - 26 - paid - 14 - x: ns -= 1
+	UI.text(ci, Vector2(x, y + 36), d.name, ns, UI.INK, 0, UI.black)
+	# What it does gets a line of its own, across the card: beside the numbers it ran into them.
+	var told: String = d.p("desc", ""); var room := r.end.x - 26 - x; var fs := 20
+	while fs > 16 and UI.width(told, fs, UI.bold) > room: fs -= 1
+	UI.text(ci, Vector2(x, y + 65), told, fs, UI.PLUM_3, 0, UI.bold)
 	# Level table: only what this building actually has.
 	var tx := r.end.x - 214
-	for k in mini(6, rows.size()):
-		var ry := y + 66 + k * (23 if rows.size() < 5 else 21)
+	for k in rows.size():
+		var ry := y + 94 + k * 21
 		UI.text(ci, Vector2(tx - 6, ry), rows[k][0], 18, UI.PLUM_3, 2)
 		# Words need the room of all three levels.
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
@@ -141,6 +146,17 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 	var drag := "[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place   "
 	if Pad.active: UI.rich(ci, Vector2(x, y + h - 62.0), drag.replace("   ", "  ") + "[rotate_build] Turn", 19, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] Overhead   [dash] Done", 20, UI.PLUM_3)
 	else: UI.rich(ci, Vector2(x, y + h - 62.0), drag + "[rotate_build] Turn", 19, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] %s   [build_mode] Done" % ("On foot" if Game.player and Game.player.overhead else "Overhead"), 20, UI.PLUM_3)
+
+## The numbers for the card: five rows at most, and nothing wider than its column. The inspect card tells the rest.
+const LAST := ["Health per kill", "Ignores armor", "Circle", "Shoots over", "Slow"]
+static func brief(d: BuildingData) -> Array:
+	var rows := stats(d)
+	for name: String in LAST:
+		if rows.size() > 5: rows = rows.filter(func(r: Array) -> bool: return r[0] != name)
+	for r: Array in rows:
+		r[1] = r[1].map(func(v: String) -> String: return v.trim_suffix(",000") + "K" if v.length() > 5 and v.ends_with(",000") else v)
+		if r[1].size() > 3: r[1] = ["%s to %s" % [r[1][0], r[1][-1]]]
+	return rows.slice(0, 5)
 
 ## [[label, [value per level]]...]. Shared with the inspect card.
 static func stats(d: BuildingData) -> Array:

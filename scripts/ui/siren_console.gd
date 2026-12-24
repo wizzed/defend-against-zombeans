@@ -322,7 +322,7 @@ func _draw_columns(ci: RID, s: SirenController) -> void:
 		if not open:
 			Glyphs.draw(ci, "lock", Vector2(mid, 476), 54, UI.GOLD if t == s.unlocked else UI.PLUM_3, 5)
 			if t == s.unlocked:
-				var cost: Dictionary = s.unlock_cost(); var y := 628.0; var n := 0
+				var cost: Dictionary = s.unlock_cost(); var y := 633.0; var n := 0
 				for r in Economy.KEYS:
 					if int(cost.get(r, 0)) > 0: UI.cost(ci, Vector2(mid, y + n * 27), {r: cost[r]}, 21, UI.CREAM, 1); n += 1
 				UI.text(ci, Vector2(mid, 520), "$%d each" % int(d.usd), 22, UI.GOLD, 1)
