@@ -25,7 +25,7 @@ func _ready() -> void:
 		for q in b.bubbles(): _reach = clampf(q.center.length() + q.radius + 8.0, _reach, Land.valley - 3.0)
 	# A pad has no spare button for the quick portal hop at the hall, so its door is on the map.
 	if b and Pad.active and from == b.town_hall:
-		for q in b.of_kind("portal"): _stops.append({"b": q, "name": "Portal", "pos": Vector3.ZERO, "portal": true}); break
+		for q in b.working("portal"): _stops.append({"b": q, "name": "Portal", "pos": Vector3.ZERO, "portal": true}); break
 	_spots()
 	# With a portal the quick press at the hall is taken, so the Treasury has a door here.
 	if b and b.town_hall and from == b.town_hall and TreasuryScreen.useful():

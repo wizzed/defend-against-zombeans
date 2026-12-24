@@ -54,10 +54,15 @@ func run() -> void:
 	Game.build.place_free("relay", Vector3(0, 0, 40)); Game.build.place_free("relay", Vector3(38, 0, 0)); h.open_travel(Game.build.town_hall); await wait(0.6); ok(cur() is PadSpot, "travel picks a flag")
 	var tr := h.screen as TravelScreen; var way := "%d" % tr._hot; await tap(JOY_BUTTON_DPAD_DOWN); way += ", down %d" % tr._hot; ok(tr._hot >= 0 and way != "%d, down %d" % [tr._hot, tr._hot], "flag lights up (%s of %d)" % [way, tr._stops.size()]); var to: Vector3 = tr._stops[tr._hot].b.global_position; var here: bool = tr._stops[tr._hot].b == Game.build.town_hall
 	await tap(JOY_BUTTON_A); await wait(1.4); ok(not here and p.global_position.distance_to(to) < 8.0, "A zips there")
-	Game.build.place_free("portal", Vector3(-30, 0, 0)); p.teleport(Vector3(0, 0.3, 7.5)); await wait(0.4); ok(h.reticle.prompt_text == "Hold [interact] to travel", "at the hall one hold does it all (%s)" % h.reticle.prompt_text)
+	Game.build.place_free("portal", Vector3(-20, 0, 0)); p.teleport(Vector3(0, 0.3, 7.5)); await wait(0.4); ok(h.reticle.prompt_text == "Hold [interact] to travel", "at the hall one hold does it all (%s)" % h.reticle.prompt_text)
 	await tap(JOY_BUTTON_X, 0.5); await wait(0.5); ok(h.screen_name == "travel", "map opens")
 	for c in h.screen.find_children("*", "Control", true, false): if c is PadSpot and (h.screen as TravelScreen)._stops[c.get_meta("stop")].has("portal"): Pad.nav.focus(c)
-	await tap(JOY_BUTTON_A); await wait(0.5); ok(not h.any_open() and p.global_position.distance_to(Vector3(-30, 0, 0)) < 8.0, "the portal is on the map (%s)" % p.global_position)
+	await tap(JOY_BUTTON_A); await wait(0.5); ok(not h.any_open() and p.global_position.distance_to(Vector3(-20, 0, 0)) < 8.0, "the portal is on the map (%s)" % p.global_position)
+	for q: Building in Game.build.of_kind("portal"): q.powered = false
+	Game.build._awake.clear()
+	h.open_travel(Game.build.town_hall); await wait(0.4); ok((h.screen as TravelScreen)._stops.all(func(s: Dictionary) -> bool: return not s.has("portal")), "but not while it has no power"); h.close_all(); await wait(0.2)
+	for q: Building in Game.build.of_kind("portal"): q.powered = true
+	Game.build._awake.clear()
 	GameState.set_phase(GameState.Phase.DEFEAT); await wait(2.9); ok(h.screen_name == "defeat" and cur_text() == "Try again", "defeat card (%s)" % cur_text()); await tap(JOY_BUTTON_B); ok(h.any_open(), "B does not dismiss it")
 	await tap(JOY_BUTTON_X); await wait(0.4); ok(h.screen_name == "defeat", "a tap on X does not"); await tap(JOY_BUTTON_X, 1.0); await wait(1.5); ok(GameState.active() and not Game.hud.any_open(), "holding X restarts")
 	GameState.set_phase(GameState.Phase.VICTORY); await wait(4.8); ok(Game.hud.screen_name == "summary" and cur_text() == "Go again", "victory card (%s)" % cur_text())

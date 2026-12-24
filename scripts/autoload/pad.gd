@@ -79,9 +79,10 @@ func _input(e: InputEvent) -> void: if active and nav.input(e): get_viewport().s
 func hot(c: Control) -> bool:
 	if active: return nav.cur == c
 	if c is BaseButton and (c as BaseButton).is_hovered(): return true
-	# A button keeps the focus after a click. It must not speak for itself any more once the mouse is on another one.
-	return c.has_focus() and not (c.get_viewport().gui_get_hovered_control() is BaseButton)
-func focus_on(c: Control) -> bool: return nav.cur == c if active else c.has_focus()
+	# A button keeps the focus after a click, but only the arrow keys make it speak for itself (that is what the true asks):
+	# else it stays lit, with its tip open, after the mouse has left.
+	return c.has_focus(true) and not (c.get_viewport().gui_get_hovered_control() is BaseButton)
+func focus_on(c: Control) -> bool: return nav.cur == c if active else c.has_focus(true)
 
 # ---------------------------------------------------------------- sticks
 
