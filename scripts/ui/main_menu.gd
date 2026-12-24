@@ -364,14 +364,14 @@ func _draw_records() -> void:
 			if Records.how(b) != "": UI.text(ci, Vector2(r.get_center().x, y + 124), Records.how(b), 17, UI.PLUM_3, 1)
 ## The ten best runs of one kind. Four buttons say which kind and what counts.
 const BY := {&"score": "Highest score first", &"time": "Fastest first", &"kinds": "Toughest horde first", &"hand": "Most by hand first"}
-var _crew_n := 1; var _by := &"score"; var _best: Array[Dictionary] = []
+var _crew_n := 1; var _plain := false; var _by := &"score"; var _best: Array[Dictionary] = []
 func _top() -> void:
-	var fill := func() -> void: _best = Records.top(_crew_n, GOALS[_goal][0], _map, _by, _size)
-	var words := [func() -> String: return UI.commas(GOALS[_goal][0]), func() -> String: return ["Solo", "Two beans", "Three beans", "Four beans"][_crew_n - 1], func() -> String: return GameState.MAPS[_map], func() -> String: return GameState.SIZES[_size], func() -> String: return BY[_by]]
-	var turn := [func() -> void: _goal = (_goal + 1) % GOALS.size(), func() -> void: _crew_n = _crew_n % 4 + 1, func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon", func() -> void: _size = GameState.SIZES.keys()[(GameState.SIZES.keys().find(_size) + 1) % 3], func() -> void: _by = Records.ORDERS[(Records.ORDERS.find(_by) + 1) % Records.ORDERS.size()]]
+	var fill := func() -> void: _best = Records.top(_crew_n, GOALS[_goal][0], _map, _by, _size, _plain)
+	var words := [func() -> String: return UI.commas(GOALS[_goal][0]), func() -> String: return ["Solo", "Two beans", "Three beans", "Four beans"][_crew_n - 1], func() -> String: return GameState.MAPS[_map], func() -> String: return GameState.SIZES[_size], func() -> String: return BY[_by], func() -> String: return "No talents" if _plain else "All runs"]
+	var turn := [func() -> void: _goal = (_goal + 1) % GOALS.size(), func() -> void: _crew_n = _crew_n % 4 + 1, func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon", func() -> void: _size = GameState.SIZES.keys()[(GameState.SIZES.keys().find(_size) + 1) % 3], func() -> void: _by = Records.ORDERS[(Records.ORDERS.find(_by) + 1) % Records.ORDERS.size()], func() -> void: _plain = not _plain]
 	var x := 50.0
-	for i in 5:
-		var w: float = [180.0, 186.0, 196.0, 142.0, 280.0][i]; var b := TinButton.make(words[i].call(), UI.CREAM if i < 4 else UI.GREEN, func(): pass, "", 23)
+	for i in 6:
+		var w: float = [148.0, 142.0, 176.0, 118.0, 236.0, 150.0][i]; var b := TinButton.make(words[i].call(), UI.CREAM if i < 4 else UI.GREEN, func(): pass, "", 20)
 		b.pressed.connect(func() -> void: turn[i].call(); b.text = words[i].call(); fill.call()); UI.place(b, _page, Rect2(x, 112, w, 62)); x += w + 10
 	UI.place(TinButton.make("Overview", UI.GOLD, func(): go("records"), "crown", 26), _page, Rect2(822, 4, 240, 76))
 	fill.call(); _page.draw.connect(_draw_top)

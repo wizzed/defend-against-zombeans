@@ -110,9 +110,10 @@ func _draw() -> void:
 func _draw_level(ci: RID, h: float) -> void:
 	var k := clampf(Game.hud.show_.k("level"), 0.0, 1.0) if Game.hud else 1.0
 	if k < 0.05 or Game.boons == null: return
-	var l := Game.boons.level; var top := Boons.XP.size(); var y := h - 31.0
+	var l := Game.boons.level; var top := Boons.top(); var y := h - 31.0
 	var from := 1; var to := top
-	for c in Boons.CARDS_AT:
+	for q in Boons.CARDS_AT.size():
+		var c := Boons.card_level(q)
 		if c > l: to = c; break
 		from = c
 	var done := l >= top; var a := 98.0; var w := (290.0 if not done else 336.0) * k; var n := maxi(1, to - from)

@@ -15,11 +15,12 @@ func play() -> void:
 	if want("pay"): await _pay()
 	if want("save"): await _save()
 	if want("grit"): await _grit()
+	if want("veteran"): await _veteran()
 	if want("page"): await _page()
 	garden(0)
 
 func _tree() -> void:
-	check(Talents.all.size() == 24, "24 talents"); var known := {}; Boons.load_data()
+	check(Talents.all.size() == 32, "32 talents"); var known := {"xp": true, "xp_village": true, "xp_bounty": true, "xp_boss": true, "levels": true}; Boons.load_data()
 	for d in Boons.all: for kind: String in ["mul", "add"]: for k: String in d.get(kind, {}): known[k] = true
 	for s: Dictionary in Talents.stalks:
 		var cost := 0
@@ -35,7 +36,7 @@ func _tree() -> void:
 		grew = false
 		for t in Talents.all: if Talents.plant(t.id): grew = true; n += 1
 	check(Talents.planted() <= Talents.CAP and Talents.planted() > Talents.CAP - 10, "never more than %d in the ground: %d" % [Talents.CAP, Talents.planted()]); note("%d ranks" % n)
-	for s: String in ["gunner", "builder", "commander"]:
+	for s: String in ["gunner", "builder", "commander", "veteran"]:
 		garden(200); grew = true
 		while grew:
 			grew = false
@@ -96,9 +97,27 @@ func _grit() -> void:
 	var m0 := h.met[1]; h.damage(h.spawn(1, 4, -60), 1e9, 0, HordeManager.Src.CHEAT); check(h.met[1] == m0 + 1, "every death teaches them")
 	await start(50_000); GameState._next_ms = 3; h.met[0] = 40_000; Game.siren.level = 6; check(GameState.grit() == 1.0 and h.learned(0) == 1.0 and h.loud_hp() == 1.0, "nothing makes them tougher in the easy game")
 
+const WHOLE := {"quick_learner": 5, "longer_road": 3, "tower_tales": 3, "hot_streak": 4, "higher_road": 3, "boss_stories": 3, "highest_road": 3, "full_hundred": 1}
+## Up to level 100: more steps on the same road, the cards spread over all of them, and more experience for everything.
+func _veteran() -> void:
+	Boons.always = true; garden(0); await start(); var o := Game.boons; o.next = Boons.CARDS_AT.size(); var end := Boons.need(30); var plain_at := range(Boons.CARDS_AT.size()).map(func(n: int) -> int: return Boons.at(n))
+	check(Boons.top() == 30, "30 without talents"); var one := func(src: int) -> float: h.clear(); await steps(2); var was := GameState.xp; h.damage(h.spawn(0, 30.0, -30.0), 1e9, 0, src, 1 if src == HordeManager.Src.PLAYER else 0); await steps(1); return GameState.xp - was
+	Game.siren.ev_volume(0); o.streaks.clear(); var hand: float = await one.call(HordeManager.Src.PLAYER); var tower: float = await one.call(HordeManager.Src.TURRET); var x0 := GameState.xp; o.boss_down(); var boss := GameState.xp - x0
+	garden(400, WHOLE); await start(); o = Game.boons; o.next = Boons.CARDS_AT.size(); check(Talents.planted("veteran") == 200 and Boons.top() == 100, "the whole stalk: up to level %d" % Boons.top())
+	check(Boons.need(100) == end and range(1, 100).all(func(l: int) -> bool: return Boons.need(l + 1) > Boons.need(l) and Boons.level_of(Boons.need(l)) == l and Boons.level_of(Boons.need(l + 1) - 1) == l), "level 100 takes what 30 did (%d), and every level more than the last" % end)
+	var cards := range(Boons.CARDS_AT.size()).map(func(n: int) -> int: return Boons.card_level(n)); var late := range(cards.size()).map(func(n: int) -> float: return Boons.at(n) / maxf(1.0, plain_at[n]))
+	check(cards[-1] == 100 and late.all(func(k: float) -> bool: return k > 0.99 and k < 1.3), "cards at levels %s, about when they always came" % [cards])
+	Game.siren.ev_volume(0); o.streaks.clear(); check(is_equal_approx(await one.call(HordeManager.Src.PLAYER) / hand, 1.25), "25% more by hand"); check(is_equal_approx(await one.call(HordeManager.Src.TURRET) / tower, 1.25 * 1.3), "and more again from towers"); x0 = GameState.xp; o.boss_down(); check(is_equal_approx((GameState.xp - x0) / boss, 1.25 * 1.45), "a boss gives x%.2f" % ((GameState.xp - x0) / boss)); check(is_equal_approx(Boons.bounty_worth(400), 3.8), "the longest bounty x%.1f" % Boons.bounty_worth(400))
+	GameState.xp = end; await steps(3); check(o.level == 100 and is_equal_approx(p.weapons.damage_mult(), 3.56) and is_equal_approx(Boons.vigor(), 3.56), "level 100 hits x%.2f, %d health" % [p.weapons.damage_mult(), p.max_hp])
+	# A friend who brings less changes nothing, one who brings more lifts everybody.
+	garden(400, {"quick_learner": 2, "longer_road": 1}); await start(); o = Game.boons; check(Boons.top() == 35, "a small stalk: %d" % Boons.top()); check(not Talents.lend({"quick_learner": 1, "drill": 5}) and not Talents.has("drill"), "a friend's drill stays home")
+	check(Talents.lend({"longer_road": 3, "quick_learner": 1}) and Boons.top() == 45 and is_equal_approx(Boons.mult(&"xp"), 1.10), "the best of each: level %d, x%.2f" % [Boons.top(), Boons.mult(&"xp")]); Boons.always = false
+	# The boards: every win counts, one without talents on both.
+	check(Records.current().talents == true, "the record knows of talents"); garden(0); await start(); check(Records.current().talents == false, "and of none")
+
 func _page() -> void:
 	RunFlow.leave(); await secs(1.0); garden(29); var m: MainMenu = get_tree().current_scene.menu; m.go("talents"); await secs(0.6)
-	var page: TalentPage = m._page.get_children().filter(func(c: Node) -> bool: return c is TalentPage)[0]; check(page.pods.size() == 24, "24 pods")
+	var page: TalentPage = m._page.get_children().filter(func(c: Node) -> bool: return c is TalentPage)[0]; check(page.pods.size() == 32, "32 pods")
 	page.pods[0].pressed.emit(); check(Talents.rank("steady_hands") == 1 and Talents.left() == 25, "a click plants"); page.dig_b.pressed.emit(); check(Talents.planted() == 4, "digging up asks first"); page.dig_b.pressed.emit(); check(Talents.planted() == 0, "then digs")
 	var clash := 0
 	for x in page.pods: for y in page.pods: if x != y and Rect2(x.position, x.size).grow(2).intersects(Rect2(y.position, y.size)): clash += 1

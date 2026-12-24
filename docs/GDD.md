@@ -269,7 +269,7 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 ## Talents and seeds (progression)
 
-**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.XP`). The crew shares one level. Every level adds 4% health and 4% damage to every bean, 2.16 times as much at level 30.
+**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 4% health and 4% damage to every bean, 2.16 times as much at level 30.
 - Each kind gives its own: 10, 16, 28, 45, 80. Giants give twice as much, titans four times, elites thirty times. A boss gives half a level.
 - Tougher ones give more: twice the health is 1.41 times the experience.
 - What the village kills gives 35%.
@@ -282,12 +282,13 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 **Getting up again** happens on the nearest empty ground of the base, never on zombeans or beside a boss (`BuildSystem.quiet_spot`).
 
-Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on three stalks of 200 seeds. 300 can be in the ground at once, and digging up is free.
+Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on four stalks of 200 seeds. 400 can be in the ground at once, and digging up is free.
 
 - **Gunner** improves the player and always works, also as a guest.
 - **Builder** and **Commander** touch buildings and coins and only work for whoever hosts (owner's rule).
+- **Veteran** is about experience and levels (owner's rule). It raises the last level from 30 up to 100: the same road in more steps, with the cards spread over all of them. Levels past 30 add 2% health and damage each, 3.56 times as much at level 100. The crew shares its levels, so of each veteran talent the best rank anybody brings counts for all, and stays when its owner leaves.
 - A new player without talents has to be able to win the 50,000. 5,000,000 may expect some.
-- A run without any talents in it counts for the online boards. One with talents counts for your own records.
+- Every win counts for the high scores, with or without talents (owner's rule). A win without any talent in the crew also counts for the No talents board.
 
 The number that decides a run's twists is called **World** in the game, so that "seeds" means one thing. In the code it is still `run_seed`.
 

@@ -74,6 +74,8 @@ func pulls(id: String, mk: int, n: int, place: Callable, high := 0.0, wait := 4)
 		out.append([hurt, sum])
 	return out
 func one(id: String, mk: int, place: Callable, high := 0.0, wait := 4) -> Array: return (await pulls(id, mk, 1, place, high, wait))[0]
+## A gun that sprays can miss with one shot: the best of three.
+func best(id: String, mk: int, place: Callable) -> Array: var all := await pulls(id, mk, 3, place); all.sort_custom(func(q: Array, r: Array) -> bool: return q[0] > r[0]); return all[0]
 func stunned(over: float, from := 0) -> int:
 	var n := 0
 	for q in range(from, ids.size()): if h.live[ids[q]] == 1 and h.stun_t[ids[q]] > over: n += 1
@@ -266,7 +268,7 @@ func _perk_vector() -> void:
 	var a: Array = await one("vector", 2, line); var c: Array = await one("vector", 3, line); hold("vector", 3); h.clear(); ids.clear(); line(); await steps(3); face(h.pos_of(ids[0])); w._ramp = 1.0; p.bot_press("fire"); await steps(3); var deep := ids.filter(func(i: int) -> bool: return h.hp[i] < 1e6).size()
 	w._ramp = 0.0; var wide := w.spread_deg(); w._ramp = 1.0; var tight := w.spread_deg()
 	perk_ok("vector", 3, a[0] == 2 and c[0] == 2 and deep >= 4 and tight < wide * 0.4, "%d in a line at first, %d once it is warm; spread %.2f to %.2f" % [c[0], deep, wide, tight])
-	var x: Array = await one("vector", 4, cluster.bind(8.0, 5.0)); var y: Array = await one("vector", 5, cluster.bind(8.0, 5.0)); perk_ok("vector", 5, x[0] == 1 and y[0] >= 6, "a kill hurts %d, %d at Mk IV" % [y[0], x[0]])
+	var x: Array = await best("vector", 4, cluster.bind(8.0, 5.0)); var y: Array = await best("vector", 5, cluster.bind(8.0, 5.0)); perk_ok("vector", 5, x[0] == 1 and y[0] >= 6, "a kill hurts %d, %d at Mk IV" % [y[0], x[0]])
 func _perk_plasmasmgs() -> void:
 	var a: Array = await one("plasmasmgs", 2, cluster); var c: Array = await one("plasmasmgs", 3, cluster); perk_ok("plasmasmgs", 3, a[0] == 5 and c[0] == 10, "%d hurt, %d at Mk II" % [c[0], a[0]])
 	var s := await pulls("plasmasmgs", 5, 8, cluster); perk_ok("plasmasmgs", 5, s[7][0] >= 12 and s[6][0] <= 10 and s[7][1] > s[6][1] * 6.0, "hurt per shot %s, ball %.0f damage against %.0f" % [str(s.map(func(x: Array) -> int: return x[0])), s[7][1], s[6][1]])

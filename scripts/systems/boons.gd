@@ -1,6 +1,6 @@
 class_name Boons extends Node
-## The crew's level, 1 to 30, and the cards that come with it. The level is read from the kills that count, never stored:
-## saves, late joiners and a closed boss gate need no care. Every level gives health, some deal cards: the crew picks one of
+## The crew's level, 1 to 30, and the cards that come with it. The level is read from GameState.xp, never stored: saves and
+## late joiners need no care. Every level gives health and damage, some deal cards: the crew picks one of
 ## three boons for the rest of the run. This node deals them, runs the vote and holds what was taken. What a boon does is
 ## data (data/boons.json): "mul" are factors, "add" are sums, both for a card of grade I. Later hands are of a higher grade
 ## and do more, see effect(). The sentence on the card is filled in from the same numbers, see text().
@@ -32,16 +32,19 @@ const BOUNTY_T := 1.5
 const BOUNTY: Array = [[0, 1.0], [10, 1.25], [25, 1.5], [60, 2.0], [150, 2.5], [400, 3.0]]
 ## What a level adds to the damage of a player's guns: 2.16 times as much at level 30.
 const DAMAGE := 0.04
-## Experience that makes each level, for a goal of a million. Shorter runs scale it.
-const XP: Array[int] = [0, 10_000, 17_000, 25_000, 38_000, 55_000, 75_000, 97_000, 122_000, 150_000, 210_000, 276_000, 350_000, 427_000, 510_000,
-	600_000, 715_000, 848_000, 1_000_000, 1_155_000, 1_320_000, 1_500_000, 1_770_000, 2_100_000, 2_500_000, 2_930_000, 3_430_000, 4_000_000, 5_300_000, 7_000_000]
-## Kills that made each level before there was experience. Only for old saves.
+## What a kill is worth on average by the time of a level, measured in full games (tools/fit_xp.py): [level, experience]. The hard
+## games give more, because their zombeans get tougher. Whoever keeps the bounty going is ahead of the kills in LEVELS.
+const RATE_EASY: Array = [[1, 9.0], [20, 9.0], [30, 20.0]]
+const RATE_HARD: Array = [[1, 6.0], [5, 7.5], [11, 15.0], [18, 24.0], [30, 32.0]]
+## Kills an even game has at each level, for a goal of a million. need() makes experience of them.
 const LEVELS: Array[int] = [0, 1_000, 1_700, 2_500, 3_800, 5_500, 7_500, 9_700, 12_200, 15_000, 21_000, 27_600, 35_000, 42_700, 51_000,
 	60_000, 71_500, 84_800, 100_000, 115_500, 132_000, 150_000, 177_000, 210_000, 250_000, 293_000, 343_000, 400_000, 530_000, 700_000]
-## The levels that deal a hand of cards. The place in this list is the number of the hand, which saves remember.
+## The levels that deal a hand of cards when the last one is 30, see card_level(). The place in this list is the number of the hand, which saves remember.
 const CARDS_AT: Array[int] = [2, 4, 7, 10, 13, 16, 19, 22, 25, 28, 30]
 ## Health a level adds, as a share of what a bean has without a vest: 2.16 times as much at level 30.
 const HEALTH := 0.04
+## Levels past 30, which only veteran talents open, add this much health and damage: 3.56 times as much at level 100.
+const BEYOND := 0.02
 ## First level of each grade of cards. The same card is worth this much more: its good side, and the price of a risky one.
 const GRADES: Array[int] = [1, 10, 20]
 const GOOD: Array[float] = [1.0, 1.5, 2.1]
@@ -144,21 +147,34 @@ static func _forget() -> void:
 # ---------------------------------------------------------------- levels
 
 ## Experience that makes this level in the run being played.
-static func need(l: int) -> int: return GameState.mile(XP[clampi(l, 1, XP.size()) - 1] * 0.1) * 10
+## With a higher last level the same road is cut into more steps: the last one always takes as much as level 30 does without.
+static func need(l: int) -> int:
+	var want := [GameState.goal, top()]
+	if _road_of != want:
+		_road_of = want; _road.clear(); var n := top()
+		for q in n: var u := 1.0 + q * (LEVELS.size() - 1.0) / (n - 1.0); _road.append(roundi(lerpf(_need(floori(u + 0.0001)), _need(ceili(u - 0.0001)), clampf(u - floorf(u + 0.0001), 0.0, 1.0)) * 0.1) * 10)
+	return _road[clampi(l, 1, _road.size()) - 1]
+static var _road: Array[int] = []; static var _road_of := []
+## The last level of this run: 30, and up to 100 with veteran talents.
+static func top() -> int: return LEVELS.size() + int(plus(&"levels"))
+## The level that deals a hand: spread over however many levels there are.
+static func card_level(n: int) -> int: return ceili(1.0 + (CARDS_AT[clampi(n, 0, CARDS_AT.size() - 1)] - 1.0) * (top() - 1.0) / (LEVELS.size() - 1.0) - 0.0001)
+static func _need(l: int) -> int:
+	l = clampi(l, 1, LEVELS.size()); var per := RATE_EASY if GameState.easy() else RATE_HARD; var k := 1
+	while l > int(per[k][0]): k += 1
+	return roundi(GameState.mile(LEVELS[l - 1]) * remap(l, per[k - 1][0], per[k][0], per[k - 1][1], per[k][1]) * 0.1) * 10
 static func level_of(xp: float) -> int:
-	var l := 1
-	while l < XP.size() and xp >= need(l + 1): l += 1
-	return l
+	need(1); return clampi(_road.bsearch(int(xp), false), 1, _road.size())
 ## How far it is to the next level, 0..1. 1 at the top.
 static func progress(xp: float) -> float:
 	var l := level_of(xp); var a := need(l)
-	return 1.0 if l >= XP.size() else clampf((xp - a) / maxf(1.0, need(l + 1) - a), 0.0, 1.0)
+	return 1.0 if l >= top() else clampf((xp - a) / maxf(1.0, need(l + 1) - a), 0.0, 1.0)
 ## The experience a run from before there was any would have by now: the same level, as far on the way to the next.
 static func from_kills(kills: int) -> float:
 	var l := 1
 	while l < LEVELS.size() and kills >= GameState.mile(LEVELS[l]): l += 1
-	if l >= LEVELS.size(): return need(l)
-	var a := GameState.mile(LEVELS[l - 1]); return lerpf(need(l), need(l + 1), clampf((kills - a) / maxf(1.0, GameState.mile(LEVELS[l]) - a), 0.0, 0.99))
+	if l >= LEVELS.size(): return _need(l)
+	var a := GameState.mile(LEVELS[l - 1]); return lerpf(_need(l), _need(l + 1), clampf((kills - a) / maxf(1.0, GameState.mile(LEVELS[l]) - a), 0.0, 0.99))
 ## Tests of guns and prices count hits and coins: nobody levels up there.
 static func learning() -> bool: return not Game.flag("test") or always or Game.flag("xp")
 ## What a kind gives right now: its own worth, more the more health they are born with.
@@ -170,12 +186,14 @@ func xp_of(h: HordeManager, t: int, g := 0) -> float:
 ## Host: one kill. Whoever shot it keeps the bounty going, the village never does.
 func earn(h: HordeManager, i: int, src: int) -> void:
 	if not learning() or not GameState.active(): return
-	var peer := h.last_hit[i]; var by := XP_VILLAGE
-	if src == HordeManager.Src.PLAYER and peer > 0: by = bounty_mult(_streak(peer))
-	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * by
+	var peer := h.last_hit[i]; var by := XP_VILLAGE * mult(&"xp_village")
+	if src == HordeManager.Src.PLAYER and peer > 0: by = bounty_worth(_streak(peer))
+	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * by * mult(&"xp")
 ## Host: a boss is worth half a level.
 func boss_down() -> void:
-	if learning() and level < XP.size(): GameState.xp += (need(level + 1) - need(level)) * XP_BOSS
+	# Half a level of thirty, whatever the last one is.
+	var l := clampi(roundi(1.0 + (level - 1.0) * (LEVELS.size() - 1.0) / (top() - 1.0)), 1, LEVELS.size() - 1)
+	if learning() and level < top(): GameState.xp += (_need(l + 1) - _need(l)) * XP_BOSS * mult(&"xp") * mult(&"xp_boss")
 
 # ---------------------------------------------------------------- the bounty
 
@@ -185,6 +203,8 @@ static func bounty_mult(n: int) -> float:
 	var m := 1.0
 	for q: Array in BOUNTY: if n >= int(q[0]): m = q[1]
 	return m
+## With what Hot Streak makes of it.
+static func bounty_worth(n: int) -> float: return 1.0 + (bounty_mult(n) - 1.0) * mult(&"xp_bounty")
 ## The bounty of the player at this machine: [kills, seconds left].
 func bounty() -> Array: return streaks.get(Net.my_id(), [0, 0.0])
 func _count_down(dt: float) -> void:
@@ -205,9 +225,10 @@ func _count_down(dt: float) -> void:
 	for peer: int in _told.keys(): if not streaks.has(peer): _told.erase(peer)
 func ev_bounty(n: int, t: float) -> void: streaks[Net.my_id()] = [n, minf(t, BOUNTY_T)]
 ## What the crew's level makes of a bean's own health.
-static func vigor() -> float: return 1.0 + HEALTH * ((Game.boons.level if Game.boons else 1) - 1)
+static func vigor() -> float: return 1.0 + _gain(HEALTH)
+static func _gain(each: float) -> float: var l: int = Game.boons.level if Game.boons else 1; return each * (mini(l, LEVELS.size()) - 1) + BEYOND * maxi(0, l - LEVELS.size())
 ## And of the damage of whatever a bean fires.
-static func might() -> float: return 1.0 + DAMAGE * ((Game.boons.level if Game.boons else 1) - 1)
+static func might() -> float: return 1.0 + _gain(DAMAGE)
 
 ## Every machine by itself: all of them have the same experience. The new health comes filled.
 func _rise() -> void:
@@ -219,7 +240,7 @@ func _rise() -> void:
 	if p and p.is_node_ready(): p.grow(more)
 	if not up: return
 	# A hand of cards has a sound of its own.
-	if not l in CARDS_AT or _busy(): Audio.play(&"upgrade", -8.0)
+	if not range(CARDS_AT.size()).any(func(n: int) -> bool: return card_level(n) == l) or _busy(): Audio.play(&"upgrade", -8.0)
 	leveled.emit(l, more)
 
 # ---------------------------------------------------------------- what a card does
@@ -335,7 +356,7 @@ static func prick(h: HordeManager, i: int, uid: int) -> void:
 # ---------------------------------------------------------------- the deal
 
 ## Kills at which hand n comes.
-static func at(n: int) -> int: return need(CARDS_AT[n])
+static func at(n: int) -> int: return need(card_level(n))
 static func reroll_price(n: int) -> int: return int(snappedf(maxf(50.0, REROLL[clampi(n, 0, REROLL.size() - 1)] * minf(2.0, GameState.goal / float(GameState.GOAL))), 10.0))
 
 ## All cards of a run: [[three ids per hand], [the rest, for new cards]]. No boon is dealt twice.
@@ -573,9 +594,12 @@ func _input(e: InputEvent) -> void:
 
 # ---------------------------------------------------------------- joining and saving
 
-func net_state() -> Dictionary: return {"taken": taken.duplicate(), "grades": range(taken.size()).map(grade), "times": times.duplicate(), "offer": offer.duplicate(), "n": offer_n, "t": offer_t, "again": rerolled, "votes": votes.duplicate(), "next": next}
+func net_state() -> Dictionary: return {"taken": taken.duplicate(), "grades": range(taken.size()).map(grade), "times": times.duplicate(), "offer": offer.duplicate(), "n": offer_n, "t": offer_t, "again": rerolled, "votes": votes.duplicate(), "next": next, "vet": Talents.veterans(Talents.team)}
+## A friend came in and brought better veteran talents. More levels at once are possible, and the news is theirs.
+func ev_veteran(d: Dictionary) -> void: Talents.lend(d); _sum()
 func net_apply(s: Dictionary) -> void:
 	# A run saved before there were grades: every card is what it was, grade I.
+	Talents.lend(s.get("vet", {}))
 	taken.assign(s.taken); grades.assign(s.get("grades", [])); _plain(); times.assign(s.times); _joining = true; offer.assign(s.offer); offer_n = s.n; offer_t = s.t; rerolled = s.again; votes.assign(s.votes); next = s.next
 	_sum(); _spread()
 	if not offer.is_empty(): offered.emit()

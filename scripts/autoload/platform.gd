@@ -60,6 +60,8 @@ func stat(key: String) -> float: return local.stats.get(key, 0.0)
 
 ## Raise this with every change of balance or rules that makes old scores unfair to compare. New boards start empty.
 const RULES := 3
+## Ending of the second board of each kind, for wins without talents. They count for the first one too.
+const PLAIN := "_plain"
 ## One board per player count, goal, map and rules version, e.g. "score_1000k_2p_v3" or "score_50k_1p_ring_v3". The highest score is on top, see RunScore.
 static func board_name(players: int, goal: int) -> String:
 	return "score_%dk_%dp%s_v%d" % [goal / 1000, clampi(players, 1, 4), "" if Terrain.canyon() else "_ring", RULES]

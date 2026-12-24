@@ -20,7 +20,7 @@ func _process(dt: float) -> void:
 	if m > _rank and n >= LEAST: _pop = 1.0; Audio.play(&"ui_unlock", -10.0)
 	_rank = m; _was = n
 	if n >= LEAST: _gone = 0.0
-	words = "%d x%s EXP" % [n, _x(m)] if n >= LEAST else "Bounty broke at %d" % _lost if _gone > 0.0 else ""
+	words = "%d x%s EXP" % [n, _x(Boons.bounty_worth(n))] if n >= LEAST else "Bounty broke at %d" % _lost if _gone > 0.0 else ""
 	visible = words != "" and GameState.active() and not (Game.player and Game.player.build_mode)
 	if visible: paint(dt, 60.0)
 
@@ -33,7 +33,7 @@ func _draw() -> void:
 		if a > 0.0: UI.text(ci, c + Vector2(0, 22 + (1.0 - a) * 10.0), words, 21, Color(UI.CREAM_2, a), 1, UI.black, 5, Color(UI.INK, a))
 		return
 	var left := clampf(float(b[1]) / Boons.BOUNTY_T, 0.0, 1.0); var m := Boons.bounty_mult(n); var hot := left < 0.35; var col := UI.RED if hot else UI.GOLD
-	var num := UI.commas(n); var gain := "x%s EXP" % _x(m) if m > 1.0 else "BOUNTY"; var fs := roundi(30.0 * (1.0 + 0.22 * _pop)); var w := UI.width(num, 30, UI.black) + 10.0 + UI.width(gain, 20, UI.black)
+	var num := UI.commas(n); var gain := "x%s EXP" % _x(Boons.bounty_worth(n)) if m > 1.0 else "BOUNTY"; var fs := roundi(30.0 * (1.0 + 0.22 * _pop)); var w := UI.width(num, 30, UI.black) + 10.0 + UI.width(gain, 20, UI.black)
 	var x := c.x - w * 0.5
 	UI.text(ci, Vector2(x, 16), num, fs, UI.CREAM, 0, UI.black, 6, UI.INK); UI.text(ci, Vector2(x + UI.width(num, 30, UI.black) + 10.0, 18), gain, 20, UI.GOLD if m > 1.0 else UI.CREAM_2, 0, UI.black, 5, UI.INK)
 	UI.bar(ci, Rect2(c.x - 85, 38, 170, 8), left, col)

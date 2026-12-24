@@ -15,7 +15,7 @@ func play() -> void:
 	check(await soon(func() -> bool: return BossIntro.now == null and not get_tree().paused, 9.0), "and goes on"); var big := m.active[0]; var at := big.global_position; await meet("seen"); await wait(2.0); check(big.global_position.distance_to(at) > 0.5, "it walks here"); check(not GameState.waiting() and GameState.full(), "nobody can ring twice")
 	await meet("leave")
 	if not host:
-		Net.leave(); await wait(1.0); await _join(); await _arrive(); m = Game.bosses; p.max_hp = 1e8; p.hp = 1e8
+		await wait(2.0); Net.leave(); await wait(1.0); await _join(); await _arrive(); m = Game.bosses; p.max_hp = 1e8; p.hp = 1e8
 		check(m.called and m.active.size() == 1 and BossIntro.now == null and GameState.full() and not GameState.waiting(), "back in the middle of it, without a scene"); check(not get_tree().paused, "and nothing stands still")
 	else: check(await soon(func() -> bool: return mate() == null, 10.0), "the guest goes"); check(await soon(func() -> bool: return mate() != null, 60.0), "and comes back")
 	await wait(1.0); await meet("down")

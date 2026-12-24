@@ -104,7 +104,7 @@ func _grades() -> void:
 # ---------------------------------------------------------------- levels
 
 func _levels() -> void:
-	var L := Boons.XP; var gaps := range(1, L.size()).map(func(i: int) -> int: return L[i] - L[i - 1])
+	await fresh(); var L := range(1, 31).map(func(l: int) -> int: return Boons.need(l)); var gaps := range(1, L.size()).map(func(i: int) -> int: return L[i] - L[i - 1])
 	check(L.size() == 30 and L[0] == 0 and range(2, gaps.size()).all(func(i: int) -> bool: return gaps[i] >= gaps[i - 1]), "30 levels, every step at least as long as the one before %s" % [gaps])
 	check(Boons.CARDS_AT.map(func(l: int) -> int: return Boons.LEVELS[l - 1]) == [1_000, 2_500, 7_500, 15_000, 35_000, 60_000, 100_000, 150_000, 250_000, 400_000, 700_000], "old saves turn kills into levels as they always did")
 	for goal: int in [10_000, 50_000, 300_000, 1_000_000, 5_000_000]:

@@ -486,11 +486,12 @@ func update(dt: float) -> void:
 	if _blend_build > 0.01:
 		var e := _blend_build
 		var bob := Vector3(cos(ph) * 0.016, -absf(sin(ph)) * 0.016, 0) * amt + bp + Vector3(sw.x * 0.4, sw.y * 0.35, 0) + Vector3(0, br * 0.005, 0)
-		# Held high on the right: the build tray covers the lower middle of the screen.
-		var pr := Vector3(0.43, -0.165, -0.66) + bob; var pl := Vector3(-0.47, -0.20, -0.62) + Vector3(-bob.x, bob.y, 0)
+		# Low and far out on the right, away from the tray. The left one holds nothing: it waits below the screen and comes up to clap.
+		var pr := Vector3(0.44, -0.33, -0.95) + bob; var pl := Vector3(-0.42, -0.75, -0.80) + Vector3(-bob.x, bob.y, 0)
+		if player.picking: pr.y -= 0.6  # The menu is up: nothing to hold yet.
 		var c := 0.0
 		if _clap < 0.36: c = smoothstep(0.0, 0.08, _clap) * (1.0 - smoothstep(0.13, 0.36, _clap))
-		pr = pr.lerp(Vector3(0.40, -0.10, -0.68), c); pl = pl.lerp(Vector3(0.21, -0.10, -0.68), c)
+		pr = pr.lerp(Vector3(0.40, -0.27, -0.95), c); pl = pl.lerp(Vector3(0.21, -0.27, -0.95), c)
 		want_r = want_r.lerp(pr, e); want_l = want_l.lerp(pl, e)
 		rot_r = rot_r.slerp(_deg(Vector3(10, 0, -70.0 * c)), e); rot_l = rot_l.orthonormalized().slerp(_deg(Vector3(10, 0, 70.0 * c)), e)
 		_hologram(dt, pr, c)

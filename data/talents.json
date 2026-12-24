@@ -1,9 +1,10 @@
 {
-"_": "The beanstalk, see scripts/systems/talents.gd. Three stalks of 200 seeds each. row: 0 at the soil, 3 the flower. price: seeds for one rank. mul and add: per rank, with the keys the cards use.",
+"_": "The beanstalk, see scripts/systems/talents.gd. Four stalks of 200 seeds each. row: 0 at the soil, 3 the flower. price: seeds for one rank. mul and add: per rank, with the keys the cards use.",
 "stalks": [
  {"id": "gunner", "name": "Gunner", "glyph": "sidearm", "text": "Always yours"},
  {"id": "builder", "name": "Builder", "glyph": "hammer", "text": "When you play solo or host"},
- {"id": "commander", "name": "Commander", "glyph": "flag", "text": "When you play solo or host"}
+ {"id": "commander", "name": "Commander", "glyph": "flag", "text": "When you play solo or host"},
+ {"id": "veteran", "name": "Veteran", "glyph": "star", "text": "The crew uses the best one"}
 ],
 "talents": [
  {"id": "steady_hands", "stalk": "gunner", "row": 0, "x": -1, "ranks": 5, "price": 4, "glyph": "target", "name": "Steady Hands", "desc": "Your guns do 2% more damage.", "mul": {"gun_damage": 0.02}},
@@ -31,6 +32,15 @@
  {"id": "keen_scavengers", "stalk": "commander", "row": 1, "x": 0.6, "ranks": 4, "price": 5, "glyph": "usd", "name": "Keen Scavengers", "desc": "Lucky kills, worth five times the gold, come 10% more often.", "mul": {"lucky": 0.10}},
  {"id": "warm_engine", "stalk": "commander", "row": 2, "x": -0.6, "ranks": 5, "price": 5, "glyph": "sun", "name": "Warm Engine", "desc": "The Dawn Engine charges 4% faster.", "mul": {"lens": 0.04}},
  {"id": "cool_horn", "stalk": "commander", "row": 2, "x": 0.6, "ranks": 3, "price": 5, "glyph": "clock", "name": "Cool Horn", "desc": "Overdrive is ready 5% sooner.", "mul": {"overdrive_wait": -0.05}},
- {"id": "night_shift", "stalk": "commander", "row": 3, "x": 0, "ranks": 1, "price": 54, "glyph": "wrench", "name": "Night Shift", "desc": "Between bosses, damaged buildings slowly repair themselves."}
+ {"id": "night_shift", "stalk": "commander", "row": 3, "x": 0, "ranks": 1, "price": 54, "glyph": "wrench", "name": "Night Shift", "desc": "Between bosses, damaged buildings slowly repair themselves."},
+
+ {"id": "quick_learner", "stalk": "veteran", "row": 0, "x": -1, "ranks": 5, "price": 4, "glyph": "star", "name": "Quick Learner", "desc": "Everything gives 5% more experience.", "mul": {"xp": 0.05}},
+ {"id": "longer_road", "stalk": "veteran", "row": 0, "x": 0, "ranks": 3, "price": 5, "glyph": "flag", "name": "Longer Road", "desc": "The highest level goes up by 5, and levels come sooner.", "add": {"levels": 5}},
+ {"id": "tower_tales", "stalk": "veteran", "row": 0, "x": 1, "ranks": 3, "price": 4, "glyph": "house", "name": "Tower Tales", "desc": "What towers kill gives 10% more experience.", "mul": {"xp_village": 0.10}},
+ {"id": "hot_streak", "stalk": "veteran", "row": 1, "x": -0.6, "ranks": 4, "price": 5, "glyph": "flame", "name": "Hot Streak", "desc": "The bounty adds 10% more experience.", "mul": {"xp_bounty": 0.10}},
+ {"id": "higher_road", "stalk": "veteran", "row": 1, "x": 0.6, "ranks": 3, "price": 8, "glyph": "flag", "name": "Higher Road", "desc": "The highest level goes up by 5, and levels come sooner.", "add": {"levels": 5}},
+ {"id": "boss_stories", "stalk": "veteran", "row": 2, "x": -0.6, "ranks": 3, "price": 5, "glyph": "horns", "name": "Boss Stories", "desc": "Bosses give 15% more experience.", "mul": {"xp_boss": 0.15}},
+ {"id": "highest_road", "stalk": "veteran", "row": 2, "x": 0.6, "ranks": 3, "price": 10, "glyph": "flag", "name": "Highest Road", "desc": "The highest level goes up by 5, and levels come sooner.", "add": {"levels": 5}},
+ {"id": "full_hundred", "stalk": "veteran", "row": 3, "x": 0, "ranks": 1, "price": 64, "glyph": "crown", "name": "Full Hundred", "desc": "The highest level goes up by 25. With all three roads that makes 100.", "add": {"levels": 25}}
 ]
 }

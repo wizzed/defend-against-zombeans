@@ -1,6 +1,6 @@
 class_name TalentPage extends Control
-## The beanstalks: three stalks out of one bed, a pod for every talent, the flower on top. Pressing a pod plants one rank.
-const COLS: Array[float] = [196.0, 560.0, 924.0]
+## The beanstalks: four stalks out of one bed, a pod for every talent, the flower on top. Pressing a pod plants one rank.
+const COLS: Array[float] = [174.0, 432.0, 690.0, 948.0]
 const ROWS: Array[float] = [478.0, 372.0, 266.0, 168.0]
 const SOIL := 536.0
 var pods: Array[TalentPod] = []
@@ -15,8 +15,8 @@ func _ready() -> void:
 		UI.place(p, self, Rect2(at(t) - Vector2(r, r), Vector2(r, r) * 2.0)); pods.append(p); p.pressed.connect(_press.bind(p))
 	on_b = TinButton.make("", UI.GREEN, func() -> void: Talents.want(not Talents.wanted()), "", 24); UI.place(on_b, self, Rect2(792, 664, 270, 66))
 	dig_b = TinButton.make("Dig up", UI.CREAM, _dig, "", 24); UI.place(dig_b, self, Rect2(792, 744, 270, 66))
-static func stalk_no(t: Dictionary) -> int: return ["gunner", "builder", "commander"].find(String(t.stalk))
-static func at(t: Dictionary) -> Vector2: return Vector2(COLS[stalk_no(t)] + float(t.x) * 108.0, ROWS[int(t.row)])
+static func stalk_no(t: Dictionary) -> int: return Talents.stalks.find_custom(func(s: Dictionary) -> bool: return s.id == t.stalk)
+static func at(t: Dictionary) -> Vector2: return Vector2(COLS[stalk_no(t)] + float(t.x) * 82.0, ROWS[int(t.row)])
 func _press(p: TalentPod) -> void:
 	_shown = p.data.id
 	if Talents.plant(p.data.id): p.grow = 1.0; Audio.ui(&"ui_buy")
@@ -44,7 +44,7 @@ func _draw() -> void:
 	var x := UI.text(ci, Vector2(1052, 82), "%d of %d planted" % [Talents.planted(), Talents.CAP], 22, UI.MUTE, 2)
 	UI.text(ci, Vector2(1052 - x - 26, 82), "%d" % Talents.left(), 40, UI.GOLD, 2, UI.black)
 	Glyphs.draw(ci, "seed", Vector2(1052 - x - 26 - UI.width("%d" % Talents.left(), 40, UI.black) - 32, 80), 46, UI.GOLD, 4)
-	for c in 3:
+	for c in COLS.size():
 		var s: Dictionary = Talents.stalks[c]; var cx := COLS[c]; var here := Talents.planted(s.id)
 		var top := Vector2(cx, ROWS[3]); var foot := Vector2(cx, SOIL + 6)
 		_stem(ci, _bend(foot, top, Vector2(sin(_t * 0.9 + c) * 5.0, 0)), 11.0, here > 0)
@@ -52,16 +52,16 @@ func _draw() -> void:
 			if t.stalk != s.id or int(t.row) == 3: continue
 			var p := at(t); var root := Vector2(cx, minf(p.y + 46.0, SOIL)); var live := Talents.rank(t.id) > 0
 			if absf(float(t.x)) > 0.01: _stem(ci, _bend(root, p, Vector2(0, 12)), 7.0, live)
-		UI.plate(ci, Rect2(cx - 160, SOIL, 320, 34), UI.BRASS_2, {"r": 17, "lip": 8.0, "ink": 6.0, "wonk": 3.0, "seed": 40 + c, "shine": false})
+		UI.plate(ci, Rect2(cx - 122, SOIL, 244, 34), UI.BRASS_2, {"r": 17, "lip": 8.0, "ink": 6.0, "wonk": 3.0, "seed": 40 + c, "shine": false})
 		var w := UI.width(s.name, 27, UI.black); Glyphs.draw(ci, s.glyph, Vector2(cx - w * 0.5 - 24, 592), 36, UI.CREAM, 3)
-		UI.text(ci, Vector2(cx, 592), s.name, 27, UI.CREAM, 1, UI.black); UI.text(ci, Vector2(cx, 620), s.text, 18, UI.MUTE, 1)
+		UI.text(ci, Vector2(cx, 592), s.name, 27, UI.CREAM, 1, UI.black); UI.text(ci, Vector2(cx, 620), s.text, 17, UI.MUTE, 1)
 	UI.plate(ci, Rect2(48, 650, 720, 176), UI.CREAM, {"r": 26, "lip": 10.0, "ink": 6.0, "wonk": 3.0, "seed": 46, "shine": false})
 	if Pad.hot(on_b):
 		UI.text(ci, Vector2(80, 692), "Talents are %s" % ("on" if Talents.wanted() else "off"), 26, UI.INK, 0, UI.black)
-		UI.para(ci, Vector2(80, 712), "A win with talents counts for your own records. Switch them off when you want your time on the online boards.", 660, 21, UI.PLUM_3); return
+		UI.para(ci, Vector2(80, 712), "Every win counts for the high scores. A win with talents off also counts for the No talents board.", 660, 21, UI.PLUM_3); return
 	if _shown == "":
 		UI.text(ci, Vector2(80, 692), "Every game earns seeds, won or lost.", 26, UI.INK, 0, UI.black)
-		UI.para(ci, Vector2(80, 712), "Plant them here to grow stronger, and dig them up again for free. Playing with friends, Gunner always works. Builder and Commander only work when you host.", 660, 21, UI.PLUM_3); return
+		UI.para(ci, Vector2(80, 712), "Plant them here to grow stronger, and dig them up again for free. With friends, Gunner always works, Builder and Commander only when you host. Of Veteran, the best in the crew counts for everybody.", 660, 21, UI.PLUM_3); return
 	var t := Talents.by_id[_shown]; var r := Talents.rank(_shown); var why := Talents.why_not(_shown)
 	UI.text(ci, Vector2(80, 690), t.name, 32, UI.INK, 0, UI.black); UI.text(ci, Vector2(738, 690), "%d of %d" % [r, t.ranks], 24, UI.GREEN_2 if r > 0 else UI.PLUM_3, 2, UI.black)
 	UI.para(ci, Vector2(80, 714), t.desc + (" Each rank adds the same again." if int(t.ranks) > 1 else ""), 650, 22, UI.PLUM_3)
@@ -79,7 +79,7 @@ class TalentPod extends BaseButton:
 		var ci := get_canvas_item(); var r := Talents.rank(data.id); var full := r >= int(data.ranks); var can := Talents.why_not(data.id) == ""; var c := size * 0.5
 		var col := UI.GOLD if full else UI.GREEN if r > 0 else UI.CREAM if can else UI.PLUM_2
 		UI.plate(ci, Rect2(Vector2.ZERO, size), col, {"r": size.x * 0.5, "lip": 7.0, "ink": 6.0, "wonk": 2.0, "seed": hash(data.id) % 90, "ink_color": UI.GOLD if Pad.focus_on(self) else UI.INK, "shine": r > 0})
-		Glyphs.draw(ci, data.glyph, c - Vector2(0, 5), size.x * 0.54, UI.CREAM if r > 0 or can else UI.MUTE.darkened(0.35), 3.0 if r > 0 else 0.0)
+		Glyphs.draw(ci, data.glyph, c - Vector2(0, 5), size.x * 0.54, UI.CREAM if r > 0 else UI.PLUM_3 if can else UI.MUTE.darkened(0.35), 3.0 if r > 0 else 0.0)
 		# A dot for every rank.
 		var n := int(data.ranks)
 		if n > 1: for i in n: var q := Vector2(c.x + (i - (n - 1) * 0.5) * 13.0, size.y + 3.0); RenderingServer.canvas_item_add_circle(ci, q, 6.5, UI.INK); RenderingServer.canvas_item_add_circle(ci, q, 4.0, UI.GOLD if i < r else UI.PLUM_3)

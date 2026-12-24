@@ -40,7 +40,7 @@ static func set_flag(n: String, v: bool) -> void: _data().flags[n] = v; _save()
 ## The run on screen now, as a record.
 static func current() -> Dictionary:
 	var run := {"goal": GameState.goal, "guns": GameState.peak_guns, "boss": GameState.boss_hand / maxf(1.0, GameState.boss_n), "time": GameState.run_time, "relax": GameState.relax_time, "kps": GameState.peak_kps, "volume": GameState.peak_volume, "built": GameState.buildings_built,
-		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "map": String(GameState.map), "size": String(GameState.size), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "grades": Game.boons.grades.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
+		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "talents": Talents.used(), "map": String(GameState.map), "size": String(GameState.size), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "grades": Game.boons.grades.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
 	run.score = int(RunScore.of(run).get("total", -1)); return run
 ## What fell in a run: {"tiers": [5 totals], "hand": by players, "auto": by the village, "share": hand / all}. {} for records without it.
 static func toll(run: Dictionary) -> Dictionary:
@@ -97,8 +97,9 @@ static func _all(k: String) -> Array:
 	return [_d.runs.get(k, {}), _d.runs.get(k + "_side", {})].filter(func(r: Dictionary) -> bool: return not r.is_empty())
 ## Up to ten runs, best first: &"score" highest, &"time" fastest, &"kinds" toughest horde, &"hand" most killed by players. Hands-off and continued
 ## runs are in it, see mark(). Runs from before kills were sorted by kind come last in the other two.
-static func top(players: int, goal: int, map := &"", by := &"time", size := &"") -> Array[Dictionary]:
-	var out: Array[Dictionary] = []; out.assign(_sorted(_all(key(players, goal, map, size)), by)); return out
+## plain: only those that are known to have been won without talents.
+static func top(players: int, goal: int, map := &"", by := &"time", size := &"", plain := false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []; out.assign(_sorted(_all(key(players, goal, map, size)).filter(func(r: Dictionary) -> bool: return not plain or r.get("talents", true) == false), by)); return out
 ## The number a ranking goes by, in words.
 static func score_text(run: Dictionary, by := &"time") -> String:
 	if by == &"score": return UI.commas(RunScore.total(run)) if RunScore.total(run) >= 0 else "no score"
@@ -106,10 +107,11 @@ static func score_text(run: Dictionary, by := &"time") -> String:
 	var t := toll(run)
 	if t.is_empty(): return "not counted"
 	return "%s horde health" % Economy.short(roundi(toughness(run))) if by == &"kinds" else "%d%% by players" % roundi(float(t.share) * 100.0)
-## A run stays as long as it is among the ten best of any ranking.
+## A run stays as long as it is among the ten best of any ranking, of all runs or of those without talents.
 static func _list(k: String, run: Dictionary) -> void:
 	var all := _all(k).duplicate(); all.append(run); var keep: Array = []
-	for by in ORDERS: for r: Dictionary in _sorted(all, by): if not keep.any(func(q: Dictionary) -> bool: return is_same(q, r)): keep.append(r)
+	var pure := all.filter(func(r: Dictionary) -> bool: return r.get("talents", true) == false)
+	for by in ORDERS: for r: Dictionary in _sorted(all, by) + _sorted(pure, by): if not keep.any(func(q: Dictionary) -> bool: return is_same(q, r)): keep.append(r)
 	if not _d.get("tops") is Dictionary: _d.tops = {}
 	_d.tops[k] = keep
 

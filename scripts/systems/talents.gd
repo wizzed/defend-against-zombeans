@@ -3,11 +3,13 @@ class_name Talents
 ##
 ## Two kinds (owner's rule). The gunner's improve the player and always work: every machine applies its own. The builder's
 ## and the commander's touch coins and buildings and only count for whoever hosts: the host's set (`team`) travels with
-## the session and the save. All of them are read through Boons.mult() and Boons.plus(), as cards and typed seeds are.
+## the session and the save. The veteran's are about experience and levels, which the crew shares: of each one the best rank that
+## anybody in the crew brings counts for all, see lend(). All of them are read through Boons.mult() and Boons.plus(), as cards and typed seeds are.
 ##
 ## A player without any talent has to be able to win: balance the 50,000 without them.
-## A run without talents, planted or switched off by everybody in it, counts for the online boards.
-const CAP := 300                                       ## seeds that can be planted at once: one stalk and a half
+## Every win counts for the high scores (owner's rule). One without talents, planted or switched off by everybody in it, counts
+## for a board of its own as well.
+const CAP := 400                                       ## seeds that can be planted at once: two stalks
 const ROW_NEEDS: Array[int] = [0, 15, 40, 100]         ## seeds in the same stalk before a row opens
 const KEEP := 60
 const NIGHT_HEAL := 0.004                              ## of a building's health a second
@@ -76,8 +78,26 @@ static func clean(d: Variant) -> Dictionary:
 		for id: Variant in d:
 			if id is String and by_id.has(id) and by_id[id].stalk != "gunner" and (d[id] is int or d[id] is float) and int(d[id]) > 0: out[id] = mini(int(d[id]), int(by_id[id].ranks))
 	return out
+static func veterans(d: Dictionary) -> Dictionary:
+	var out := {}
+	for id: String in d: if by_id[id].stalk == "veteran": out[id] = d[id]
+	return out
+## What a friend brings along for the crew: their veteran talents.
+static func bring() -> Dictionary: load_data(); return veterans(shared()) if own else {}
+## The best rank of each counts, and stays for the run when its owner leaves. True when this set made anything better.
+static func lend(d: Variant) -> bool:
+	var better := false; var got := veterans(clean(d))
+	for id: String in got: if int(got[id]) > int(team.get(id, 0)): team[id] = int(got[id]); better = true
+	if better and Game.boons: Game.boons._sum()
+	return better
 ## What the host sends along with a new run.
-static func pack() -> Dictionary: return {"team": shared() if allowed() and wanted() else {}, "rid": "%d.%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]}
+static func pack() -> Dictionary:
+	# Measuring: --bot --talents --garden=veteran,gunner plays with whole stalks.
+	if Game.flag("bot") and Game.arg("garden", "") != "":
+		load_data(); var g := {}
+		for t in all: if t.stalk in Game.arg("garden", "").split(","): g[t.id] = int(t.ranks)
+		Platform.local.garden = {"seeds": CAP, "planted": g, "given": {}}
+	return {"team": shared() if allowed() and wanted() else {}, "rid": "%d.%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]}
 ## s: what pack() made, the same on every machine.
 static func begin(s: Dictionary) -> void:
 	load_data()
@@ -89,12 +109,12 @@ static func used() -> bool: return not team.is_empty() or grown() or GameState.s
 static func has(id: String) -> bool:
 	return by_id.has(id) and _rank_now(by_id[id]) > 0
 static func _rank_now(t: Dictionary) -> int: return (rank(t.id) if own else 0) if t.stalk == "gunner" else int(team.get(t.id, 0))
-## kind: "mul" gives factors, "add" sums.
+## kind: "mul" gives factors, "add" sums. Several talents may share a key.
 static func effects(kind: String) -> Dictionary:
 	var out := {}
 	for t in all:
 		var n := _rank_now(t)
-		if n > 0: for k: String in t.get(kind, {}): out[StringName(k)] = 1.0 + float(t[kind][k]) * n if kind == "mul" else float(t[kind][k]) * n
+		if n > 0: for k: String in t.get(kind, {}): out[StringName(k)] = float(out.get(StringName(k), 1.0)) * (1.0 + float(t[kind][k]) * n) if kind == "mul" else float(out.get(StringName(k), 0.0)) + float(t[kind][k]) * n
 	return out
 ## The host cannot see what a friend's own talents are, so it leaves room for all of them.
 static func friend(key: StringName) -> float:

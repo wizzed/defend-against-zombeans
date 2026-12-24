@@ -293,7 +293,7 @@ func _process(dt: float) -> void:
 	elif not _sent_ready:
 		_sent_ready = true
 		horde_sync.begin(true)
-		_rpc_ready.rpc_id(1, Talents.grown())
+		_rpc_ready.rpc_id(1, Talents.grown(), Talents.bring())
 
 func _on_peer_connected(peer: int) -> void:
 	_be_patient(peer)
@@ -538,10 +538,14 @@ func _end_run() -> void:
 # ---------------------------------------------------------------- snapshot
 
 @rpc("any_peer", "call_remote", "reliable", 0)
-func _rpc_ready(grown := false) -> void:
+func _rpc_ready(grown := false, vet := {}) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not is_host() or not roster.has(peer) or session.is_empty(): return
 	if grown: GameState.stat(peer, "grown")
+	if Talents.allowed() and Talents.lend(vet):
+		# Whoever joins later begins with it, the others hear of it, and this friend finds it in the snapshot.
+		session.talents.team = Talents.team.duplicate()
+		if Game.boons: broadcast(&"boons", &"ev_veteran", [Talents.veterans(Talents.team)])
 	if _hosting_world: _send_snapshot(peer)
 	else: _waiting[peer] = true
 
