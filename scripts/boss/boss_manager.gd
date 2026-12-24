@@ -30,7 +30,10 @@ const MIGHT: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 0.25), Vector2(5
 const HALL_BLOW := 0.25
 const HALL_LASTS := 45.0
 ## The same for a village that runs itself with nobody there: it cannot dodge, bait or patch, and it is promised to win.
-const HALL_LASTS_AWAY := 80.0
+const HALL_LASTS_AWAY := 110.0
+const HALL_BLOW_AWAY := 0.12
+## Remembered while nobody comes back: the first thing a boss flattens may be one of the machines that make it run.
+var _alone := false
 const FINAL_BLOW := 0.15
 const FINAL_LASTS := 110.0
 ## The same for the shortest games: few guns, a small hall, and it stands in front of it for half the fight.
@@ -127,8 +130,10 @@ func _hall_tick(dt: float) -> void:
 	var final := finale != Finale.NONE; var top := hall.max_hp()
 	# Every fight is felt, but the lower the hall stands the less a blow finds to break.
 	var firm := clampf(hall.ratio() / (0.7 if final else 0.4), 0.1, 1.0)
-	var lasts := HALL_LASTS_AWAY if Game.auto and Game.auto.running() and Game.auto.crew_idle() >= SirenKeeper.AWAY else HALL_LASTS
-	_hall_room = minf(_hall_room + firm * top / (lerpf(FINAL_LASTS_SHORT, FINAL_LASTS, goal_scale()) if final else lasts) * dt, top * firm * (FINAL_BLOW if final else HALL_BLOW))
+	if Game.auto == null or Game.auto.crew_idle() < SirenKeeper.AWAY: _alone = false
+	elif Game.auto.running(): _alone = true
+	var lasts := HALL_LASTS_AWAY if _alone else HALL_LASTS
+	_hall_room = minf(_hall_room + firm * top / (lerpf(FINAL_LASTS_SHORT, FINAL_LASTS, goal_scale()) if final else lasts) * dt, top * firm * (FINAL_BLOW if final else HALL_BLOW_AWAY if _alone else HALL_BLOW))
 	if Game.dawn: _spared = SUN_REST if Game.dawn.dim else maxf(0.0, _spared - dt)
 ## The Dawn Engine is out, or has only just been lit again.
 func sun_spared() -> bool: return _spared > 0.0 or (Game.dawn != null and Game.dawn.dim)
@@ -443,7 +448,7 @@ func save_state() -> Dictionary:
 		var weak := {}
 		for p in b.parts: if p.weak: weak[p.name] = [p.hp, p.on]
 		bigs[b.uid] = [RunSave.pick(b, SAVED_BIG), weak, b.keep()]
-	return {"goal": GameState.goal_time, "own": RunSave.pick(self, ["_uid", "called", "_calls", "_horn_haste", "_horn_t", "_crew", "_hall_room", "_spared", "_income", "_income_t", "_purses"]), "bigs": bigs}
+	return {"goal": GameState.goal_time, "own": RunSave.pick(self, ["_uid", "called", "_calls", "_horn_haste", "_horn_t", "_crew", "_hall_room", "_alone", "_spared", "_income", "_income_t", "_purses"]), "bigs": bigs}
 func save_apply(s: Dictionary) -> void:
 	RunSave.put(self, s.own); GameState.goal_time = s.get("goal", -1.0)
 	for uid: int in s.bigs:
