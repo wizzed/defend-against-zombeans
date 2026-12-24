@@ -18,7 +18,7 @@ void fragment() {
 	ALBEDO = tint.rgb * power * rim * smoothstep(0.0, 0.02, up) * pow(clamp(1.0 - up, 0.0001, 1.0), 1.4) * (0.85 + 0.15 * sin(TIME * 2.0 - up * 30.0));
 }"
 ## What one takes home gets the outline of everything harvestable.
-const RIMS := {"wreck": "car_wreck_b", "fissure": "core_fissure", "crate": "scrap_crate", "bag": "scrap_crate"}
+const RIMS := {"wreck": "car_wreck_b", "fissure": "core_fissure", "crate": "scrap_crate", "bag": "scrap_crate", "raid": "flag_foe", "banner": "flag_foe"}
 static var _shader: Shader
 
 func _model(o: Dictionary) -> Node3D:
@@ -32,7 +32,7 @@ func _model(o: Dictionary) -> Node3D:
 		"bag": m = ModelLib.make("props/scrap_crate", Vector3.ONE); m.scale = Vector3.ONE * 0.6
 		"crater":
 			m = MeshInstance3D.new(); (m as MeshInstance3D).mesh = Burrows.hole()
-			for k in 5: var s := ModelLib.make("props/crater_spike", Vector3(1, 3, 1)); s.position = Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 5.0) * 4.4; s.rotation.y = k * 2.0; s.scale = Vector3.ONE * 0.42; root.add_child(s)
+			for k in 5: var s := ModelLib.make("props/crater_spike", Vector3(1, 3, 1)); s.position = Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 5.0) * 4.4; s.rotation.y = k * 2.0; s.scale = Vector3.ONE * 0.42; root.add_child(s); HarvestRim.wrap(s, "crater_spike", Objectives.LOOKS.crater.color)
 	root.add_child(m)
 	if RIMS.has(o.kind): HarvestRim.wrap(m, RIMS[o.kind], Objectives.LOOKS[o.kind].color)
 	if o.kind == "crate":
@@ -80,6 +80,10 @@ func finish(o: Dictionary, _peer: int) -> void:
 		if Game.fx: Game.fx.puff(o.pos + Vector3(0, 0.4, 4), Vector3.UP, 1.3, Color(0.5, 0.4, 0.35), 0.7)
 		Audio.play_at(&"build_place", o.pos))
 	tw.tween_interval(1.2); tw.tween_property(n, "position:y", o.pos.y - 2.0, 0.8); tw.tween_callback(n.queue_free)
+	# Ours goes up where a zone flag stood.
+	if o.kind == "banner":
+		var own := ModelLib.make("props/flag_home", Vector3(1, 5, 1)); own.position = o.pos; own.scale = Vector3.ONE * 0.01; add_child(own); var up := own.create_tween()
+		up.tween_interval(1.6); up.tween_property(own, "scale", Vector3.ONE * 1.1, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## Boards over a hole for as long as it stays shut.
 func plugged(at: Vector3, seconds: float) -> void:
@@ -96,10 +100,11 @@ func plugged(at: Vector3, seconds: float) -> void:
 const HELLO := 12
 var _lit_t := 0.0
 static func _steps_on() -> bool: return Game.hud != null and Game.hud.guide != null and Game.hud.guide.busy()
-## Is it on the maps? The banners of the next zone only while they are what the goal line asks for, nothing during the first steps.
+## Is it on the maps? The flags of a zone for whoever stands in it, those of the next one while the goal line asks for them, and
+## nothing during the first steps.
 func listed(o: Dictionary) -> bool:
 	if _steps_on() and o.kind != "bag": return false
-	return o.zone < 0 or (o.zone == sys.taken and (Game.hud == null or Game.hud.goal.for_banners()))
+	return o.zone < 0 or o.zone == sys.near or (o.zone == sys.next_zone() and (Game.hud == null or Game.hud.goal.for_banners()))
 ## Is its beam on? What roves shines when it has just come, and for whoever is outside anyway. What you dropped always does.
 func lit(o: Dictionary) -> bool:
 	if not listed(o): return false

@@ -22,6 +22,12 @@ func play() -> void:
 		s.level = 4; o.claim_to(-30.0); p.teleport(ground(2, -34)); face(Vector3(0, 5, -80)); await secs(0.6); await snap("zone_before")
 		while o.taken < 1: cmd(&"objectives", &"cmd_take", [_next_banner(o)])
 		p.teleport(ground(2, -34)); face(Vector3(0, 5, -80)); await secs(1.0); await snap("zone_taken"); p.teleport(ground(20, -20)); face(Game.terrain.scenery.wall.ledge(1, -26.0, 1, 1.6).origin); await secs(0.5); await snap("post")
+	# Walking into enemy land: the hint, the outlined flags, the words at one.
+	if want("hint") and cy:
+		await fresh(1_000_000, 2); rich(); o = Game.objectives; o._next_at = 1e9; p.max_hp = 1e7; p.hp = 1e7; Game.hud.guide.off = true
+		p.teleport(ground(2, -32)); face(Vector3(0, 3, -60)); await until(func() -> bool: return String(Game.hud.messages._banner.get("head", "")).begins_with("ENEMY LAND"), 25.0); await secs(0.8); await snap("hint")
+		var u := _next_banner(o); var q: Vector3 = o.items[u].pos; p.teleport(q + Vector3(3.0, 0.3, 3.4)); face(q + Vector3.UP * 2.2); await secs(5.0); await snap("at_flag")
+		cmd(&"objectives", &"cmd_take", [u]); await secs(3.4); await snap("ours")
 	if want("horde"):
 		# How the horde splits, and what a crater looks like when they climb out.
 		o.claim_to(-30.0); wake(); if cy: for k in 700: h.spawn(k % 4, -45.0 + fposmod(k * 7.3, 90.0), -158.0 + (k % 100) * 0.6)
@@ -32,5 +38,5 @@ func play() -> void:
 			var f: Dictionary = Game.director.fronts[0]; var at := ground(f.src.x, f.src.y); cam.global_position = at + Vector3.UP * 13.0 + Vector3(3, 0, 6); cam.look_at(at); await secs(1.0); await snap("source")
 func home() -> Vector3: return ground(3, 14)
 func _next_banner(o: Objectives) -> int:
-	for q: Dictionary in o.items.values(): if q.zone == o.taken: p.teleport(q.pos + Vector3(1.5, 0.3, 0)); return q.uid
+	for q: Dictionary in o.items.values(): if q.zone == o.next_zone(): p.teleport(q.pos + Vector3(1.5, 0.3, 0)); return q.uid
 	return -1

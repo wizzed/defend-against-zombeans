@@ -360,7 +360,7 @@ func surge_up() -> void:
 	for k in 3:
 		var from := Vector3((k - 1) * Land.GATE_STEP, 0, WaveDirector.SPAWN_NEAR - 6.0)
 		if not Terrain.canyon():
-			from = Vector3(at.x, 0, at.z).rotated(Vector3.UP, (k - 1) * 0.4); from = from.normalized() * minf(from.length() + 14.0, 215.0)
+			from = Vector3(at.x, 0, at.z).rotated(Vector3.UP, (k - 1) * 0.4); from = from.normalized() * minf(from.length() + 14.0, Land.valley - 23.0)
 		d.spawn_group(from, 12.0, roundi(n * 0.24), t); d.spawn_group(from, 12.0, roundi(n * 0.1), t + 1)
 	d.surge.emit(); Audio.play_at(&"horde_roar", at)
 

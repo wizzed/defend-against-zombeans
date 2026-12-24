@@ -9,7 +9,6 @@ var CELL := Land.half / 32.0
 const SWEEP := 5.0
 const CHEER := 7.0
 ## Where flags change hands on the canyon: a pair on each side, metres north of the hall.
-const MARKS: Array[float] = [44.0, 65.0, 73.0, 87.0, 109.0, 118.0]
 
 var terrain: Terrain
 ## Hall level to show when there is no game running (the menu).
@@ -86,9 +85,19 @@ func _bake() -> void:
 ## The border as the ground shows it right now.
 func border(x: float, z: float) -> float:
 	var i := clampi(int((x + Land.half) / CELL), 0, CELLS - 1) + clampi(int((z + Land.half) / CELL), 0, CELLS - 1) * CELLS
-	if Terrain.canyon(): return lerpf(_old[i], _new[i], _sweep) - (z - ((i / CELLS + 0.5) * CELL - Land.half))
+	if Terrain.canyon():
+		var out := lerpf(_old[i], _new[i], _sweep) - (z - ((i / CELLS + 0.5) * CELL - Land.half))
+		# The thorns make room around an outpost as well.
+		for c in _posts: out = minf(out, Vector2(x - c.x, z - c.y).length() - c.z)
+		return out
 	return lerpf(_old[i], _new[i], _sweep)
 
+## Circles of the relays on the canyon: x, z, radius.
+var _posts: Array[Vector3] = []
+func _look_at_posts() -> void:
+	var now: Array[Vector3] = []
+	if Terrain.canyon() and Game.build: for r in Game.build.of_kind("relay"): now.append(Vector3(r.position.x, r.position.z, Game.build.power_radius(r.data)))
+	if now != _posts: _posts = now; _dirty = true
 func _on_border() -> void:
 	var now := _survey()
 	if now == _new: return
@@ -106,7 +115,7 @@ func _process(dt: float) -> void:
 	if absf(_paved - (level - 1.0)) > 0.001: _paved = move_toward(_paved, level - 1.0, dt * 0.35); _paint()
 	_tick -= dt
 	if _tick <= 0.0:
-		_tick = 0.25
+		_tick = 0.25; _look_at_posts()
 		var h := _hall()
 		if h != level:
 			if h > level: party()
@@ -227,14 +236,7 @@ func _land() -> void:
 		elif not canyon or z > Terrain.FRONT_MAX - 2.0:
 			var id: String = "bloom" if open else ["bloom", "bloom", "tree_round_a", "bush_a", "tree_round_b"][_rng.randi() % 5]
 			_put(Kind.BLOOM, id, x, z, _rng.randf() * TAU, _rng.randf_range(0.5, 6.0), _rng.randf_range(0.5, 0.8) if id.begins_with("tree") else _rng.randf_range(0.8, 1.3))
-	if canyon:
-		for m in MARKS:
-			for side: float in [-1.0, 1.0]: _flags(side * (24.5 + 2.0 * sin(m) if not Terrain.on_spur(24.5, -m, 3.0) else 21.0), -m)
-	else:
-		for way in 4:
-			for m: float in [44.0, Land.far(66.0), Land.far(92.0), Land.far(124.0)]: var p := terrain.road_point(way, m, 6.0); _flags(p.x, p.z)
-func _flags(x: float, z: float) -> void:
-	_put(Kind.BLIGHT, "flag_foe", x, z, 0.0, 0.0); _put(Kind.BLOOM, "flag_home", x, z, 0.0, 0.0)
+	# No flags out here: the only ones are those that can be pulled down (Objectives).
 
 func _commit() -> void:
 	for id: String in _spots:

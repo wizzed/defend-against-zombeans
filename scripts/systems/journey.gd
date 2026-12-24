@@ -67,7 +67,11 @@ static func words(job: Array) -> Dictionary:
 		"hall": return {"g": "house", "t": "Town Hall to level %d" % n}
 		"auto": return {"g": "gear", "t": {"collect": "Loot picks itself up", "repair": "Walls mend themselves", "rebuild": "Ruins rebuild themselves", "upgrade": "Guns upgrade themselves", "siren": "The Siren runs itself"}[String(n)]}
 		"jobs": return {"g": "gear", "t": "The village runs itself"}
-		"ground": return {"g": "flag", "t": ("Take the %s" % Objectives.ZONE_NAMES[int(n) - 1]) if Terrain.canyon() else "Grow the base: %d relays" % int(cfg().relays[int(n)])}
+		"ground":
+			# Zones fall in any order: the one that is next has a name, the ones after it are a number.
+			var o := Game.objectives
+			if Terrain.canyon() and o and o.taken == int(n) - 1: return {"g": "flag", "t": "Take the %s: %d flag%s" % [o.zone_name(), o.banners_left(), "" if o.banners_left() == 1 else "s"]}
+			return {"g": "flag", "t": ("Take %d of %d enemy areas" % [int(n), Objectives.ZONES.size()]) if Terrain.canyon() else "Grow the base: %d relays" % int(cfg().relays[int(n)])}
 		"dawn": return {"g": "star", "t": "Build the Dawn Engine" if int(n) <= 1 else "Light the Dawn Engine"}
 	return {"g": "star", "t": ""}
 

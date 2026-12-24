@@ -4,9 +4,10 @@ class_name Objectives extends Node3D
 ## The closer to the enemy, the better the prize, and every one that is taken sends the next one further out.
 ## What they give is carried: it counts once you are back inside the base and lies where you fell if you go down.
 ##
-## In the canyon there are four zones between the village and the hill, each marked by three enemy banners. A zone is taken when they
-## are down: a relay that pushes the front line past them flattens them, or somebody runs out and tears them down early. A taken zone
-## hands over what stands in it. Banners never hold the line back.
+## In the canyon there are four zones between the village and the hill, each marked by three enemy flags. A zone is taken when they
+## are down: a relay that pushes the front line past them flattens them, or somebody runs out and pulls them down early, in any
+## order. The first zone taken hands over the first gift, whichever it is. Flags never hold the line back. No other flags stand
+## out there, so every one that looks like the enemy's can be pulled down.
 ##
 ## The host decides everything (cmd_), every machine shows it (ev_). Numbers: data/objectives.json.
 signal changed
@@ -17,6 +18,8 @@ signal banked(peer: int, loot: Dictionary)
 const ZONES: Array[float] = [-30.0, -52.0, -74.0, -96.0]
 const ZONE_NAMES: Array[String] = ["Meadow", "Pines", "Scrap yard", "Hilltop"]
 const GIFTS: Array[String] = ["The watch posts shoot for you now", "The stone guardian slows the horde", "Two more watch posts shoot for you", "The second guardian slows the Dread Towers"]
+## What the next zone taken will give, said when somebody walks into one.
+const PRIZES: Array[String] = ["its watch posts will shoot for you", "the stone guardian will slow the horde", "two more watch posts will shoot for you", "the second guardian will slow the Dread Towers"]
 const COMPASS: Array[String] = ["North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"]
 const REACH := 4.6
 ## The host allows for lag.
@@ -24,10 +27,10 @@ const SLACK := 5.0
 const LOOKS := {
 	"wreck": {"name": "Scrap wreck", "do": "strip the wreck", "glyph": "scr", "color": Color("ffb45c")},
 	"fissure": {"name": "Core fissure", "do": "break out the cores", "glyph": "cor", "color": Color("c77bff")},
-	"raid": {"name": "Dread Banner", "do": "tear it down", "glyph": "skull", "color": Color("ff3b5c")},
+	"raid": {"name": "Dread Flag", "do": "pull it down", "glyph": "skull", "color": Color("ff3b5c")},
 	"crate": {"name": "Supply drop", "do": "pick it up", "glyph": "bag", "color": Color("5fc8ff")},
 	"crater": {"name": "Open crater", "do": "plug the crater", "glyph": "warn", "color": Color("ff7a2e")},
-	"banner": {"name": "Enemy banner", "do": "tear it down", "glyph": "skull", "color": Color("ff3b5c")},
+	"banner": {"name": "Enemy flag", "do": "pull it down", "glyph": "skull", "color": Color("ff3b5c")},
 	"bag": {"name": "What you dropped", "do": "pick it up", "glyph": "bag", "color": Color("ffe27a")},
 }
 const ROVING: Array[String] = ["wreck", "fissure", "raid", "crate", "crater"]
@@ -39,8 +42,11 @@ static func cfg() -> Dictionary:
 
 ## uid -> {uid, kind, pos, risk, zone (-1 outside the campaign), until (clock), loot}
 var items: Dictionary[int, Dictionary] = {}
-## How many zones of the canyon are ours, south to north.
+## How many zones of the canyon are ours.
 var taken := 0
+## The enemy zone the player of this machine stands in, -1 at home and on ground that is ours.
+var near := -1
+var _told := {}
 ## peer -> {res: amount} on their back, "crate": 1 with a supply drop.
 var carried := {}
 var clock := 0.0
@@ -56,6 +62,7 @@ var _last_kind := ""
 var _last_pos := Vector3.INF
 var _fresh := true
 var _t := 0.0
+var _near_t := 0.0
 var _crater_t := 0.0
 var _refill_t := 0.0
 var _rally_on := false
@@ -84,22 +91,27 @@ static func danger_pay(peer: int) -> float:
 	return 1.0 if who == null else 1.0 + float(cfg().danger_pay) * SirenController.danger_at(who.global_position)
 
 ## Where the next zone nobody has taken begins. -INF once the canyon is ours, and on the round map.
-func held_line() -> float: return ZONES[taken] if Terrain.canyon() and taken < ZONES.size() else -INF
-## Banners still up in the zone that is next.
-func banners_left() -> int: return items.values().filter(func(o: Dictionary) -> bool: return o.zone == taken).size()
-func zone_name() -> String: return ZONE_NAMES[taken] if taken < ZONES.size() else ""
+func held_line() -> float: return ZONES[next_zone()] if Terrain.canyon() and next_zone() < ZONES.size() else -INF
+## Flags still up in a zone.
+func flags_in(k: int) -> int: return items.values().filter(func(o: Dictionary) -> bool: return o.zone == k).size()
+## The one closest to home that is not ours yet.
+func next_zone() -> int:
+	for k in ZONES.size(): if flags_in(k) > 0: return k
+	return ZONES.size()
+func banners_left() -> int: return flags_in(next_zone())
+func zone_name() -> String: return ZONE_NAMES[next_zone()] if next_zone() < ZONES.size() else ""
 ## The front line has moved: banners behind it are flattened, and a zone with none left is ours. Host only, by BuildSystem.
 func overrun() -> void:
 	if not Terrain.canyon() or not Net.is_host() or Game.build == null or RunSave.loading: return
 	var line := Game.build.front()
-	while taken < ZONES.size():
+	for k in ZONES.size():
+		if flags_in(k) == 0: continue
 		var left := 0
 		for o: Dictionary in items.values():
-			if o.zone != taken: continue
+			if o.zone != k: continue
 			if o.pos.z > line: Net.broadcast(&"objectives", &"ev_flat", [o.uid])
 			else: left += 1
-		if left > 0: return
-		Net.broadcast(&"objectives", &"ev_zone", [taken + 1])
+		if left == 0: Net.broadcast(&"objectives", &"ev_zone", [k])
 
 ## Bonus fire rate of a turret here, from a rally and from an awake guardian. BuildPassives adds it.
 func rate_at(p: Vector3) -> float:
@@ -127,16 +139,13 @@ func shut_gate(x: float) -> bool: return Terrain.canyon() and plugs.any(func(q: 
 
 ## Nearest thing to hold E at, for PlayerController. {} when there is none.
 func use_target(p: Vector3, key: String) -> Dictionary:
-	# What can be done now goes before what cannot, whichever is nearer.
-	var best := {}; var bd := REACH; var open_one := false
+	var best := {}; var bd := REACH
 	for o: Dictionary in items.values():
 		var d := Vector2(o.pos.x - p.x, o.pos.z - p.z).length()
-		var can: bool = o.zone < 0 or o.zone == taken
-		if d < REACH and ((can and not open_one) or (can == open_one and d < bd)): bd = d; best = o; open_one = can
+		if d < bd: bd = d; best = o
 	if best.is_empty(): return {}
-	if best.zone >= 0:
-		if best.zone > taken: return {"kind": "look", "text": "First take the %s" % ZONE_NAMES[taken], "hold": 99.0}
-	return {"kind": "goal", "text": "Hold %s to %s" % [key, LOOKS[best.kind].do], "hold": float(cfg().hold[best.kind]), "uid": best.uid}
+	var more := "" if best.zone < 0 else "  (%s: %d left)" % [ZONE_NAMES[best.zone], flags_in(best.zone)]
+	return {"kind": "goal", "text": "Hold %s to %s%s" % [key, LOOKS[best.kind].do, more], "hold": float(cfg().hold[best.kind]), "uid": best.uid}
 
 func load_of(peer: int) -> Dictionary: return carried.get(peer, {})
 
@@ -170,10 +179,9 @@ func cmd_take(uid: int) -> void:
 	if not Net.is_host() or not items.has(uid) or not GameState.active(): return
 	var o := items[uid]; var peer := Net.cmd_sender; var who: Node3D = Game.players.get(peer)
 	if who and (who.get("downed") or Vector2(who.global_position.x - o.pos.x, who.global_position.z - o.pos.z).length() > REACH + SLACK): return
-	if o.zone >= 0 and o.zone > taken: return
 	Net.broadcast(&"objectives", &"ev_taken", [uid, peer])
 	if o.zone >= 0:
-		if banners_left() == 0: Net.broadcast(&"objectives", &"ev_zone", [taken + 1])
+		if flags_in(o.zone) == 0: Net.broadcast(&"objectives", &"ev_zone", [o.zone])
 		return
 	carry(peer, o.loot)
 	if o.kind == "bag": return
@@ -198,9 +206,7 @@ static func _sum(a: Dictionary, b: Dictionary) -> Dictionary:
 ## Zones south of this line count as taken, without news: loaded runs, scripted set pieces.
 func claim_to(z: float) -> void:
 	if not Terrain.canyon() or not Net.is_host(): return
-	var k := taken
-	while k < ZONES.size() and z < ZONES[k] - 3.0: k += 1
-	if k > taken: Net.broadcast(&"objectives", &"ev_zone", [k, true])
+	for k in ZONES.size(): if z < ZONES[k] - 3.0 and flags_in(k) > 0: Net.broadcast(&"objectives", &"ev_zone", [k, true])
 
 # ---------------------------------------------------------------- events (every machine)
 
@@ -220,7 +226,8 @@ func ev_taken(uid: int, peer: int) -> void:
 	if not items.has(uid): return
 	var o := items[uid]; items.erase(uid)
 	view.finish(o, peer); changed.emit(); GameState.stat(peer, "objectives")
-	if o.zone >= 0 and Game.hud and banners_left() > 0: Game.hud.toast("%s: %d banner%s left" % [ZONE_NAMES[o.zone], banners_left(), "" if banners_left() == 1 else "s"], LOOKS.banner.color)
+	var left := flags_in(o.zone) if o.zone >= 0 else 0
+	if left > 0 and Game.hud: Game.hud.toast("%s: %d flag%s left" % [ZONE_NAMES[o.zone], left, "" if left == 1 else "s"], LOOKS.banner.color)
 func ev_flat(uid: int) -> void:
 	if not items.has(uid): return
 	var o := items[uid]; items.erase(uid); view.finish(o, 0); changed.emit()
@@ -249,13 +256,25 @@ func ev_fell(peer: int) -> void:
 	carried.erase(peer); changed.emit()
 	if peer == Net.my_id() and Game.hud: Game.hud.toast("You dropped what you carried. It lies where you fell", Color("e8423a"))
 
+## Zone k is ours: its last flag is down.
 func ev_zone(k: int, quiet := false) -> void:
-	var was := taken; taken = k
-	for uid: int in items.keys(): if items[uid].zone >= 0 and items[uid].zone < k: view.drop(uid); items.erase(uid)
-	view.zones(quiet); _refresh(); changed.emit()
-	if quiet or k <= was: return
-	zone_taken.emit(k - 1)
-	if Game.hud: Game.hud.banner("%s TAKEN" % ZONE_NAMES[k - 1].to_upper(), GIFTS[k - 1], Color("8fd14f"), "flag", 4, &"front_push")
+	var was := taken
+	for uid: int in items.keys(): if items[uid].zone == k: view.drop(uid); items.erase(uid)
+	taken = range(ZONES.size()).filter(func(i: int) -> bool: return flags_in(i) == 0).size()
+	near = -1 if near == k else near; view.zones(quiet); _refresh(); changed.emit()
+	if quiet or taken <= was: return
+	zone_taken.emit(k)
+	if Game.hud: Game.hud.banner("%s TAKEN" % ZONE_NAMES[k].to_upper(), GIFTS[taken - 1], Color("8fd14f"), "flag", 4, &"front_push")
+
+## Which zone am I in? The first step into one says whose land it is, how to take it and what for.
+func _look_around() -> void:
+	var p := Game.player; near = -1
+	if p == null or not Terrain.canyon() or Game.build == null or Game.build.border_distance(p.global_position) <= 0.0: return
+	for i in range(ZONES.size() - 1, -1, -1):
+		if p.global_position.z <= ZONES[i]: near = i if flags_in(i) > 0 else -1; break
+	if near < 0 or _told.has(near) or Game.hud == null or Game.hud.guide.busy() or (Game.bosses and Game.bosses.fighting()): return
+	_told[near] = true; var n := flags_in(near)
+	Game.hud.banner("ENEMY LAND: %s" % ZONE_NAMES[near].to_upper(), "Pull down %s to take it, and %s" % ["its last flag" if n == 1 else "its %d flags" % n, PRIZES[mini(taken, 3)]], Color("ffc93c"), "flag", 3, &"")
 
 func ev_rally(seconds: float) -> void:
 	rally_until = clock + seconds; _rally_on = true; _refresh()
@@ -300,6 +319,8 @@ func _physics_process(dt: float) -> void:
 		var far := INF
 		if Game.build: for b in Game.build.of_kind("relay"): far = minf(far, b.position.z - float(b.data.p("border", 14.0)))
 		if far < INF: claim_to(far)
+	_near_t -= dt
+	if _near_t <= 0.0 and GameState.active(): _near_t = 0.25; _look_around()
 	if not Net.is_host() or not GameState.active(): return
 	_t -= dt; _crater_t -= dt; _refill_t -= dt
 	if _crater_t <= 0.0: _crater_t = float(cfg().crater_every); _climb()

@@ -115,7 +115,7 @@ func _draw_map() -> void:
 	if Game.objectives:
 		var said: Array[Vector2] = []  # Names that would lie on each other are left out, the sign says it too.
 		for o: Dictionary in Game.objectives.items.values():
-			if o.zone > Game.objectives.taken: continue
+			if o.zone >= 0 and o.zone != Game.objectives.next_zone(): continue
 			var look: Dictionary = Objectives.LOOKS[o.kind]; var q := _at(o.pos)
 			if q.distance_to(C) > R - 26: q = C + (q - C).normalized() * (R - 26)
 			UI.circle(ci, q, 19, UI.INK); UI.circle(ci, q, 16, UI.PLUM_3); Glyphs.draw(ci, look.glyph, q, 24, look.color, 3)
@@ -127,10 +127,15 @@ func _draw_map() -> void:
 			if _stops[i].b != from: 
 				var a := _at(from.global_position); var b := _at(_stops[i].b.global_position); var n := int(a.distance_to(b) / 22.0)
 				for k in range(1, n): UI.circle(ci, a.lerp(b, (k + fposmod(clock * 1.5, 1.0)) / n), 3.5 if i != _hot else 6.0, UI.CREAM)
+	var names: Array[Rect2] = []
 	for i in _stops.size():
 		var p := _at(_stops[i].b.global_position); var here: bool = _stops[i].b == from; var s := 62.0 if i != _hot else 78.0
 		Glyphs.draw(ci, "house" if i == 0 else "flag", p + Vector2(0, -12), s, UI.RED if i == 0 else (UI.GOLD if not here else UI.GREEN), 6)
 		if not Pad.active: UI.keycap(ci, p + Vector2(0, 32), str(i + 1), 30, 1)
-		if i == _hot or here or _stops.size() < 7: UI.text(ci, p + Vector2(0, 60), "You are here" if here else _stops[i].name, 24, UI.CREAM, 1, UI.black, 6)
+		if i == _hot or here or _stops.size() < 7:
+			var words: String = "You are here" if here else _stops[i].name; var at := p + Vector2(0, 60); var w := UI.width(words, 24, UI.black) * 0.5
+			# Two relays side by side: the second name goes a line lower.
+			while names.any(func(r: Rect2) -> bool: return r.intersects(Rect2(at.x - w, at.y - 12, w * 2.0, 24))): at.y += 26.0
+			names.append(Rect2(at.x - w, at.y - 12, w * 2.0, 24)); UI.text(ci, at, words, 24, UI.CREAM, 1, UI.black, 6)
 	UI.line(ci, UI.tin(Rect2(434, 124, 1052, 864), 38, 5.0, 5), UI.BRASS, 4.0, true)
 	UI.plate(ci, Rect2(700, 72, 520, 88), UI.RED, {"r": 24, "lip": 10.0, "ink": 7.0, "inset": UI.CREAM, "seed": 3}); UI.title(ci, Vector2(960, 111), "ZIP TO", 52, UI.CREAM, 1)

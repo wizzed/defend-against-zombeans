@@ -686,7 +686,7 @@ func _raid(here: Vector2, dt: float) -> Vector2:
 	var o: Objectives = Game.objectives; var best := {}; var bd := INF; var p := Game.player
 	for q: Dictionary in o.items.values():
 		var d := Vector2(q.pos.x, q.pos.z).distance_to(here)
-		if q.zone == o.taken and d < bd: bd = d; best = q
+		if q.zone == o.next_zone() and d < bd: bd = d; best = q
 	# Nothing left to do, or things go wrong: home again, and another try in a while.
 	if best.is_empty() or p.downed or p.hp < p.max_hp * 0.35 or _alarmed():
 		print("BOT RAID over at %.0f s, %d zones, %d banners left" % [GameState.run_time, o.taken, o.banners_left()])

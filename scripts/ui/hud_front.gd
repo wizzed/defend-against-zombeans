@@ -97,7 +97,7 @@ func _measure() -> void:
 	else:
 		for i in DIRS:
 			var d := _dir(i); var r := 12.0
-			while r < 200.0 and b.border_distance(Vector3(d.x, 0, d.y) * r) <= 0.0: r += 3.0
+			while r < Land.valley - 38.0 and b.border_distance(Vector3(d.x, 0, d.y) * r) <= 0.0: r += 3.0
 			_reach[i] = r
 	for s in sides.size(): _cells[s] = PackedInt32Array(); _outer[s] = PackedInt32Array()
 	if Game.horde == null or Game.horde.nav == null: return

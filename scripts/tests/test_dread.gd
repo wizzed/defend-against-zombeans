@@ -4,7 +4,7 @@ var g: DreadGate
 
 func play() -> void:
 	if not Terrain.canyon(): print("NOTE  no Dread Gate on this map"); check(Game.dread == null, "no gate"); return
-	await fresh(); rich(); g = Game.dread; Game.director.process_mode = PROCESS_MODE_DISABLED
+	BuildSystem.mains = true; await fresh(); rich(); g = Game.dread; Game.director.process_mode = PROCESS_MODE_DISABLED
 	p.max_hp = 1e7; p.hp = 1e7
 	if want("veil"): await _veil()
 	if want("towers"): await _towers()

@@ -3,7 +3,7 @@ extends PlayKit
 var d: DawnEngine
 
 func play() -> void:
-	await fresh(); rich(); d = Game.dawn; Game.director.process_mode = PROCESS_MODE_DISABLED; p.max_hp = 1e8; p.hp = 1e8
+	BuildSystem.mains = true; await fresh(); rich(); d = Game.dawn; Game.director.process_mode = PROCESS_MODE_DISABLED; p.max_hp = 1e8; p.hp = 1e8
 	if want("build"): await _build()
 	if want("light"): await _light()
 	if want("dim"): await _dim()

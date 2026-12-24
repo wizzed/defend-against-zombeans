@@ -62,11 +62,12 @@ func _spots() -> void:
 
 func _zones() -> void:
 	if not Terrain.canyon(): check(o.held_line() == -INF and o.items.is_empty(), "no zones in the valley"); return
-	check(o.items.size() == 12 and o.taken == 0, "twelve banners in four zones"); var gifts: Array[int] = []
+	check(o.items.size() == 12 and o.taken == 0, "twelve flags in four zones"); check(o.items.values().all(func(q: Dictionary) -> bool: return not (o.view._nodes[q.uid].node as Node3D).find_children("Rim", "MeshInstance3D", true, false).is_empty()), "each with an outline"); var gifts: Array[int] = []
 	s.level = 1
-	# By hand first: the Meadow falls to somebody who runs out, and the line stays where it is until a relay stands.
+	# By hand first: the Meadow falls to somebody who runs out, and the line stays where it is until a relay stands. A flag further
+	# out can be pulled down before it.
 	for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == 1).slice(0, 1):
-		p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(p._target.get("kind", "") == "look" and not await hold_e(q.uid, 3.0), "one zone after the other: '%s'" % p._target.get("text", ""))
+		p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(o.near == 1 and o._told.has(1) and o.view.listed(q), "whoever walks into a zone is told, and sees its flags"); var says: String = p._target.get("text", ""); check(says.contains("Pines: 3 left") and await hold_e(q.uid), "any flag can be pulled down: '%s'" % says); check(o.taken == 0 and o.flags_in(1) == 2 and o.next_zone() == 0, "the Pines have two left, the Meadow is next")
 	for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == 0):
 		p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(await hold_e(q.uid), "a banner falls")
 	await steps(3); check(o.taken == 1, "the Meadow is taken by hand"); gifts.append(o.view._posts.size() + 10 * o.guardians().size())

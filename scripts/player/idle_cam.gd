@@ -295,7 +295,7 @@ func _front() -> Array[Vector3]:
 	if p != Vector3.INF and Vector2(p.x, p.z).length() > 5.0: d = Vector3(p.x, 0, p.z).normalized()
 	elif Game.dawn and is_instance_valid(Game.dawn.b): d = Game.build.outward(Game.dawn.b.position)
 	var r := 20.0
-	while r < 190.0 and Game.build.border_distance(d * r) <= 0.0: r += 3.0
+	while r < Land.valley - 48.0 and Game.build.border_distance(d * r) <= 0.0: r += 3.0
 	return [d * r, d]
 
 static func _ease(u: float) -> float: return lerpf(u, smoothstep(0.0, 1.0, u), 0.35)
