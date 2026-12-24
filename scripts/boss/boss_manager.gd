@@ -29,6 +29,8 @@ const MIGHT: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 0.25), Vector2(5
 ## full one. The Colossus is held to its own pair of numbers while no Dawn Engine shields the hall (see BuildSystem.SUN_LASTS).
 const HALL_BLOW := 0.25
 const HALL_LASTS := 45.0
+## The same for a village that runs itself with nobody there: it cannot dodge, bait or patch, and it is promised to win.
+const HALL_LASTS_AWAY := 80.0
 const FINAL_BLOW := 0.15
 const FINAL_LASTS := 110.0
 ## The same for the shortest games: few guns, a small hall, and it stands in front of it for half the fight.
@@ -125,7 +127,8 @@ func _hall_tick(dt: float) -> void:
 	var final := finale != Finale.NONE; var top := hall.max_hp()
 	# Every fight is felt, but the lower the hall stands the less a blow finds to break.
 	var firm := clampf(hall.ratio() / (0.7 if final else 0.4), 0.1, 1.0)
-	_hall_room = minf(_hall_room + firm * top / (lerpf(FINAL_LASTS_SHORT, FINAL_LASTS, goal_scale()) if final else HALL_LASTS) * dt, top * firm * (FINAL_BLOW if final else HALL_BLOW))
+	var lasts := HALL_LASTS_AWAY if Game.auto and Game.auto.running() and Game.auto.crew_idle() >= SirenKeeper.AWAY else HALL_LASTS
+	_hall_room = minf(_hall_room + firm * top / (lerpf(FINAL_LASTS_SHORT, FINAL_LASTS, goal_scale()) if final else lasts) * dt, top * firm * (FINAL_BLOW if final else HALL_BLOW))
 	if Game.dawn: _spared = SUN_REST if Game.dawn.dim else maxf(0.0, _spared - dt)
 ## The Dawn Engine is out, or has only just been lit again.
 func sun_spared() -> bool: return _spared > 0.0 or (Game.dawn != null and Game.dawn.dim)
