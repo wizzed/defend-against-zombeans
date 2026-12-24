@@ -38,7 +38,7 @@ func _setup() -> void:
 	# The egg sacs on her back are soft too, for anyone brave enough to walk around her.
 	weak_point("Sacs", 1.5, Color("#b6ff3a"), true, 0.0, 0.0, false)
 	soft_spot("Throat", "Head", Vector3(0, -0.45, -1.15), 0.95, 2.0, Color("#ff5fb8"))
-	_side = signf(global_position.x) if absf(global_position.x) > 6.0 else [-1.0, 1.0][randi() % 2]
+	_side = 1.0 if uid % 2 == 0 else -1.0  # Everybody enters in the middle: every machine, and a loaded game, must pick the same lane.
 
 ## Named empty in the art, or a sensible guess.
 func _spot(n: String, guess: Vector3) -> Vector3:
