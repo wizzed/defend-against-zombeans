@@ -25,7 +25,7 @@
  {"id": "bad_lunch", "name": "Bad Lunch", "rarity": "rare", "cat": "zombies", "icon": "blob", "text": "Bloaters burst on their own friends for 100 damage.", "add": {"bloater_pop": 100}, "from": 2},
  {"id": "rusty_armor", "name": "Rusty Armor", "rarity": "rare", "cat": "zombies", "icon": "shield", "text": "Zombeans wear 50% less armor.", "mark": "cross", "mul": {"armor": 0.5}, "from": 3},
  {"id": "wet_socks", "name": "Wet Socks", "rarity": "common", "cat": "zombies", "icon": "sock", "text": "Runners walk 20% slower.", "mul": {"runner_speed": 0.8}},
- {"id": "wildfire", "name": "Wildfire", "rarity": "rare", "cat": "zombies", "icon": "flame", "text": "A burning zombean that dies sets 5 neighbours on fire.", "mark": "zed", "add": {"wildfire": 5}},
+ {"id": "wildfire", "name": "Wildfire", "rarity": "rare", "cat": "zombies", "icon": "flame", "text": "A zombean that dies burning sets 5 neighbours on fire. Theirs does not spread.", "mark": "zed", "add": {"wildfire": 5}},
  {"id": "cold_shoulder", "name": "Cold Shoulder", "rarity": "rare", "cat": "zombies", "icon": "flake", "text": "A slowed zombean that dies slows 5 neighbours.", "mark": "zed", "add": {"cold_shoulder": 5}},
  {"id": "thermal_shock", "name": "Thermal Shock", "rarity": "epic", "cat": "zombies", "icon": "shock", "text": "Zombeans that burn and are slowed take 60% more damage.", "mul": {"shock": 1.6}},
  {"id": "louder_horn", "name": "Louder Horn", "rarity": "rare", "cat": "siren", "icon": "horn", "text": "The Siren calls 8% more zombeans.", "mark": "plus", "mul": {"supply": 1.08}},

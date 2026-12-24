@@ -18,7 +18,7 @@ var values := {
 	# detail: 0 the least a scene can do with, 3 everything: ground, grass, edges, far things. steady: fewer pixels while a scene is too heavy.
 	# auto_quality: the game still picks the quality by itself, see Thrift. Touching any of these rows ends that.
 	"detail": 2, "steady": true, "auto_quality": true, "quality_picked": false,
-	"glow": true, "fog": true, "damage_numbers": true, "colorblind": false,
+	"glow": true, "fog": true, "damage_numbers": true, "show_fps": false, "colorblind": false,
 	"pad_sens_x": 1.0, "pad_sens_y": 1.0, "pad_deadzone": 0.15, "pad_invert_y": false, "aim_assist": 1, "rumble": 1.0,
 	# pad_icons: 0 by the name of the pad, 1 Xbox, 2 PlayStation, 3 Nintendo.
 	"pad_icons": 0,

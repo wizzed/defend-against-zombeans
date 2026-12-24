@@ -103,6 +103,8 @@ Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), pe
 - `Game.player.weapons.upgrade(id: String) -> void` asks the host for the next level. Same rules as `buy`: owned, near an Armory, paid from the bank. `weapons.next_cost(id: String) -> Dictionary` is the price (`{}` when maxed or not owned), `weapons.level(id: String) -> int` is 1 to `WeaponData.top_level()` (`data(id).mk` stops at 5, `.plus` counts the endless ones, `WeaponData.roman(level)` writes "V+3"), and the `upgraded(id, mk)` signal fires on success.
 - `DB.weapon(id)` is the Mk I gun. `weapons.data(id)` is yours at its level, `Game.gadgets.gun_of(peer, id)` anybody's, `Game.gadgets.mk_of(peer, id)` just the level. Do not change these objects, they are shared.
 - The path is `GadgetSystem.cmd_upgrade_weapon` on the host, `ev_upgraded` on everyone, and `marks` in the gadgets snapshot for late joiners. A new world starts empty.
+- Health of a new zombean: `HordeManager.birth_hp(tier, grade)`, nowhere else. Fire caught from a neighbour (`burn(.., second = true)`) never spreads again.
+- What a boss really lost is `BigEnemy.took`, known on the host; the shooter gets it through `ev_big_took`.
 - Perks are plain data in `WeaponData.fx`. Ricochet, wake, pierce, refund, frenzy and ramp run on the shooter's machine. Bursts, forks, claps and ground zones go through `cmd_burst`, `cmd_fork`, `cmd_clap` and `cmd_zone`, which check the gun's level on the host.
 - `horde.jolt(id, x, z, lift, stun)` shoves one zombie (host only). Clients send theirs as `effect.jolts` in `cmd_hits`. `horde.kills_by[Src.X]` counts last blows. `GameState.hand_kps` is what players kill by hand a second, `hand_kills` the total, `hand_share()` their part of the village's pace (host only).
 - The Dawn Engine's `horde.fury` counts double for `Src.PLAYER`: `horde.hand_fury()`. Damage dealt past `HordeManager.damage` (fire) has to multiply it in when it is lit.
@@ -116,7 +118,7 @@ Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), pe
 - `Game.objectives.items` holds everything one can do out there: wrecks, fissures, Dread Banners, supply drops, craters, dropped bags and, in the Canyon, three banners per zone. Host opens, everybody sees; `cmd_take(uid)` finishes one.
 - Goods found outside go through `Game.objectives.carry(peer, loot)`: they bank at the base edge and drop where the carrier falls.
 - `Objectives.danger_pay(peer)` is 1.0 inside and up to 1.5 near the gates: what a kill by this player pays.
-- Canyon: the base does not grow past `held_line()` until the zone's banners are down (`taken`, `banners_left()`, `zone_locked()`). `claim_to(z)` hands zones over without a fight; `BuildSystem.place_free` does so for relays, so tests and old saves keep working.
+- Canyon: a relay pushes the front line at once, whatever stands there. Banners the line runs over fall and a zone with none left is `taken` (`overrun()`); tearing them down by hand takes it early. Neither needs a Siren level. `claim_to(z)` hands zones over without a fight; `BuildSystem.place_free` does so for relays, so tests and old saves keep working.
 - A dead relay holds its ground for `Game.build.grace` seconds (20). Tests that want the land gone at once set it to 0.
 - `Objectives.relay_names(list)` and `Objectives.place(pos)` say where something is. No numbers on screen.
 - Valley: zombies only rise from `terrain.sources()`; a plugged one (`shut(x, z)`) stays quiet for a while.

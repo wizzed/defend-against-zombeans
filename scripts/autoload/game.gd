@@ -77,6 +77,7 @@ func sys(n: StringName) -> Object:
 # saves screenshots and quits after the last one. The window opens off-screen and unfocused.
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless": add_child(FpsMeter.new())
 	if not automated() or DisplayServer.get_name() == "headless": return
 	get_window().set_flag(Window.FLAG_NO_FOCUS, true)
 	get_window().position = Vector2i(-4000, 100)

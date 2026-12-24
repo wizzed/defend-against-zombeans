@@ -128,12 +128,47 @@ var _t := 0.0
 var _hp_mult := 1.0
 ## A bigger tower calls tougher ones, by Siren level, or guns outgrow the horde and the hall is never in danger.
 ## The burning Dawn Engine ends it: from First Light on they are as soft as on the first day.
-const LOUD_HP: Dictionary[StringName, Array] = {&"canyon": [1.0, 1.25, 1.75, 2.4, 2.9, 2.9], &"ring": [1.0, 1.2, 1.65, 2.0, 2.4, 2.4]}  # On top of RingDirector.TOUGH.
-static func loud_at(level: int) -> float: return LOUD_HP[&"canyon" if Terrain.canyon() else &"ring"][clampi(level - 1, 0, 5)]
-func loud_hp() -> float: return loud_at(Game.siren.level) if Game.siren and not (Game.dawn and Game.dawn.lit) else 1.0
+## Most of what they gain in health comes from learned(). In the easy game a bigger tower changes nothing.
+const LOUD_HP: Dictionary[StringName, Array] = {&"canyon": [1.0, 1.2, 1.5, 1.9, 2.2, 2.2], &"ring": [1.0, 1.15, 1.45, 1.7, 2.0, 2.0]}  # On top of RingDirector.TOUGH.
+const LOUD_FIST: Dictionary[StringName, Array] = {&"canyon": [1.0, 1.25, 1.75, 2.4, 2.9, 2.9], &"ring": [1.0, 1.2, 1.65, 2.0, 2.4, 2.4]}
+static func loud_at(level: int, table := LOUD_HP) -> float: return table[&"canyon" if Terrain.canyon() else &"ring"][clampi(level - 1, 0, 5)]
+func _loud() -> bool: return Game.siren != null and not GameState.easy() and not (Game.dawn and Game.dawn.lit)
+func loud_hp() -> float: return loud_at(Game.siren.level) if _loud() else 1.0
+
+## Every kind gets used to you: the more of it have died, the more health the next one has. Slowly for as long as you take a bit
+## of everything, steeply for a kind that has given more than its share (FAIR) of the whole count. So nobody wins on Shamblers
+## and first-day guns: the next kind up is fresh, and pays better. The sun takes most of it back. Not in the easy game.
+const LEARN_UNIT := 0.004  ## of the goal
+const LEARN := 0.38
+const FAIR: Array[float] = [0.45, 0.35, 0.3, 0.25, 0.25]
+const OVERDONE := 1.5
+## Kills by kind, giants and titans with their model. Counts at a gate too, unlike kills_kind.
+var met := PackedInt64Array([0, 0, 0, 0, 0])
+func learned(t: int) -> float:
+	if not GameState.learning(): return 1.0
+	var k := met[t] / float(GameState.goal)
+	var out := pow(1.0 + k / LEARN_UNIT, LEARN) * pow(maxf(1.0, k / FAIR[t]), OVERDONE)
+	return sqrt(out) if Game.dawn and Game.dawn.lit else out
+## The health one of them is born with right now.
+func birth_hp(t: int, g := 0) -> float:
+	return DB.tiers[t].hp * _hp_mult * GameState.grit() * learned(t) * loud_hp() * (_map_hp if t > 0 else 1.0) * Boons.mult(&"zombie_hp") * GRADE_HP[g]
+## Said once per step. More than one step at a time is a loaded game or a friend who just came in: no news.
+const STEPS: Array[float] = [1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0, 20.0, 30.0, 50.0]
+var _told := PackedInt32Array([0, 0, 0, 0, 0]); var _used_t := 0.0
+func _tell(dt: float) -> void:
+	_used_t -= dt
+	if _used_t > 0.0: return
+	_used_t = 1.0
+	for t in 5:
+		var x := learned(t); var n := 0
+		while n < STEPS.size() and x >= STEPS[n]: n += 1
+		var was := _told[t]; _told[t] = n
+		if n != was + 1 or Game.hud == null or not GameState.active(): continue
+		var next := t + 1; var open := Game.siren != null and next < Game.siren.unlocked and learned(next) < x
+		Game.hud.toast("%s are used to you: %s times the health%s" % [HudGoal.more(DB.tiers[t].name), ("%.1f" % STEPS[n - 1]).trim_suffix(".0"), ". %s pay more" % HudGoal.more(DB.tiers[next].name) if open else ""], UI.RED)
 ## They hit buildings as much harder as they are tougher. Players do not feel it. On the round map from Siren 3 on half as hard
 ## again: there a stampede meets one side of the base only, and more towers stand behind it.
-func loud_fists() -> float: return GameState.fists() * loud_hp() * (1.5 if not Terrain.canyon() and loud_hp() > 1.5 else 1.0)
+func loud_fists() -> float: var l := loud_at(Game.siren.level, LOUD_FIST) if _loud() else 1.0; return GameState.fists() * l * (1.5 if not Terrain.canyon() and l > 1.5 else 1.0)
 var _map_hp := 1.0 if Terrain.canyon() else RingDirector.TOUGH
 ## Kills by who dealt the last blow (Src). Host only, for tests and balance.
 var kills_by := PackedInt64Array([0, 0, 0, 0, 0, 0])
@@ -146,7 +181,7 @@ func _enter_tree() -> void: Game.horde = self
 func _ready() -> void:
 	for a in [px, py, pz, vx, vz, hp, spd, phase, flash, scl, hop, slow_t, slow_v, stun_t, burn_t, burn_v, acid_t, acid_v, die_t, fsin, fcos, rise, pose, ready_t, wake_t, bark_t, doze_t, stun_ok, flinch_ok, born]: a.resize(MAX)
 	for a in [tier, variant, bits, cell, hcell, slot, last_hit, _next]: a.resize(MAX)
-	live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
+	caught.resize(MAX); live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
 	for a in [_head, _count, _stamp, _att_cell]: a.resize(HN * HN)
 	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1)
 	for i in range(MAX - 1, -1, -1): free_ids.append(i)
@@ -179,12 +214,12 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	var c := FlowField.cell_of(x, z)
 	cell[i] = c; hcell[i] = _hc(x, z); py[i] = nav.height[c]
 	tier[i] = t; variant[i] = var_kind
-	hp[i] = d.hp * _hp_mult * GameState.grit() * loud_hp() * (_map_hp if t > 0 else 1.0) * Boons.mult(&"zombie_hp") * GRADE_HP[g]
+	hp[i] = birth_hp(t, g)
 	var v: Dictionary = DB.variants[var_kind]
 	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * GRADE_SPEED[g] * randf_range(0.86, 1.14)
 	phase[i] = randf(); flash[i] = 0.0; hop[i] = 0.0; last_hit[i] = 0
 	scl[i] = d.scale * GRADE_SIZE[g] * randf_range(0.92, 1.08)
-	slow_t[i] = 0; slow_v[i] = 0; stun_t[i] = 0; burn_t[i] = 0; burn_v[i] = 0; acid_t[i] = 0; acid_v[i] = 0; die_t[i] = 0
+	slow_t[i] = 0; slow_v[i] = 0; stun_t[i] = 0; burn_t[i] = 0; burn_v[i] = 0; caught[i] = 0; acid_t[i] = 0; acid_v[i] = 0; die_t[i] = 0
 	bits[i] = (S_VAR_A if var_kind in [1, 2, 4] else 0) | (S_VAR_B if var_kind == 3 else 0) | g << S_GRADE
 	var fl := sqrt(x * x + z * z) + 0.01
 	fsin[i] = x / fl; fcos[i] = z / fl
@@ -446,6 +481,7 @@ func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, ar
 		var b := big(id)
 		if b == null or (b.global_position.z <= veil_z and src != Src.CHEAT): return false
 		var weak := src == Src.PLAYER and b.exposed(part); var fell := b.take_damage(amount, part, flags, src, peer)
+		if _tally.has(id): _tally[id][0] += b.took; _tally[id][1] = _tally[id][1] or weak
 		if peer > 0 and (src == Src.PLAYER or src == Src.BLAST) and Game.hype: Game.hype.hit(peer, amount, fell, false, weak)
 		return fell
 	if id < 0 or live[id] == 0 or (pz[id] < veil_z and src != Src.CHEAT): return false
@@ -533,8 +569,13 @@ func jolt(id: int, x: float, z: float, lift := 0.0, stun := 0.0) -> void:
 	push(id, x, z)
 	if lift > 0.0: hop[id] = minf(maxf(hop[id], lift * float([1.0, 0.9, 0.3, 0.12, 0.0][tier[id]])), 1.5)
 	if stun > 0.0: stun_for(id, stun)
-func burn(id: int, dps: float, time: float) -> void:
-	if id >= 0: _cruise[id] = 0; burn_v[id] = maxf(dps, burn_v[id] if burn_t[id] > 0.0 else 0.0); burn_t[id] = maxf(burn_t[id], time)
+## caught: the fire came from a burning neighbour. Such a fire does not pass on, see Boons: without that one spark ate the whole horde.
+var caught := PackedByteArray()
+func burn(id: int, dps: float, time: float, second := false) -> void:
+	if id < 0: return
+	if not second: caught[id] = 0
+	elif burn_t[id] <= 0.0: caught[id] = 1
+	_cruise[id] = 0; burn_v[id] = maxf(dps, burn_v[id] if burn_t[id] > 0.0 else 0.0); burn_t[id] = maxf(burn_t[id], time)
 func acid(id: int, strip: float, time: float) -> void:
 	if id >= 0: _cruise[id] = 0; acid_v[id] = strip; acid_t[id] = time
 ## Stops one for a while. The big ones shake it off, and nobody can be held for ever: a second and a half to breathe after each.
@@ -567,6 +608,7 @@ func _kill(i: int, src: int) -> void:
 	if net_host: net_deaths.append(i)
 	if Net.is_host():
 		if Game.build and (nav.haz_dps[cell[i]] > 0.0 or nav.haz_slow[cell[i]] > 0.0): last_hit[i] = Game.build.trap_fed(cell[i], src == Src.HAZARD, last_hit[i])
+		met[t] += 1
 		# Before add_kills(): the last one ends the phase, and it counts too.
 		if GameState.phase == GameState.Phase.PLAYING and not GameState.full(): kills_kind[(t + 5 * grade(i)) * 2 + int(src == Src.PLAYER)] += 1
 		GameState.add_kills(1, last_hit[i]); kills_by[src] += 1
@@ -740,7 +782,7 @@ func _process(_dt: float) -> void:
 func tick() -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += DT
-	nav.poll(); _host = Net.is_host()
+	nav.poll(); _host = Net.is_host(); _tell(DT)
 	if relaxed != _was_off: _new_day()
 	_wave = maxf(0.0, _wave - DT)
 	_lay_pace(); _build_attractors()
@@ -1102,14 +1144,17 @@ func _sim(j: int) -> void:
 
 # ---------------------------------------------------------------- saving (see run_save.gd)
 
-const SAVED: Array[String] = ["px", "py", "pz", "vx", "vz", "hp", "spd", "phase", "scl", "hop", "slow_t", "slow_v", "stun_t", "burn_t", "burn_v", "acid_t", "acid_v", "fsin", "fcos", "tier", "variant", "bits", "live", "last_hit", "ready_t", "wake_t", "bark_t", "doze_t", "stun_ok", "flinch_ok", "_wave", "_was_off", "born", "halt", "_t"]
+const SAVED: Array[String] = ["px", "py", "pz", "vx", "vz", "hp", "spd", "phase", "scl", "hop", "slow_t", "slow_v", "stun_t", "burn_t", "burn_v", "caught", "acid_t", "acid_v", "fsin", "fcos", "tier", "variant", "bits", "live", "last_hit", "ready_t", "wake_t", "bark_t", "doze_t", "stun_ok", "flinch_ok", "_wave", "_was_off", "born", "halt", "_t"]
 
 ## Whole arrays: other systems remember zombies by slot, and copying them costs nothing.
-func save_state() -> Dictionary: return {"max": MAX, "live": live, "by": kills_by, "kind": kills_kind, "f": RunSave.pick(self, SAVED)}
+func save_state() -> Dictionary: return {"max": MAX, "live": live, "by": kills_by, "kind": kills_kind, "met": met, "f": RunSave.pick(self, SAVED)}
 func save_apply(s: Dictionary) -> void:
 	clear()
 	RunSave.put(self, s.f); kills_by = s.by; kills_kind = _no_kills(); var kinds: PackedInt64Array = s.get("kind", kills_kind)
 	for k in kinds.size(): kills_kind[k] = kinds[k]
+	met.fill(0)
+	if s.has("met"): met = s.met.duplicate()
+	else: for k in kinds.size(): met[k / 2 % 5] += kinds[k]
 	flash.fill(0.0); die_t.fill(0.0)
 	# Saves from before every zombie was one kill hold packs: big, tough and glowing. They come back as one plain zombie each.
 	if s.f.has("pack"):
@@ -1235,10 +1280,11 @@ func cmd_hits(ids: PackedInt32Array, amounts: PackedFloat32Array, flags: Variant
 	if lim.is_empty(): return
 	var bank: Dictionary = _hit_budget.get_or_add(peer, {"dmg": lim.dps * 1.5, "t": _t})
 	bank.dmg = minf(lim.dps * 1.5, bank.dmg + (_t - bank.t) * lim.dps); bank.t = _t
-	armor_ignore = clampf(armor_ignore, 0.0, 1.0)
+	armor_ignore = clampf(armor_ignore, 0.0, 1.0); _tally = {}
 	for k in n:
 		var id := ids[k]
 		if not alive(id): continue
+		if id <= -2 and not _tally.has(id): _tally[id] = [0.0, false]
 		var p := pos_of(id); var r: float = lim.range + HIT_SLACK + (big(id).radius if id <= -2 else 0.0)
 		if Vector2(p.x - lim.pos.x, p.z - lim.pos.z).length_squared() > r * r: continue
 		var a := amounts[k] if k < amounts.size() else amounts[-1]
@@ -1256,6 +1302,13 @@ func cmd_hits(ids: PackedInt32Array, amounts: PackedFloat32Array, flags: Variant
 		GameState.stat(peer, "damage", a)
 		if f & HEAD: GameState.stat(peer, "headshots")
 		damage(id, a, f, Src.PLAYER, peer, armor_ignore, part)
+	# What a boss really lost is known here only: hide, weak spots and its limits. The shooter sees that number.
+	for id: int in _tally: if _tally[id][0] > 0.0: Net.send_to(peer, &"horde", &"ev_big_took", [id, _tally[id][0], _tally[id][1]])
+	_tally = {}
+## Big ones hit by the packet being worked on: id -> [health lost, a weak spot was in it].
+var _tally := {}
+func ev_big_took(id: int, amount: float, weak: bool) -> void:
+	if Game.player and Game.player.weapons: Game.player.weapons.big_number(id, amount, weak)
 
 func _hit_effect(id: int, e: Dictionary, dps: float) -> void:
 	if e.is_empty(): return

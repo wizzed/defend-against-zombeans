@@ -172,13 +172,18 @@ func _solo() -> void:
 		UI.text(ci, Vector2(60, 610), "World", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "0 is the normal one. Any other number or word is a surprise.", 21, UI.MUTE))
 	_map_cards(116, 108, func(): pass)
 	_goal_cards(238, 1, func(): pass)
-	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 320, 62))
+	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 244, 62)); _dice(Rect2(994, 590, 68, 68))
 	_go_b = TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 42); UI.place(_go_b, _page, Rect2(330, 734, 460, 104)); _go_b.tilt = -0.6
 ## A new run takes the place of the saved one, so ask first.
 func _crank() -> void:
 	if _sure or not RunSave.exists(): start(false); return
 	_sure = true
 	_go_b.text = "Lose the saved run?"; _go_b.sub = "Press again to start over"; _go_b.font_size = 36; _go_b.color = UI.GOLD
+## Rolls a number into the seed box.
+func _dice(r: Rect2) -> void:
+	var b := TinButton.make("", UI.GOLD, func() -> void:
+		_seed_edit.text = str(randi_range(1, 999_999)); _seed_edit.text_changed.emit(_seed_edit.text); _seed_edit.caret_column = 99, "dice", 26)
+	b.tooltip_text = "Random world"; UI.place(b, _page, r)
 func parse_seed() -> int:
 	if _seed_edit == null or not is_instance_valid(_seed_edit): return 0
 	var s := _seed_edit.text.strip_edges().trim_prefix("#")
@@ -251,7 +256,7 @@ func _lobby() -> void:
 	if host:
 		_ip = ""
 		if _seed_text == "" and int(Net.lobby.seed) != 0: _seed_text = str(int(Net.lobby.seed))
-		_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; _seed_edit.text = _seed_text; UI.place(_seed_edit, _page, Rect2(424, 50, 190, 54))
+		_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; _seed_edit.text = _seed_text; UI.place(_seed_edit, _page, Rect2(424, 50, 190, 54)); _dice(Rect2(620, 48, 56, 58))
 		_seed_edit.text_changed.connect(func(t: String) -> void: _seed_text = t; Net.set_lobby(GOALS[_goal][0], parse_seed(), _map))
 		var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM, func() -> void: Net.set_dial("host" if dial == "all" else "all"); go("lobby", true), "horn", 22), _page, Rect2(50, 808, 250, 72))
 		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 24), _page, Rect2(940, 48, 126, 54))

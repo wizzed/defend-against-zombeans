@@ -128,6 +128,7 @@ func _setup() -> void:
 func speed() -> float: return super() * pow(0.8, broken) * (1.2 if phase == 2 else 1.0) * (WADING * (1.0 - LEAN * _press) if _near < WADE else 1.0)
 
 func take_damage(amount: float, part_name := "", flags := 0, src := 0, peer := 0) -> bool:
+	took = 0.0
 	if held() and src != HordeManager.Src.CHEAT: return false
 	if peer <= 0 and not _sunlit and amount > 0.0 and not dead: _took += minf(amount * hide, maxf(0.0, max_hp / grit - _heat))
 	return super(amount, part_name, flags, src, peer)

@@ -139,7 +139,7 @@ func _patch_up() -> void:
 	if h == null: return
 	for id: int in _escort:
 		if h.live[id] == 0: continue
-		if Net.is_host(): h.hp[id] = maxf(h.hp[id], DB.tiers[h.tier[id]].hp * h._hp_mult * h.loud_hp())
+		if Net.is_host(): h.hp[id] = maxf(h.hp[id], h.birth_hp(h.tier[id], h.grade(id)))
 		if Game.fx: Game.fx.impact(h.pos_of(id) + Vector3.UP, GOLD, 8)
 
 func _physics_process(dt: float) -> void:

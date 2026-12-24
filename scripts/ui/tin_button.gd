@@ -62,4 +62,8 @@ func _draw() -> void:
 	var two := sub != "" or (show_cost and text != "")
 	if text != "": UI.text(ci, Vector2(x, cy - (font_size * 0.42 if two else 0.0)), text, font_size, fg, 0, UI.black)
 	if sub != "": UI.text(ci, Vector2(x if align_left else size.x * 0.5 + (gs + gap) * 0.5, cy + font_size * 0.52), sub, int(font_size * 0.68), Color(fg, 0.75), 0 if align_left else 1)
-	elif show_cost: UI.cost(ci, Vector2(x if align_left or text == "" else size.x * 0.5 + (gs + gap) * 0.5, cy + (font_size * 0.55 if text != "" else 0.0)), cost, int(font_size * 0.8), fg, 0 if align_left or text == "" else 1)
+	elif show_cost:
+		# Four kinds of money get smaller letters rather than hang over the edge.
+		var fs := int(font_size * 0.8)
+		while fs > 14 and UI.cost(ci, Vector2(-9999, 0), cost, fs, fg, 0) > size.x - 24.0: fs -= 1
+		UI.cost(ci, Vector2(x if align_left or text == "" else size.x * 0.5 + (gs + gap) * 0.5, cy + (font_size * 0.55 if text != "" else 0.0)), cost, fs, fg, 0 if align_left or text == "" else 1)

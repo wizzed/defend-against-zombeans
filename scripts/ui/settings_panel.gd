@@ -92,7 +92,7 @@ func _show_quality() -> void:
 	var q := DisplayOptions.preset()
 	_quality.items = DisplayOptions.NAMES if q >= 0 else DisplayOptions.NAMES + ["Custom"]; _quality.index = q if q >= 0 else DisplayOptions.NAMES.size()
 func _video() -> void:
-	_row = 0; _gap = 62.0; _into = _list(13 * _gap, 624)
+	_row = 0; _gap = 62.0; _into = _list(14 * _gap, 624)
 	_quality = TinPicker.make([], 0, func(i: int) -> void:
 		if i < DisplayOptions.NAMES.size(): Settings.set_v("auto_quality", false); DisplayOptions.set_preset(i); show_tab.call_deferred(4))
 	_show_quality(); _line("Quality", _quality, "Sets detail, shadows, render scale and glow")
@@ -102,6 +102,7 @@ func _video() -> void:
 	_line("Window size", TinPicker.make(sizes.map(func(v: Vector2i) -> String: return "%d x %d" % [v.x, v.y]), maxi(0, sizes.find(Settings.get_v("window_size"))), func(i: int) -> void: _put("window_size", sizes[i])), "Only when the mode is Window")
 	_line("Vertical sync", _toggle("vsync"))
 	_line("Frame limit", TinPicker.make(FPS.map(func(v: int) -> String: return "None" if v == 0 else str(v)), maxi(0, FPS.find(int(Settings.get_v("max_fps")))), func(i: int) -> void: _put("max_fps", FPS[i])))
+	_line("Show FPS", _toggle("show_fps"), "Frames a second, at the top of the screen")
 	_line("Field of view", _slider("fov", 65, 115, 1, func(v: float) -> String: return "%d" % roundi(v)))
 	_line("Shadows", TinPicker.make(["Off", "Low", "Medium", "High"], int(Settings.get_v("shadows")), func(i: int) -> void: _put("shadows", i)))
 	_line("Render scale", _slider("render_scale", 0.5, 1.5, 0.05, _pct), "Lower runs faster on small machines")

@@ -74,15 +74,12 @@ static func _sun(b: BuildSystem, s: SirenController) -> Dictionary:
 	if why != "": return {"g": "horn", "t": "Siren to level %d" % (s.level + 1), "d": why, "cost": s.upgrade_cost(), "key": "siren_console"}
 	return {"t": "Light the Dawn Engine" if x.level == DawnEngine.LIT - 1 else "Raise the Dawn Engine", "cost": x.data.upgrade_cost(x.level), "key": ""}
 
-## The next piece of land. In the canyon the enemy's banners come first, then the relay that keeps it.
+## The next piece of land: a relay pushes the line. The banners shine meanwhile, for whoever wants the zone early.
 static func _ground(b: BuildSystem, far := false) -> Dictionary:
 	if not Terrain.canyon():
 		var n := Journey.relays(); return {"g": "flag", "t": "Make the base bigger" if far else "Grow the base: relay %d" % (n + 1), "cost": b.price("relay"), "key": "build_mode"}
 	var o := Game.objectives; var z := b.front()
-	if o and o.held_line() > z - 6.0:
-		if o.zone_locked() != "": var s := Game.siren; return {"g": "horn", "t": "Siren to level %d" % (s.level + 1), "cost": s.upgrade_cost(), "key": "siren_console"}
-		return {"g": "skull", "banner": true, "t": "Tear down %d banner%s: %s" % [o.banners_left(), "" if o.banners_left() == 1 else "s", o.zone_name()], "d": "At the red lights. Then the base grows", "cost": {}, "key": ""}
-	return {"g": "flag", "t": "Push to the %s" % HudFront.zone(maxf(z - 24.0, Terrain.FRONT_MAX)), "cost": b.price("relay"), "key": "build_mode"}
+	return {"g": "flag", "banner": o != null and o.banners_left() > 0, "t": "Push the line: build a Forward Relay", "cost": b.price("relay"), "key": "build_mode"}
 
 ## The key that gets you there, "" while it would do something else: a pad changes tabs with the Siren button when building,
 ## and the build key would stop building.

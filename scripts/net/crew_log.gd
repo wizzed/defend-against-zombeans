@@ -3,7 +3,7 @@ class_name CrewLog extends Node
 ## to the host when the lobby says so, and asks twice before somebody else's building is sold.
 const WAIT := 1.5                ## seconds of quiet before a line goes out: one drag over the dial is one line
 const SHARE := 0.1               ## of the bank as it was
-const DIAL: Array[StringName] = [&"cmd_set_volume", &"cmd_shift_mix", &"cmd_overdrive", &"cmd_ring"]
+const DIAL: Array[StringName] = [&"cmd_set_volume", &"cmd_shift_mix", &"cmd_set_mix", &"cmd_overdrive", &"cmd_ring"]
 var _lines := {}                 ## peer -> {usd, bank, top, what, n, sold, from, to, over, t}
 var _asked := {}                 ## peer -> [uid, msec]
 

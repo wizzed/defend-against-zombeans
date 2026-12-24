@@ -12,7 +12,6 @@
   "raid_speed": 1.15, "raid_reach": 34, "rally": 0.25, "rally_time": 45, "plug_time": 90, "crater_every": 2.2, "crater_max": 14,
   "refill": 360,
   "danger_pay": 0.5,
-  "zone_siren": [1, 2, 3, 5],
   "sniper": {"range": 72, "every": 2.4, "damage": [60, 90, 240, 600, 1200, 2400]},
   "guardian": {"radius": 38, "rate": 0.15, "every": 12, "slow": 0.4, "slow_time": 3.0},
   "tower_rest": 2.0,

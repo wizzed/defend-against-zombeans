@@ -70,6 +70,7 @@ func _mix() -> void:
 	s.cmd_shift_mix(3, 200); check(s.mix[3] == 100 and sum() == 100, "big shift stops at 100 %s" % s.mix)
 	s.cmd_shift_mix(3, 10); check(s.mix[3] == 100, "full stays full")
 	s.cmd_shift_mix(3, -30); check(s.mix[3] == 70 and sum() == 100, "lowering gives it back %s" % s.mix)
+	s.cmd_set_mix(3, 20); check(s.mix[3] == 20 and sum() == 100, "a slider sets its share %s" % s.mix); s.cmd_set_mix(0, 140); check(s.mix[0] == 100, "and stops at the top"); s.cmd_set_mix(9, 10); check(sum() == 100, "no such tube")
 	var ok := true
 	for k in 3000:
 		s.cmd_shift_mix(randi_range(-1, 6), [-10, 10, 20, -40, 7, 13][randi() % 6])

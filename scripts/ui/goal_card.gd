@@ -1,5 +1,5 @@
 class_name GoalCard extends BaseButton
-## Pick a run length: how many zombeans, and your record time. Nothing else, the owner wants it bare.
+## Pick a run length: how many zombeans, and your record time. Nothing else, the owner wants it bare. Only the 50,000 says that it is the easy one.
 var data: Array = []; var players := 1; var selected := false; var map := &"canyon"
 ## Not earned yet, see MainMenu.open().
 var locked := false
@@ -15,5 +15,7 @@ func _draw() -> void:
 	else: for i in n: Glyphs.draw(ci, "zed", Vector2(cx + (i - (n - 1) * 0.5) * 38, 88 - absf(sin(Time.get_ticks_msec() * 0.004 + i)) * (6.0 if selected else 0.0)), 58 * big, UI.tier_color(i), 4)
 	UI.title(ci, Vector2(cx, 166), UI.commas(data[0]), 43, UI.GOLD if not selected else UI.RED, 1, 4.0, 6)
 	if locked: return
+	if not GameState.hard(data[0]):
+		UI.text(ci, Vector2(cx, 205), "EASY MODE", 25, UI.GREEN_2 if selected else UI.GREEN, 1, UI.black); UI.text(ci, Vector2(cx, 228), "Zombeans don't get tougher", 16, UI.PLUM_3 if selected else UI.CREAM_2, 1, UI.black)
 	var b := Records.best(players, data[0], map)
-	UI.text(ci, Vector2(cx, 228), GameState.clock(b.time, false) if not b.is_empty() else "No record", 32 if not b.is_empty() else 24, (UI.GREEN_2 if selected else UI.GREEN) if not b.is_empty() else (UI.PLUM_3 if selected else UI.MUTE), 1, UI.black)
+	UI.text(ci, Vector2(cx, 228 if GameState.hard(data[0]) else 255), GameState.clock(b.time, false) if not b.is_empty() else "No record", 32 if not b.is_empty() else 24, (UI.GREEN_2 if selected else UI.GREEN) if not b.is_empty() else (UI.PLUM_3 if selected else UI.MUTE), 1, UI.black)

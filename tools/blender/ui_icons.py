@@ -118,6 +118,13 @@ def house(add):
     add(WOOD2, lambda m: m.box(0.36, 0.12, 0.62, T(0, -0.42, -0.92), bevel=0.05, seg=2)); add(GOLD, lambda m: m.ball(0.05, T(0.1, -0.5, -0.62), seg=12, rings=8))
     for x in (-0.38, 0.38): add(BLUE, lambda m: m.box(0.22, 0.1, 0.26, T(x, -0.42, -0.5), bevel=0.03))
     add(STEEL2, lambda m: m.box(0.2, 0.22, 0.5, T(0.55, 0.1, 0.36), bevel=0.04))
+def dice(add):
+    add(CREAM, lambda m: m.box(1.24, 1.24, 1.24, T(0, 0, -0.62), bevel=0.2, seg=5))
+    e = 0.625; d = 0.31
+    def pip(c, x, y, z, **r): add(c, lambda m: m.cyl(0.125, 0.03, T(x, y, z, **r) @ T(0, 0, -0.015), seg=24, bevel=0.008))
+    for x, z in ((-d, -d), (d, -d), (0, 0), (-d, d), (d, d)): pip(RED, x, -e, z, rx=90)
+    for x, y in ((-d, -d), (0, 0), (d, d)): pip(INK, x, y, e)
+    for y, z in ((-d, d), (d, -d)): pip(INK, e, y, z, ry=90); pip(INK, -e, y, z, ry=90)
 def clock(add):
     add(RED2, lambda m: m.cyl(0.9, 0.34, T(0, 0.17, 0, rx=90), seg=48, bevel=0.08)); add(RED, lambda m: m.torus(0.8, 0.14, T(0, -0.18, 0, rx=90), seg=48, sides=14)); add(CREAM, lambda m: m.cyl(0.72, 0.06, T(0, -0.14, 0, rx=90), seg=48))
     for i in range(12): add(INK if i % 3 == 0 else STEEL2, lambda m: m.box(0.07, 0.05, 0.15 if i % 3 == 0 else 0.08, T(0, -0.22, 0) @ T(ry=i * 30) @ T(0, 0, 0.47)))
@@ -304,7 +311,7 @@ def cat5(add):
     add(WOOD, lambda m: m.cyl(0.62, 0.8, T(0, 0, -0.95), seg=28, r2=0.44, bevel=0.05)); add(GOLD, lambda m: m.torus(0.5, 0.06, T(0, 0, -0.42), seg=32, sides=10)); add(BLUE, lambda m: m.ball(0.52, T(-0.12, 0, 0.12, s=(1, 0.9, 0.8)), seg=30, rings=18))
     X = T(0.2, -0.2, 0.16, ry=78, rz=-24)
     add(STEEL2, lambda m: m.cyl(0.17, 0.72, X, seg=24, bevel=0.03), metal=0.25); add(RED, lambda m: m.cyl(0.24, 0.2, X @ T(0, 0, 0.62), seg=24, bevel=0.05)); add(CREAM, lambda m: m.torus(0.5, 0.06, T(-0.12, 0, 0.12), seg=32, sides=10))
-HAND = {"usd": coin, "scr": gear(STEEL, STEEL2, INK), "gear": gear(ORANGE, "#b4541a", CREAM), "cor": gem, "hrt": heart(True), "heart": heart(False), "horn": horn(), "horn_off": horn(STEEL, STEEL2), "house": house, "clock": clock, "lock": lock, "crown": crown,
+HAND = {"usd": coin, "scr": gear(STEEL, STEEL2, INK), "gear": gear(ORANGE, "#b4541a", CREAM), "cor": gem, "hrt": heart(True), "heart": heart(False), "horn": horn(), "horn_off": horn(STEEL, STEEL2), "house": house, "clock": clock, "dice": dice, "lock": lock, "crown": crown,
  "bag": bag, "hammer": hammer, "play": play, "zed": zed, "bean": bean, "bean_down": bean_down, "chase": chase, "flee": flee, "star": star, "flag": flag, "skull": skull, "horns": horns, "leaf": leaf, "seed": seed, "warn": warn, "bolt": bolt, "shield": shield, "frag": frag, "sun": sun, "magnet": magnet, "boots": boots, "cat5": cat5, "gloves": gloves, "flake": flake, "gamepad": gamepad, "screen": screen, "keyboard": keyboard, "shock": shock, "orbital": orbital, "blob": blob, "sock": sock}
 
 def flat(n):
@@ -325,7 +332,7 @@ def scene():
 def shoot(name):
     bpy.context.scene.render.filepath = os.path.join(OUT, name + ".png"); bpy.ops.render.render(write_still=True)
 # How far each is turned: thick models show a side, flat pins only a hint of one.
-TURN = {"chase": (5, 52), "flee": (5, 30), "house": (12, -24), "horn": (4, -14), "horn_off": (4, -14), "bag": (8, -12), "lock": (8, -20), "cat5": (12, 0), "crown": (6, 0), "gloves": (0, 0), "flake": (0, 0), "keyboard": (14, -8), "screen": (4, -16), "play": (6, -18), "hammer": (6, -10), "frag": (6, -10)}
+TURN = {"dice": (26, -32), "chase": (5, 52), "flee": (5, 30), "house": (12, -24), "horn": (4, -14), "horn_off": (4, -14), "bag": (8, -12), "lock": (8, -20), "cat5": (12, 0), "crown": (6, 0), "gloves": (0, 0), "flake": (0, 0), "keyboard": (14, -8), "screen": (4, -16), "play": (6, -18), "hammer": (6, -10), "frag": (6, -10)}
 names = [n for n in list(G) + [h for h in HAND if h not in G] if (n in HAND or n in PAL) and (not ONLY or n in ONLY)]
 for n in names[PART[0]::PART[1]]:
     reset(); MATS.clear(); scene(); before = set(bpy.data.objects)

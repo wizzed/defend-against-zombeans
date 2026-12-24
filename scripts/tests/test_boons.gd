@@ -256,6 +256,12 @@ func _each() -> void:
 		for k in 8: j.append(still(1, cos(k * 0.785) * 1.8, -40 + sin(k * 0.785) * 1.8))
 		await steps(3); set_up.call(i); h.damage(i, 1e9); await steps(3); return j.filter(count).size()
 	r = await both("wildfire", around.bind(func(i: int) -> void: h.burn(i, 20.0, 5.0), func(i: int) -> bool: return h.burn_t[i] > 0.0)); check(r == [0, 5], "%s: %s" % [_say("wildfire"), r])
+	# One spark must not eat the horde: who caught it from a neighbour does not pass it on, unless somebody lights them again.
+	await have(["wildfire"]); await clean(); var lane: Array[int] = []
+	for k in 12: lane.append(still(0, k * 2.4, -40.0))
+	await steps(3); h.burn(lane[0], 20.0, 5.0); h.damage(lane[0], 1e9); await steps(4); check(h.burn_t[lane[1]] > 0.0 and h.caught[lane[1]] == 1, "the neighbour caught it")
+	h.damage(lane[1], 1e9); await steps(4); check(h.burn_t[lane[2]] <= 0.0, "and it ends there")
+	h.burn(lane[4], 20.0, 5.0, true); h.burn(lane[4], 20.0, 5.0); h.damage(lane[4], 1e9); await steps(4); check(h.burn_t[lane[5]] > 0.0, "lit by somebody it spreads again")
 	r = await both("cold_shoulder", around.bind(func(i: int) -> void: h.slow(i, 0.3, 5.0), func(i: int) -> bool: return h.slow_t[i] > 0.0)); check(r == [0, 5], "%s: %s" % [_say("cold_shoulder"), r])
 	var hurt := func(fire: bool, ice: bool) -> float:
 		await clean(); var i := still(0, 0, -40)

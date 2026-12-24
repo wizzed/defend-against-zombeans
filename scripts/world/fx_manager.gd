@@ -362,7 +362,7 @@ func _label(words: bool) -> Dictionary:
 	l.pixel_size = 0.00072; l.font_size = 48; l.outline_size = 16; l.outline_modulate = Color("241b22"); l.double_sided = false; l.render_priority = 10; l.outline_render_priority = 9
 	if ResourceLoader.exists("res://assets/ui/fonts/tinbean_black.ttf"): l.font = load("res://assets/ui/fonts/tinbean_black.ttf")
 	add_child(l)
-	return {"l": l, "words": words, "t": 9.0, "life": 1.0, "p": Vector3.ZERO, "amount": 0.0, "crit": false, "side": 0.0}
+	return {"l": l, "words": words, "t": 9.0, "life": 1.0, "p": Vector3.ZERO, "amount": 0.0, "crit": false, "side": 0.0, "lift": 0.0}
 
 func damage_number(pos: Vector3, amount: float, crit := false) -> void:
 	if not Settings.get_v("damage_numbers") or _far(pos, 90.0) or _hidden(pos, 0.0): return
@@ -378,6 +378,8 @@ func damage_number(pos: Vector3, amount: float, crit := false) -> void:
 	_new_labels += 1
 	_show(_labels[best], pos + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), _short(amount), Color("ffc93c") if crit else Color("fbf5ea"), 0.75 if crit else 0.6, 1.35 if crit else 1.0)
 	_labels[best].amount = amount; _labels[best].crit = crit
+	# Clear of the body and of the sights, further up the further away: the letters keep their size, the gap has to as well.
+	var cam := get_viewport().get_camera_3d(); _labels[best].lift = 0.3 + (cam.global_position.distance_to(pos) if cam else 0.0) * 0.022
 
 func text(pos: Vector3, words: String, color := Color.WHITE) -> void:
 	var best := NUMBERS; var cam := get_viewport().get_camera_3d(); var eye := cam.global_position if cam else pos
@@ -392,7 +394,7 @@ func text(pos: Vector3, words: String, color := Color.WHITE) -> void:
 
 func _show(d: Dictionary, pos: Vector3, words: String, color: Color, life: float, size: float) -> void:
 	var l: Label3D = d.l
-	d.t = 0.0; d.life = life; d.p = pos; d.side = randf_range(-0.5, 0.5); d.size = size
+	d.t = 0.0; d.life = life; d.p = pos; d.lift = 0.0; d.side = randf_range(-0.5, 0.5); d.size = size
 	l.text = words; l.modulate = color; l.position = pos; l.scale = Vector3.ONE * 0.01; l.visible = true
 static func _short(n: float) -> String: return "%.1fK" % (n / 1000.0) if n >= 10000.0 else str(maxi(1, roundi(n)))
 
@@ -403,7 +405,7 @@ func _tick_labels(dt: float) -> void:
 		d.t += dt
 		var a: float = d.t / d.life
 		if a >= 1.0: l.visible = false; d.t = 9.0; continue
-		l.position = (d.p as Vector3) + Vector3(d.side * a, (1.0 - pow(1.0 - a, 2.0)) * (1.5 if d.words else 1.1), 0)
+		l.position = (d.p as Vector3) + Vector3(d.side * a, (1.0 - pow(1.0 - a, 2.0)) * (1.5 if d.words else 1.25) + float(d.lift), 0)
 		# Pop in past full size, then settle.
 		var s := minf(1.0, d.t / 0.07) * (1.0 + 0.45 * exp(-d.t * 14.0))
 		l.scale = Vector3.ONE * s * float(d.size)

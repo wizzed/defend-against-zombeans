@@ -13,6 +13,8 @@ var _drag := false; var _drag_v := 0.0; var _drag_a := 0.0
 var _lever := Vector2.ZERO; var _lever_drag := false
 var _pulse := 0.0; var _deny := 0.0
 var _mix_shown: Array[float] = [0, 0, 0, 0, 0]
+## The tube somebody drags, and the share it was last sent.
+var _tube := -1; var _sent := -1
 var _plus: Array[TinButton] = []; var _minus: Array[TinButton] = []
 var _unlock: TinButton; var _up: TinButton
 var _rate := 0.0
@@ -73,9 +75,19 @@ func _dial_to(v: int) -> void:
 
 func _angle(v: float) -> float: return deg_to_rad(lerpf(A0, A1, clampf(v / Game.siren.cap(), 0, 1.03)))
 
+## Which open tube is here, -1 for none.
+func _tube_at(at: Vector2) -> int:
+	if Game.siren.unlocked < 2 or Game.siren.dead or at.y < TUBE_Y - 16.0 or at.y > TUBE_Y + TUBE_H - 18.0: return -1
+	var t := floori((at.x - COL_X) / (COL_W + 6)); return t if at.x >= COL_X and t < Game.siren.unlocked else -1
+func _slide(y: float) -> void:
+	var v := clampi(roundi((TUBE_Y + TUBE_H - 34.0 - y) / (TUBE_H - 34.0) * 10.0) * 10, 0, 100)
+	if v == _sent: return
+	_sent = v; Audio.ui(&"ui_slider"); Net.send_cmd(&"siren", &"cmd_set_mix", [_tube, v])
+
 func _stage_input(e: InputEvent) -> void:
 	var s := Game.siren
 	if s == null: return
+	if e is InputEventMouseMotion: stage.mouse_default_cursor_shape = CURSOR_VSIZE if _tube >= 0 or _tube_at(e.position) >= 0 else CURSOR_ARROW
 	if e is InputEventMouseButton:
 		var at: Vector2 = e.position
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
@@ -84,7 +96,8 @@ func _stage_input(e: InputEvent) -> void:
 			if at.x > COL_X and t < s.unlocked and at.y > 230 and at.y < 730: Net.send_cmd(&"siren", &"cmd_shift_mix", [t, d])
 			else: _dial_to(_now() + d)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
-			if e.pressed and at.distance_to(DIAL) < 330.0:
+			if e.pressed and _tube_at(at) >= 0: _tube = _tube_at(at); _sent = s.mix[_tube]; _slide(at.y)
+			elif e.pressed and at.distance_to(DIAL) < 330.0:
 				_drag = true; _drag_a = (at - DIAL).angle(); _drag_v = _now()
 				# Outside the knob the click jumps to that mark, like pushing the pointer with a finger.
 				if at.distance_to(DIAL) > 190.0:
@@ -93,12 +106,13 @@ func _stage_input(e: InputEvent) -> void:
 					_drag_v = clampf((a - A0) / (A1 - A0), 0, 1) * s.cap(); _dial_to(int(_drag_v))
 			elif e.pressed and Rect2(876, 280, 110, 400).has_point(at): _lever_drag = true
 			elif not e.pressed:
-				_drag = false
+				_drag = false; _tube = -1
 				if _lever_drag:
 					_lever_drag = false
 					if _lever.x > 0.6 or at.y < 420.0 or true: Net.send_cmd(&"siren", &"cmd_overdrive")
 	elif e is InputEventMouseMotion:
-		if _drag:
+		if _tube >= 0: _slide(e.position.y)
+		elif _drag:
 			var a := (e.position - DIAL as Vector2).angle()
 			_drag_v = clampf(_drag_v + rad_to_deg(angle_difference(_drag_a, a)) / (A1 - A0) * s.cap(), 0, s.cap()); _drag_a = a
 			_dial_to(int(roundf(_drag_v)))
@@ -322,6 +336,16 @@ func _draw_columns(ci: RID, s: SirenController) -> void:
 			var lit := clampf(_mix_shown[t] / 10.0 - i, 0, 1); var r := Rect2(mid - 32, TUBE_Y + (9 - i) * seg + 2, 64, seg - 4)
 			UI.rr(ci, r, 5, UI.PLUM_2.lerp(c, lit))
 			if lit > 0.6: UI.rr(ci, Rect2(r.position + Vector2(6, 3), Vector2(24, 4)), 2, c.lightened(0.45))
+		# The handle of the slider.
+		if s.unlocked > 1:
+			var hy := TUBE_Y + (TUBE_H - 34.0) * (1.0 - _mix_shown[t] / 100.0); var hw := 52.0 if _tube == t else 47.0
+			UI.rr(ci, Rect2(mid - hw - 4, hy - 13, hw * 2 + 8, 28), 13, UI.INK); UI.rr(ci, Rect2(mid - hw, hy - 9, hw * 2, 19), 9, UI.CREAM_2); UI.rr(ci, Rect2(mid - hw, hy - 9, hw * 2, 15), 8, UI.GOLD if _tube == t else UI.CREAM)
+			for q in 3: UI.rr(ci, Rect2(mid - 12 + q * 10, hy - 6, 4, 10), 2, UI.PLUM_3)
+		# How much tougher this kind has become by dying so often.
+		var used := Game.horde.learned(t) if Game.horde else 1.0
+		if used >= 1.1:
+			var w := "x%s" % (("%.1f" % used).trim_suffix(".0") if used < 10.0 else str(roundi(used))); var wide := UI.width(w, 22, UI.black) + 18
+			UI.rr(ci, Rect2(x + COL_W - wide - 3, 302, wide + 6, 32), 12, UI.INK); UI.rr(ci, Rect2(x + COL_W - wide, 305, wide, 25), 9, UI.RED); UI.text(ci, Vector2(x + COL_W - wide * 0.5, 317), w, 22, UI.CREAM, 1, UI.black)
 		UI.text(ci, Vector2(mid, 628 if s.unlocked > 1 else 654), "%d%%" % s.mix[t], 33 if s.unlocked > 1 else 40, c.lightened(0.15) if s.mix[t] > 0 else UI.MUTE, 1, UI.black)
 	# Mix bar
 	var bar := Rect2(COL_X + 6, 740, 5 * (COL_W + 6) - 18, 42); var x := bar.position.x

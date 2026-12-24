@@ -63,15 +63,22 @@ func _spots() -> void:
 func _zones() -> void:
 	if not Terrain.canyon(): check(o.held_line() == -INF and o.items.is_empty(), "no zones in the valley"); return
 	check(o.items.size() == 12 and o.taken == 0, "twelve banners in four zones"); var gifts: Array[int] = []
-	s.level = 1; var first := b.front(); var spot := Vector3(6, 0, first - 7.0)
-	for k in 4:
-		var line := b.front(); cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(6, 0, line - 7.0), "relay", 0), 0]); await steps(3); var r: Building = b.of_kind("relay")[-1]
-		check(absf(b.front() - line) < 0.1 and not r.connected and o.relay_waits(r) != "", "%s: the relay stands but the line does not move: %s" % [Objectives.ZONE_NAMES[k], o.relay_waits(r)])
-		for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == k):
-			p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3)
-			if k > 0 and s.level < int(Objectives.cfg().zone_siren[k]): check(p._target.get("kind", "") == "look" and not await hold_e(q.uid, 3.0), "too early: '%s'" % p._target.get("text", "")); s.level = int(Objectives.cfg().zone_siren[k]); await secs(0.3)
-			check(await hold_e(q.uid), "a banner falls")
-		await steps(3); check(o.taken == k + 1 and b.front() < line - 8.0 and r.connected, "the zone is ours, the line jumps from %.0f to %.0f" % [line, b.front()]); gifts.append(o.view._posts.size() + 10 * o.guardians().size())
+	s.level = 1
+	# By hand first: the Meadow falls to somebody who runs out, and the line stays where it is until a relay stands.
+	for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == 1).slice(0, 1):
+		p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(p._target.get("kind", "") == "look" and not await hold_e(q.uid, 3.0), "one zone after the other: '%s'" % p._target.get("text", ""))
+	for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == 0):
+		p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(await hold_e(q.uid), "a banner falls")
+	await steps(3); check(o.taken == 1, "the Meadow is taken by hand"); gifts.append(o.view._posts.size() + 10 * o.guardians().size())
+	# A relay pushes the line out at once, whatever stands there. What it runs over is ours.
+	var n := 0
+	while b.front() > Terrain.FRONT_MAX + 1.0 and n < 8:
+		n += 1; var line := b.front(); var told := b.push_of(DB.building("relay"), Vector3(6, 0, line - 7.0)); var was := o.taken
+		cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(6, 0, line - 7.0), "relay", 0), 0]); await steps(4); var r: Building = b.of_kind("relay")[-1]
+		check(r.connected and b.front() < line - minf(8.0, line - Terrain.FRONT_MAX - 0.5) and absf(line - b.front() - told) < 1.6, "relay %d moves the line from %.0f to %.0f, as promised (%.0f)" % [n, line, b.front(), told])
+		check(o.items.values().all(func(q: Dictionary) -> bool: return q.zone < 0 or q.pos.z <= b.front()), "no enemy banner is left behind it")
+		for k in range(was, o.taken): gifts.append(o.view._posts.size() + 10 * o.guardians().size())
+	check(n <= 5 and o.taken == 4, "%d relays to the end of the canyon, %d zones" % [n, o.taken])
 	check(gifts == [2, 12, 14, 24], "watch posts and guardians %s" % str(gifts)); check(b.front() <= Terrain.FRONT_MAX + 12.0, "the line is near its end (%.0f)" % b.front()); check(o.tower_rest() > 1.5 and o.rate_at(ground(-40, -44)) > 0.1, "the guardians work")
 	# The posts shoot, the guardian slows.
 	wake(); var at := ground(30, -62); var id := still(0, at.x, at.z, 50.0); await secs(4.0); check(not h.alive(id), "a watch post shot it")

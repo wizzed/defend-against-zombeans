@@ -40,6 +40,12 @@ func _ready() -> void:
 	await wait(0.1); ok(s.volume > 30 and s.volume < 60, "drag turns the knob back (%d)" % s.volume)
 	Economy.bank.usd = 5000; Economy.bank.scr = 100; con._unlock.pressed.emit(); await wait(0.1); ok(s.unlocked == 2, "unlock button")
 	con._plus[1].pressed.emit(); await wait(0.1); ok(s.mix[1] == 10 and s.mix[0] == 90, "mix +10")
+	# The tubes are sliders, with a real mouse.
+	var tube := func(share: float) -> Vector2: return con.stage.global_position + Vector2(SirenConsole.COL_X + SirenConsole.COL_W * 1.5 + 6.0, SirenConsole.TUBE_Y + (SirenConsole.TUBE_H - 34.0) * (1.0 - share))
+	await click(tube.call(0.3), true, false); ok(s.mix[1] == 30, "a click in the tube sets it (%s)" % s.mix)
+	for f: float in [0.5, 0.72, 0.78]:
+		var mv := InputEventMouseMotion.new(); mv.position = tube.call(f); mv.global_position = mv.position; mv.button_mask = MOUSE_BUTTON_MASK_LEFT; get_viewport().push_input(mv, true); await get_tree().process_frame
+	await click(tube.call(0.78), false, true); ok(s.mix[1] == 80 and s.mix[0] == 20, "and it can be dragged (%s)" % s.mix)
 	con._up.pressed.emit(); await wait(0.1); ok(s.level == 2, "tower upgrade")
 	await key(KEY_ESCAPE); await wait(0.05); ok(not h.any_open() and not p.ui_open, "Esc closes the siren")
 	await wait(1.6); ok(h.guide.step == 1 and h.guide.now().get("t", "") == "Shoot the zombeans", "the first steps moved on to the shooting (%d, %s)" % [h.guide.step, h.guide.now().get("t", "")])
@@ -94,7 +100,9 @@ func _ready() -> void:
 	# Menu
 	var m: MainMenu = load("res://scenes/ui/main_menu.tscn").instantiate(); add_child(m); await wait(0.2)
 	for g in ["solo", "coop", "records", "badges", "settings", "credits"]: m.go(g); await wait(0.05); ok(m.page == g, "menu page " + g)
-	m.go("solo"); m._seed_edit.text = "#4821"; ok(m.parse_seed() == 4821, "numeric seed"); m._seed_edit.text = "tuesday"; ok(m.parse_seed() == m.parse_seed() and m.parse_seed() > 0, "word seed"); m._seed_edit.text = ""; ok(m.parse_seed() == 0, "empty seed is random")
+	m.go("solo"); await wait(0.1); var dice: Array = m._page.get_children().filter(func(c: Node) -> bool: return c is TinButton and c.tooltip_text == "Random world"); ok(dice.size() == 1, "the solo page has a dice")
+	if dice.size() == 1: dice[0].pressed.emit(); var rolled := m.parse_seed(); dice[0].pressed.emit(); ok(rolled > 0 and m.parse_seed() > 0 and m.parse_seed() != rolled, "it rolls a new world each time (%d, %d)" % [rolled, m.parse_seed()])
+	m._seed_edit.text = "#4821"; ok(m.parse_seed() == 4821, "numeric seed"); m._seed_edit.text = "tuesday"; ok(m.parse_seed() == m.parse_seed() and m.parse_seed() > 0, "word seed"); m._seed_edit.text = ""; ok(m.parse_seed() == 0, "empty seed is random")
 	m.free()
 	print("UI TEST ", "PASSED" if fails == 0 else "FAILED %d" % fails); get_tree().quit(fails)
 func _mb(at: Vector2, down: bool) -> InputEventMouseButton: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = at; return e

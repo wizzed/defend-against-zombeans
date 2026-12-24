@@ -228,6 +228,10 @@ func cmd_shift_mix(tier: int, delta: int) -> void:
 	Net.broadcast(&"siren", &"ev_mix", [m])
 	if Game.auto: Game.auto.mix_by_hand()
 
+## The same by its new share, for the sliders.
+func cmd_set_mix(tier: int, share: int) -> void:
+	if tier >= 0 and tier < mix.size(): cmd_shift_mix(tier, clampi(share, 0, 100) - mix[tier])
+
 static func shifted(from: PackedInt32Array, tier: int, delta: int, open: int) -> PackedInt32Array:
 	var m := from.duplicate()
 	var steps := absi(delta) / STEP; var up := delta > 0

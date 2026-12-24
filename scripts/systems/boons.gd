@@ -123,7 +123,7 @@ static func room() -> float:
 static func shock(h: HordeManager, id: int) -> float: return mult(&"shock") if h.burn_t[id] > 0.0 and h.slow_t[id] > 0.0 else 1.0
 static func tier_speed(t: int) -> float: return mult(&"runner_speed") if t == 1 else 1.0
 ## What this zombie had when it was born.
-static func full(h: HordeManager, i: int) -> float: return DB.tiers[h.tier[i]].hp * h._hp_mult * GameState.grit() * h.loud_hp() * (h._map_hp if h.tier[i] > 0 else 1.0) * mult(&"zombie_hp") * HordeManager.GRADE_HP[h.grade(i)]
+static func full(h: HordeManager, i: int) -> float: return h.birth_hp(h.tier[i], h.grade(i))
 ## Coins for one kill. HAZARD is every death nobody aimed: traps, fire and pops.
 static func pay(src: int) -> float: return mult(&"coins") * (mult(&"trap_coins") if src == HordeManager.Src.HAZARD else 1.0)
 ## A price with this many coins off. Rare parts stay.
@@ -342,7 +342,7 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 	if src == HordeManager.Src.PLAYER and _add.has(&"gun_pop"):
 		_shot += 1
 		if _shot % int(plus(&"gun_pop")) == 0: _queue(POP, p, 3.5, full(h, i) * 0.8, peer)
-	if h.burn_t[i] > 0.0 and _add.has(&"wildfire"): _queue(FIRE, p, 3.0, h.burn_v[i], peer)
+	if h.burn_t[i] > 0.0 and h.caught[i] == 0 and _add.has(&"wildfire"): _queue(FIRE, p, 3.0, h.burn_v[i], peer)
 	if h.slow_t[i] > 0.0 and _add.has(&"cold_shoulder"): _queue(CHILL, p, 3.0, h.slow_v[i], peer)
 	if _add.has(&"jackpot"):
 		_jack += 1
@@ -384,7 +384,7 @@ func _go_off(h: HordeManager) -> void:
 				# The sun makes everybody's weapons stronger, but a pop is what the card says.
 				h.damage_area(o[1], o[2], o[3] / h.fury, HordeManager.Src.HAZARD, o[4], 0.0, 1.0, 3.0)
 				if pts.size() < STILL_POPS: kinds.append(o[0]); pts.append(o[1]); rs.append(o[2])
-			FIRE: for i in h.in_radius(o[1], o[2], int(plus(&"wildfire"))): h.burn(i, o[3], 2.5)
+			FIRE: for i in h.in_radius(o[1], o[2], int(plus(&"wildfire"))): h.burn(i, o[3], 2.5, true)
 			CHILL: for i in h.in_radius(o[1], o[2], int(plus(&"cold_shoulder"))): h.slow(i, o[3], 2.0)
 	if not pts.is_empty(): Net.broadcast(&"boons", &"ev_pops", [kinds, pts, rs])
 

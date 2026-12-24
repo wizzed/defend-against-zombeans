@@ -121,10 +121,13 @@ func show_at(id: String, pos: Vector3, rot: int, ok: bool) -> void:
 ## The part of the range that lies outside the base and on open ground: the killing field this turret adds.
 func _draw_cover(d: BuildingData, pos: Vector3) -> void:
 	_cover.visible = false; cover_text = ""
+	if d.raw.has("border"):
+		var by := roundi(sys.push_of(d, pos)); var what := "the village line" if Terrain.canyon() else "the edge of the base"
+		cover_text = "Moves %s %d m out" % [what, by] if by >= 1 else "Too far back to move %s" % what
 	if not d.raw.has("turret"): return
 	var far := TurretRig.reach_at(d.raw.turret, 1); var near := TurretRig.lv(d.raw.turret.get("min_range", 0.0), 1)
 	var past := sys.border_distance(pos + sys.outward(pos) * far)
-	cover_text = "Reaches %d m past %s" % [roundi(past), "the front line" if Terrain.canyon() else "the base"] if past >= 1.0 else "Does not reach past %s" % ("the front line" if Terrain.canyon() else "the base")
+	if cover_text == "": cover_text = "Reaches %d m past %s" % [roundi(past), "the front line" if Terrain.canyon() else "the base"] if past >= 1.0 else "Does not reach past %s" % ("the front line" if Terrain.canyon() else "the base")
 	# A low gun behind a tall wall: say so before it is bought.
 	if d.raw.turret.fx != "shell":
 		for k in 9:

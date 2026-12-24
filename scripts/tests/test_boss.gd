@@ -140,6 +140,12 @@ func _limits() -> void:
 		check(one > 0.05 and one <= BossManager.HALL_BLOW + 0.001, "%d kills: a charge takes %.0f%% of a level 1 hall" % [kills, one * 100.0])
 		hall.hp = hall.max_hp(); var t := step(120.0, func(): return hall.dead or GameState.phase == GameState.Phase.DEFEAT)
 		check(t > 28.0, "%d kills: alone with the hall it needs %.0f s" % [kills, t])
+	# The number shown is what it really lost: less on its hide, more on a weak spot.
+	for kind: String in ["hulk", "broodmother", "dreadnought"]:
+		world(); step(0.2); var y := call_in(kind, Vector3(0, 0, -30)); y.set_physics_process(false); var spot: String = y.parts.filter(func(q: Dictionary) -> bool: return q.weak and q.on)[0].name
+		var had := y.hp; hit(y, 100.0); var body := y.took; check(is_equal_approx(had - y.hp, body) and is_equal_approx(body, 100.0 * y.hide), "%s: 100 on its hide says %.0f" % [kind, body])
+		had = y.hp; hit(y, 100.0, spot); check(is_equal_approx(had - y.hp, y.took) and y.took > body * 1.5, "%s: 100 on the %s says %.0f" % [kind, spot, y.took])
+		y.struck = true; y._pain = 0.0; y._pains.clear(); had = y.hp; hit(y, y.max_hp * 0.2, "", 1, true); var flat := y.took; y._pain = 0.0; y._pains.clear(); hit(y, y.max_hp * 0.2, spot, 1, true); check(flat < y.max_hp * 0.2 and y.took > flat * 1.5, "%s: past its limits both numbers say what it lost (%.0f, %.0f of %.0f fired)" % [kind, flat, y.took, y.max_hp * 0.2])
 	world(); GameState.kills = 2000; Game.siren.level = 2; m.spawn_miniboss("hulk", Vector3(0, 0, -60), 0.6); var r := m.active[0]
 	check(is_equal_approx(r.might, BossManager.mini_might() * 0.6) and is_equal_approx(r.max_hp, 8000.0 * BossManager.mini_growth() * 0.6), "a runt of a Hulk hits as softly as it is small (%.0f HP, x%.2f)" % [r.max_hp, r.might])
 

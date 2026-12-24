@@ -229,7 +229,7 @@ Audio is a **gameplay pillar** because of the Siren!
 - **Bottom-Center:** Active Weapon / Build Hotbar (`1–4` or build slots) + Ammo/Heat gauge.
 - **Bottom-Right:** The one **map** (`radar.gd`): build border coloured by how each side holds, relays, breaches, squads, and marks on the rim for how many come from which side. Below it a plate with the state (QUIET, HOLDING, UNDER PRESSURE, BREACHED) and the number alive, above it a chip while somebody is outside: how high the danger is and how fast it climbs (`hud_front.gd`).
 - **First run:** one line at the top says the one thing to do next (`guide.gd` decides, `hud_steps.gd` draws). Panels arrive when they first matter (`hud_show.gd`). Tests see everything at once unless they pass `--steps`.
-- **Siren Console (`F`/`Tab`):** Volume slider + `0% Relax` / `Max` / `Overdrive` buttons + Siren Tower Upgrade button + Live **Spawn Mix Bar** with `+10% / -10%` channel sliders.
+- **Siren Console (`F`/`Tab`):** Volume slider + `0% Relax` / `Max` / `Overdrive` buttons + Siren Tower Upgrade button + Live **Spawn Mix Bar** with `+10% / -10%` channel buttons. The tubes themselves are sliders: click or drag.
 
 ---
 
@@ -275,7 +275,9 @@ Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, m
 
 The number that decides a run's twists is called **World** in the game, so that "seeds" means one thing. In the code it is still `run_seed`.
 
-From 300,000 up the horde gets 6% tougher and hits 12% harder with every mini-boss that falls (`GameState.grit`, `fists`). The 50,000 leaves that out, but its bosses are as vicious as any (owner: "Be vicious. No need to cater for weak players").
+From 300,000 up **every kind gets used to you** (`HordeManager.learned`): the more Shamblers have died, the more health the next one has, and the same for each kind by itself. About x1.7 after 2% of the goal, x2.7 after 10%, and steeply more once a kind has given more than its fair share (`FAIR`). So one kind and first-day guns never win a run: the next kind up is fresh and pays better. The Siren desk shows it as a red x2.3 on each horn. First Light takes most of it back. The 50,000 is the easy game: nothing makes zombeans tougher there, not even a bigger Siren, and its card says so.
+
+Also from 300,000 up the horde gets 6% tougher and hits 12% harder with every mini-boss that falls (`GameState.grit`, `fists`). The 50,000 leaves that out, but its bosses are as vicious as any (owner: "Be vicious. No need to cater for weak players").
 
 Every extra player makes the horde larger, 25% tougher and 15% harder hitting, and gives every boss 75% more health. When somebody leaves it eases again.
 

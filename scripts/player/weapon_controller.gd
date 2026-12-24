@@ -669,13 +669,17 @@ func _flush(ignore: float, effect: Dictionary) -> Array[Dictionary]:
 			GameState.stat(player.peer, "damage", b.a)
 			if b.h: GameState.stat(player.peer, "headshots")
 		var show: bool = _numbers < (4 if b.q else 10)
-		if show and Settings.get_v("damage_numbers") and Game.fx: _numbers += 1; Game.fx.damage_number(b.pos, real, b.h)
+		# A boss: hide, weak spots and its limits decide, so the number comes after the blow, from the host. See big_number().
+		if id <= -2: _big_at[id] = b.pos
+		elif show and Settings.get_v("damage_numbers") and Game.fx: _numbers += 1; Game.fx.damage_number(b.pos, real, b.h)
 		if host:
 			if effect.has("burn"): hd.burn(id, effect.burn[0], effect.burn[1])
 			if effect.has("slow"): hd.slow(id, effect.slow[0], effect.slow[1])
 			if effect.has("acid"): hd.acid(id, effect.acid[0], effect.acid[1])
 			hd.jolt(id, j[0], j[1], j[2], maxf(j[3], float(effect.get("stun", 0.0))))
+			var boss := hd.big(id) if id <= -2 else null; var weak: bool = boss != null and boss.exposed(b.part)
 			lethal = hd.damage(id, b.a, fl, HordeManager.Src.PLAYER, player.peer, ignore, b.part)
+			if boss: big_number(id, boss.took, weak)
 		else:
 			ids.append(id); amounts.append(b.a); flags.append(fl); parts.append(b.part)
 			for v: float in j: jolts.append(v)
@@ -699,6 +703,13 @@ func _flush(ignore: float, effect: Dictionary) -> Array[Dictionary]:
 	_feedback(kills, head, armor, cheap)
 	_batch = {}
 	return dead
+
+## Where this player last hit each big one.
+var _big_at := {}
+signal big_hit(amount: float, weak: bool)
+func big_number(id: int, amount: float, weak: bool) -> void:
+	big_hit.emit(amount, weak)
+	if amount > 0.0 and _big_at.has(id) and Game.fx: Game.fx.damage_number(_big_at[id], amount, weak)
 
 ## Client: zombies just hit that the host reports dead before this machine counted them out, e.g. a turret had helped.
 var _owed := {}

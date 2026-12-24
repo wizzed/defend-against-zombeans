@@ -896,13 +896,11 @@ func _update_border() -> void:
 	var line := Terrain.FRONT - (hall_radius() - 28.0)
 	var rest: Array[Building] = of_kind("relay").duplicate()
 	rest.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z > b.position.z)
-	# Ground under enemy banners is not for sale: the line stops where the first zone begins that nobody has taken yet.
-	var stop := Game.objectives.held_line() if Game.objectives else -INF
 	for b in rest:
-		var to := maxf(b.position.z - float(b.data.p("border", 14.0)), stop)
+		var to := b.position.z - float(b.data.p("border", 14.0))
 		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5 and (to < line - 0.5 or b.position.z > line + 1.0)
 		if b.connected: line = minf(line, to)
-	for f in failing: if f.z > line - 11.5: line = minf(line, maxf(f.z - f.border, stop))
+	for f in failing: if f.z > line - 11.5: line = minf(line, f.z - f.border)
 	line = maxf(line, Terrain.FRONT_MAX)
 	var box := Rect2(-Terrain.YARD_W, line, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - line)
 	if box == _yard and _yard_done: return
@@ -914,11 +912,17 @@ func _update_border() -> void:
 			for x in range(int((FlowField.HALF - Terrain.YARD_W) * 0.5), int((FlowField.HALF + Terrain.YARD_W) * 0.5) + 1): nav.border[z * FlowField.N + x] = 1
 	border.rebuild()
 	border_changed.emit()
+	if Game.objectives: Game.objectives.overrun.call_deferred()
 var _yard_done := false
 ## Relays that fell a moment ago: {uid, z or center, border, until}. Their ground holds until then, so there is time to rebuild one.
 var failing: Array[Dictionary] = []
 ## Seconds that takes. Tests that want the line to fall at once set it to 0.
 var grace := 20.0
+
+## Meters a relay built here would move things out: the canyon's front line, or the edge of the round base on this side.
+func push_of(d: BuildingData, pos: Vector3) -> float:
+	var r := float(d.p("border", 14.0))
+	return maxf(0.0, front() - maxf(pos.z - r, Terrain.FRONT_MAX)) if Terrain.canyon() else maxf(0.0, border_distance(pos + outward(pos) * r))
 
 ## Every relay that touches the hall's circle, or another that does, adds its own.
 func _update_bubbles() -> void:

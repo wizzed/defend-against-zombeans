@@ -4,8 +4,9 @@ class_name Objectives extends Node3D
 ## The closer to the enemy, the better the prize, and every one that is taken sends the next one further out.
 ## What they give is carried: it counts once you are back inside the base and lies where you fell if you go down.
 ##
-## In the canyon the four zones between the village and the hill are taken on foot. Each is held by three enemy banners; the front
-## line stops there until they are down (BuildSystem asks held_line()). A taken zone hands over what stands in it.
+## In the canyon there are four zones between the village and the hill, each marked by three enemy banners. A zone is taken when they
+## are down: a relay that pushes the front line past them flattens them, or somebody runs out and tears them down early. A taken zone
+## hands over what stands in it. Banners never hold the line back.
 ##
 ## The host decides everything (cmd_), every machine shows it (ev_). Numbers: data/objectives.json.
 signal changed
@@ -82,20 +83,23 @@ static func danger_pay(peer: int) -> float:
 	var who: Node3D = Game.players.get(peer) if peer > 0 and is_instance_valid(Game.players.get(peer)) else null
 	return 1.0 if who == null else 1.0 + float(cfg().danger_pay) * SirenController.danger_at(who.global_position)
 
-## The front line cannot pass this z yet. -INF once the canyon is ours, and on the round map.
+## Where the next zone nobody has taken begins. -INF once the canyon is ours, and on the round map.
 func held_line() -> float: return ZONES[taken] if Terrain.canyon() and taken < ZONES.size() else -INF
 ## Banners still up in the zone that is next.
 func banners_left() -> int: return items.values().filter(func(o: Dictionary) -> bool: return o.zone == taken).size()
 func zone_name() -> String: return ZONE_NAMES[taken] if taken < ZONES.size() else ""
-## "" when the next zone can be taken now.
-func zone_locked() -> String:
-	if not Terrain.canyon() or taken >= ZONES.size() or Game.siren == null: return ""
-	var need := int(cfg().zone_siren[taken])
-	return "" if Game.siren.level >= need else "Only a level %d Siren loosens it" % need
-## What a relay out here is waiting for, "" for nothing.
-func relay_waits(b: Building) -> String:
-	if not Terrain.canyon() or b.connected or banners_left() == 0: return ""
-	return "Tear down %d enemy banner%s in the %s to connect it" % [banners_left(), "" if banners_left() == 1 else "s", zone_name()]
+## The front line has moved: banners behind it are flattened, and a zone with none left is ours. Host only, by BuildSystem.
+func overrun() -> void:
+	if not Terrain.canyon() or not Net.is_host() or Game.build == null or RunSave.loading: return
+	var line := Game.build.front()
+	while taken < ZONES.size():
+		var left := 0
+		for o: Dictionary in items.values():
+			if o.zone != taken: continue
+			if o.pos.z > line: Net.broadcast(&"objectives", &"ev_flat", [o.uid])
+			else: left += 1
+		if left > 0: return
+		Net.broadcast(&"objectives", &"ev_zone", [taken + 1])
 
 ## Bonus fire rate of a turret here, from a rally and from an awake guardian. BuildPassives adds it.
 func rate_at(p: Vector3) -> float:
@@ -124,15 +128,14 @@ func shut_gate(x: float) -> bool: return Terrain.canyon() and plugs.any(func(q: 
 ## Nearest thing to hold E at, for PlayerController. {} when there is none.
 func use_target(p: Vector3, key: String) -> Dictionary:
 	# What can be done now goes before what cannot, whichever is nearer.
-	var best := {}; var bd := REACH; var shut_off := zone_locked() != ""; var open_one := false
+	var best := {}; var bd := REACH; var open_one := false
 	for o: Dictionary in items.values():
 		var d := Vector2(o.pos.x - p.x, o.pos.z - p.z).length()
-		var can: bool = o.zone < 0 or (o.zone == taken and not shut_off)
+		var can: bool = o.zone < 0 or o.zone == taken
 		if d < REACH and ((can and not open_one) or (can == open_one and d < bd)): bd = d; best = o; open_one = can
 	if best.is_empty(): return {}
 	if best.zone >= 0:
 		if best.zone > taken: return {"kind": "look", "text": "First take the %s" % ZONE_NAMES[taken], "hold": 99.0}
-		if zone_locked() != "": return {"kind": "look", "text": zone_locked(), "hold": 99.0}
 	return {"kind": "goal", "text": "Hold %s to %s" % [key, LOOKS[best.kind].do], "hold": float(cfg().hold[best.kind]), "uid": best.uid}
 
 func load_of(peer: int) -> Dictionary: return carried.get(peer, {})
@@ -167,7 +170,7 @@ func cmd_take(uid: int) -> void:
 	if not Net.is_host() or not items.has(uid) or not GameState.active(): return
 	var o := items[uid]; var peer := Net.cmd_sender; var who: Node3D = Game.players.get(peer)
 	if who and (who.get("downed") or Vector2(who.global_position.x - o.pos.x, who.global_position.z - o.pos.z).length() > REACH + SLACK): return
-	if o.zone >= 0 and (o.zone > taken or zone_locked() != ""): return
+	if o.zone >= 0 and o.zone > taken: return
 	Net.broadcast(&"objectives", &"ev_taken", [uid, peer])
 	if o.zone >= 0:
 		if banners_left() == 0: Net.broadcast(&"objectives", &"ev_zone", [taken + 1])
@@ -218,6 +221,9 @@ func ev_taken(uid: int, peer: int) -> void:
 	var o := items[uid]; items.erase(uid)
 	view.finish(o, peer); changed.emit(); GameState.stat(peer, "objectives")
 	if o.zone >= 0 and Game.hud and banners_left() > 0: Game.hud.toast("%s: %d banner%s left" % [ZONE_NAMES[o.zone], banners_left(), "" if banners_left() == 1 else "s"], LOOKS.banner.color)
+func ev_flat(uid: int) -> void:
+	if not items.has(uid): return
+	var o := items[uid]; items.erase(uid); view.finish(o, 0); changed.emit()
 func ev_gone(uid: int) -> void:
 	if not items.has(uid): return
 	view.drop(uid); items.erase(uid); changed.emit()
@@ -275,10 +281,6 @@ func _drive() -> void:
 func _refresh() -> void: if Game.build: Game.build._after_change()
 
 ## A relay is down, but its ground holds a little longer. Called by BuildSystem on every machine.
-func _on_built(b: Building) -> void:
-	if b.data.kind != "relay" or RunSave.loading: return
-	await get_tree().physics_frame; await get_tree().physics_frame
-	if is_instance_valid(b) and not b.dead and Game.hud and relay_waits(b) != "": Game.hud.toast(relay_waits(b), Color("ffc93c"))
 func relay_fell(b: Building) -> void:
 	if Game.hud == null or RunSave.loading: return
 	var names := relay_names([b] as Array[Building])
@@ -295,7 +297,6 @@ func _physics_process(dt: float) -> void:
 	if _fresh:
 		# A run from before there were banners, or a bot's snapshot: the land it had stays its own.
 		_fresh = false
-		if Game.build and not Game.build.built.is_connected(_on_built): Game.build.built.connect(_on_built)
 		var far := INF
 		if Game.build: for b in Game.build.of_kind("relay"): far = minf(far, b.position.z - float(b.data.p("border", 14.0)))
 		if far < INF: claim_to(far)

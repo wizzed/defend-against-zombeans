@@ -238,7 +238,7 @@ func _send_run() -> void:
 	if multiplayer.get_peers().is_empty() or Game.horde == null: return
 	_rpc_run.rpc(GameState.phase, _live(), [Game.horde.relaxed, Game.horde.haste, Game.horde._t])
 	_stats_dirty += 1
-	if _stats_dirty % 4 == 1: _rpc_stats.rpc(_named_stats(), GameState.splits, Game.horde.kills_kind)
+	if _stats_dirty % 4 == 1: _rpc_stats.rpc(_named_stats(), GameState.splits, Game.horde.kills_kind, Game.horde.met)
 
 ## Names travel with the stats, so the summary still has them after someone leaves.
 func _named_stats() -> Dictionary:
@@ -256,15 +256,16 @@ func _rpc_run(phase: int, live: Array, horde: Array) -> void:
 
 @rpc("authority", "call_remote", "reliable", 1)
 ## kinds: who killed what, for the records.
-func _rpc_stats(st: Dictionary, splits: Array, kinds: PackedInt64Array) -> void:
+func _rpc_stats(st: Dictionary, splits: Array, kinds: PackedInt64Array, met: PackedInt64Array) -> void:
 	if not Net.synced or Game.world == null: return
 	_apply_stats(st, splits)
 	if Game.horde and kinds.size() == Game.horde.kills_kind.size(): Game.horde.kills_kind = kinds
+	if Game.horde and met.size() == 5: Game.horde.met = met
 
 ## Phase changes should not wait for the next beat. The final numbers go first: a win is filed the moment it arrives.
 func _on_phase(_p: GameState.Phase) -> void:
 	if Net.online and Net.is_host() and not Net.session.is_empty() and Game.horde:
-		if not multiplayer.get_peers().is_empty(): _rpc_stats.rpc(_named_stats(), GameState.splits, Game.horde.kills_kind)
+		if not multiplayer.get_peers().is_empty(): _rpc_stats.rpc(_named_stats(), GameState.splits, Game.horde.kills_kind, Game.horde.met)
 		_send_run()
 
 # ---------------------------------------------------------------- revive

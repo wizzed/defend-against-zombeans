@@ -115,7 +115,7 @@ func _inspect() -> void:
 	await _mid(); hud.guide.skip(); Game.player.weapons.equip(4, "wrench"); var b := Game.build.town_hall; b.hp = b.max_hp() * 0.55
 	hud.inspect._b = b; hud.inspect.set_meta("on", true); hud.inspect._t = 99.0; hud.prompt("E  Upgrade Town Hall")
 func _siren_start() -> void: await _start(); hud.open_siren()
-func _siren() -> void: await _mid(); Game.siren.overdrive_cd = 0.0; hud.open_siren()
+func _siren() -> void: await _mid(); Game.horde.met = PackedInt64Array([190000, 60000, 21000, 3000, 0]); Settings.values["show_fps"] = true; Game.siren.overdrive_cd = 0.0; hud.open_siren()
 func _siren_jam() -> void:
 	await _mid(); Game.siren.level = 6; Game.siren.unlocked = 5; Game.siren.volume = 640; Game.siren.mix = PackedInt32Array([10, 20, 20, 30, 20]); Game.siren.overdrive = 40.0; Game.siren.overdrive_cd = 170.0
 	Game.horde.spawn(0, 5, 5); Game.horde.spawn(0, -6, 3); hud.open_siren()

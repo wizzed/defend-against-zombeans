@@ -377,7 +377,10 @@ func hall_distance() -> float: return Vector2(global_position.x - _hall.x, globa
 # ---------------------------------------------------------------- damage
 
 ## part is "" for area and turret damage. Returns true when this killed it. Host only.
+## What the last blow really took, the number to show.
+var took := 0.0
 func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer := 0) -> bool:
+	took = 0.0
 	if dead or amount <= 0.0 or (held() and _src != HordeManager.Src.CHEAT): return false
 	var p := part(part_name) if part_name != "" else {}
 	var weak: bool = not p.is_empty() and p.weak and p.on
@@ -396,7 +399,7 @@ func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer :=
 		_heat += got; amount = got + (amount - got) * leak
 	if opened() and not _sunlit: amount *= OPEN
 	if not struck and not final_boss and not sure: amount = _brace(amount)
-	hp -= amount
+	took = amount; hp -= amount
 	dealt["sun" if _sunlit else "hands" if peer > 0 else "base"] += amount
 	if opened(): dealt.open += amount
 	_flash = maxf(_flash, 0.8 if weak else 0.35)

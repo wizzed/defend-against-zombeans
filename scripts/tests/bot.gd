@@ -401,7 +401,7 @@ func _dial() -> void:
 	# One turn of a knob or one purchase at the console every few seconds.
 	_t_tower = lerpf(6.0, 3.0, skill)
 	var calm := not _crumbling and _safe_t > 20.0 and _at_wall < _nerve()
-	if s.unlocked < 5 and calm and n >= int([0, 4, 14, 24, 34][s.unlocked] * (1.0 - 0.6 * _green())) and s.volume >= s.cap() * 0.6 and Economy.can_afford(DB.tiers[s.unlocked].unlock): _cmd(&"siren", &"cmd_unlock"); return
+	if s.unlocked < 5 and not Game.flag("spam") and calm and n >= int([0, 4, 14, 24, 34][s.unlocked] * (1.0 - 0.6 * _green())) and s.volume >= s.cap() * 0.6 and Economy.can_afford(DB.tiers[s.unlocked].unlock): _cmd(&"siren", &"cmd_unlock"); return
 	if s.level < 6 and n >= int(s.level * 7 * (1.0 - 0.6 * _green())) and s.volume >= s.cap() * 0.72 and calm and _strength() >= _need() and Economy.can_afford(DB.siren.levels[s.level].cost): _cmd(&"siren", &"cmd_upgrade"); return
 	if s.level >= 2 and s.overdrive_cd <= 0.0 and s.overdrive <= 0.0 and _hall_hp > 0.9 and ((calm and n > 15 and now - _push_t > 60.0 and _strength() > _need() * 0.7) if skill > 0.5 else (n >= 4 and randf() < 0.05)): _cmd(&"siren", &"cmd_overdrive"); return
 	var want: Array = [[100, 0, 0, 0, 0], [70, 30, 0, 0, 0], [50, 30, 20, 0, 0], [40, 30, 20, 10, 0], [30, 30, 20, 10, 10]][s.unlocked - 1]
@@ -679,7 +679,7 @@ func _move_up() -> bool:
 var _tear := 0.0; var _raid_rest := 0.0
 func _start_raid(line: float) -> bool:
 	var o: Objectives = Game.objectives
-	if o == null or o.held_line() < line - 6.0 or o.zone_locked() != "" or GameState.run_time < _raid_rest or not Game.player.can_act() or Game.player.hp < Game.player.max_hp * 0.8: return false
+	if o == null or o.held_line() < line - 6.0 or GameState.run_time < _raid_rest or not Game.player.can_act() or Game.player.hp < Game.player.max_hp * 0.8: return false
 	_errand = "banner"; _tear = 0.0; print("BOT RAID %s at %.0f s" % [o.zone_name(), GameState.run_time]); return true
 func _raid(here: Vector2, dt: float) -> Vector2:
 	var o: Objectives = Game.objectives; var best := {}; var bd := INF; var p := Game.player
@@ -687,7 +687,7 @@ func _raid(here: Vector2, dt: float) -> Vector2:
 		var d := Vector2(q.pos.x, q.pos.z).distance_to(here)
 		if q.zone == o.taken and d < bd: bd = d; best = q
 	# Nothing left to do, or things go wrong: home again, and another try in a while.
-	if best.is_empty() or o.zone_locked() != "" or p.downed or p.hp < p.max_hp * 0.35 or _alarmed():
+	if best.is_empty() or p.downed or p.hp < p.max_hp * 0.35 or _alarmed():
 		print("BOT RAID over at %.0f s, %d zones, %d banners left" % [GameState.run_time, o.taken, o.banners_left()])
 		_errand = ""; _raid_rest = GameState.run_time + (0.0 if best.is_empty() else 25.0); return here
 	_tear = _tear + dt if bd < 3.8 else 0.0
@@ -700,7 +700,6 @@ func _expand(push: bool) -> bool:
 	var b := Game.build; var line := b.front()
 	if line <= Terrain.FRONT_MAX + 1.0 or not _spare(b.price("relay")): return false
 	if _start_raid(line): return false
-	if Game.objectives and Game.objectives.held_line() > line - 6.0: return false
 	for x: float in [7.0, -7.0, 12.0, -12.0, 18.0, -18.0, 24.0, -24.0]:
 		if _try("relay", Vector3(x, 0, line - 7.0)):
 			if push:
