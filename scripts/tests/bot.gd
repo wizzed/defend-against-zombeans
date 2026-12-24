@@ -833,7 +833,7 @@ func _load_snap(path: String) -> void:
 	while GameState._next_ms < GameState.boss_count() and GameState.kills >= GameState.boss_at(GameState._next_ms): GameState._next_ms += 1
 	Economy.bank = d.bank; Economy.total_earned = d.earned
 	if d.has("boons"): Game.boons.net_apply(d.boons)
-	else: while Game.boons.next < Boons.MILES.size() and GameState.kills >= Boons.at(Game.boons.next): Game.boons.next += 1
+	else: while Game.boons.next < Boons.CARDS_AT.size() and GameState.kills >= Boons.at(Game.boons.next): Game.boons.next += 1
 	Game.siren.ev_level(d.siren[1]); Game.siren.ev_unlocked(d.siren[3]); Game.siren.ev_mix(d.siren[2])
 	Game.build.net_apply(d.build)
 	var l: Dictionary = Game.gadgets.loadout(me)

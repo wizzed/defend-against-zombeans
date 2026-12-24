@@ -1,9 +1,10 @@
 class_name BoonScreen extends HudPart
-## Three boon cards over the hotbar. The fight goes on: the cards come up by themselves, then fold into a small badge and
-## wait. Holding one key brings them back, and with it held 1, 2 and 3 pick a card instead of a weapon.
+## Three small boon cards in a row over the hotbar. The fight goes on, so they stay under the crosshair and say one thing
+## each: the cards come up by themselves, then fold into a small badge and wait. Holding one key brings them back, and with
+## it held 1, 2 and 3 pick a card instead of a weapon.
 ## On a controller that key is the scoreboard button and the cards are left, up and right on the D-pad.
-const CARD := Vector2(330, 214)
-const GAP := 16.0
+const CARD := Vector2(300, 90)
+const GAP := 10.0
 const ROW := CARD.x * 3.0 + GAP * 2.0
 ## Seconds the cards stay up on their own.
 const PEEK := 9.0
@@ -22,13 +23,16 @@ var _hot: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _peek := 0.0
 var _won := -1
 var _won_t := 0.0
+var _grade := 1
+## Room for the line about going home, which stands in the same place. See HudOutside.
+var _lift := 0.0
 
 func _ready() -> void: _link.call_deferred()
 func _link() -> void:
 	if Game.boons == null: return
 	Game.boons.offered.connect(_on_offer); Game.boons.taken_changed.connect(_on_taken)
 	if not Game.boons.offer.is_empty(): _on_offer()
-func _on_offer() -> void: _cards.assign(Game.boons.offer); _peek = PEEK; _won = -1
+func _on_offer() -> void: _cards.assign(Game.boons.offer); _grade = Boons.grade_of(Game.boons.offer_n); _peek = PEEK; _won = -1
 func _on_taken(id: String) -> void: _won = _cards.find(id); _won_t = 0.9
 
 ## Is there something to pick, and nothing in the way?
@@ -49,7 +53,7 @@ func _input(e: InputEvent) -> void:
 	var b := Game.boons
 	if again: Net.send_cmd(&"boons", &"cmd_reroll", [b.offer_n])
 	else:
-		_hot[k].y += 9.0; Audio.ui(&"ui_click"); Pad.rumble(0.4, 0.2, 0.08)
+		_hot[k].y += 7.0; Audio.ui(&"ui_click"); Pad.rumble(0.4, 0.2, 0.08)
 		Net.send_cmd(&"boons", &"cmd_pick", [b.offer_n, k])
 
 func _process(dt: float) -> void:
@@ -62,6 +66,7 @@ func _process(dt: float) -> void:
 	_up = UI.spring(_up, 1.0 if up else 0.0, dt, 240, 21)
 	_badge = UI.spring(_badge, 1.0 if open and not up else 0.0, dt, 260, 18)
 	for i in 3: _hot[i] = UI.spring(_hot[i], 1.0 if (b.votes.get(Net.my_id(), -1) == i and open) or (_won == i and _won_t > 0.0) else 0.0, dt, 300, 17)
+	_lift = move_toward(_lift, 1.0 if Game.hud.outside.says() else 0.0, dt * 5.0)
 	visible = _up.x > 0.02 or _badge.x > 0.02
 	if visible: paint(dt, 60.0 if absf(_up.y) > 0.05 or absf(_badge.y) > 0.05 or _won_t > 0.0 else 20.0)
 
@@ -71,41 +76,54 @@ func _draw() -> void:
 	if _up.x > 0.02: _draw_row(ci, b)
 	if _badge.x > 0.02: _draw_badge(ci, b)
 
+## Where the row stands: its top left corner and how large it is drawn. It grows with the HUD as far as the map lets it,
+## and never shrinks: small cards are read from the first glance or not at all.
+func spot() -> Transform2D:
+	var hud := Game.hud; var building := Game.player != null and Game.player.build_mode
+	var z := clampf(minf(HUD.zoom / HUD.NORMAL, (size.x - 2.0 * (330.0 * hud._br.scale.x + 16.0)) / ROW), 1.0, 1.3)
+	var foot := size.y - lerpf(166.0 * hud._bc.scale.x, 302.0 * HUD.zoom, _lift)
+	# As wide as this it would stand on the purse.
+	if (size.x - ROW * z) * 0.5 < 596.0 * hud._bl.scale.x: foot = minf(foot, size.y - 204.0 * hud._bl.scale.x)
+	if building:
+		# Over the tray. With a large HUD the tray reaches the middle: then over the crosshair.
+		foot = hud.build_bar.card_top() - 14.0
+		if foot - (CARD.y + 40.0) * z < size.y * 0.5 + 30.0: foot = size.y * 0.5 - 48.0; z = 1.0
+	return Transform2D(0.0, Vector2(z, z), 0.0, Vector2((size.x - ROW * z) * 0.5, foot - CARD.y * z))
+
 func _draw_row(ci: RID, b: Boons) -> void:
-	var building := Game.player != null and Game.player.build_mode
-	var x := (size.x - ROW) * 0.5; var y := size.y - (680.0 if building else 446.0) + (1.0 - _up.x) * (740.0 if building else 500.0)
+	var at := spot(); at.origin.y += (1.0 - _up.x) * (size.y - at.origin.y + 60.0); UI.tilt(ci, at)
 	var crew := b.voters().size() > 1; var over := b.offer.is_empty()
 	if not over:
 		# What to press, in one line.
-		var head := ("Vote: hold [%s] and press" if crew else "Pick one: hold [%s] and press") % ("scoreboard" if Pad.active else "boons")
-		UI.rich(ci, Vector2(x + 6, y - 26), head, 25, UI.CREAM, 0, 6)
-		if crew: UI.text(ci, Vector2(size.x * 0.5 + 40, y - 26), "%d s" % ceili(maxf(0.0, Boons.VOTE - b.offer_t)) if b.offer_t < Boons.VOTE else "Waiting for a vote", 25, UI.GOLD, 0, UI.black, 6)
-		var price := {"usd": Boons.reroll_price(b.offer_n)}; var rx := x + ROW - 6.0
+		var w := UI.rich(ci, Vector2(4, -21), ("Vote: hold [%s] and press" if crew else "Pick one: hold [%s] and press") % ("scoreboard" if Pad.active else "boons"), 22, UI.CREAM, 0, 5)
+		if crew: UI.text(ci, Vector2(w + 26, -21), "%d s" % ceili(maxf(0.0, Boons.VOTE - b.offer_t)) if b.offer_t < Boons.VOTE else "Waiting for a vote", 22, UI.GOLD, 0, UI.black, 5)
 		if not b.rerolled:
-			rx -= UI.cost(ci, Vector2(rx, y - 26), price, 24, UI.CREAM, 2) + 12.0
-			rx -= UI.text(ci, Vector2(rx, y - 26), "New cards", 25, UI.CREAM, 2, null, 6) + 12.0
-			UI.keycap(ci, Vector2(rx, y - 26), "D-pad down" if Pad.active else Settings.key_text("slot_4"), 34.0, 2)
+			var rx := ROW - 4.0; rx -= UI.cost(ci, Vector2(rx, -21), {"usd": Boons.reroll_price(b.offer_n)}, 21, UI.CREAM, 2) + 10.0
+			rx -= UI.text(ci, Vector2(rx, -21), "New cards", 22, UI.CREAM, 2, null, 5) + 10.0
+			UI.keycap(ci, Vector2(rx, -21), "D-pad down" if Pad.active else Settings.key_text("slot_4"), 30.0, 2)
 	for i in _cards.size():
-		var lift := _hot[i].x; var r := Rect2(Vector2(x + i * (CARD.x + GAP), y - lift * 14.0), CARD)
-		if over and i != _won: r.position.y += (0.9 - _won_t) * 700.0
+		var lift := _hot[i].x; var r := Rect2(Vector2(i * (CARD.x + GAP), -lift * 9.0), CARD)
+		if over and i != _won: r.position.y += (0.9 - _won_t) * 500.0
 		_draw_card(ci, r, _cards[i], lift, i, over)
 		var n := 0
 		for p: int in b.votes:
 			if not crew or b.votes[p] != i or not Net.roster.has(p): continue
-			Glyphs.draw(ci, "bean", Vector2(r.position.x + 30 + n * 40, r.end.y + 12), 44, PlayerController.HAND_COLORS[posmod(int(Net.roster[p].color), PlayerController.HAND_COLORS.size())], 4.0); n += 1
+			Glyphs.draw(ci, "bean", Vector2(r.end.x - 20 - n * 30, r.end.y), 34, PlayerController.HAND_COLORS[posmod(int(Net.roster[p].color), PlayerController.HAND_COLORS.size())], 3.5); n += 1
+	UI.tilt(ci)
 
 func _draw_card(ci: RID, r: Rect2, id: String, lift: float, i: int, over: bool) -> void:
 	var d := Boons.by_id[id]; var col: Color = RARITY[d.rarity][1]
-	UI.plate(ci, r, UI.CREAM, {"r": 26, "lip": 10.0, "ink": 6.0, "inset": col, "inset_gap": 8.0, "inset_w": 4.0, "wonk": 3.0, "seed": 60 + i, "shine": false, "lip_color": UI.GOLD if lift > 0.4 else UI.dark(UI.CREAM)})
-	pin_at(ci, id, r.position + Vector2(58, 58), 82.0, 0.06 * sin(clock * 2.0 + i))
-	var fs := 30
-	while fs > 22 and UI.width(d.name, fs, UI.black) > CARD.x - 178.0: fs -= 1
-	UI.text(ci, r.position + Vector2(108, 44), d.name, fs, UI.INK, 0, UI.black)
-	UI.text(ci, r.position + Vector2(108, 76), "Risky" if d.cat == Boons.TRADE else RARITY[d.rarity][0], 22, UI.RED_2 if d.cat == Boons.TRADE else UI.dark(col), 0, UI.black)
-	# One to three lines, in the middle of what the head leaves.
-	var tall := UI.bold.get_multiline_string_size(d.text, HORIZONTAL_ALIGNMENT_LEFT, CARD.x - 44.0, 24).y
-	UI.para(ci, r.position + Vector2(24, 148.0 - tall * 0.5), d.text, CARD.x - 44.0, 24, UI.PLUM_3)
-	if not over: UI.keycap(ci, r.position + Vector2(CARD.x - 16, 36), PAD_KEYS[i] if Pad.active else Settings.key_text(SLOTS[i]), 42.0, 2)
+	UI.plate(ci, r, UI.CREAM, {"r": 18, "lip": 6.0, "ink": 5.0, "inset": col, "inset_gap": 5.0, "inset_w": 3.5, "wonk": 1.5, "seed": 60 + i, "shine": false, "lip_color": UI.GOLD if lift > 0.4 else UI.dark(UI.CREAM)})
+	pin_at(ci, id, r.position + Vector2(39, 40), 56.0, 0.06 * sin(clock * 2.0 + i), _grade)
+	var x := 75.0; var key := PAD_KEYS[i] if Pad.active else Settings.key_text(SLOTS[i]); var kw := 0.0
+	if not over: kw = UI.keycap(ci, r.position + Vector2(CARD.x - 11, 23), key, 28.0, 2) + 6.0
+	var fs := 23
+	while fs > 18 and UI.width(d.name, fs, UI.black) > CARD.x - x - 12.0 - kw: fs -= 1
+	UI.text(ci, r.position + Vector2(x, 22), d.name, fs, UI.INK, 0, UI.black)
+	# One line, or two. Letters get smaller before there is a third.
+	var t := Boons.text(id, _grade); var ts := 20; var w := CARD.x - x - 12.0; var lines := UI.rich_lines(t, ts, w)
+	while lines.size() > 2 and ts > 16: ts -= 1; lines = UI.rich_lines(t, ts, w)
+	for k in lines.size(): UI.text(ci, r.position + Vector2(x, (54.0 if lines.size() == 1 else 45.0) + k * 20.0), lines[k], ts, UI.PLUM_3)
 
 func _draw_badge(ci: RID, b: Boons) -> void:
 	var building := Game.player != null and Game.player.build_mode
@@ -122,8 +140,8 @@ func _draw_badge(ci: RID, b: Boons) -> void:
 
 # ---------------------------------------------------------------- icons, also for the pause menu and the end cards
 
-## One boon as an enamel pin: its rarity around, its symbol inside, a small mark that says what about it.
-static func pin_at(ci: RID, id: String, c: Vector2, d: float, rot := 0.0) -> void:
+## One boon as an enamel pin: its rarity around, its symbol inside, a small mark that says what about it, and its grade.
+static func pin_at(ci: RID, id: String, c: Vector2, d: float, rot := 0.0, grade := 0) -> void:
 	var b: Dictionary = Boons.by_id.get(id, {})
 	if b.is_empty(): return
 	var col: Color = RARITY[b.rarity][1]; var tint: Color = TINT.get(b.cat, UI.CREAM)
@@ -133,15 +151,23 @@ static func pin_at(ci: RID, id: String, c: Vector2, d: float, rot := 0.0) -> voi
 	UI.rr(ci, Rect2(c.x - d * 0.38, c.y - d * 0.38, d * 0.76, d * 0.76), d * 0.38, UI.PLUM_2)
 	Glyphs.draw(ci, b.icon, c, d * 0.54, tint, maxf(1.5, d * 0.035), rot)
 	if b.has("mark"): Glyphs.draw(ci, b.mark, c + Vector2(d, d) * 0.33, d * 0.36, UI.CREAM if b.mark != "usd" else UI.GOLD, maxf(1.5, d * 0.05))
+	if grade < 1: return
+	var h := maxf(17.0, d * 0.36); var w := h * (0.95 + 0.25 * grade)
+	var r := Rect2(c + Vector2(-d * 0.56, -d * 0.56), Vector2(w, h))
+	UI.plate(ci, r, [UI.RES_COLOR.scr, UI.GOLD, UI.RED][clampi(grade, 1, 3) - 1], {"r": h * 0.32, "lip": h * 0.14, "ink": maxf(2.5, h * 0.15), "wonk": 0.6, "seed": 90 + grade, "shine": false, "shadow": false})
+	UI.text(ci, r.get_center() - Vector2(0, h * 0.07), WeaponData.roman(grade), roundi(h * 0.72), UI.INK if grade < 3 else UI.CREAM, 1, UI.black)
 
 ## All of them, wrapped into rows no wider than w, the first row at c. One at a time says what it does; the mouse chooses, or time does.
-static func shelf(ci: RID, list: Array, c: Vector2, w: float, t: float, col := UI.INK, mouse := Vector2.INF, d := 54.0) -> void:
+## grades: one for each of them. Records from before there were any have none.
+static func shelf(ci: RID, list: Array, grades: Array, c: Vector2, w: float, t: float, col := UI.INK, mouse := Vector2.INF, d := 54.0) -> void:
 	if list.is_empty(): return
 	var step := d + 10.0; var per := clampi(int(w / step), 1, list.size()); var on := int(t / 3.0) % list.size()
 	var spot := func(i: int) -> Vector2:
 		var n := mini(per, list.size() - i / per * per)
 		return c + Vector2((i % per - (n - 1) * 0.5) * step, i / per * step)
 	for i in list.size(): if (spot.call(i) as Vector2).distance_to(mouse) < step * 0.5: on = i
-	for i in list.size(): pin_at(ci, list[i], spot.call(i), d * (1.16 if i == on else 1.0))
+	var g := func(i: int) -> int: return int(grades[i]) if i < grades.size() else 1
+	# Grade I is what a card is: only the better ones wear a tag.
+	for i in list.size(): pin_at(ci, list[i], spot.call(i), d * (1.16 if i == on else 1.0), 0.0, g.call(i) if g.call(i) > 1 else 0)
 	var b: Dictionary = Boons.by_id.get(list[on], {})
-	if not b.is_empty(): UI.para(ci, c + Vector2(-w * 0.5, ((list.size() - 1) / per + 0.5) * step + 6.0), "%s: %s" % [b.name, b.text], w, 22, col, null, HORIZONTAL_ALIGNMENT_CENTER)
+	if not b.is_empty(): UI.para(ci, c + Vector2(-w * 0.5, ((list.size() - 1) / per + 0.5) * step + 6.0), "%s: %s" % [Boons.title(list[on], g.call(on)), Boons.text(list[on], g.call(on))], w, 22, col, null, HORIZONTAL_ALIGNMENT_CENTER)

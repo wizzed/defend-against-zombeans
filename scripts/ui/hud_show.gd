@@ -2,7 +2,7 @@ class_name HudShow
 ## Which panels have mattered yet. A run starts with little on screen: health, gold, the kill count and the Siren. The others
 ## come with a small pop when there is something to tell, one after the other, and then stay for the rest of the run.
 ## Scripted runs see everything from the start unless they ask for the first steps.
-const ALL: Array[String] = ["clock", "hall", "map", "track", "slots", "scr", "cor", "hrt"]
+const ALL: Array[String] = ["clock", "hall", "level", "map", "track", "slots", "scr", "cor", "hrt"]
 ## Kills after which the way to the first mini-boss is worth a look.
 const TRACK_AT := 25
 const GAP := 0.3
@@ -28,6 +28,7 @@ func _wanted(id: String) -> bool:
 	var knows := h.guide.off and h.guide.bye <= 0.0; var rung := s.volume > 0 or GameState.kills > 0
 	match id:
 		"clock", "hall": return knows or rung
+		"level": return knows or GameState.kills > 0
 		"map": return knows or GameState.kills > 0 or (Game.horde != null and Game.horde.alive_count > 0 and not s.relaxed)
 		"track": return GameState.kills >= TRACK_AT
 		"slots": return knows or (Game.player != null and Game.player.weapons != null and Game.player.weapons.owned.size() > 1)

@@ -86,7 +86,7 @@ func _draw_card() -> void:
 	# How it was won
 	_draw_how(ci)
 	# The boons that made this run
-	BoonScreen.shelf(ci, run.get("boons", []), Vector2(466, 262), 350, _t, UI.PLUM_3, stage.get_local_mouse_position(), 48)
+	BoonScreen.shelf(ci, run.get("boons", []), run.get("grades", []), Vector2(466, 262), 350, _t, UI.PLUM_3, stage.get_local_mouse_position(), 48)
 	# Splits
 	UI.text(ci, Vector2(822, top), "Splits", 28, UI.INK, 0, UI.black)
 	var bs: Array = best.get("splits", []); var sp: Array = run.splits
