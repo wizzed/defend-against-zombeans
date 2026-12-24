@@ -311,7 +311,22 @@ def cat5(add):
     add(WOOD, lambda m: m.cyl(0.62, 0.8, T(0, 0, -0.95), seg=28, r2=0.44, bevel=0.05)); add(GOLD, lambda m: m.torus(0.5, 0.06, T(0, 0, -0.42), seg=32, sides=10)); add(BLUE, lambda m: m.ball(0.52, T(-0.12, 0, 0.12, s=(1, 0.9, 0.8)), seg=30, rings=18))
     X = T(0.2, -0.2, 0.16, ry=78, rz=-24)
     add(STEEL2, lambda m: m.cyl(0.17, 0.72, X, seg=24, bevel=0.03), metal=0.25); add(RED, lambda m: m.cyl(0.24, 0.2, X @ T(0, 0, 0.62), seg=24, bevel=0.05)); add(CREAM, lambda m: m.torus(0.5, 0.06, T(-0.12, 0, 0.12), seg=32, sides=10))
-HAND = {"usd": coin, "scr": gear(STEEL, STEEL2, INK), "gear": gear(ORANGE, "#b4541a", CREAM), "cor": gem, "hrt": heart(True), "heart": heart(False), "horn": horn(), "horn_off": horn(STEEL, STEEL2), "house": house, "clock": clock, "dice": dice, "lock": lock, "crown": crown,
+def drop(add):
+    plump([(0.02 + 0.66 * math.sin(q) * (1 - 0.62 * max(0.0, math.cos(q)) ** 1.3), 0.24 - (1.16 if math.cos(q) > 0 else 0.66) * math.cos(q)) for q in (2 * math.pi * k / 64 for k in range(64))], "#a6dc2e", 0.46, rough=0.18)
+    add("#f3ffc4", lambda m: m.ball(0.13, T(-0.24, -0.42, -0.22, ry=24, s=(0.8, 0.4, 1.7)), seg=20, rings=12), rough=0.15)
+    for x, z, r in ((0.7, 0.42, 0.16), (-0.74, 0.16, 0.11)): add("#8cc21c", lambda m: m.ball(r, T(x, 0, z), seg=20, rings=12), rough=0.18)
+def wind(add):
+    # Three gusts, each curling up at its end.
+    for z, x0, x1, r, up in ((0.34, -0.92, 0.36, 0.3, 1), (-0.04, -0.7, 0.6, 0.0, 1), (-0.36, -0.86, 0.2, 0.26, -1)):
+        if r == 0.0: r = 0.24; x1 = 0.62; up = 1; z = 0.0
+        pts = [(x0, 0, z), ((x0 + x1) / 2, 0, z)] + [(x1 + r * math.sin(q), 0, z + up * (r - r * math.cos(q))) for q in (math.radians(d) for d in range(0, 251, 14))]
+        pipe(pts, 0.105, "#e9fffa" if z else "#8fe9d6", rough=0.3)
+        for e in (pts[0], pts[-1]): add("#e9fffa" if z else "#8fe9d6", lambda m: m.ball(0.105, T(*e), seg=16, rings=10), rough=0.3)
+def rock(add):
+    plump([(-0.94, 0.62), (-0.8, 0.0), (-0.44, -0.62), (0.06, -0.86), (0.5, -0.52), (0.86, 0.08), (0.96, 0.62), (0.7, 0.8), (-0.72, 0.8)], "#b98a5a", 0.5, rough=0.75)
+    puff([(-0.4, -0.56), (0.06, -0.8), (0.22, -0.4), (-0.1, -0.1), (-0.5, -0.12)], "#dcb285", 0.42, 0.05, 0.03); puff([(0.3, 0.02), (0.62, -0.14), (0.8, 0.3), (0.42, 0.42)], "#8f6438", 0.42, 0.05, 0.03)
+    add(GREEN, lambda m: m.ball(0.2, T(-0.62, -0.42, -0.6, s=(1.4, 0.7, 0.7)), seg=20, rings=12)); add(GREEN, lambda m: m.ball(0.15, T(0.66, -0.42, -0.66, s=(1.5, 0.7, 0.7)), seg=20, rings=12))
+HAND = {"drop": drop, "wind": wind, "rock": rock, "usd": coin, "scr": gear(STEEL, STEEL2, INK), "gear": gear(ORANGE, "#b4541a", CREAM), "cor": gem, "hrt": heart(True), "heart": heart(False), "horn": horn(), "horn_off": horn(STEEL, STEEL2), "house": house, "clock": clock, "dice": dice, "lock": lock, "crown": crown,
  "bag": bag, "hammer": hammer, "play": play, "zed": zed, "bean": bean, "bean_down": bean_down, "chase": chase, "flee": flee, "star": star, "flag": flag, "skull": skull, "horns": horns, "leaf": leaf, "seed": seed, "warn": warn, "bolt": bolt, "shield": shield, "frag": frag, "sun": sun, "magnet": magnet, "boots": boots, "cat5": cat5, "gloves": gloves, "flake": flake, "gamepad": gamepad, "screen": screen, "keyboard": keyboard, "shock": shock, "orbital": orbital, "blob": blob, "sock": sock}
 
 def flat(n):

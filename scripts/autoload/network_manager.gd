@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 13
+const PROTOCOL := 14
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"elites", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
@@ -542,6 +542,8 @@ func _rpc_ready(grown := false, vet := {}) -> void:
 	var peer := multiplayer.get_remote_sender_id()
 	if not is_host() or not roster.has(peer) or session.is_empty(): return
 	if grown: GameState.stat(peer, "grown")
+	Talents.meet(peer, vet)
+	if Game.boons: Game.boons._sum()
 	if Talents.allowed() and Talents.lend(vet):
 		# Whoever joins later begins with it, the others hear of it, and this friend finds it in the snapshot.
 		session.talents.team = Talents.team.duplicate()

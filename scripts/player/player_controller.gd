@@ -298,7 +298,7 @@ func base_fov() -> float:
 	return rad_to_deg(2.0 * atan(0.75 * tan(deg_to_rad(float(Settings.get_v("fov"))) * 0.5)))
 func can_act() -> bool: return not downed and not dead and not _zipping
 func boots() -> Dictionary: return DB.gear_item("boots", gear.boots)
-func move_mult() -> float: return Boons.mult(&"walk") * (1.0 + float(boots().get("speed", 0.0))) * weapons.move_mult()
+func move_mult() -> float: return Boons.mult(&"walk") * (1.15 if Game.boons and Game.boons.bounty()[0] >= 25 and Talents.has("slipstream") else 1.0) * (1.0 + float(boots().get("speed", 0.0))) * weapons.move_mult()
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
@@ -325,7 +325,7 @@ func _physics_process(dt: float) -> void:
 	var run := (pressed("sprint") or _run_on) and mv.y < -0.3 and stamina > 0.02 and not weapons.busy_firing() and weapons.aim < 0.3 and _packed < 1.0
 	if sprinting and not run: _stam_wait = 0.45
 	sprinting = run and (on_floor or sprinting)
-	if sprinting: stamina = maxf(0.0, stamina - dt * 0.13)
+	if sprinting: stamina = maxf(0.0, stamina - dt * 0.13 * Boons.mult(&"stamina"))
 	else:
 		_stam_wait -= dt
 		if _stam_wait <= 0.0: stamina = minf(1.0, stamina + dt * 0.34)
@@ -604,11 +604,12 @@ func take_damage(amount: float, source: StringName = &"contact", from := Vector3
 	else:
 		amount = minf(amount, _contact)
 		_contact -= amount
-	amount *= (1.0 - float(DB.gear_item("vest", gear.vest).get("resist", 0.0))) * Boons.mult(&"hurt")
+	amount *= (1.0 - float(DB.gear_item("vest", gear.vest).get("resist", 0.0))) * Boons.mult(&"hurt") * (0.8 if weapons and Boons.tip("walking_fortress", weapons.current_id()) else 1.0)
 	if _brace_t > 0.0: amount *= 1.0 - BRACE_CUT
 	if amount <= 0.0: return
 	var was := hp / max_hp
 	hp -= amount; _regen_wait = REGEN_DELAY
+	if big and amount >= max_hp * 0.12: _flower("aftershock")
 	# A bite comes from whoever stands closest. A blow of unknown origin points nowhere rather than at a bystander.
 	if from == Vector3.INF: from = global_position if source == &"hit" else _nearest_threat()
 	hurt.emit(amount, from)
@@ -630,7 +631,7 @@ var _hurt_snd := 0.0
 ## The blow that makes it critical: a sting nobody misses and a moment to act on it.
 func _brace() -> void:
 	_brace_t = BRACE; _brace_cd = BRACE_CD; _beat_t = 0.0
-	Audio.play(&"critical"); add_punch(Vector2(0, 1.6)); Pad.rumble(0.9, 0.9, 0.3)
+	_flower("cold_snap"); Audio.play(&"critical"); add_punch(Vector2(0, 1.6)); Pad.rumble(0.9, 0.9, 0.3)
 ## 0 healthy .. 1 about to drop, for whoever draws or plays the warning.
 func weakness() -> float: return 0.0 if downed else clampf(1.0 - hp / maxf(1.0, max_hp) / WEAK, 0.0, 1.0)
 func _heart(dt: float) -> void:
@@ -665,9 +666,11 @@ func _health(dt: float) -> void:
 		return
 	_regen_wait -= dt
 	var r := float(DB.gear_item("vest", gear.vest).get("regen", 0.0))
-	if _regen_wait <= 0.0: r += REGEN
+	if _regen_wait <= 0.0: r += REGEN + max_hp * Boons.plus(&"regen")
 	if r > 0.0 and hp < max_hp: hp = minf(max_hp, hp + r * dt)
 
+## A flower of the talent tree that saves its owner, see Boons.cmd_save().
+func _flower(id: String) -> void: if Talents.has(id): Net.send_cmd(&"boons", &"cmd_save", [id])
 ## The talent Second Helping: once per boss fight.
 var _helped := -1
 func _go_down() -> void:
@@ -676,7 +679,7 @@ func _go_down() -> void:
 		_helped = fight; hp = max_hp * 0.5; _safe_t = maxf(_safe_t, 2.0); _regen_wait = 1.0; Audio.play(&"respawn"); Pad.rumble(0.9, 0.9, 0.3)
 		if Game.hud: Game.hud.toast("Second Helping: back on your feet", UI.GREEN)
 		return
-	hp = 0.0; downed = true; dead = false
+	_flower("phoenix"); hp = 0.0; downed = true; dead = false
 	down_t = 8.0 if _solo() else 25.0
 	set_build_mode(false); weapons.cancel()
 	Audio.play(&"downed"); add_shake(0.6)

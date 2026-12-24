@@ -76,7 +76,7 @@ func go(p: String, refresh := false) -> void:
 	if _page: _page.hide(); _page.queue_free(); _page = null  # Hidden first: a page on its way out must not draw again.
 	var was := page; page = p
 	_sure = false; Net.lan.listen(p == "coop")
-	for i in _nav.size(): _nav[i].tilt = TILT[i]
+	for i in _nav.size(): _nav[i].tilt = TILT[i]; _nav[i].visible = p != "talents"
 	if not refresh or was != p: Pad.nav.refocus()
 	if p == "": _back_to = was; return
 	_page = Control.new(); _page.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.place(_page, stage, Rect2(778, 100, 1120, 880))
@@ -100,11 +100,12 @@ func go(p: String, refresh := false) -> void:
 				turn.pressed.connect(func() -> void: _leaf = (_leaf + 1) % _leaves(); turn.text = "Page %d of %d" % [_leaf + 1, _leaves()])
 			UI.place(TinButton.make("Times", UI.GOLD, func(): go("records"), "crown", 28), _page, Rect2(850, 4, 210, 76))
 		"talents":
-			_page.draw.connect(func() -> void: _board("Talents", UI.GREEN_2)); UI.place(TalentPage.new(), _page, Rect2(0, 0, 1120, 880))
+			# The tree takes the whole window.
+			_page.position = Vector2.ZERO; var tree := TalentPage.new(); tree.leave = pad_back; UI.place(tree, _page, Rect2(0, 0, 1920, 1080))
 		"settings": UI.place(SettingsPanel.new(), _page, Rect2(20, 40, 1080, 800))
 		"credits": _page.draw.connect(_draw_credits)
 	if typing: _seed_edit.grab_focus(); _seed_edit.caret_column = caret
-	if not refresh or was != p: UI.slide(_page, Vector2(260, 0), 0.42)
+	if (not refresh or was != p) and p != "talents": UI.slide(_page, Vector2(260, 0), 0.42)
 
 # ---------------------------------------------------------------- controller, see PadNav
 
@@ -125,15 +126,18 @@ func pad_back() -> void:
 	Audio.ui(&"ui_close"); go("records" if page in ["badges", "top"] else "")
 func pad_tab(d: int) -> void:
 	if page == "settings": (_page.get_child(0) as SettingsPanel).pad_tab(d)
+	elif page == "talents": _tree().next_branch(d)
 	elif page in ["records", "top", "badges"]:
 		# Times, the ten best, then every page of badges, round and round.
 		var n := _leaves() + 2; var at := posmod((0 if page == "records" else 1 if page == "top" else _leaf + 2) + d, n); Audio.ui(&"ui_click")
 		if at > 1: _leaf = at - 2
 		go("records" if at == 0 else "top" if at == 1 else "badges", true)
-func pad_focused(_c: Control) -> void: pass
-func pad_button(_b: int) -> bool: return false
+func _tree() -> TalentPage: return _page.get_child(0) as TalentPage
+func pad_focused(c: Control) -> void: if page == "talents": _tree().follow(c)
+func pad_button(b: int) -> bool: return page == "talents" and _tree().pad_button(b)
 func pad_hints() -> String:
 	if page == "settings": return (_page.get_child(0) as SettingsPanel).pad_hints()
+	if page == "talents": return "[A] Plant     [X] Take back     [LB] [RB] Branch     [Y] Whole tree     [B] Back"
 	if page in ["records", "top", "badges"]: return "[LB] [RB] Times, top 10, badges     [A] Change     [B] Back"
 	return "[A] Select" + ("     [B] Back" if not page in ["", "lobby", "moving"] else "")
 
@@ -442,6 +446,7 @@ static func _ago(when: int) -> String:
 # ---------------------------------------------------------------- title
 
 func _draw_stage() -> void:
+	if page == "talents": return
 	var ci := stage.get_canvas_item(); var hum := Vector2(sin(_t * 41.0), cos(_t * 37.0)) * 0.6
 	# Two lines of the same lettering. The big word has a head for its O.
 	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 112)))

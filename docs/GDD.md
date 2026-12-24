@@ -282,11 +282,18 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 **Getting up again** happens on the nearest empty ground of the base, never on zombeans or beside a boss (`BuildSystem.quiet_spot`).
 
-Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on four stalks of 200 seeds. 400 can be in the ground at once, and digging up is free.
+Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on one great tree over the whole window: wheel, pinch or right stick zoom, dragging moves. 1,000 seeds can be in the ground at once, about a fifth of the tree, and digging up is free, all of it or one rank with a right click.
 
-- **Gunner** improves the player and always works, also as a guest.
-- **Builder** and **Commander** touch buildings and coins and only work for whoever hosts (owner's rule).
-- **Veteran** is about experience and levels (owner's rule). It raises the last level from 30 up to 100: the same road in more steps, with the cards spread over all of them. Levels past 30 add 2% health and damage each, 3.56 times as much at level 100. The crew shares its levels, so of each veteran talent the best rank anybody brings counts for all, and stays when its owner leaves.
+- 225 talents on a trunk and eleven boughs. A talent opens once one next to it has grown, whichever way you came, and bridges join neighbouring boughs.
+- **Seven elements in the crown**, each with a class of guns: Fire (heavy weapons), Sun (pistols), Storm (rifles), Wind (SMGs), Frost (snipers), Acid (sprayers), Earth (shotguns). Half way out blooms a flower with an effect of its own, and at the tip sits a big one that changes how those guns play, often at a price.
+- **Four general boughs** below: Gunner, Veteran, Builder, Commander. Their inner rows are the stalks of before, with the same ranks and prices. An old garden keeps what still hangs together and gets the rest back.
+- The tree is made by `tools/talents/make_tree.py`. Rules: `scripts/systems/talents.gd`. Page: `scripts/ui/talent_page.gd`. Tests: `test_talents`, `test_talents_net`, pictures: `view_tree`.
+
+Whose a talent is stands on its card:
+
+- **Always yours**: whatever improves the player works everywhere, also as a guest. The host is told, so that it can allow for it.
+- **When you play solo or host**: whatever touches buildings and coins (owner's rule).
+- **The crew uses the best one**: experience and levels (owner's rule). It raises the last level from 30 up to 100: the same road in more steps, with the cards spread over all of them. Levels past 30 add 2% health and damage each, 3.56 times as much at level 100. The crew shares its levels, so of each veteran talent the best rank anybody brings counts for all, and stays when its owner leaves.
 - A new player without talents has to be able to win the 50,000. 5,000,000 may expect some.
 - Every win counts for the high scores, with or without talents (owner's rule). A win without any talent in the crew also counts for the No talents board.
 

@@ -105,7 +105,7 @@ func _gloves(key: String) -> float: return float(DB.gear_item("gloves", player.g
 func mag_size(id: String) -> int:
 	var w := data(id)
 	if w and w.p("barrels", false): return w.mag  # Two barrels are two barrels.
-	return ceili(w.mag * (1.0 + _gloves("mag"))) if w else 0
+	return ceili(w.mag * (1.0 + _gloves("mag")) * Boons.mult(&"mag")) if w else 0
 func max_reserve(id: String) -> int: return mag_size(id) * RESERVE_MAGS
 ## Spare rounds, or -1 when unlimited because you stand in a refill zone.
 func reserve_of(id: String) -> int: return -1 if refilling or data(id) and data(id).endless else int(reserve.get(id, 0))
@@ -113,18 +113,19 @@ func reserve_of(id: String) -> int: return -1 if refilling or data(id) and data(
 func can_reload() -> bool:
 	var w := current_data()
 	return w != null and w.mag > 0 and int(ammo.get(w.id, 0)) < mag_size(w.id) and (refilling or int(reserve.get(w.id, 0)) > 0)
-func reload_time(id: String) -> float: return data(id).reload / (1.0 + _gloves("reload"))
+func reload_time(id: String) -> float: return data(id).reload / (1.0 + _gloves("reload")) * Boons.mult(&"reload") * (1.25 if Boons.tip("let_it_rain", id) else 1.0)
 func fire_rate(w: WeaponData) -> float:
 	var hot := 1.0
 	if w.fx.has("ramp"): hot += float(w.fx.ramp.max) * _ramp
 	if _frenzy > 0.0 and w.fx.has("frenzy"): hot += float(w.fx.frenzy.rate)
 	# Gloves about reloading and magazines do something for a gun that has neither.
 	if w.endless: hot *= 1.0 + 0.4 * _gloves("reload") + 0.2 * _gloves("mag")
-	return w.rate * (1.0 + _gloves("rate")) * hot * Boons.mult(&"gun_rate")
-func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage") * Boons.might()
+	if _held > 0.0 and Boons.tip("let_it_rain", w.id): hot *= 1.0 + 0.5 * minf(1.0, _held / 2.0)
+	return w.rate * (1.0 + _gloves("rate")) * hot * Boons.mult(&"gun_rate") * Boons.gun_rate(w.id)
+func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage") * Boons.might() * Boons.gun_mult(current_id()) * (1.1 if player and player.hp > player.max_hp * 0.9 and Talents.has("high_noon") else 1.0)
 func move_mult() -> float:
 	var w := current_data()
-	return 1.0 + float(w.p("move")) if w else 1.0
+	return (1.0 + float(w.p("move"))) * (0.75 if Boons.tip("walking_fortress", w.id) else 1.0) if w else 1.0
 func busy_firing() -> bool: return _since < 0.18 or (player.pressed("fire") and swap_t <= 0.0)
 func zoom_amount() -> float:
 	var w := current_data()
@@ -235,6 +236,7 @@ func tick(dt: float) -> void:
 	_cool -= dt; _since += dt; _snd_hit -= dt; _trigger -= dt
 	swap_t = maxf(0.0, swap_t - dt)
 	_bloom = maxf(0.0, _bloom - dt * 3.2); _frenzy -= dt; _pool_t -= dt; _pop_t -= dt; _streak_t -= dt
+	_held = _held + dt if _since < 0.2 else 0.0
 	_ramp = clampf(_ramp + (dt / 2.5 if _since < 0.2 else -dt * 1.2), 0.0, 1.0)
 	for k in _cds: _cds[k] = maxf(0.0, _cds[k] - dt)
 	if not _owed.is_empty() and Game.horde: _collect(dt)
@@ -384,8 +386,9 @@ static func trace_width(w: WeaponData) -> float:
 
 func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	var id := w.id; var f: Array = FEEL.get(id, FEEL.pistol); var heft: float = HEFT.get(id, 0.3)
+	if k == 0: _rested = _since > 1.0
 	_since = 0.0
-	if w.mag > 0: ammo[id] = maxi(0, int(ammo[id]) - 1)
+	if w.mag > 0: ammo[id] = maxi(0, int(ammo[id]) - (2 if Boons.tip("flood_gates", id) else 1))
 	elif w.heats():
 		heat += float(w.p("heat", 0.07))
 		if heat >= 1.0: heat = 1.0; overheated = true; Audio.play(&"overheat"); player.rig.vent()
@@ -422,8 +425,16 @@ func _bang(w: WeaponData, heft: float) -> void:
 	if heft >= 0.3: Audio.play(&"gun_thump", lerpf(-13.0, 0.0, heft) + 0.6 * (w.mk - 1), lerpf(1.3, 0.82, heft))
 	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-14.0, -5.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
 
+## The talents at the tips that look at the single shot.
+var _rested := false; var _held := 0.0
+func _tip(w: WeaponData, target: int) -> float:
+	if _rested and Boons.tip("showdown", w.id): return 5.0
+	if _nth % 4 == 0 and Boons.tip("full_power", w.id): return 2.0
+	if Boons.tip("point_blank", w.id) and Game.horde: return 1.6 if Game.horde.pos_of(target).distance_to(player.eye_pos()) < 8.0 else 0.7
+	return 1.0
+func _reach(w: WeaponData) -> float: return w.range * (1.4 if Boons.tip("flood_gates", w.id) else 1.0)
 func _dmg(w: WeaponData, target: int, head: bool) -> float:
-	var d := w.dmg * damage_mult()
+	var d := w.dmg * damage_mult() * Boons.prey(Game.horde, target) * (3.0 if _nth % 20 == 0 and Talents.has("lucky_shot") else 1.0) * _tip(w, target)
 	if target <= -2: return d * float(w.p("boss_mult", 1.0))  # BigEnemy applies its own weak points.
 	return d * w.head * Boons.mult(&"head") if head else d
 
@@ -448,7 +459,7 @@ func _shot_ray(a: Vector3, b: Vector3) -> Dictionary: return GadgetSystem.shot_r
 
 func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 	var from := player.eye_pos(); var hd := Game.horde
-	var pierce := int(w.p("pierce", 0)) + Boons.pierce(w) + roundi(float(w.fx.get("focus", {}).get("pierce", 0)) * _ramp); var rail := w.mode == "rail"; var bore := float(w.p("bore", 0.5)) if rail else 0.12
+	var pierce := int(w.p("pierce", 0)) + Boons.pierce(w) + roundi(float(w.fx.get("focus", {}).get("pierce", 0)) * _ramp) + (5 if _nth % 4 == 0 and Boons.tip("full_power", w.id) else 0); var rail := w.mode == "rail"; var bore := float(w.p("bore", 0.5)) if rail else 0.12
 	var knock := float(w.p("knock", 0.0)); var frag := float(w.p("pellet_aoe", 0.0))
 	var spread := spread_deg(); var fx := Game.fx; var thick := trace_width(w); var heft: float = HEFT.get(w.id, 0.3)
 	var emp := int(w.p("nth_aoe", 0)); var emp_at := Vector3.INF
@@ -485,6 +496,7 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 				if hits.is_empty() or i != hits[0].id: _hit(i, w.dmg * damage_mult() * 0.5, false, "", hd.pos_of(i), true)
 			if fx and k % 3 == 0: fx.explosion(at, frag, &"fire")
 		if k == 0: emp_at = end if hits.is_empty() else hits[0].pos  # At the first body, however many the bullet goes through.
+		if k == 0 and _nth % 10 == 0 and Boons.plus(&"storm_lead") > 0.0 and not hits.is_empty() and hits[0].id >= 0 and hd: _hop(w, hits[0], int(Boons.plus(&"storm_lead")), 6.0)
 		if int(w.p("chain", 0)) > 0 and not hits.is_empty() and hits[0].id >= 0 and hd: _hop(w, hits[0])
 		if not bounce.is_empty() and not hits.is_empty() and (hits[0].head or not bounce.get("head", false)): _bounce(w, bounce, hits, col, thick)
 		if k == 0 and w.fx.has("wake") and hd: _wake(w, from, dir, reach)
@@ -516,10 +528,10 @@ func _near(p: Vector3, reach: float, used: Dictionary) -> int:
 	return best
 
 ## Plasma arcs to neighbors at half strength.
-func _hop(w: WeaponData, first: Dictionary) -> void:
+func _hop(w: WeaponData, first: Dictionary, n := int(w.p("chain", 1)), reach := float(w.p("chain_range", 4.0))) -> void:
 	var hd := Game.horde; var used := {first.id: true}; var p: Vector3 = hd.pos_of(first.id)
-	for k in int(w.p("chain", 1)):
-		var i := _near(p, float(w.p("chain_range", 4.0)), used)
+	for k in n:
+		var i := _near(p, reach, used)
 		if i < 0: return
 		used[i] = true
 		_hit(i, w.dmg * damage_mult() * 0.5, false, "", hd.pos_of(i), true)
@@ -550,7 +562,7 @@ func _wake(w: WeaponData, from: Vector3, dir: Vector3, reach: float) -> void:
 
 func _spray(w: WeaponData) -> void:
 	var from := player.eye_pos(); var dir := player.aim_dir(); var hd := Game.horde
-	var reach := w.range
+	var far := _reach(w); var reach := far
 	var wall := _shot_ray(from, from + dir * reach)
 	if not wall.is_empty(): reach = maxf(2.0, from.distance_to(wall.position) + 0.8)
 	_jet = reach
@@ -562,11 +574,12 @@ func _spray(w: WeaponData) -> void:
 		wet.sort_custom(func(a: int, b: int) -> bool: return hd.pos_of(a).distance_squared_to(from) < hd.pos_of(b).distance_squared_to(from)); wet.resize(w.soaks())
 	for i: int in wet:
 		var at := hd.pos_of(i)
-		_hit(i, _dmg(w, i, false) * lerpf(1.0, 0.5, clampf(at.distance_to(from) / w.range, 0.0, 1.0)), false, "", at, true, dir)
+		_hit(i, _dmg(w, i, false) * lerpf(1.0, 0.5, clampf(at.distance_to(from) / far, 0.0, 1.0)), false, "", at, true, dir)
 	var e := {}
 	if w.p("burn") > 0.0: e.burn = [float(w.p("burn")) * damage_mult() * _sun(), float(w.p("burn_time"))]
 	if w.p("slow") > 0.0: e.slow = [float(w.p("slow")), float(w.p("slow_time"))]
 	if w.p("acid") > 0.0: e.acid = [float(w.p("acid")), float(w.p("acid_time"))]
+	Boons.linger(e)
 	if w.fx.has("freeze"): e.stun = float(w.fx.freeze.time)
 	_after(w, _flush(0.0, e), false)
 	if w.fx.has("zone") and _pool_t <= 0.0:
@@ -636,10 +649,10 @@ func _shove(id: int, dir: Vector3, power: float) -> void:
 ## [x, z, lift, stun] for one hit. Weight times how much of the zombie's health it took, shared out over the fire rate:
 ## a sniper round throws a Shambler over its friends, a minigun leans on the crowd.
 func _jolt_of(b: Dictionary, share: float, lethal: bool) -> Array:
-	var push: Vector2 = b.push; var dir: Vector3 = b.dir
+	var push: Vector2 = b.push * Boons.mult(&"knock"); var dir: Vector3 = b.dir
 	if _bw == null or _bw.mode == "spray" or dir == Vector3.ZERO: return [push.x, push.y, 0.0, b.stun]
 	var heft: float = HEFT.get(_bw.id, 0.3); var calm := clampf(4.0 / fire_rate(_bw), 0.18, 1.0); var hard := minf(share, 1.3)
-	push += Vector2(dir.x, dir.z).normalized() * heft * (3.0 + 9.0 * hard) * calm * (1.6 if lethal else 1.0)
+	push += Vector2(dir.x, dir.z).normalized() * heft * (3.0 + 9.0 * hard) * calm * (1.6 if lethal else 1.0) * Boons.mult(&"knock")
 	var lift := heft * (0.3 + 0.55 * hard) if heft >= 0.4 and (lethal or share > 0.35) else 0.0
 	var stun := clampf(0.07 + 0.4 * hard * heft, 0.0, 0.4) * calm if heft >= 0.4 and share >= 0.08 else 0.0
 	return [push.x, push.y, lift, maxf(stun, b.stun)]

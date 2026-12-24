@@ -1359,6 +1359,6 @@ func _hit_limits(peer: int) -> Dictionary:
 		if w.p("aoe", 0.0) > 0.0 or w.p("pellet_aoe", 0.0) > 0.0: targets = maxf(targets, 1.0) * 12.0
 		out.max_hit = maxf(out.max_hit, hit * (w.pellets if w.pellets > 1 else 1))
 		out.dps = maxf(out.dps, hit * targets * w.rate * 1.4 * (4.0 if w.p("alt", "") == "salvo" else 1.0))
-		out.range = maxf(out.range, w.range)
-	out.max_hit *= Boons.room(); out.dps *= Boons.room()
+		out.range = maxf(out.range, w.range * (1.4 if Boons.tip("flood_gates", g, peer) else 1.0))
+	var room := Boons.room(peer); out.max_hit *= room; out.dps *= room
 	return out

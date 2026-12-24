@@ -191,7 +191,8 @@ func _unlocked(id: String) -> bool:
 		"orbital_beacon": return Game.turrets != null and Game.turrets.has_orbital()
 	return true
 
-func _mult(peer: int) -> float: return (1.0 + float(DB.gear_item("gloves", loadout(peer).gear.gloves).get("dmg", 0.0))) * Boons.might()
+## gun: what fires it. Its talents and cards count here as they do for a bullet.
+func _mult(peer: int, gun := "") -> float: return (Boons.gun_of(peer, gun) if gun != "" else 1.0) * (1.0 + float(DB.gear_item("gloves", loadout(peer).gear.gloves).get("dmg", 0.0))) * Boons.might()
 
 # ---------------------------------------------------------------- shots that need the host
 
@@ -232,7 +233,7 @@ func cmd_chain(first: int, weapon: String) -> void:
 	if not Game.horde or not Game.horde.alive(first): return
 	var peer := Net.cmd_sender; var w := _fired(peer, weapon, ["arc"])
 	if w == null: return
-	var amount := w.dmg * _mult(peer); var was := _by_hand()
+	var amount := w.dmg * _mult(peer, w.id); var was := _by_hand()
 	last_chain = Game.horde.chain(first, int(w.p("chain", 1)), float(w.p("chain_range", 5.0)), amount, HordeManager.Src.PLAYER, peer)
 	last_kills = _by_hand() - was
 	GameState.stat(peer, "damage", amount * last_chain.size())
@@ -246,7 +247,7 @@ func cmd_blast(weapon: String, pos: Vector3) -> void:
 	var peer := Net.cmd_sender; var w := _fired(peer, weapon, [])
 	if w == null or int(w.p("nth_aoe", 0)) <= 0 or not _at_hand(peer, pos, w.range + 25.0) or not _afford_burst(peer, 1): return
 	var r := float(w.p("aoe", 3.0))
-	_score(peer, _area(peer, pos, r, w.dmg * 0.6 * _mult(peer), 0.3, 0.5, 2.0))
+	_score(peer, _area(peer, pos, r, w.dmg * 0.6 * _mult(peer, w.id), 0.3, 0.5, 2.0))
 	Game.horde.stun_area(pos, r, float(w.p("stun", 1.0)))
 	_shout(&"ev_blast", [pos, r, "emp"])
 
@@ -272,13 +273,13 @@ func cmd_burst(weapon: String, tag: String, pts: PackedVector3Array) -> void:
 	if _afford_burst(peer, pts.size()): _burst(peer, w, w.fx[tag], pts, String(w.fx[tag].kind))
 
 func _burst(peer: int, w: WeaponData, b: Dictionary, pts: PackedVector3Array, kind: String) -> void:
-	var r := float(b.r); var amount := float(b.frac) * w.volley() * _mult(peer); var kills := 0
+	var r := float(b.r); var amount := float(b.frac) * w.volley() * _mult(peer, w.id); var kills := 0
 	for q in pts:
 		kills += _area(peer, q, r, amount, 0.35, 0.4, 6.0)
 		if b.has("slow"): Game.horde.slow_area(q, r, float(w.p("slow", 0.5)), 2.0)
 		if b.has("burn") or b.has("acid"):
 			for i in Game.horde.in_radius(q, r, 40):
-				if b.has("burn"): Game.horde.burn(i, float(w.p("burn")) * _mult(peer) * Game.horde.hand_fury(), float(w.p("burn_time")))
+				if b.has("burn"): Game.horde.burn(i, float(w.p("burn")) * _mult(peer, w.id) * Game.horde.hand_fury(), float(w.p("burn_time")))
 				else: Game.horde.acid(i, float(w.p("acid")), float(w.p("acid_time")))
 	_shout(&"ev_burst", [pts, r, kind]); _score(peer, kills)
 
@@ -296,7 +297,7 @@ func ev_burst(pts: PackedVector3Array, r: float, kind: String) -> void:
 func cmd_fork(weapon: String, first: int) -> void:
 	var peer := Net.cmd_sender; var w := gun_of(peer, weapon)
 	if w == null or not w.fx.has("arc") or not Game.horde or not Game.horde.alive(first) or not _afford_burst(peer, 2): return
-	var a: Dictionary = w.fx.arc; var amount := float(a.frac) * w.volley() * _mult(peer)
+	var a: Dictionary = w.fx.arc; var amount := float(a.frac) * w.volley() * _mult(peer, w.id)
 	var was := _by_hand(); var pts := Game.horde.chain(first, int(a.jumps), float(a.range), amount, HordeManager.Src.PLAYER, peer)
 	_score(peer, _by_hand() - was)
 	GameState.stat(peer, "damage", amount * pts.size())
@@ -328,7 +329,7 @@ func cmd_zone(weapon: String, pos: Vector3) -> void:
 func _lay(peer: int, w: WeaponData, pos: Vector3) -> void:
 	var z: Dictionary = w.fx.zone
 	if Game.terrain: pos.y = Game.terrain.height_at(pos.x, pos.z)
-	_shout(&"ev_zone", [peer, w.id, pos, float(z.r), float(z.time), String(z.kind), float(z.frac) * w.volley() * _mult(peer)])
+	_shout(&"ev_zone", [peer, w.id, pos, float(z.r), float(z.time), String(z.kind), float(z.frac) * w.volley() * _mult(peer, w.id)])
 
 func ev_zone(peer: int, weapon: String, pos: Vector3, r: float, time: float, kind: String, dps: float) -> void:
 	# Spraying one spot feeds the same pool instead of stacking a dozen on top of each other.
@@ -383,7 +384,7 @@ func cmd_gadget(id: String, pos: Vector3, vel: Vector3) -> void:
 	if id == "decoy":
 		if _time < _decoy_at - 0.5: return
 		_decoy_at = _time + DECOY_GAP
-	l.cd[id] = _time + float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait") * (Talents.friend(&"gadget_wait") if peer != Net.my_id() else 1.0)
+	l.cd[id] = _time + float(DB.gadgets[id].cd) * Boons.mult(&"gadget_wait") * (Talents.factor(peer, &"gadget_wait") / Talents.factor(Net.my_id(), &"gadget_wait") if peer != Net.my_id() else 1.0)
 	_uid += 1
 	_shout(&"ev_gadget", [_uid, peer, id, pos, vel.limit_length(40.0)])
 
@@ -518,7 +519,7 @@ func _damage(o: Dictionary, p: Vector3) -> void:
 	match o.kind:
 		"shell", "rocket":
 			var w: WeaponData = o.w
-			kills = _area(o.peer, p, float(w.p("aoe", 5.0)) * o.get("mini_r", 1.0), w.dmg * _mult(o.peer) * o.mini, 0.45, 0.35, 10.0)
+			kills = _area(o.peer, p, float(w.p("aoe", 5.0)) * o.get("mini_r", 1.0), w.dmg * _mult(o.peer, w.id) * o.mini, 0.45, 0.35, 10.0)
 			if w.fx.has("zone") and o.mini >= 1.0: _lay(o.peer, w, p)
 		"frag":
 			kills = hd.damage_area(p, float(DB.gadgets.frag.radius), float(DB.gadgets.frag.dmg) * _mult(o.peer), src, o.peer, 0.4, 0.2, 11.0)

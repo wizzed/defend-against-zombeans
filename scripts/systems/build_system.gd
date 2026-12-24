@@ -92,6 +92,8 @@ func _exit_tree() -> void:
 const CRATE := Vector3(7, 0, -20)
 ## The watchtower of the Head Start talent.
 const FRIEND := Vector3(-6, 0, -20)
+## The Gatling of Welcome Party.
+const PARTY := Vector3(0, 0, -23)
 
 ## Every machine runs this, so the starters always hold uids 1 to 4.
 func setup() -> void:
@@ -103,6 +105,7 @@ func setup() -> void:
 	if Talents.has("head_start"):
 		var b := _create(_next_uid, "watchtower", snap(_ground(FRIEND), "watchtower", 0), 0, 1); b.paid_usd = 0
 		if Talents.has("old_friend"): _set_level(b, 3)
+	if Talents.has("welcome_party"): _create(_next_uid, "gatling", snap(_ground(PARTY), "gatling", 0), 0, 1).paid_usd = 0
 	_quiet = false
 	_after_change()
 	if Game.siren:

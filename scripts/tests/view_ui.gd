@@ -158,7 +158,8 @@ func _badge() -> void:
 func _talents(grown: bool) -> void:
 	Platform.local.garden = {"seeds": 260 if grown else 29, "planted": {"steady_hands": 5, "light_boots": 3, "thick_skin": 5, "itchy_finger": 4, "good_eye": 2, "drill": 5, "hearty_soup": 4, "tax_day": 2, "good_timber": 1} if grown else {}}
 	await _menu("talents"); var page: TalentPage = _page_of(TalentPage)
-	if grown and page: page._shown = "good_eye"
+	if grown and page:
+		page.fly("gunner"); await get_tree().create_timer(0.9).timeout; get_viewport().warp_mouse(Vector2.ZERO); page.by["good_eye"].grab_focus()
 func _page_of(kind: Variant) -> Node:
 	for c in get_tree().root.find_children("*", "", true, false): if is_instance_of(c, kind): return c
 	return null

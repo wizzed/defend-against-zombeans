@@ -32,7 +32,7 @@ func _draw() -> void:
 		var a := clampf(_gone / FADE * 1.6, 0.0, 1.0)
 		if a > 0.0: UI.text(ci, c + Vector2(0, 22 + (1.0 - a) * 10.0), words, 21, Color(UI.CREAM_2, a), 1, UI.black, 5, Color(UI.INK, a))
 		return
-	var left := clampf(float(b[1]) / Boons.BOUNTY_T, 0.0, 1.0); var m := Boons.bounty_mult(n); var hot := left < 0.35; var col := UI.RED if hot else UI.GOLD
+	var left := clampf(float(b[1]) / Boons.bounty_time(), 0.0, 1.0); var m := Boons.bounty_mult(n); var hot := left < 0.35; var col := UI.RED if hot else UI.GOLD
 	var num := UI.commas(n); var gain := "x%s EXP" % _x(Boons.bounty_worth(n)) if m > 1.0 else "BOUNTY"; var fs := roundi(30.0 * (1.0 + 0.22 * _pop)); var w := UI.width(num, 30, UI.black) + 10.0 + UI.width(gain, 20, UI.black)
 	var x := c.x - w * 0.5
 	UI.text(ci, Vector2(x, 16), num, fs, UI.CREAM, 0, UI.black, 6, UI.INK); UI.text(ci, Vector2(x + UI.width(num, 30, UI.black) + 10.0, 18), gain, 20, UI.GOLD if m > 1.0 else UI.CREAM_2, 0, UI.black, 5, UI.INK)

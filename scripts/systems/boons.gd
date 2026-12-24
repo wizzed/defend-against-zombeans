@@ -198,7 +198,10 @@ func boss_down() -> void:
 # ---------------------------------------------------------------- the bounty
 
 func _streak(peer: int) -> int:
-	var s: Array = streaks.get_or_add(peer, [0, 0.0]); s[0] += 1; s[1] = BOUNTY_T; return s[0]
+	var s: Array = streaks.get_or_add(peer, [0, 0.0]); s[0] += 1; s[1] = bounty_time(); return s[0]
+## The talent Long Bounty gives it another half second.
+static func bounty_time() -> float: return BOUNTY_T + (0.5 if _long else 0.0)
+static var _long := false
 static func bounty_mult(n: int) -> float:
 	var m := 1.0
 	for q: Array in BOUNTY: if n >= int(q[0]): m = q[1]
@@ -223,7 +226,7 @@ func _count_down(dt: float) -> void:
 		if peer == 1 or _told.get(peer, 0) == streaks[peer][0] or not Net.roster.has(peer): continue
 		_told[peer] = streaks[peer][0]; Net.send_to(peer, &"boons", &"ev_bounty", [streaks[peer][0], streaks[peer][1]])
 	for peer: int in _told.keys(): if not streaks.has(peer): _told.erase(peer)
-func ev_bounty(n: int, t: float) -> void: streaks[Net.my_id()] = [n, minf(t, BOUNTY_T)]
+func ev_bounty(n: int, t: float) -> void: streaks[Net.my_id()] = [n, minf(t, bounty_time())]
 ## What the crew's level makes of a bean's own health.
 static func vigor() -> float: return 1.0 + _gain(HEALTH)
 static func _gain(each: float) -> float: var l: int = Game.boons.level if Game.boons else 1; return each * (mini(l, LEVELS.size()) - 1) + BEYOND * maxi(0, l - LEVELS.size())
@@ -309,9 +312,38 @@ static func bounce(w: WeaponData) -> Dictionary:
 static func shot_effect(e: Dictionary, w: WeaponData) -> void:
 	if plus(&"hot_lead") > 0.0 and not e.has("burn"): e.burn = [w.volley() * 0.4, plus(&"hot_lead")]
 	if plus(&"cold_lead") > 0.0 and not e.has("slow"): e.slow = [plus(&"cold_lead"), 2.0]
+	if plus(&"acid_lead") > 0.0 and not e.has("acid"): e.acid = [plus(&"acid_lead"), 3.0]
+	linger(e)
+## The talents of the elements: hotter and longer, for whatever a gun leaves behind.
+static func linger(e: Dictionary) -> void:
+	if e.has("burn"): e.burn = [e.burn[0] * mult(&"burn_power"), minf(8.0, e.burn[1] + plus(&"burn_time"))]
+	if e.has("slow"): e.slow = [e.slow[0], minf(8.0, e.slow[1] + plus(&"slow_time"))]
+	if e.has("acid"): e.acid = [e.acid[0], minf(8.0, e.acid[1] + plus(&"acid_time"))]
+## The element of a gun, as the talents name them.
+const ELEMENT := {"flamethrower": &"fire_guns", "autoflak": &"fire_guns", "grenadelauncher": &"fire_guns", "rocketpod": &"fire_guns", "cryo": &"frost_guns", "autopistol": &"frost_guns",
+	"plasmasmgs": &"storm_guns", "pulsedmr": &"storm_guns", "arccannon": &"storm_guns", "railgun": &"storm_guns", "acidhose": &"acid_guns", "magnum": &"acid_guns"}
+const CLASS := {"pistol": &"pistol", "revolvers": &"pistol", "magnum": &"pistol", "autopistol": &"pistol", "pump": &"shotgun", "doublebarrel": &"shotgun", "autoflak": &"shotgun", "scrapsmg": &"smg", "vector": &"smg", "plasmasmgs": &"smg",
+	"carbine": &"rifle", "marksman": &"rifle", "pulsedmr": &"rifle", "sniper": &"sniper", "railgun": &"sniper", "flamethrower": &"sprayer", "cryo": &"sprayer", "acidhose": &"sprayer", "grenadelauncher": &"heavy", "minigun": &"heavy", "rocketpod": &"heavy", "arccannon": &"heavy"}
+static func gun_mult(id: String) -> float: return (mult(ELEMENT[id]) if ELEMENT.has(id) else 1.0) * (mult(StringName(CLASS[id] + "_dmg")) if CLASS.has(id) else 1.0) * steady(Net.my_id(), id)
+static func gun_rate(id: String) -> float: return (mult(StringName(CLASS[id] + "_rate")) if CLASS.has(id) else 1.0) * (0.7 if tip("cold_blood", id) else 1.0)
+## The big talents at the tips each change one class of guns.
+const TIP := {"showdown": &"pistol", "point_blank": &"shotgun", "let_it_rain": &"smg", "full_power": &"rifle", "cold_blood": &"sniper", "flood_gates": &"sprayer", "walking_fortress": &"heavy"}
+static func tip(what: String, id: String, peer := 0) -> bool: return CLASS.get(id, &"") == TIP[what] and (Talents.has(what) if peer == 0 else Talents.of(peer, what))
+## Those of them that are simply more damage.
+static func steady(peer: int, id: String) -> float: return 1.8 if tip("cold_blood", id, peer) else 1.35 if tip("walking_fortress", id, peer) else 1.0
+## Host: a gun's damage in somebody else's hands, for what the host reckons itself: rockets, grenades, lightning.
+static func gun_of(peer: int, id: String) -> float:
+	var k := mult(&"gun_damage"); var key: StringName = ELEMENT.get(id, &"")
+	if peer == Net.my_id(): return k * gun_mult(id)
+	return k / Talents.factor(Net.my_id(), &"gun_damage") * Talents.factor(peer, &"gun_damage") * (Talents.factor(peer, key) if key != &"" else 1.0) * (Talents.factor(peer, StringName(CLASS[id] + "_dmg")) if CLASS.has(id) else 1.0) * steady(peer, id)
+## What one of your shots does more to this one: bosses, and whoever burns, freezes or melts already.
+static func prey(h: HordeManager, id: int) -> float:
+	if id <= -2: return mult(&"boss_guns")
+	if id < 0 or h == null: return 1.0
+	return (mult(&"prey_burn") if h.burn_t[id] > 0.0 else 1.0) * (mult(&"prey_slow") if h.slow_t[id] > 0.0 else 1.0) * (mult(&"prey_acid") if h.acid_t[id] > 0.0 else 1.0)
 ## Room the host leaves a client on top of what its guns can do, see HordeManager._hit_limits.
-static func room() -> float:
-	return might() * Talents.room() * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets"))
+static func room(peer: int) -> float:
+	return might() * Talents.room(peer) * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets") + (0.5 if Talents.kits.get(peer, {}).has("spark_plugs") else 0.0))
 
 ## Burning and slowed at the same time.
 static func shock(h: HordeManager, id: int) -> float: return mult(&"shock") if h.burn_t[id] > 0.0 and h.slow_t[id] > 0.0 else 1.0
@@ -330,9 +362,10 @@ static func cashback(cost: Dictionary) -> void:
 	if plus(&"cashback") > 0.0: Economy.earn("usd", float(cost.get("usd", 0)) * plus(&"cashback"))
 static func wall_hp(d: BuildingData) -> float: return mult(&"wall_hp") if BuildSystem.is_wall(d) else 1.0
 
+const TOWER := {TurretRig.Fx.BULLET: &"tower_bullet", TurretRig.Fx.FLAME: &"tower_flame", TurretRig.Fx.FROST: &"tower_frost", TurretRig.Fx.RAIL: &"tower_rail", TurretRig.Fx.ARC: &"tower_arc", TurretRig.Fx.SHELL: &"tower_shell", TurretRig.Fx.LASER: &"tower_laser"}
 ## Stats of a turret, right after they were read from the data.
 static func tune(r: TurretRig) -> void:
-	r.reach *= mult(&"turret_reach")
+	r.reach *= mult(&"turret_reach"); var k := mult(TOWER[r.fx]); r.shot *= k; r.claim *= k
 	if r.fx == TurretRig.Fx.SHELL: r.aoe *= mult(&"shell_size")
 	elif r.fx == TurretRig.Fx.ARC: r.jumps += int(plus(&"arc_jumps"))
 ## Fire rate of a turret standing here, asked twice a second.
@@ -511,6 +544,7 @@ func _sum() -> void:
 			_mul[StringName(k)] = maxf(now, minf(was, FLOOR.get(k, 0.1))) if now < was else now
 		for k: String in e.add: _add[StringName(k)] = plus(k) + float(e.add[k])
 	shocking = _mul.has(&"shock"); thorny = _add.has(&"thorns"); _cache = {}
+	_long = Talents.has("long_bounty"); _claps = Talents.anybody("thunderclap"); _melts = Talents.anybody("meltdown")
 	_deadly = ["shambler_pop", "bloater_pop", "gun_pop", "wildfire", "cold_shoulder", "jackpot"].any(func(k: String) -> bool: return _add.has(StringName(k)))
 
 ## Systems that keep a copy of their numbers read them again. walls: how much their health has just changed.
@@ -527,12 +561,13 @@ func _spread(walls := 1.0) -> void:
 
 # ---------------------------------------------------------------- boons that do things of their own (host)
 
-enum { POP, GOO, FIRE, CHILL }
+enum { POP, GOO, FIRE, CHILL, CLAP, SPLASH }
 var _deadly := false
 
 ## A zombie has just died. Up to 1,500 times a second.
 func on_kill(h: HordeManager, i: int, src: int) -> void:
 	if src != HordeManager.Src.CHEAT: earn(h, i, src)
+	if (_claps or _melts) and src == HordeManager.Src.PLAYER: _flower(h, i)
 	if not _deadly or src == HordeManager.Src.CHEAT: return
 	var t := h.tier[i]; var p := Vector3(h.px[i], h.py[i], h.pz[i]); var peer := h.last_hit[i]
 	if t == 0 and _add.has(&"shambler_pop"): _queue(POP, p, 2.5, full(h, i) * plus(&"shambler_pop"), peer)
@@ -547,6 +582,37 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 		if _jack >= 100:
 			_jack = 0
 			if Game.loot: Game.loot.drop(p, "usd", int(DB.tiers[t].usd * plus(&"jackpot") * pay(src) * (Game.siren.usd_mult() if Game.siren else 1.0)))
+
+var _claps := false; var _melts := false
+var _toll: Dictionary[int, int] = {}
+## The flowers Thunderclap and Meltdown answer a kill by hand. What they kill themselves counts as a trap, so neither feeds itself.
+func _flower(h: HordeManager, i: int) -> void:
+	var peer := h.last_hit[i]; var p := Vector3(h.px[i], h.py[i], h.pz[i])
+	if _claps and Talents.of(peer, "thunderclap"):
+		_toll[peer] = _toll.get(peer, 0) + 1
+		if _toll[peer] % 30 == 0: _queue(CLAP, p, 9.0, 0.7, peer)
+	if _melts and h.acid_t[i] > 0.0 and Talents.of(peer, "meltdown"): _queue(SPLASH, p, 4.0, h.acid_v[i], peer)
+## The flowers Phoenix, Cold Snap and Aftershock, asked for by the player they save. Each at most every ten seconds.
+const SAVES: Array[String] = ["phoenix", "cold_snap", "aftershock"]
+const SAVE_EVERY := 10.0
+var _saved := {}
+func cmd_save(what: String) -> void:
+	var peer := Net.cmd_sender; var h := Game.horde; var who: Node3D = Game.players.get(peer); var key := "%d %s" % [peer, what]
+	if h == null or who == null or not what in SAVES or not Talents.of(peer, what) or GameState.run_time < float(_saved.get(key, -99.0)): return
+	_saved[key] = GameState.run_time + SAVE_EVERY; var p := who.global_position
+	for i in h.in_radius(p, 9.0, 120):
+		var x := h.px[i] - p.x; var z := h.pz[i] - p.z; var d := sqrt(x * x + z * z) + 0.1
+		match what:
+			"phoenix": h.jolt(i, x / d * 9.0, z / d * 9.0, 0.5, 0.4); h.burn(i, full(h, i) * 0.2, 4.0); h.last_hit[i] = peer; h.damage(i, full(h, i) * 0.4 / h.fury, 0, HordeManager.Src.HAZARD, peer, 1.0)
+			"cold_snap": h.slow(i, 0.7, 5.0); h.stun_for(i, 3.0)
+			"aftershock": h.jolt(i, x / d * 14.0, z / d * 14.0, 0.8, 1.2)
+	Net.broadcast(&"boons", &"ev_saved", [what, p])
+func ev_saved(what: String, p: Vector3) -> void:
+	if Game.fx == null: return
+	match what:
+		"phoenix": Game.fx.explosion(p, 8.0, &"fire", 0.5); Game.fx.shockwave(p, 9.0, Color("ff8a3c"), 0.6); Audio.play_at(&"explosion_big", p, -4.0)
+		"cold_snap": Game.fx.explosion(p, 6.0, &"frost", 0.3); Game.fx.shockwave(p, 9.0, Color("9fe6ff"), 0.6); Audio.play_at(&"explosion_frost", p)
+		"aftershock": Game.fx.shockwave(p, 9.0, Color("e0b27a"), 0.6); Audio.play_at(&"explosion_medium", p, -2.0)
 
 func _queue(kind: int, p: Vector3, r: float, amount: float, peer: int) -> void:
 	if _pops.size() < BACKLOG: _pops.append([kind, p, r, amount, peer])
@@ -573,6 +639,11 @@ func _work(dt: float) -> void:
 				if not is_instance_valid(p) or p.get(&"downed") or p.get(&"away"): continue
 				for i in h.in_radius(p.global_position, 2.5, 30): h.damage(i, full(h, i) * plus(&"porcupine") * 0.25 / h.fury, HordeManager.NO_FX, HordeManager.Src.HAZARD, peer, 1.0)
 
+func ev_clap(arcs: PackedVector3Array) -> void:
+	if Game.fx == null: return
+	for k in range(0, arcs.size() - 1, 2): Game.fx.arc(PackedVector3Array([arcs[k], arcs[k + 1]]), Color("c9b0ff"))
+	Audio.play_at(&"explosion_emp", arcs[1], -4.0)
+
 func _go_off(h: HordeManager) -> void:
 	var kinds := PackedInt32Array(); var pts := PackedVector3Array(); var rs := PackedFloat32Array()
 	var now := _pops.slice(0, BUDGET); _pops = _pops.slice(BUDGET)
@@ -583,6 +654,11 @@ func _go_off(h: HordeManager) -> void:
 				h.damage_area(o[1], o[2], o[3] / h.fury, HordeManager.Src.HAZARD, o[4], 0.0, 1.0, 3.0)
 				if pts.size() < STILL_POPS: kinds.append(o[0]); pts.append(o[1]); rs.append(o[2])
 			FIRE: for i in h.in_radius(o[1], o[2], int(plus(&"wildfire"))): h.burn(i, o[3], 2.5, true)
+			CLAP:
+				var arcs := PackedVector3Array(); var top_ := (o[1] as Vector3) + Vector3.UP * 9.0
+				for i in h.in_radius(o[1], o[2], 8): arcs.append(top_); arcs.append(h.pos_of(i)); h.damage(i, full(h, i) * o[3] / h.fury, 0, HordeManager.Src.HAZARD, o[4], 1.0)
+				if not arcs.is_empty(): Net.broadcast(&"boons", &"ev_clap", [arcs])
+			SPLASH: for i in h.in_radius(o[1], o[2], 4): h.acid(i, o[3], 3.0); h.damage(i, full(h, i) * 0.25 / h.fury, HordeManager.NO_FX, HordeManager.Src.HAZARD, o[4], 1.0)
 			CHILL: for i in h.in_radius(o[1], o[2], int(plus(&"cold_shoulder"))): h.slow(i, o[3], 2.0)
 	if not pts.is_empty(): Net.broadcast(&"boons", &"ev_pops", [kinds, pts, rs])
 

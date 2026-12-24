@@ -21,7 +21,7 @@ var _t := 0.0
 
 func reset() -> void:
 	for k in KEYS: bank[k] = 0; total_earned[k] = 0; _frac[k] = 0.0
-	bank.usd = START_USD + START_MATE * maxi(0, Net.player_count() - 1)
+	bank.usd = START_USD + START_MATE * maxi(0, Net.player_count() - 1) + (Talents.PIGGY if Talents.has("piggy_bank") else 0)
 	changed.emit()
 
 func can_afford(cost: Dictionary) -> bool:
