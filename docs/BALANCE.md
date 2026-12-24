@@ -2,7 +2,7 @@
 
 The user's words: "balanced early game but very impactful end game, so at a certain point players can stomp the zombies and win the game."
 
-The world: a canyon. The village is a rectangle at the south end; relays push its front line north from z=-30 to z=-118. The whole horde comes out of the Dread Gate (north, z<-152) and down one hill. The gate cannot be camped: zombies are veiled north of z=-152 and the Evil Towers punish anyone near it.
+The world: a canyon. The village is a rectangle at the south end; every relay powers a circle to build in, so the village grows north from z=-30, relay by relay. The whole horde comes out of the Dread Gate (north, z<-152) and down one hill. The gate cannot be camped: zombies are veiled north of z=-152 and the Evil Towers punish anyone near it.
 
 A solo run has five acts. Times are for a decent player, which the bot at `--skill=0.7` stands in for (it clicks faster than a person but plays plainly).
 

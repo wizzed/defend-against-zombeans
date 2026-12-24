@@ -73,8 +73,8 @@ func _again() -> void:
 		check(await soon(func() -> bool: return Game.gadgets.loadouts.values().any(func(l: Dictionary) -> bool: return "pump" in l.weapons and l.gear.vest > 0)), "the friend shops again")
 		p.teleport(ground(0, 16)); lay("steel_wall", Vector3(-20, 0, 18)); var w := b.of_kind("wall")[0]; w.hp = w.max_hp() * 0.5; GameState.kills = 60000; GameState.run_time += 60.0
 		check(await soon(func() -> bool: return Game.players.size() == 1, 25.0), "host carries on alone"); check(GameState.active(), "in the same run")
-		cmd(&"gadgets", &"cmd_gadget", ["cryomine", ground(6, 10), Vector3.ZERO]); Game.hud.open_pause(); await wait(0.3); check(get_tree().paused, "alone, pause stops the world")
-		check(await soon(func() -> bool: return mate() != null, 40.0), "the friend is back"); check(not get_tree().paused, "which starts the world again"); Game.hud.close_all()
+		cmd(&"gadgets", &"cmd_gadget", ["cryomine", ground(6, 10), Vector3.ZERO]); Game.hud.open_pause(); await wait(0.3); check(not get_tree().paused, "a hosted game never stands still, not even with nobody else in it")
+		check(await soon(func() -> bool: return mate() != null, 40.0), "the friend is back"); check(not get_tree().paused, "and the world goes on"); Game.hud.close_all()
 	else:
 		await meet(8); p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4.5)); await wait(0.6); p.weapons.buy("pump"); await soon(func() -> bool: return "pump" in p.weapons.owned)
 		cmd(&"gadgets", &"cmd_buy_gear", ["vest"]); await soon(func() -> bool: return int(p.gear.get("vest", 0)) > 0); check("pump" in p.weapons.owned and int(p.gear.get("vest", 0)) > 0, "buys a gun and a vest")

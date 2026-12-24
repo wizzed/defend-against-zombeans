@@ -380,6 +380,7 @@ func _find_coins() -> void:
 func _nerve() -> float: return (6.0 + guns() * 1.0) * lerpf(3.2, 1.0, skill)  # Beginners do not see it coming.
 
 func _note(k: String) -> void: _tally["dial-" + k] = _tally.get("dial-" + k, 0) + 1
+var _heard_t := 0.0
 func _dial() -> void:
 	var s := Game.siren; var now := GameState.run_time; var n := guns()
 	if GameState.phase != GameState.Phase.PLAYING or n < 1: return
@@ -390,6 +391,10 @@ func _dial() -> void:
 		elif now >= _calm_until and s.volume < s.cap() and _hall_hp > 0.7: _cmd(&"siren", &"cmd_set_volume", [s.volume + step]); _calm_until = now + 1.5; return
 	elif s.volume > 10 and now > _calm_until - 4.0 and (_hall_hp < 0.35 or (_safe_t < 1.0 and _at_wall > _nerve() * 2.0)):
 		_cmd(&"siren", &"cmd_set_volume", [maxi(10, int(s.volume * 0.5 / 10) * 10)]); _calm_until = now + 25; _note("panic")
+	# The banner said it: the horde rages, turn it down. A better player does it at once, --deaf never.
+	elif Game.horde.rage > 0.0 and not Game.flag("deaf") and skill >= 0.3:
+		var low := maxi(20, int(100.0 * (1.0 - Game.horde.rage) / 10) * 10)
+		if s.volume > low and now > _heard_t: _cmd(&"siren", &"cmd_set_volume", [low]); _heard_t = now + lerpf(12.0, 4.0, skill); _note("rage")
 	elif now < _calm_until: pass
 	elif _at_wall > _nerve() * lerpf(3.5, 1.5, skill) and s.volume > 40: _cmd(&"siren", &"cmd_set_volume", [maxi(40, int(s.volume * 0.7 / 10) * 10)]); _calm_until = now + lerpf(12.0, 6.0, skill); _note("overrun")
 	elif _crumbling: _cmd(&"siren", &"cmd_set_volume", [maxi(10, s.volume - maxi(30, int(s.volume * 0.15 / 10) * 10))]); _calm_until = now + lerpf(9.0, 5.0, skill); _note("crumble"); _shift_down(); return
