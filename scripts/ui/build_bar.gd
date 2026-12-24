@@ -56,8 +56,28 @@ func opened() -> void:
 	if Game.player and Game.player.build_id != "": select_id(Game.player.build_id)
 	else: _apply()
 
+# The overhead view has a free pointer: tabs and cards are buttons there.
+## [Rect2, tab or 0, card or -1] as drawn last.
+var _hits: Array[Array] = []
+var _hover := -1
+func _hit(at: Vector2) -> int:
+	if not visible or _s.x < 0.6: return -1
+	var q := get_global_transform_with_canvas().affine_inverse() * at
+	for i in range(_hits.size() - 1, -1, -1): if (_hits[i][0] as Rect2).has_point(q): return i
+	return -1
+## Is the pointer over the bar? Nothing is built behind it.
+func covers(at: Vector2) -> bool: return _hit(at) >= 0
+func click(at: Vector2) -> bool:
+	var i := _hit(at)
+	if i < 0: return false
+	var c: int = _hits[i][1]; var k: int = _hits[i][2]
+	if c > 0 and c != cat and _lists.has(c): cat = c; _apply()
+	elif k >= 0 and k < _lists[cat].size(): _pick[cat] = k; _moved.y += 60.0; _apply()
+	return true
+
 ## Number row and wheel while in build mode. Returns true when the event was ours.
 func handle(e: InputEvent) -> bool:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and Game.player.overhead and not Pad.active: return click(e.position)
 	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
 		if e.is_action_pressed("build_next"): step(1)
 		elif e.is_action_pressed("build_prev"): step(-1)
@@ -79,6 +99,8 @@ func _process(dt: float) -> void:
 	visible = _s.x > 0.02
 	if not visible: return
 	if on: _offer_lost()
+	var hover := _hit(Game.player.cursor()) if on and Game.player.overhead and not Pad.active else -1
+	if hover != _hover: _hover = hover; queue_redraw()
 	# Something else may pick a building too: the card follows the ghost.
 	if on and Game.player.build_id != "" and Game.player.build_id != current(): _follow(Game.player.build_id)
 	for id in _lists[cat]: _lift[id] = UI.spring(_lift.get(id, Vector2.ZERO), 1.0 if id == current() else 0.0, dt, 380, 20)
@@ -86,12 +108,13 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var y := size.y + (1.0 - _s.x) * 420.0; var cx := size.x * 0.5 + 52.0
-	var list: Array = _lists[cat]; var gap := 7.0
+	var list: Array = _lists[cat]; var gap := 7.0; _hits = [[Rect2(cx - 498, y - 154, 996, 154), 0, -1]]
+	var free: bool = Game.player != null and Game.player.overhead and not Pad.active
 	# Tabs
 	var tw := 122.0; var tx := cx - tw * 4.0
 	for c in range(1, 9):
-		var on := c == cat; var r := Rect2(tx + (c - 1) * tw + 3, y - 224 - (8 if on else 0), tw - 6, 66)
-		UI.plate(ci, r, UI.RED if on else UI.PLUM_2, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 50 + c, "shine": false, "shadow": false})
+		var on := c == cat; var r := Rect2(tx + (c - 1) * tw + 3, y - 224 - (8 if on else 0), tw - 6, 66); var lit := free and _hover == _hits.size(); _hits.append([r, c, -1])
+		UI.plate(ci, r, UI.RED if on else UI.PLUM_3 if lit else UI.PLUM_2, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 50 + c, "shine": false, "shadow": false})
 		if not Pad.active: UI.keycap(ci, r.position + Vector2(17, 9), str(c), 26, 1)
 		Glyphs.draw(ci, "cat%d" % c, r.position + Vector2(r.size.x * 0.5, 23), 34, UI.GOLD if on else UI.MUTE, 3)
 		UI.text(ci, r.position + Vector2(r.size.x * 0.5, 47), DB.CATEGORIES[c], 18, UI.CREAM if on else UI.MUTE, 1, UI.black)
@@ -101,8 +124,8 @@ func _draw() -> void:
 	var x0 := cx - (list.size() * (CARD.x + gap) - gap) * 0.5
 	for i in list.size():
 		var id: String = list[i]; var c := price(id); var l: float = _lift.get(id, Vector2.ZERO).x; var ok := Economy.can_afford(c)
-		var r := Rect2(x0 + i * (CARD.x + gap), y - 144 - l * 14.0, CARD.x, CARD.y).grow(l * 5.0)
-		UI.plate(ci, r, UI.CREAM if l > 0.5 else UI.PLUM_2, {"r": 14, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 90 + i, "inset": UI.GOLD if l > 0.5 else Color.TRANSPARENT, "inset_gap": 5.0, "inset_w": 3.5, "shine": false, "shadow": false})
+		var r := Rect2(x0 + i * (CARD.x + gap), y - 144 - l * 14.0, CARD.x, CARD.y).grow(l * 5.0); var lit := free and _hover == _hits.size(); _hits.append([r, 0, i])
+		UI.plate(ci, r, UI.CREAM if l > 0.5 else UI.PLUM_3 if lit else UI.PLUM_2, {"r": 14, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 90 + i, "inset": UI.GOLD if l > 0.5 else Color.TRANSPARENT, "inset_gap": 5.0, "inset_w": 3.5, "shine": false, "shadow": false})
 		UI.icon(ci, id, Rect2(r.position + Vector2(10, 6), Vector2(r.size.x - 20, r.size.y - 44)), Color.WHITE if ok else Color(0.62, 0.52, 0.58, 0.85))
 		var usd := int(c.get("usd", 0)); var short := int(Economy.bank.usd) < usd
 		var fg := UI.INK if l > 0.5 else UI.CREAM
@@ -121,7 +144,7 @@ var _top := 28.0
 func card_top() -> float: return (get_global_transform() * Vector2(0, _top)).y
 ## The big card above the tray.
 func _card(ci: RID, at: Vector2, id: String) -> void:
-	var d := DB.building(id); var rows := brief(d); var w := 760.0; var h := maxf(150.0, 106.0 + rows.size() * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h - 50.0
+	var d := DB.building(id); var rows := brief(d); var w := 760.0; var h := maxf(150.0, 106.0 + rows.size() * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h - 50.0; _hits.append([r, 0, -1])
 	UI.plate(ci, r, UI.CREAM, {"r": 24, "inset": UI.RED, "wonk": 3.0, "seed": 61, "screws": false, "shine": false})
 	UI.rr(ci, Rect2(r.position + Vector2(18, 18), Vector2(116, 112)), 16, UI.CREAM_2)
 	UI.icon(ci, id, Rect2(r.position + Vector2(22, 20), Vector2(108, 104)))
@@ -143,7 +166,7 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The keys stand on a strip of their own above the card: the card is only about the building.
-	var keys := ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    [build_cam] %s    [%s] Done" % ["On foot" if Game.player and Game.player.overhead else "Overhead", "dash" if Pad.active else "build_mode"]
+	var keys := ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    Hold [sell] Sell    [build_cam] %s    [%s] Done" % ["On foot" if Game.player and Game.player.overhead else "Overhead", "dash" if Pad.active else "build_mode"]
 	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT); var ky := r.position.y - 27.0; var kx := at.x + _moved.x
 	UI.plate(ci, Rect2(kx - kw * 0.5 - 20, ky - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
 	UI.rich(ci, Vector2(kx, ky - 1), keys, 19, UI.CREAM, 1)

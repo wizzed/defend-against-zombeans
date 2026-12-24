@@ -36,15 +36,15 @@ func _draw() -> void:
 	var f := _b.hp / _b.max_hp()
 	UI.bar(ci, Rect2(x + 134, 90, w - 162, 18), f, UI.GREEN if f > 0.6 else (UI.GOLD if f > 0.3 else UI.RED))
 	UI.text(ci, Vector2(x + 134 + (w - 162) * 0.5, 99), ("%s / %s" % [UI.commas(ceili(_b.hp)), UI.commas(int(_b.max_hp()))] if _b.data.id != "town_hall" else "%d%%" % ceili(f * 100.0)), 18, UI.CREAM, 1, UI.black, 4)
-	var wrench := Game.player != null and not Game.player.build_mode; var hold := "Hold " if Pad.active else ""
+	var wrench := Game.player != null and not Game.player.build_mode; var hold := "Hold " if Pad.active else ""; var quiet := wrench and Pad.active
 	var a := "" if up.is_empty() else hold + "[interact] Upgrade" if wrench else "[build_upgrade] Upgrade"
-	var c := "" if d.preplaced else "Sell value" if wrench else hold + "[sell] Sell"
+	var c := "" if d.preplaced else "Sell value" if quiet else "Hold [sell] Sell"
 	if not prices.is_empty(): up = prices; sell = prices
 	# Late prices need a line of their own, below the words.
 	var room := w - 48.0; var wide := (a != "" and _words(a, 23) + 16.0 + price_width(up, 20) > room) or (c != "" and _words(c, 23) + 16.0 + price_width(sell, 20) > room)
 	lines.clear()
 	for k in 2:
-		var t: String = [a, c][k]; var sum: Dictionary = [up, sell][k]; var col := UI.MUTE if k == 1 and wrench else UI.CREAM
+		var t: String = [a, c][k]; var sum: Dictionary = [up, sell][k]; var col := UI.MUTE if k == 1 and quiet else UI.CREAM
 		if t == "":
 			if k == 0: UI.text(ci, Vector2(x + 24, 144), "Top level" if d.max_level() > 1 else "No upgrades", 23, UI.MUTE)
 			elif low > 200: UI.rich(ci, Vector2(x + 24, 192), "Hold [fire] to repair", 23, UI.MUTE)

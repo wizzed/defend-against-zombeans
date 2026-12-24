@@ -291,7 +291,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if Game.player.ui_open or (Game.hud and Game.hud.any_open()): return
 	if e is InputEventJoypadButton and e.is_action("ping"): _pad_ping(e.pressed)
 	elif e.is_action_pressed("ping"): ping_from_view()
-	elif e.is_action_pressed("emote") and not Game.player.build_mode: open_talk()  # The same key sells in build mode.
+	elif e.is_action_pressed("emote") and not Game.player.build_mode and not (Game.player.aims_sale() and e.is_action("sell")): open_talk()  # The same key sells in build mode and with the wrench.
 	elif e is InputEventKey and e.pressed and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Net.player_count() > 1: get_viewport().set_input_as_handled(); open_talk(true)
 
 ## One pad button for both: a tap pings, a hold emotes.

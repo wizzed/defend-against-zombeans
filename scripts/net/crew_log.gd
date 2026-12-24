@@ -21,7 +21,7 @@ func before(system: StringName, method: StringName, args: Array, peer: int) -> D
 			if peer != 1 and who != peer and Net.in_run(who) and not b.data.preplaced:
 				var asked: Array = _asked.get(peer, [0, -9999]); _asked[peer] = [a, Time.get_ticks_msec()]
 				if asked[0] != a or Time.get_ticks_msec() - int(asked[1]) > 3000:
-					Net.send_to(peer, &"build", &"ev_denied", ["%s built that. Press again to sell it" % Net.name_of(who)]); return {"no": true}
+					Net.send_to(peer, &"build", &"ev_denied", ["%s built that. Do it again to sell it" % Net.name_of(who)]); return {"no": true}
 		&"cmd_buy_weapon", &"cmd_upgrade_weapon":
 			if a is String and DB.weapon(a): out.what = ("bought %s" if method == &"cmd_buy_weapon" else "upgraded %s") % DB.weapon(a).name
 		&"cmd_buy_gear", &"cmd_buy_gadget": out.what = "bought gear"

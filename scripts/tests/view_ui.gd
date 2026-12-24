@@ -9,7 +9,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
 	_records(); if Game.flag("pad"): Pad.use(true)
 	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_tip0", _goal_tips.bind(0)], ["menu_tip3", _goal_tips.bind(3)], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
-		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["build_rich", _build_rich], ["build_cards", _build_cards], ["build_pad", _build_pad], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
+		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["boss_ready", _boss_ready], ["siren_boss", _siren_boss], ["sell_wrench", _sell_wrench], ["sell_build", _sell_build], ["build_rich", _build_rich], ["build_cards", _build_cards], ["build_pad", _build_pad], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
 	for s in shots:
 		if only.size() > 0 and not s[0] in only: continue
 		await s[1].call()
@@ -114,6 +114,13 @@ func _build() -> void:
 func _inspect() -> void:
 	await _mid(); hud.guide.skip(); Game.player.weapons.equip(4, "wrench"); var b := Game.build.town_hall; b.hp = b.max_hp() * 0.55
 	hud.inspect._b = b; hud.inspect.set_meta("on", true); hud.inspect._t = 99.0; hud.prompt("E  Upgrade Town Hall")
+func _tower() -> Building:
+	hud.guide.skip(); var p := Game.player; var t := Game.build.place_free("watchtower", Game.build.snap(Vector3(-9, 0, 14), "watchtower", 0)); p.teleport(Vector3(-9, 0, 19)); await get_tree().create_timer(0.3).timeout
+	var d := t.center() - p.eye_pos(); p.yaw = atan2(-d.x, -d.z); p.pitch = atan2(d.y, Vector2(d.x, d.z).length()); return t
+func _sell_wrench() -> void: await _mid(); await _tower(); Game.player.weapons.equip(4, "wrench"); await get_tree().create_timer(1.0).timeout
+func _sell_build() -> void: await _mid(); await _tower(); Game.player.set_build_mode(true); hud.build_bar.select_id("tesla"); await get_tree().create_timer(1.0).timeout
+func _boss_ready() -> void: await _mid(); hud.guide.skip(); GameState._next_ms = 4; GameState.kills = GameState.cap(); await get_tree().create_timer(0.8).timeout; print("WAITING ", GameState.waiting())
+func _siren_boss() -> void: await _boss_ready(); hud.open_siren(); await get_tree().create_timer(0.8).timeout
 func _siren_start() -> void: await _start(); hud.open_siren()
 func _siren() -> void: await _mid(); Game.horde.met = PackedInt64Array([190000, 60000, 21000, 3000, 0]); Settings.values["show_fps"] = true; Game.siren.overdrive_cd = 0.0; hud.open_siren()
 func _siren_jam() -> void:

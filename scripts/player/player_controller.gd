@@ -384,7 +384,7 @@ func _physics_process(dt: float) -> void:
 		# The horde needs this every tick or it forgets we exist.
 		if Game.horde and not left_alone(): Game.horde.add_attractor(global_position, HordeManager.sense(global_position), self, 0.6, true)
 		_walk_on(dt)
-	_interact(dt); _stop_key(dt)
+	_interact(dt); _wrench_sell(dt); _stop_key(dt)
 	_build_input(dt)
 	weapons.tick(dt)
 
@@ -724,6 +724,8 @@ func set_gear(slot: String, level: int) -> void:
 # ---------------------------------------------------------------- interactions
 
 func _say(t: String) -> void:
+	# Nothing can go up here because something stands here: say what can be done with that instead.
+	if build_mode and _sale != "" and not note_ok and _run_from == Vector3.INF: t = _sale
 	if t == _prompt: return
 	_prompt = t
 	if Game.hud: Game.hud.prompt(t)
@@ -775,6 +777,7 @@ func _interact(dt: float) -> void:
 		_hold_t = 0.0; hold_progress = 0.0; _hold_what = ""
 
 func _find_target() -> Dictionary:
+	_sale_b = null
 	var p := global_position; var e := Settings.key_text("interact"); var held := _shared() and weapons.can_reload()
 	for id: int in Game.players:
 		var o: Node3D = Game.players[id]
@@ -784,7 +787,9 @@ func _find_target() -> Dictionary:
 	if b:
 		if weapons.current == 4 and weapons.current_id() == "wrench":
 			var a := aimed_building(6.0)
-			if a and a.level < a.data.top_level(): return {"kind": "upgrade", "text": ("Hold %s to upgrade" if held else "%s  Upgrade") % e, "uid": a.uid}
+			if can_sell(a) and not _pad_on(): _sale_b = a
+			if a and a.level < a.data.top_level(): return {"kind": "upgrade", "text": (("Hold %s to upgrade" if held else "%s  Upgrade") % e) + ("     Hold %s to sell" % Settings.key_text("sell") if _sale_b else ""), "uid": a.uid}
+			if _sale_b: return {"kind": "sell", "text": sale_text(a)}
 		for s in b.of_kind("siren"):
 			if _flat(s.global_position) < 5.0 + s.data.size.x * 0.5: return {"kind": "siren", "text": (("Hold %s: ring for the boss" if held else "%s  Siren: ring for the boss") if GameState.waiting() else "Hold %s for the Siren" if held else "%s  Siren console") % e}
 		for s in b.working("armory"):
@@ -808,6 +813,43 @@ func _find_target() -> Dictionary:
 		var n: int = Game.terrain.call("nearest_node", p, 3.2)
 		if n >= 0: return {"kind": "harvest", "text": "Hold %s to salvage" % e, "hold": 0.8, "node": n}
 	return {}
+
+# ---------------------------------------------------------------- selling: one held key, in build mode and with the wrench out
+
+## What the wrench points at and can be sold. A pad has no free button for it there: it sells in build mode.
+var _sale_b: Building
+## Build mode: what the sell key would do to the building in view, "" for nothing.
+var _sale := ""
+var _sale_t := 0.0
+## Holding on sells the next building in view, but never asks for the same one twice.
+var _sold_uid := -1
+var _sold := {}
+
+static func can_sell(b: Building) -> bool:
+	return b != null and is_instance_valid(b) and not b.dead and not b.data.preplaced and not (b.data.kind == "dawn" and b.level >= DawnEngine.LIT)
+static func sale_text(b: Building) -> String:
+	return "Hold %s to sell %s for %s" % [Settings.key_text("sell"), b.data.name, Economy.cost_text(Game.build.sell_value(b))]
+func aims_sale() -> bool: return _sale_b != null and is_instance_valid(_sale_b) and can_act() and not build_mode
+
+func _wrench_sell(dt: float) -> void:
+	if not can_act() or build_mode or input_blocked() or weapons.current_id() != "wrench": _sale_b = null; return
+	if _pad_on(): return
+	if not pressed("sell"): _sold_uid = -1
+	var was := hold_progress; var x := _tap_hold("sell", HOLD, dt)
+	if not aims_sale(): hold_progress = was
+	if x == 2 and _sell(_sale_b): _held["sell"] = 0.0001; _scan = 0.0
+
+func _sell(b: Building) -> bool:
+	if b == null or not is_instance_valid(b) or b.uid == _sold_uid: return false
+	if not Game.build.removed.is_connected(_on_sold): Game.build.removed.connect(_on_sold)
+	_sold_uid = b.uid; _sold = {"uid": b.uid, "name": b.data.name, "for": Economy.cost_text(Game.build.sell_value(b))}
+	Net.send_cmd(&"build", &"cmd_sell", [b.uid]); rig.grab()
+	return true
+
+func _on_sold(b: Building, destroyed: bool) -> void:
+	if _sold.get("uid", -1) != b.uid: return
+	if not destroyed and Game.hud: Game.hud.toast("Sold %s for %s" % [_sold.name, _sold["for"]], UI.GOLD)
+	_sold = {}
 
 func _flat(q: Vector3) -> float: return Vector2(q.x - global_position.x, q.z - global_position.z).length()
 
@@ -861,7 +903,7 @@ func ray(from: Vector3, to: Vector3, mask := 3) -> Dictionary:
 func set_build_mode(on: bool) -> void:
 	if on == build_mode: return
 	build_mode = on
-	_run_from = Vector3.INF; _held.clear(); orders = {}; note_ok = false; hold_progress = 0.0
+	_run_from = Vector3.INF; _held.clear(); orders = {}; note_ok = false; _sale = ""; _sale_b = null; _sold_uid = -1; hold_progress = 0.0
 	if not on: _set_overhead(false); _hide_ghost()
 	_say("")
 	weapons.cancel(); rig.build_changed()
@@ -911,6 +953,8 @@ func _build_input(dt: float) -> void:
 		else: set_build_mode(false)
 		return
 	if build_id == "": _hide_ghost(); return
+	# The pointer is on the menu, not on the ground behind it.
+	if overhead and _run_from == Vector3.INF and not _pad_on() and Game.hud and Game.hud.build_bar.covers(_cursor): _hide_ghost(); _say(""); return
 	if BuildPlan.can_run(DB.building(build_id)): _run_input(); return
 	_run_from = Vector3.INF
 	var at := build_point()
@@ -977,6 +1021,7 @@ func _thump(n: int) -> void:
 	rig.slam(); add_shake(0.07 + 0.12 * k); _land_v -= 0.55 * k + 0.15; Pad.rumble(0.25 + 0.2 * k, 0.3 + 0.4 * k, 0.09 + 0.1 * k)
 
 # Orders for more than one building. On a pad three buttons each carry two of them: tap for one, hold for the other.
+# On a keyboard selling is held too: it cannot be taken back.
 #   sell (hold) / take back (tap)     move the line (hold) / turn (tap)     upgrade the group (hold) / this one (tap)
 # None of them sits on the aiming stick: fixing is a click of the walking one.
 const RUN_REACH := 75.0
@@ -1017,14 +1062,19 @@ func _orders(dt: float) -> void:
 		if _one_button("build_fix", "build_upgrade"): fix = up == 1; up = 2 if up == 2 else 0
 		else: fix = _tap_hold("build_fix", HOLD, dt) == 1  # Held, the same click hurries the overhead view along.
 	else:
-		sold = just("sell"); undo = just("build_undo"); turn = just("rotate_build"); move = just("build_move"); fix = just("build_fix")
+		sold = _tap_hold("sell", HOLD, dt) == 2; undo = just("build_undo"); turn = just("rotate_build"); move = just("build_move"); fix = just("build_fix")
 		up = _tap_hold("build_upgrade", HOLD, dt)
 	var b := Game.build; _orders_t -= dt
+	_sale_t -= dt
+	if _sale_t <= 0.0:
+		_sale_t = 0.1; var seen := aimed_building(BUILD_REACH); _sale = sale_text(seen) if can_sell(seen) else ""
+	if not pressed("sell"): _sold_uid = -1
 	if turn: build_rot = (build_rot + 1) % 8; Audio.play(&"build_rotate", -6.0)
 	if not (sold or undo or move or fix or up > 0) and _orders_t > 0.0: return
 	_orders_t = 0.25
 	var aim := aimed_building(BUILD_REACH); var near := build_point() if overhead else global_position
-	if sold and aim: Net.send_cmd(&"build", &"cmd_sell", [aim.uid]); rig.grab()
+	if sold and _sell(aim): _sale = ""; _sale_t = 0.0
+	if sold and not _pad_on(): _held["sell"] = 0.0001
 	if undo: Net.send_cmd(&"build", &"cmd_undo"); rig.grab()
 	if move and Terrain.canyon():
 		var m := b.plan.plan_move(aim); Net.send_cmd(&"build", &"cmd_move_line", [aim.uid if aim else 0])

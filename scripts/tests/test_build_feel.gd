@@ -3,7 +3,7 @@ extends PlayKit
 ## Undo, fix, group orders and moving the line: test_build_feel_b. Two machines: tools/pair_test.sh test_build_feel_net 27775.
 func play() -> void:
 	await start()
-	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["pad", _pad]]:
+	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["sell", _sell], ["pad", _pad]]:
 		if want(part[0]): await start(); await (part[1] as Callable).call()
 
 # ---------------------------------------------------------------- helpers shared with part b
@@ -139,7 +139,7 @@ func _hands() -> void:
 	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_V); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4 and V: walls from above (%s)" % p.build_id)
 	await point(Vector3(-14, 0, z)); var was := purse(); mouse(MOUSE_BUTTON_LEFT, true); await steps(4); await point(Vector3(5, 0, z)); check(walls().is_empty(), "nothing stands before the button is let go"); mouse(MOUSE_BUTTON_LEFT, false); await steps(5); var n := walls().size(); check(n >= 5 and same(spent(was), {"usd": 25 * n}), "drag with the mouse: %d walls" % n)
 	await key(KEY_Z); await steps(4); check(walls().is_empty() and same(purse(), was), "Z takes them back, all of the money too")
-	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await key(KEY_T); await steps(4); check(walls().is_empty(), "T sells it")
+	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await steps(10); check(p._prompt.begins_with("Hold T to sell Wood Wall for $"), "the prompt says how: %s" % p._prompt); await key(KEY_T); await steps(4); check(walls().size() == 1, "a tap of T sells nothing"); await key(KEY_T, 40); await steps(4); check(walls().is_empty(), "T held sells it")
 	await key(KEY_5); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
 	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and p.build_mode, "right click comes down"); mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.build_mode, "and again stops building")
@@ -152,6 +152,21 @@ func mouse(i: MouseButton, down: bool) -> void: var e := InputEventMouseButton.n
 func point(at: Vector3) -> void:
 	p._over_pos = ground(at.x, at.z); await steps(2); await get_tree().process_frame; await get_tree().process_frame
 	var e := InputEventMouseMotion.new(); e.position = p.camera.unproject_position(ground(at.x, at.z)); e.relative = Vector2(3, 0); get_viewport().push_input(e, true); await steps(2)
+
+## Selling on foot: the wrench and one held key.
+func _sell() -> void:
+	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
+	var at := b.snap(ground(-9, 14), "watchtower", 0); var a := b.place_free("watchtower", at); var c := b.place_free("watchtower", b.snap(ground(-3, 14), "watchtower", 0)); await steps(3); age()
+	p.teleport(ground(-6, 19)); p.weapons.equip(4, "wrench"); await secs(0.6); face(a.center()); await secs(0.4)
+	check(p.aims_sale() and p._prompt.contains("Hold T to sell"), "the wrench on a tower says so: %s" % p._prompt)
+	var was := purse(); var worth := b.sell_value(a); await key(KEY_T, 4); await steps(4); check(is_instance_valid(a) and b.count("watchtower") == 2 and not (Game.hud.any_open()), "a tap sells nothing and opens nothing")
+	var e := InputEventKey.new(); e.physical_keycode = KEY_T; e.keycode = KEY_T; e.pressed = true; Input.parse_input_event(e); await secs(0.6)
+	check(b.count("watchtower") == 1, "held it does"); check(int(Economy.bank.usd) - int(was.usd) == int(worth.usd), "for %s" % worth)
+	face(c.center()); await secs(0.9); check(b.count("watchtower") == 0, "still held: the next one in view goes too")
+	e = InputEventKey.new(); e.physical_keycode = KEY_T; e.keycode = KEY_T; Input.parse_input_event(e); await steps(3)
+	# What the village came with stays.
+	var hall := b.town_hall; p.teleport(hall.position + Vector3(0, 0, hall.data.size.y * 0.5 + 3.0)); await steps(4); face(hall.center()); await secs(0.4); check(not p.aims_sale() and not p._prompt.contains("sell"), "nobody sells the Town Hall (%s)" % p._prompt)
+	p.virtual_input = true
 
 ## A controller, with its shared tap and hold buttons.
 func _pad() -> void:

@@ -52,7 +52,7 @@ func _ready() -> void:
 	_up = TinButton.make("Siren level", UI.GOLD, func(): Net.send_cmd(&"siren", &"cmd_upgrade"), "", 27); _up.show_cost = true; _up.focus_mode = FOCUS_NONE
 	UI.place(_up, stage, Rect2(1330, 802, 304, 94))
 	# Only once the count is full, over everything else on the desk.
-	_ring = TinButton.make("RING FOR THE BOSS", UI.RED, _ring_it, "horns", 40); _ring.focus_mode = FOCUS_NONE; UI.place(_ring, stage, Rect2(600, 22, 720, 118)); _ring.visible = false
+	_ring = TinButton.make("", UI.GOLD, _ring_it, "", 54); _ring.focus_mode = FOCUS_NONE; UI.place(_ring, stage, RING_AT); _ring.visible = false; _ring.pivot_offset = RING_AT.size * 0.5; _face = Control.new(); _face.mouse_filter = MOUSE_FILTER_IGNORE; _face.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _face.draw.connect(_draw_ring_face); _ring.add_child(_face)
 	add_close(Vector2(1690, 84))
 	_spot = PadSpot.make(Callable(), func(d: int) -> void: _dial_to(_now() + d * 10), true); UI.place(_spot, stage, Rect2(DIAL - Vector2(302, 302), Vector2(604, 604)))
 	UI.place(PadSpot.make(func() -> void: Net.send_cmd(&"siren", &"cmd_overdrive")), stage, Rect2(879, 262, 104, 446))
@@ -60,6 +60,36 @@ func _ready() -> void:
 
 var _quiet: TinButton
 var _ring: TinButton
+## Over the name plate, the one bright thing on a dimmed desk: nobody may wonder why the count stands still.
+const RING_AT := Rect2(520, 18, 880, 176)
+## The call and who comes, in the middle, between a devil and the key.
+var _face: Control
+func _draw_ring_face() -> void:
+	var ci := _face.get_canvas_item(); var w := RING_AT.size.x; var t := BossManager.next_names(); var fs := 34
+	while fs > 20 and UI.width(t, fs, UI.black) > w - 330.0: fs -= 1
+	UI.text(ci, Vector2(w * 0.5, 62), "RING FOR THE BOSS", 58, UI.INK, 1, UI.black)
+	UI.text(ci, Vector2(w * 0.5, 118), t, fs, UI.RED_2, 1, UI.black)
+	Glyphs.draw(ci, "horns", Vector2(84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, 0.08 * sin(clock * 9.0))
+	if not Pad.active: UI.keycap(ci, Vector2(w - 78, 84), "Enter", 56, 1)
+	else: Glyphs.draw(ci, "horns", Vector2(w - 84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, -0.08 * sin(clock * 9.0))
+func _draw_ring(ci: RID) -> void:
+	UI.poly(ci, UI.tin(Rect2(210, 150, 1500, 806), 70, 5.0, 3), Color(UI.INK, 0.5))
+	var c := RING_AT.get_center(); var n := 18
+	for i in n:
+		var a := TAU * i / n + clock * 0.35; var far := 620.0 + 40.0 * sin(clock * 3.0 + i)
+		var u := Vector2.from_angle(a - 0.085); var v := Vector2.from_angle(a + 0.085)
+		var low := clampf(minf(u.y, v.y) * 5.0, 0.0, 1.0)  # Only over the desk, not across the screen behind it.
+		if low > 0.0: UI.poly(ci, PackedVector2Array([c, c + Vector2(u.x, u.y * 0.62) * far, c + Vector2(v.x, v.y * 0.62) * far]), Color(UI.GOLD, (0.30 if i % 2 == 0 else 0.16) * low))
+	UI.rr(ci, RING_AT.grow(20.0 + 6.0 * sin(clock * 6.0)), 46, Color(UI.GOLD, 0.55)); UI.rr(ci, RING_AT.grow(14.0), 40, UI.INK)
+	# Bulbs around it that chase each other.
+	var r := RING_AT.grow(7.0); var all := 2.0 * (r.size.x + r.size.y); var bulbs := 44
+	for i in bulbs:
+		var d := all * i / bulbs; var p := r.position
+		if d < r.size.x: p += Vector2(d, 0)
+		elif d < r.size.x + r.size.y: p += Vector2(r.size.x, d - r.size.x)
+		elif d < 2.0 * r.size.x + r.size.y: p += Vector2(2.0 * r.size.x + r.size.y - d, r.size.y)
+		else: p += Vector2(0, all - d)
+		var lit := (i + int(clock * 9.0)) % 3 == 0; UI.circle(ci, p, 9.0 if lit else 7.0, UI.CREAM if lit else UI.RED)
 func _ring_it() -> void: Net.send_cmd(&"siren", &"cmd_ring"); Game.hud.close_all()
 func _jammed() -> bool: return Game.siren.volume > 0 and Game.siren.jam_reason() != ""
 func _hush() -> void:
@@ -130,7 +160,7 @@ func _input(e: InputEvent) -> void:
 			KEY_O: Net.send_cmd(&"siren", &"cmd_overdrive")
 			KEY_U: Net.send_cmd(&"siren", &"cmd_upgrade")
 
-func pad_default() -> Control: return _spot
+func pad_default() -> Control: return _ring if _ring and GameState.waiting() else _spot
 func pad_button(b: int) -> bool:
 	if b == JOY_BUTTON_X: Net.send_cmd(&"siren", &"cmd_overdrive"); return true
 	if b == JOY_BUTTON_Y: Net.send_cmd(&"siren", &"cmd_upgrade"); return true
@@ -168,7 +198,8 @@ func _process(dt: float) -> void:
 	var maxed: bool = s.level >= DB.siren.levels.size()
 	var jam := _jammed(); _quiet.text = "EMERGENCY STOP" if jam else "RELAX"; _quiet.color = UI.RED if jam else UI.GREEN; _quiet.font_size = 28 if jam else 32; _quiet.disabled = s.dead
 	_ring.visible = GameState.waiting()
-	if _ring.visible: _ring.sub = BossManager.next_names()
+	if _ring.visible: _face.queue_redraw(); _ring.scale = Vector2.ONE * (1.0 + 0.025 * sin(clock * 6.0))
+	for b in stage.get_children(): if b is TinButton and b != _ring: b.modulate = Color(0.62, 0.58, 0.62) if _ring.visible else Color.WHITE
 	_spot.modulate.a = 0.35 if jam else 1.0 # The highlight runs across the words on the jam lamp.
 	_up.text = "Full power" if maxed else "Siren level %d" % (s.level + 1); _up.disabled = maxed or s.dead; _up.show_cost = not maxed
 	if not maxed:
@@ -198,6 +229,7 @@ func _draw_machine() -> void:
 	_draw_lever(ci, s)
 	_draw_columns(ci, s)
 	_draw_bottom(ci, s)
+	if _ring.visible: _draw_ring(ci)
 
 func _flare(ci: RID, c: Vector2, d: int, live: bool) -> void:
 	var k := 1.0 + _pulse * 0.10; var p := func(x: float, y: float) -> Vector2: return c + Vector2(x * d, y) * k

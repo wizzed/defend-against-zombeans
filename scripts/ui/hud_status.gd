@@ -71,11 +71,18 @@ func _hall(ci: RID, bar: Rect2) -> void:
 	Glyphs.draw(ci, "house", bar.position + Vector2(-12, 14), 54 + f._hurt * 14.0 + (absf(sin(clock * 5.0)) * 9.0 if low else 0.0), UI.RED, 5, -0.06)
 	UI.text(ci, bar.get_center() + Vector2(10, 0), "Town Hall  %d%%" % (ceili(h.ratio() * 100.0) if h else 0), MIN_TEXT, UI.CREAM, 1, UI.black, 5)
 
+## The count stands still until somebody rings: rings of light run out from the pill.
+func _call(ci: RID, pill: Rect2) -> void:
+	for i in 3:
+		var f := fposmod(clock * 0.7 + i / 3.0, 1.0)
+		UI.rr(ci, pill.grow(4.0 + f * 26.0), 30 + int(f * 20.0), Color(UI.GOLD, (1.0 - f) * 0.45))
+
 ## RELAX, SIREN, OVERDRIVE or STOPPING: what the Siren does. JAMMED only right after the dial refused.
 func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	var face := UI.GREEN; var txt := "RELAX"; var big := "0%"; var g := "horn_off"; var zeds := false
 	var od: Dictionary = DB.siren.overdrive; var on := s.overdrive > 0.0 and not s.dead; var n := Game.horde.alive_count if Game.horde else 0
 	if s.dead: face = UI.PLUM_3; txt = "KAPUT"; big = ""
+	elif GameState.waiting() and not (Game.bosses and Game.bosses.fighting()): face = UI.GOLD.lerp(UI.CREAM, 0.35 + 0.35 * sin(clock * 6.0)); txt = "BOSS"; big = "READY"; g = "horns"; _call(ci, pill)
 	elif s.volume > 0:
 		face = UI.RED.lerp(UI.RED.lightened(0.28), 0.5 + 0.5 * sin(clock * (4.0 + s.effective() * 0.012))); txt = "SIREN"; big = "%d%%" % roundi(s.effective()); g = "horn"
 		if _jam_t > 0.0: txt = "JAMMED"; g = "warn"
@@ -85,8 +92,8 @@ func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	elif n > 0: big = "%s asleep" % UI.commas(n)
 	var amp := sin(clock * 9.0) * 1.5 if g != "horn_off" else 0.0
 	UI.plate(ci, pill.grow(amp * 0.5), face, {"r": 28, "wonk": 1.0, "seed": 9, "lip": 7.0})
-	var fg := UI.on(face) if face in [UI.GREEN, UI.GOLD, UI.PLUM_3] else UI.CREAM
-	Glyphs.draw(ci, g, pill.position + Vector2(54, 26), 46, (UI.RED if face == UI.GOLD else UI.GOLD) if g in ["bolt", "warn"] else UI.CREAM, 4, amp * 0.05)
+	var fg := UI.on(face) if face in [UI.GREEN, UI.GOLD, UI.PLUM_3] else UI.INK if big == "READY" else UI.CREAM
+	Glyphs.draw(ci, g, pill.position + Vector2(54, 26), 46, (UI.RED if face == UI.GOLD else UI.GOLD) if g in ["bolt", "warn"] else UI.RED if big == "READY" else UI.CREAM, 4, amp * 0.05)
 	UI.keycap(ci, pill.position + Vector2(4, 27), key(), 44, 1)
 	var tw := UI.text(ci, pill.position + Vector2(84, 26 if not on else 21), txt, 23 if on else 28, fg, 0, UI.black)
 	# How many are still on their way, or how many sleep out there.
@@ -98,7 +105,9 @@ func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	var side := side_text()
 	if side != "":
 		var r := side_rect()
-		UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 13, "shine": false, "inset": UI.RED if stop_shown() else UI.GREEN if s.volume == 0 else UI.PLUM_3, "inset_gap": 4.0})
+		var ask := GameState.waiting() and not stop_shown()
+		if ask: r.position.x -= 5.0 + 5.0 * sin(clock * 6.0)
+		UI.plate(ci, r, UI.RED if ask else UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 13, "shine": false, "inset": UI.GOLD if ask else UI.RED if stop_shown() else UI.GREEN if s.volume == 0 else UI.PLUM_3, "inset_gap": 4.0})
 		UI.rich(ci, Vector2(r.position.x + 17, r.position.y + 21), side, MIN_TEXT, UI.CREAM)
 	if s.level < int(od.min_level) or s.dead: return
 	# Overdrive: the bolt charges while it cools down, and a strip runs out while it lasts.
