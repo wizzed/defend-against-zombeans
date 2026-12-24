@@ -15,4 +15,6 @@ func _ready() -> void:
 		for q in 30: await RenderingServer.frame_post_draw; gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()) / 30.0
 		print("TREE %-7s zoom %.2f  %.0f fps  gpu %.2f ms  script %.2f ms" % [s[0], page.zoom, 30e6 / (Time.get_ticks_usec() - t0), gpu, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
 		get_viewport().get_texture().get_image().save_png("%s_%s.png" % [out, s[0]]); k += 1
+	# With a controller: the ring, the hints, and the shoulder buttons from branch to branch.
+	Pad.active = true; page.fly("", true); await get_tree().create_timer(0.3).timeout; page.next_branch(1); page.next_branch(1); await get_tree().create_timer(1.0).timeout; get_viewport().get_texture().get_image().save_png("%s_pad.png" % out)
 	get_tree().quit()

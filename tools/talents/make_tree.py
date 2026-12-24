@@ -144,7 +144,7 @@ BRANCHES = [
   [t("double_load", "Double Load", "shotgun", "shotgun_dmg", .05, 3, 7), t("big_shove", "Big Shove", "gloves", "knock", .06, 3, 5)],
   [f("point_blank", "Point Blank", "shotgun", "you", 50, "Shotguns do 60% more damage within 8 m, but 30% less further away.", big=True)]]),
  # The general ones. Their first four rows are the stalks of December 2026: same names, ranks and prices, so nobody's seeds are lost.
- ("gunner", "Gunner", "sidearm", "#ff6a5c", "#b8322e", -107, [
+ ("gunner", "Gunner", "sidearm", "#ff6a5c", "#b8322e", -109, [
   [t("steady_hands", "Steady Hands", "target", "gun_damage", .02, 5, 4), t("light_boots", "Light Boots", "boots", "walk", .02, 3, 4), t("thick_skin", "Thick Skin", "vest", "hurt", -.03, 5, 4)],
   [t("itchy_finger", "Itchy Finger", "smg", "gun_rate", .015, 4, 6), t("good_eye", "Good Eye", "skull", "head", .05, 4, 6)],
   [t("deep_pockets", "Deep Pockets", "frag", "gadget_wait", -.05, 4, 6), t("bean_magnet", "Bean Magnet", "magnet", "magnet", 1, 3, 5)],
@@ -152,7 +152,7 @@ BRANCHES = [
   [t("sure_grip", "Sure Grip", "gloves", "reload", -.03, 4, 6), t("big_magazines", "Big Magazines", "bag", "mag", .04, 4, 5), t("heavy_rounds", "Heavy Rounds", "nails", "knock", .05, 3, 5)],
   [t("power_shots", "Power Shots", "rifle", "gun_damage", .02, 3, 9), t("boss_hunter", "Boss Hunter", "horns", "boss_guns", .03, 3, 8), t("marathon", "Marathon", "boots", "stamina", -.06, 3, 5)],
   [f("lucky_shot", "Lucky Shot", "star", "you", 45, "Every 20th shot does three times the damage.")]]),
- ("veteran", "Veteran", "star", "#ffb0c8", "#c2557f", -139, [
+ ("veteran", "Veteran", "star", "#ffb0c8", "#c2557f", -138, [
   [t("quick_learner", "Quick Learner", "star", "xp", .05, 5, 4), t("longer_road", "Longer Road", "flag", "levels", 5, 3, 5), t("tower_tales", "Tower Tales", "house", "xp_village", .10, 3, 4)],
   [t("hot_streak", "Hot Streak", "flame", "xp_bounty", .10, 4, 5), t("higher_road", "Higher Road", "flag", "levels", 5, 3, 8)],
   [t("boss_stories", "Boss Stories", "horns", "xp_boss", .15, 3, 5), t("highest_road", "Highest Road", "flag", "levels", 5, 3, 10)],
@@ -160,7 +160,7 @@ BRANCHES = [
   [t("war_stories", "War Stories", "star", "xp", .03, 4, 6), t("scout_reports", "Scout Reports", "house", "xp_village", .08, 3, 5), t("showing_off", "Showing Off", "flame", "xp_bounty", .08, 4, 5)],
   [t("trophy_wall", "Trophy Wall", "horns", "xp_boss", .10, 3, 6), t("campfire", "Campfire", "star", "xp", .04, 3, 8), t("seed_collector", "Seed Collector", "seed", "seeds", .05, 3, 8)],
   [f("long_bounty", "Long Bounty", "clock", "crew", 45, "The bounty lasts half a second longer.")]]),
- ("builder", "Builder", "hammer", "#8fb4ff", "#4668c0", 107, [
+ ("builder", "Builder", "hammer", "#8fb4ff", "#4668c0", 109, [
   [t("good_timber", "Good Timber", "cat4", "wall_hp", .04, 5, 4), t("bulk_orders", "Bulk Orders", "sale", "build_cost", -.015, 4, 5), t("sharp_traps", "Sharp Traps", "spikes", "trap_damage", .05, 4, 5)],
   [t("oiled_barrels", "Oiled Barrels", "gear", "turret_rate", .015, 5, 5), t("tall_towers", "Tall Towers", "up", "turret_reach", .015, 4, 6)],
   [t("big_shells", "Big Shells", "shell", "shell_size", .04, 3, 5), f("head_start", "Head Start", "house", "base", 20, "Every game starts with a Watchtower already built.")],
@@ -168,7 +168,7 @@ BRANCHES = [
   [t("more_bricks", "More Bricks", "cat4", "wall_hp", .03, 4, 5), t("gun_oil", "Gun Oil", "gear", "turret_rate", .01, 4, 7), t("strong_shells", "Strong Shells", "shell", "tower_shell", .03, 4, 5)],
   [t("good_deal", "Good Deal", "sale", "build_cost", -.01, 3, 9), t("spotters", "Spotters", "bean", "near_rate", .02, 4, 6), t("last_line", "Last Line", "warn", "last_stand", .04, 3, 7)],
   [f("welcome_party", "Welcome Party", "cat5", "base", 45, "Every game starts with a Gatling already built.")]]),
- ("commander", "Commander", "horn", "#e6d28a", "#a5822e", 139, [
+ ("commander", "Commander", "horn", "#e6d28a", "#a5822e", 138, [
   [t("drill", "Drill", "rifle", "soldier_damage", .04, 5, 4), t("hearty_soup", "Hearty Soup", "bean", "soldier_hp", .05, 5, 4), t("cheap_horns", "Cheap Horns", "horn", "siren_cost", -.03, 4, 4)],
   [t("tax_day", "Tax Day", "usd", "coins", .015, 5, 6), t("keen_scavengers", "Keen Scavengers", "usd", "lucky", .10, 4, 5)],
   [t("warm_engine", "Warm Engine", "sun", "lens", .04, 5, 5), t("cool_horn", "Cool Horn", "clock", "overdrive_wait", -.05, 3, 5)],
@@ -195,8 +195,8 @@ def finish(d, branch, x, y, frm, flower=False):
     return o
 def spot(b, row, col, n):
     ang, gen = b[5], b[0] in GENERAL
-    r = (700 + row * 178) if gen else (500 + row * 186)
-    lat = (col - (n - 1) / 2) * min(185.0, max(130.0, r * 0.142)) * (1.0 if n != 2 else 1.12)
+    r = (1110 + row * 190) if gen else (700 + row * 222)
+    lat = (col - (n - 1) / 2) * min(240.0, max(158.0, r * 0.15)) * (1.0 if n != 2 else 1.12)
     # The outer ones hang back a little and every bough has a bend of its own, or it looks like a table.
     r += -26 * abs(col - (n - 1) / 2) + 16 * math.sin(row * 2.1 + col * 1.7 + ang)
     a = math.radians(ang + 2.6 * math.sin(row * 0.8) * (1 if ang >= 0 else -1) * min(1.0, abs(ang) / 26))
@@ -219,7 +219,7 @@ for a, b in zip(LEFT_TO_RIGHT, LEFT_TO_RIGHT[1:]): BY[ROW[a][-1]["id"]]["bridge"
 BY[ROW["gunner"][-1]["id"]]["bridge"] = [ROW["fire"][0]["id"]]; BY[ROW["builder"][0]["id"]]["bridge"] = [ROW["earth"][-1]["id"]]
 ids = [o["id"] for o in out]; assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
 assert all(q in ids for o in out for q in o["from"]) and all(o["from"] or o["branch"] in GENERAL + ("trunk",) for o in out)
-near = min((math.hypot(a["x"] - b["x"], a["y"] - b["y"]), a["id"], b["id"]) for i, a in enumerate(out) for b in out[:i]); assert near[0] > 108, near
+near = min((math.hypot(a["x"] - b["x"], a["y"] - b["y"]), a["id"], b["id"]) for i, a in enumerate(out) for b in out[:i]); assert near[0] > 150, near
 json_lines = ",\n ".join(json.dumps(o, ensure_ascii=False) for o in out); br = ",\n ".join(json.dumps(o) for o in branches)
 open(os.path.join(ROOT, "data", "talents.json"), "w", encoding="utf8", newline="\n").write('{\n"_": "Made by tools/talents/make_tree.py, see scripts/systems/talents.gd. who: you, base or crew. from: one of these has to grow first. price: seeds for one rank. mul and add: per rank.",\n"branches": [\n ' + br + '\n],\n"talents": [\n ' + json_lines + '\n]\n}\n')
 cost = {b["id"]: sum(o["ranks"] * o["price"] for o in out if o["branch"] == b["id"]) for b in branches}

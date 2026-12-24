@@ -205,7 +205,7 @@ func _page() -> void:
 	check(is_equal_approx(page.want, TalentPage.NEAR), "in as far as %.2f" % page.want)
 	for k in 40: page.zoom_by(0.7)
 	check(is_equal_approx(page.want, page.fit()), "out to the whole tree")
-	for br in Talents.branches: if br.id != "trunk": page.fly(br.id); var r := Rect2(Vector2.ZERO, page.size); page.at = page.to; page.zoom = page.want; check(page.pods.all(func(q: TalentPage.TalentPod) -> bool: return q.data.branch != br.id or r.has_point(page.to_screen(q.position + q.size * 0.5))), "%s fits the window" % br.name)
+	for br in Talents.branches: if br.id != "trunk": page.fly(br.id); var r := Rect2(Vector2.ZERO, page.size); page.at = page.to; page.zoom = page.want; var of_it := page.pods.filter(func(q: TalentPage.TalentPod) -> bool: return q.data.branch == br.id); var seen := of_it.filter(func(q: TalentPage.TalentPod) -> bool: return r.has_point(page.to_screen(q.position + q.size * 0.5))); check(of_it[0] in seen and seen.size() >= of_it.size() * 0.7, "%s: %d of %d in the window, its first one too" % [br.name, seen.size(), of_it.size()])
 	var clash := 0
 	for x in page.pods: for y in page.pods: if x != y and (x.position + x.size * 0.5).distance_to(y.position + y.size * 0.5) < (x.size.x + y.size.x) * 0.5 + 4.0: clash += 1; note("%s on %s" % [x.data.id, y.data.id])
 	check(clash == 0, "no pod on top of another"); m.go(""); await secs(0.4); check(m._nav.all(func(q: Control) -> bool: return q.visible), "back in the menu")
