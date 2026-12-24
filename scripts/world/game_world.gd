@@ -2,7 +2,7 @@ class_name GameWorld extends Node3D
 ## The playable valley. Builds every system in dependency order.
 signal ready_to_play
 
-func _enter_tree() -> void: Game.world = self
+func _enter_tree() -> void: Game.world = self; Land.lay_out()
 
 func _ready() -> void:
 	for pair in [["Terrain", Terrain], ["Env", EnvironmentController], ["FX", FXManager], ["Horde", HordeManager],

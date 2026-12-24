@@ -37,7 +37,8 @@ const TOUGH_COST := 0.9
 const RISE_AT: Array[int] = [450_000, 600_000, 750_000, 900_000]
 const RISE := 0.13
 const RISE_PACE := 0.06
-const LANE := Terrain.HALF_W - 8.0
+static var LANE: float:
+	get: return Terrain.HALF_W - 8.0
 const PLAYER_GAP := 22.0
 const ORB_MAX := 160
 const VAR_LEAPER := 1; const VAR_SPITTER := 2; const VAR_SAPPER := 3; const VAR_HERALD := 4
@@ -87,7 +88,7 @@ func _ready() -> void:
 		var s := SphereMesh.new(); s.radius = 0.4; s.height = 0.8; s.radial_segments = 12; s.rings = 6; _orb_mm.mesh = s
 	_orb_mm.instance_count = ORB_MAX; _orb_mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = _orb_mm
-	mi.custom_aabb = AABB(Vector3(-260, -20, -260), Vector3(520, 120, 520))
+	mi.custom_aabb = Land.box(-20, 120)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := StandardMaterial3D.new(); m.albedo_color = Color("#b6ff3a"); m.emission_enabled = true; m.emission = Color("#8fe01f"); m.emission_energy_multiplier = 1.8
 	mi.material_override = m
@@ -124,7 +125,7 @@ func spawn_rate() -> float:
 	return kills_per_second(heard if heard > 0.0 else float(s.volume), s.level, SeedTwist.crowd(s.mix)) * s.call_mult() * (1.0 + _lure_bonus()) * flood * supply()
 
 ## Share of the curve that this map sends, times the late answer of the gates.
-func supply() -> float: return share_of_map() * (1.0 + RISE * risen()) * crew() * Boons.mult(&"supply")
+func supply() -> float: return share_of_map() * Land.crowd() * (1.0 + RISE * risen()) * crew() * Boons.mult(&"supply")
 ## More players, more zombies and so more coins. Tougher ones too, see coop_hp and GameState.fists().
 const CREW: Array[float] = [1.0, 1.35, 1.7, 2.0]
 static func crew() -> float: return CREW[clampi(Net.player_count() - 1, 0, 3)]
@@ -201,6 +202,8 @@ func _advance_fronts(dt: float, v: float) -> void:
 	if high and not _was_surge: surge.emit()
 	_was_surge = high
 	var want := 1 if v < 60 else 2 if v < 120 else 3 if v < 240 else 4 if v < 350 else 5 if v < 500 else 7
+	# More gates and burrows, more of them open at once.
+	want += Land.step() * (0 if v < 60 else 1 if v < 240 else 2)
 	for f in fronts: f.t += dt; _drift(f, dt)
 	fronts = fronts.filter(func(f): return f.t < f.life and (f.lure < 0 or f.lure < _lures.size()))
 	var free := 0
@@ -234,7 +237,7 @@ func _emit(dt: float, dial: float, v: float) -> void:
 	if h.capacity_left() < 64: return
 	var more := Game.siren.call_mult()
 	# A stampede may crowd the valley: half as many again, or it would drown in its own first ranks.
-	var limit := mini(LIVE_MAX, int(live_cap(dial) * live_share() * more * crew() * (1.5 if stampeding() and _tense() else 1.0)))
+	var limit := mini(LIVE_MAX, int(live_cap(dial) * live_share() * Land.alive() * more * crew() * (1.5 if stampeding() and _tense() else 1.0)))
 	var gate := clampf((limit - h.alive_count) / (limit * 0.12), 0.0, 1.0)
 	var kps := kills_per_second(dial, level, mix) * more * (1.0 + _lure_bonus()) * flood * supply()
 	var points := points_per_second(dial, level, mix) * more * (1.0 + _lure_bonus()) * flood * supply() * stampede() * tide * gate * dt

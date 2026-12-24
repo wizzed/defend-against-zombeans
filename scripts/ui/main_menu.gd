@@ -9,7 +9,7 @@ var _page: Control
 var _nav: Array[TinButton] = []
 var _dio: Diorama
 var _t := 0.0
-var _goal := 2; var _map := GameState.map; var _seed_edit: LineEdit; var _seed_text := ""; var _addr: LineEdit
+var _goal := 2; var _map := GameState.map; var _size := GameState.size; var _seed_edit: LineEdit; var _seed_text := ""; var _addr: LineEdit
 var _note := ""; var _note_t := 0.0; var _busy := false
 var _roster_sig := ""
 ## The saved run, see RunSave.slot(). Empty when there is none, and then there is no Continue button either.
@@ -56,7 +56,7 @@ func _on_peers() -> void:
 	elif page == "lobby": go("coop")
 ## Only a new goal or map needs a new page. The seed is drawn fresh each frame, and a rebuild would interrupt whoever types it.
 func _on_lobby() -> void:
-	if page != "lobby" or GOALS[_goal][0] != int(Net.lobby.goal) or _map != StringName(Net.lobby.get("map", &"canyon")): _on_peers()
+	if page != "lobby" or GOALS[_goal][0] != int(Net.lobby.goal) or _map != StringName(Net.lobby.get("map", &"canyon")) or _size != StringName(Net.lobby.get("size", &"small")): _on_peers()
 func _quit() -> void: get_tree().quit()
 
 func _process(dt: float) -> void:
@@ -89,6 +89,7 @@ func go(p: String, refresh := false) -> void:
 			_page.draw.connect(_draw_records)
 			var flip := TinButton.make(GameState.MAPS[_map], UI.CREAM, func(): pass, "", 26); UI.place(flip, _page, Rect2(392, 4, 230, 76))
 			flip.pressed.connect(func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon"; flip.text = GameState.MAPS[_map])
+			_size_flip(Rect2(240, 4, 142, 76), 26, func() -> void: _page.queue_redraw())
 			UI.place(TinButton.make("Top 10", UI.CREAM, func(): go("top"), "crown", 26), _page, Rect2(634, 4, 206, 76))
 			UI.place(TinButton.make("Badges", UI.GOLD, func(): go("badges"), "star", 28), _page, Rect2(852, 4, 210, 76))
 		"top": _top()
@@ -144,7 +145,7 @@ func _board(title: String, col := UI.RED, h := 860.0) -> void:
 
 # ---------------------------------------------------------------- solo
 
-func _map_cards(y: float, h: float, cb: Callable, enabled := true) -> void:
+func _map_cards(y: float, h: float, cb: Callable, enabled := true, w := 503.0) -> void:
 	var i := 0
 	for m in GameState.MAPS:
 		var b := MapCard.make(m, m == _map, func() -> void:
@@ -153,10 +154,27 @@ func _map_cards(y: float, h: float, cb: Callable, enabled := true) -> void:
 				if o is MapCard: o.selected = o.map == m
 				elif o is GoalCard: o.map = m
 			cb.call())
-		b.disabled = not enabled; UI.place(b, _page, Rect2(50 + i * 519, y, 503, h)); i += 1
+		b.disabled = not enabled; UI.place(b, _page, Rect2(50 + i * (w + 16.0), y, w, h)); i += 1
+## Three buttons in a row: how much land.
+func _size_row(y: float, x: float, w: float, h: float) -> void:
+	var all: Array[TinButton] = []
+	for s in GameState.SIZES:
+		var b := TinButton.make(GameState.SIZES[s], UI.CREAM if s == _size else UI.PLUM_3, func(): pass, "", 26); all.append(b)
+		b.pressed.connect(func() -> void:
+			_size = s
+			for o in all: o.color = UI.CREAM if o == b else UI.PLUM_3
+			for o in _page.get_children(): if o is GoalCard: o.land = s)
+		UI.place(b, _page, Rect2(x + (all.size() - 1) * (w + 10.0), y, w, h))
+## One button that turns to the next size.
+func _size_flip(r: Rect2, fs: int, cb: Callable, enabled := true) -> void:
+	var b := TinButton.make(GameState.SIZES[_size], UI.CREAM, func(): pass, "", fs); b.disabled = not enabled; b.tooltip_text = "Size of the map"; UI.place(b, _page, r)
+	b.pressed.connect(func() -> void:
+		var all := GameState.SIZES.keys(); _size = all[(all.find(_size) + 1) % all.size()]; b.text = GameState.SIZES[_size]
+		for o in _page.get_children(): if o is GoalCard: o.land = _size
+		cb.call())
 func _goal_cards(y: float, players: int, cb: Callable, enabled := true) -> void:
 	for i in GOALS.size():
-		var b := GoalCard.new(); b.data = GOALS[i]; b.players = players; b.selected = i == _goal; b.locked = not open(GOALS[i][0]) and enabled; b.disabled = not enabled; b.map = _map
+		var b := GoalCard.new(); b.data = GOALS[i]; b.players = players; b.selected = i == _goal; b.locked = not open(GOALS[i][0]) and enabled; b.disabled = not enabled; b.map = _map; b.land = _size
 		b.pressed.connect(func() -> void:
 			if b.locked: note("Win a game of 1,000,000 to open this one."); return
 			_goal = i
@@ -169,10 +187,11 @@ var _go_b: TinButton
 func _solo() -> void:
 	_page.draw.connect(func() -> void:
 		_board("Play solo"); var ci := _page.get_canvas_item()
-		UI.text(ci, Vector2(60, 610), "World", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 642), "0 is the normal one. Any other number or word is a surprise.", 21, UI.MUTE))
+		UI.text(ci, Vector2(60, 639), "World", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 670), "0 is the normal one. Any other number or word is a surprise.", 21, UI.MUTE); UI.text(ci, Vector2(60, 575), "Size", 28, UI.CREAM, 0, UI.black))
+	_size_row(546, 330, 236, 62)
 	_map_cards(116, 108, func(): pass)
 	_goal_cards(238, 1, func(): pass)
-	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 594, 244, 62)); _dice(Rect2(994, 590, 68, 68))
+	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 624, 244, 62)); _dice(Rect2(994, 620, 68, 68))
 	_go_b = TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 42); UI.place(_go_b, _page, Rect2(330, 734, 460, 104)); _go_b.tilt = -0.6
 ## A new run takes the place of the saved one, so ask first.
 func _crank() -> void:
@@ -189,7 +208,7 @@ func parse_seed() -> int:
 	var s := _seed_edit.text.strip_edges().trim_prefix("#")
 	# Words work too: friends share seeds like "tuesday".
 	return 0 if s == "" else (absi(int(s)) if s.is_valid_int() else maxi(1, absi(hash(s)) % 0x7FFFFFFE))
-func start(_coop_run: bool) -> void: RunFlow.start(parse_seed() if page == "solo" else int(Net.lobby.seed), GOALS[_goal][0], _map)
+func start(_coop_run: bool) -> void: RunFlow.start(parse_seed() if page == "solo" else int(Net.lobby.seed), GOALS[_goal][0], _map, _size)
 
 # ---------------------------------------------------------------- co-op
 
@@ -248,16 +267,16 @@ func _join() -> void:
 func _lobby() -> void:
 	var host := Net.is_host()
 	for i in GOALS.size(): if GOALS[i][0] == int(Net.lobby.goal): _goal = i
-	_map = StringName(Net.lobby.get("map", &"canyon"))
-	var share := func(): if host: Net.set_lobby(GOALS[_goal][0], int(Net.lobby.seed), _map)
-	_map_cards(414, 72, share, host)
+	_map = StringName(Net.lobby.get("map", &"canyon")); _size = StringName(Net.lobby.get("size", &"small"))
+	var share := func(): if host: Net.set_lobby(GOALS[_goal][0], int(Net.lobby.seed), _map, _size)
+	_map_cards(414, 72, share, host, 416.0); _size_flip(Rect2(914, 414, 158, 72), 26, share, host)
 	_page.draw.connect(_draw_lobby)
 	_goal_cards(498, maxi(1, Net.roster.size()), share, host)
 	if host:
 		_ip = ""
 		if _seed_text == "" and int(Net.lobby.seed) != 0: _seed_text = str(int(Net.lobby.seed))
 		_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; _seed_edit.text = _seed_text; UI.place(_seed_edit, _page, Rect2(424, 50, 190, 54)); _dice(Rect2(620, 48, 56, 58))
-		_seed_edit.text_changed.connect(func(t: String) -> void: _seed_text = t; Net.set_lobby(GOALS[_goal][0], parse_seed(), _map))
+		_seed_edit.text_changed.connect(func(t: String) -> void: _seed_text = t; Net.set_lobby(GOALS[_goal][0], parse_seed(), _map, _size))
 		var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM, func() -> void: Net.set_dial("host" if dial == "all" else "all"); go("lobby", true), "horn", 22), _page, Rect2(50, 808, 250, 72))
 		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 24), _page, Rect2(940, 48, 126, 54))
 		else: UI.place(TinButton.make("Copy", UI.GOLD, func() -> void: DisplayServer.clipboard_set(address()); note("Address copied."), "", 22), _page, Rect2(970, 48, 96, 54))
@@ -333,7 +352,7 @@ func _draw_records() -> void:
 		for k in p + 1: Glyphs.draw(ci, "bean", Vector2(94 + k * 34, y + 48), 62, PlayerController.HAND_COLORS[k], 4)
 		UI.text(ci, Vector2(74, y + 106), ["Solo", "Two beans", "Three beans", "Four beans"][p], 24, UI.CREAM, 0, UI.black)
 		for g in GOALS.size():
-			var b := Records.best(p + 1, GOALS[g][0], _map); var r := Rect2(268 + g * wide, y, wide - 14.0, 142)
+			var b := Records.best(p + 1, GOALS[g][0], _map, _size); var r := Rect2(268 + g * wide, y, wide - 14.0, 142)
 			UI.plate(ci, r, UI.CREAM if not b.is_empty() else UI.PLUM_2, {"r": 22, "lip": 8.0, "seed": p * 3 + g, "shine": false})
 			if b.is_empty(): UI.text(ci, r.get_center() - Vector2(0, 4), "Not yet", 24, UI.MUTE, 1); continue
 			UI.text(ci, Vector2(r.get_center().x, y + 40), GameState.clock(b.time, false), 36, UI.INK, 1, UI.black)
@@ -343,12 +362,12 @@ func _draw_records() -> void:
 const BY := {&"time": "Fastest first", &"kinds": "Toughest horde first", &"hand": "Most by hand first"}
 var _crew_n := 1; var _by := &"time"; var _best: Array[Dictionary] = []
 func _top() -> void:
-	var fill := func() -> void: _best = Records.top(_crew_n, GOALS[_goal][0], _map, _by)
-	var words := [func() -> String: return UI.commas(GOALS[_goal][0]), func() -> String: return ["Solo", "Two beans", "Three beans", "Four beans"][_crew_n - 1], func() -> String: return GameState.MAPS[_map], func() -> String: return BY[_by]]
-	var turn := [func() -> void: _goal = (_goal + 1) % GOALS.size(), func() -> void: _crew_n = _crew_n % 4 + 1, func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon", func() -> void: _by = Records.ORDERS[(Records.ORDERS.find(_by) + 1) % Records.ORDERS.size()]]
+	var fill := func() -> void: _best = Records.top(_crew_n, GOALS[_goal][0], _map, _by, _size)
+	var words := [func() -> String: return UI.commas(GOALS[_goal][0]), func() -> String: return ["Solo", "Two beans", "Three beans", "Four beans"][_crew_n - 1], func() -> String: return GameState.MAPS[_map], func() -> String: return GameState.SIZES[_size], func() -> String: return BY[_by]]
+	var turn := [func() -> void: _goal = (_goal + 1) % GOALS.size(), func() -> void: _crew_n = _crew_n % 4 + 1, func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon", func() -> void: _size = GameState.SIZES.keys()[(GameState.SIZES.keys().find(_size) + 1) % 3], func() -> void: _by = Records.ORDERS[(Records.ORDERS.find(_by) + 1) % Records.ORDERS.size()]]
 	var x := 50.0
-	for i in 4:
-		var w: float = [210.0, 210.0, 230.0, 340.0][i]; var b := TinButton.make(words[i].call(), UI.CREAM if i < 3 else UI.GREEN, func(): pass, "", 23)
+	for i in 5:
+		var w: float = [180.0, 186.0, 196.0, 142.0, 280.0][i]; var b := TinButton.make(words[i].call(), UI.CREAM if i < 4 else UI.GREEN, func(): pass, "", 23)
 		b.pressed.connect(func() -> void: turn[i].call(); b.text = words[i].call(); fill.call()); UI.place(b, _page, Rect2(x, 112, w, 62)); x += w + 10
 	UI.place(TinButton.make("Overview", UI.GOLD, func(): go("records"), "crown", 26), _page, Rect2(822, 4, 240, 76))
 	fill.call(); _page.draw.connect(_draw_top)
@@ -365,7 +384,7 @@ func _draw_top() -> void:
 		for t in 5: UI.text(ci, Vector2(322 + t * 84, y), Economy.short(toll.tiers[t]) if not toll.is_empty() else "-", 20, UI.CREAM_2, 1)
 		UI.text(ci, Vector2(760, y), "%d / %d%%" % [roundi(float(toll.share) * 100.0), 100 - roundi(float(toll.share) * 100.0)] if not toll.is_empty() else "-", 22, UI.GOLD if _by == &"hand" else UI.CREAM, 1, UI.black)
 		UI.text(ci, Vector2(1062, y - 10), str(r.get("date", "")), 18, UI.CREAM_2, 2); UI.text(ci, Vector2(1062, y + 12), Records.score_text(r, _by) if _by == &"kinds" else Records.mark(r), 16, UI.GOLD if _by == &"kinds" else UI.MUTE, 2)
-	var far := Records.furthest(GOALS[_goal][0], _map)
+	var far := Records.furthest(GOALS[_goal][0], _map, _size)
 	if _crew_n == 1 and not far.is_empty(): UI.text(ci, Vector2(560, 832), "Furthest without winning: %s in %s" % [UI.commas(far.kills), GameState.clock(far.time, false)], 21, UI.MUTE, 1)
 const BADGES := 24               ## on one page: three columns of eight, tall enough for three lines
 var _leaf := 0
@@ -402,7 +421,7 @@ func _draw_slot(ci: RID) -> void:
 		UI.para(ci, Vector2(1290, 822), _slot.why, 520, 24, UI.CREAM_2); return
 	var h: Dictionary = _slot.data.head
 	UI.plate(ci, r, UI.CREAM, {"r": 32, "lip": 13.0, "ink": 7.0, "inset": UI.GREEN_2, "inset_gap": 11.0, "inset_w": 4.0, "wonk": 5.0, "seed": 21, "screws": true, "shine": false})
-	UI.text(ci, Vector2(1296, 612), GameState.MAPS[StringName(h.map)], 34, UI.INK, 0, UI.black)
+	UI.text(ci, Vector2(1296, 612), GameState.MAPS[StringName(h.map)] + ("" if str(h.get("size", "small")) == "small" else ", " + String(GameState.SIZES.get(StringName(h.size), "")).to_lower()), 34, UI.INK, 0, UI.black)
 	UI.text(ci, Vector2(1804, 612), _ago(int(h.when)), 22, UI.PLUM_3, 2)
 	UI.title(ci, Vector2(1296, 676), UI.commas(h.kills), 68, UI.GOLD)
 	UI.text(ci, Vector2(1804, 684), "of %s" % UI.commas(h.goal), 24, UI.PLUM_3, 2)

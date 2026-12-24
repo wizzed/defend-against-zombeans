@@ -14,12 +14,23 @@ uniform float own_mix = 1.0;
 uniform float own_wave = 0.0;                                 // 1 while the border slides
 uniform float village = 1.0;                                  // Town Hall level - 1, eased
 uniform float danger_span = 90.0;                             // Metres from the border to the worst ground (SirenController.danger_at)
+uniform float land_half = 256.0;                              // Half the grid in metres, see Land
+uniform float valley = 238.0;                                 // Where the round valley ends
+uniform sampler2D edge_tex : repeat_disable, filter_linear;   // The canyon's cliffs by distance north: r west, g east
 uniform bool ring_map = false;                                // The round valley, see docs/MAPS.md
 
-float ground_h(vec2 p) { return textureLod(height_tex, ((p + 256.0) * 0.5 + 0.5) / 257.0, 0.0).r; }
-float outside(vec2 p) { vec2 o = textureLod(own_tex, (p + 256.0) / 512.0, 0.0).rg; return mix(o.r, o.g, own_mix); }
-float claimed(vec2 p) { return textureLod(mask_tex, (p + 256.0) / 512.0, 0.0).r; }
-float trodden(vec2 p) { return smoothstep(0.08, 0.75, textureLod(tread_tex, (p + 256.0) / 512.0, 0.0).r); }
+float ground_h(vec2 p) { return textureLod(height_tex, ((p + land_half) * 0.5 + 0.5) / (land_half + 1.0), 0.0).r; }
+float outside(vec2 p) { vec2 o = textureLod(own_tex, (p + land_half) / (land_half * 2.0), 0.0).rg; return mix(o.r, o.g, own_mix); }
+float claimed(vec2 p) { return textureLod(mask_tex, (p + land_half) / (land_half * 2.0), 0.0).r; }
+float trodden(vec2 p) { return smoothstep(0.08, 0.75, textureLod(tread_tex, (p + land_half) / (land_half * 2.0), 0.0).r); }
+// The round valley was drawn for a rim at 238 m: distances as they were there.
+float old_r(float r) { return r <= 60.0 ? r : 60.0 + (r - 60.0) * 178.0 / (valley - 60.0); }
+// Metres into the cliffs.
+float cliffs(vec2 p) {
+	if (ring_map) return length(p) - valley;
+	vec2 e = textureLod(edge_tex, vec2(0.5, ((p.y + land_half) * 0.5 + 0.5) / (land_half + 1.0)), 0.0).rg;
+	return max(max(p.x - e.g, e.r - p.x), max(-200.0 - p.y, p.y - 42.0));
+}
 float path_offset(float a, float ph) {
 	return (sin(a * 0.047 + ph) * 4.0 + sin(a * 0.021 + ph * 2.3) * 9.0) * smoothstep(14.0, 70.0, a);
 }
@@ -36,7 +47,7 @@ vec3 grade(vec3 c) { return max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.6, 0.1)))
 
 struct Zones { float r; float plaza; float path; float pine; float rust; float scorch; float needles; float big; float mid; float own; float home; float eaten; float danger; };
 Zones zones(vec2 p, float big, float mid) {
-	Zones z; float r = length(p); float north = ring_map ? r : -p.y; z.r = north; z.big = big; z.mid = mid;
+	Zones z; float r = old_r(length(p)); float north = ring_map ? r : -p.y; z.r = north; z.big = big; z.mid = mid;
 	float w = (big - 0.5) * 26.0 + (mid - 0.5) * 9.0;
 	float rr = north + w * (ring_map ? 1.0 : 0.6) * smoothstep(30.0, 60.0, north);
 	// The plaza grows ring by ring with the Town Hall, then the main street gets its stones.

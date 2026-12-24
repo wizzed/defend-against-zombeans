@@ -1,6 +1,6 @@
 class_name GoalCard extends BaseButton
 ## Pick a run length: how many zombeans, and your record time. Nothing else, the owner wants it bare. Only the 50,000 says that it is the easy one.
-var data: Array = []; var players := 1; var selected := false; var map := &"canyon"
+var data: Array = []; var players := 1; var selected := false; var map := &"canyon"; var land := &""
 ## Not earned yet, see MainMenu.open().
 var locked := false
 var _s := Vector2.ZERO
@@ -17,5 +17,5 @@ func _draw() -> void:
 	if locked: return
 	if not GameState.hard(data[0]):
 		UI.text(ci, Vector2(cx, 205), "EASY MODE", 25, UI.GREEN_2 if selected else UI.GREEN, 1, UI.black); UI.text(ci, Vector2(cx, 228), "Zombeans don't get tougher", 16, UI.PLUM_3 if selected else UI.CREAM_2, 1, UI.black)
-	var b := Records.best(players, data[0], map)
+	var b := Records.best(players, data[0], map, land)
 	UI.text(ci, Vector2(cx, 228 if GameState.hard(data[0]) else 255), GameState.clock(b.time, false) if not b.is_empty() else "No record", 32 if not b.is_empty() else 24, (UI.GREEN_2 if selected else UI.GREEN) if not b.is_empty() else (UI.PLUM_3 if selected else UI.MUTE), 1, UI.black)

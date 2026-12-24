@@ -3,7 +3,8 @@ class_name RingDirector extends WaveDirector
 ## Volume, mix, surges, lures and Spitters are WaveDirector's; only where they appear differs.
 ## Fronts here are {a, da, w, r, t, life, ph, acc, lure}: a bearing and a radius instead of a lane.
 const MIN_R := 45.0
-const MAX_R := 231.0
+static var MAX_R: float:
+	get: return Land.valley - 7.0
 ## Nobody is born closer to the base than this: the far side of the meadow, so there is time to see them come.
 const BORDER_GAP := 40.0
 const BINS := 128

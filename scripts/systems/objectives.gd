@@ -273,9 +273,9 @@ func _drive() -> void:
 	for p in raids():
 		var side := HudFront.side_of(p)
 		for c in HordeManager.HN * HordeManager.HN:
-			var q := Vector3((c % HordeManager.HN) * 8.0 - 252.0, 0, (c / HordeManager.HN) * 8.0 - 252.0)
+			var q := Vector3((c % HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0, 0, (c / HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0)
 			if Terrain.canyon():
-				if absf(q.x) < 52.0 and q.z < Terrain.FRONT and q.z > Terrain.TOP and HudFront.side_of(q) == side: driven.append(c)
+				if q.x > Land.at(Land.west, q.z) - 2.0 and q.x < Land.at(Land.east, q.z) + 2.0 and q.z < Terrain.FRONT and q.z > Terrain.TOP and HudFront.side_of(q) == side: driven.append(c)
 			elif Vector2(q.x - p.x, q.z - p.z).length() < float(cfg().raid_reach) * 1.5: driven.append(c)
 
 func _refresh() -> void: if Game.build: Game.build._after_change()
@@ -381,12 +381,12 @@ func find_spot(kind: String) -> Vector3:
 			if gap < 30.0 or gap > 60.0 + 110.0 * d: continue
 		elif Terrain.canyon():
 			var near := minf(b.front(), ZONES[0]) - 14.0
-			p = Vector3(randf_range(-43.0, 43.0), 0, lerpf(near, Terrain.DREAD + 5.0, d))
+			var pz := lerpf(near, Terrain.DREAD + 5.0, d); p = Vector3(randf_range(Land.at(Land.west, pz) + 7.0, Land.at(Land.east, pz) - 7.0), 0, pz)
 			if absf(p.x) < 6.0 and kind != "crater": continue
 		else:
 			var a := randf() * TAU; var r := 40.0; var want_gap := lerpf(24.0, 110.0, d)
-			while r < 214.0 and b.border_distance(Vector3(sin(a), 0, cos(a)) * r) < want_gap: r += 4.0
-			p = Vector3(sin(a), 0, cos(a)) * minf(r, 214.0)
+			while r < Land.valley - 24.0 and b.border_distance(Vector3(sin(a), 0, cos(a)) * r) < want_gap: r += 4.0
+			p = Vector3(sin(a), 0, cos(a)) * minf(r, Land.valley - 24.0)
 		if not Terrain.inside(p.x, p.z, 6.0) or b.border_distance(p) < 10.0 or Terrain.on_spur(p.x, p.z, 4.0): continue
 		if _last_pos != Vector3.INF and _last_pos.distance_to(p) < 30.0: continue
 		if items.values().any(func(o: Dictionary) -> bool: return Vector2(o.pos.x - p.x, o.pos.z - p.z).length() < (16.0 if o.zone < 0 else 8.0)): continue  # The zone banners stand close together.

@@ -5,7 +5,7 @@ class_name VillageLife extends Node3D
 ## The border is kept as a small distance field that slides from old to new, and the ground shaders read the same one.
 enum Kind { TOWN, FOLK, BLOOM, BLIGHT }
 const CELLS := 64
-const CELL := 8.0
+var CELL := Land.half / 32.0
 const SWEEP := 5.0
 const CHEER := 7.0
 ## Where flags change hands on the canyon: a pair on each side, metres north of the hall.
@@ -68,7 +68,7 @@ func _outside(x: float, z: float) -> float:
 func _survey() -> PackedFloat32Array:
 	var out := PackedFloat32Array(); out.resize(CELLS * CELLS)
 	for j in CELLS:
-		for i in CELLS: out[j * CELLS + i] = clampf(_outside((i + 0.5) * CELL - 256.0, (j + 0.5) * CELL - 256.0), -200.0, 400.0)
+		for i in CELLS: out[j * CELLS + i] = clampf(_outside((i + 0.5) * CELL - Land.half, (j + 0.5) * CELL - Land.half), -200.0, 400.0)
 	return out
 ## One number for how much land is ours, lower is more. Growing past the best so far is worth a cheer.
 func _reach() -> float:
@@ -85,8 +85,8 @@ func _bake() -> void:
 	terrain.paint("danger_span", maxf(1.0, (Game.build.front() if Game.build else Terrain.FRONT) - Terrain.DREAD - 4.0) if Terrain.canyon() else SirenController.WILD)
 ## The border as the ground shows it right now.
 func border(x: float, z: float) -> float:
-	var i := clampi(int((x + 256.0) / CELL), 0, CELLS - 1) + clampi(int((z + 256.0) / CELL), 0, CELLS - 1) * CELLS
-	if Terrain.canyon(): return lerpf(_old[i], _new[i], _sweep) - (z - ((i / CELLS + 0.5) * CELL - 256.0))
+	var i := clampi(int((x + Land.half) / CELL), 0, CELLS - 1) + clampi(int((z + Land.half) / CELL), 0, CELLS - 1) * CELLS
+	if Terrain.canyon(): return lerpf(_old[i], _new[i], _sweep) - (z - ((i / CELLS + 0.5) * CELL - Land.half))
 	return lerpf(_old[i], _new[i], _sweep)
 
 func _on_border() -> void:
@@ -212,10 +212,10 @@ func _folk() -> void:
 ## Blight lies over everything not taken yet, thicker toward the enemy. Taken ground flowers.
 func _land() -> void:
 	var canyon := Terrain.canyon()
-	for k in 620:
+	for k in roundi(620 * (1.0 + 0.3 * Land.step())):
 		var x: float; var z: float; var far: float
-		if canyon: x = _rng.randf_range(-47.0, 47.0); z = -_rng.randf_range(35.0, 150.0); far = clampf((-z - 30.0) / 95.0, 0.0, 1.0)
-		else: var a := _rng.randf() * TAU; var r := sqrt(_rng.randf_range(36.0 * 36.0, 175.0 * 175.0)); x = cos(a) * r; z = sin(a) * r; far = clampf((r - 35.0) / 120.0, 0.0, 1.0)
+		if canyon: z = -_rng.randf_range(35.0, 150.0); x = _rng.randf_range(Terrain.yard_at(z).x, Terrain.yard_at(z).y); far = clampf((-z - 30.0) / 95.0, 0.0, 1.0)
+		else: var a := _rng.randf() * TAU; var r := sqrt(_rng.randf_range(36.0 * 36.0, pow(Land.far(175.0), 2.0))); x = cos(a) * r; z = sin(a) * r; far = clampf((Land.old(r) - 35.0) / 120.0, 0.0, 1.0)
 		if terrain.path_dist(x, z) < 3.5 or not terrain.scenery.clear_spot(x, z, 1.2): continue
 		# The middle stays low, so the horde can be read.
 		var open := canyon and absf(x) < 23.0 + 4.0 * sin(z * 0.11)
@@ -232,7 +232,7 @@ func _land() -> void:
 			for side: float in [-1.0, 1.0]: _flags(side * (24.5 + 2.0 * sin(m) if not Terrain.on_spur(24.5, -m, 3.0) else 21.0), -m)
 	else:
 		for way in 4:
-			for m: float in [44.0, 66.0, 92.0, 124.0]: var p := terrain.road_point(way, m, 6.0); _flags(p.x, p.z)
+			for m: float in [44.0, Land.far(66.0), Land.far(92.0), Land.far(124.0)]: var p := terrain.road_point(way, m, 6.0); _flags(p.x, p.z)
 func _flags(x: float, z: float) -> void:
 	_put(Kind.BLIGHT, "flag_foe", x, z, 0.0, 0.0); _put(Kind.BLOOM, "flag_home", x, z, 0.0, 0.0)
 

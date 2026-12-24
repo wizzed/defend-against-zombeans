@@ -77,13 +77,13 @@ func step(dt: float, cam := Vector3.INF) -> void:
 			Game.loot.carry(d.held[k], d.pos + Vector3(cos(a) * r, -0.72 - 0.10 * k, sin(a) * r) - d.vel * 0.02)
 
 func _scout() -> void:
-	const HN := HordeManager.HN
+	var HN := HordeManager.HN
 	_danger.resize(HN * HN); _danger.fill(0)
 	var h := Game.horde; _alarm = h != null and not h.relaxed and h.alive_count > 0
 	if h == null: return
 	# Nothing of ours belongs behind the veil, whatever is lying there.
-	if h.veil_z > -256.0:
-		for c in clampi(int((h.veil_z + 264.0) * 0.125), 0, HN) * HN: _danger[c] = 1
+	if h.veil_z > -INF:
+		for c in clampi(int((h.veil_z + HordeManager.HALF + 8.0) * 0.125), 0, HN) * HN: _danger[c] = 1
 	if not _alarm: return
 	for c in range(HN, HN * HN - HN):
 		var n := h._count[c]

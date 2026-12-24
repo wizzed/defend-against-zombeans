@@ -2,7 +2,7 @@ class_name HordeFx extends Node3D
 ## What the crowd does to the world around it: portals ripple as bodies fly out, earth breaks where they dig up,
 ## dust rolls under a stampede, and grass stays flat where thousands of feet have been.
 ## Cosmetic, local, and a fixed cost however large the horde is: it samples zombies, it never visits them all.
-const N := 256
+var N := FlowField.N
 const DUST := 26          ## zombies looked at per frame for dust
 const STAMPS := 26        ## and for footprints
 const REACH := 115.0
@@ -94,11 +94,11 @@ func _snores(eye: Vector3, dt: float) -> void:
 		_signs.emit(_now, Transform3D(Vector3(0.2, 0, 0), Vector3(0.1, 0.55, 0), Vector3.BACK, p), Color("bfd3ee").srgb_to_linear(), 2.2, 1.0); return
 
 func _births(eye: Vector3) -> void:
-	var n := 0; var out := [0, 0, 0]
+	var n := 0; var out := []; out.resize(Terrain.GATES.size()); out.fill(0)
 	for i in horde.risers:
 		var p := Vector3(horde.px[i], horde.py[i], horde.pz[i])
 		if not _burrow:
-			out[clampi(roundi(p.x / 28.0) + 1, 0, 2)] += 1
+			out[gate_of(p.x)] += 1
 			if _drops.size() < 60: _drops.append(Vector4(p.x, p.y, p.z, _now + HordeManager.RISE * 0.78))
 		elif n < 10 and eye.distance_squared_to(p) < REACH * REACH:
 			# Clods first, then a slow cloud: something is coming up.
@@ -107,9 +107,11 @@ func _births(eye: Vector3) -> void:
 			_drops.append(Vector4(p.x, p.y, p.z, _now + HordeManager.RISE * 0.6))
 	horde.risers.clear()
 	if Game.dread:
-		for g in 3:
+		for g in out.size():
 			if out[g] > 0: Game.dread.splash(g, 0.35 + out[g] * 0.08)
 
+## The gate somebody at x came through.
+static func gate_of(x: float) -> int: return clampi(roundi(x / Land.GATE_STEP + (Terrain.GATES.size() - 1) * 0.5), 0, Terrain.GATES.size() - 1)
 func _land(eye: Vector3) -> void:
 	for k in range(_drops.size() - 1, -1, -1):
 		var d := _drops[k]

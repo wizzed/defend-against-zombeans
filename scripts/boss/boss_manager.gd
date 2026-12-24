@@ -358,7 +358,7 @@ func surge_up() -> void:
 	if d == null or colossus == null or not Net.is_host(): return
 	var n := SURGE * might_scale(); var t := clampi(colossus.phase - 1, 0, 1); n *= SURGE_RAGE if t else 1.0; var at := colossus.global_position
 	for k in 3:
-		var from := Vector3(Terrain.GATES[k], 0, WaveDirector.SPAWN_NEAR - 6.0)
+		var from := Vector3((k - 1) * Land.GATE_STEP, 0, WaveDirector.SPAWN_NEAR - 6.0)
 		if not Terrain.canyon():
 			from = Vector3(at.x, 0, at.z).rotated(Vector3.UP, (k - 1) * 0.4); from = from.normalized() * minf(from.length() + 14.0, 215.0)
 		d.spawn_group(from, 12.0, roundi(n * 0.24), t); d.spawn_group(from, 12.0, roundi(n * 0.1), t + 1)

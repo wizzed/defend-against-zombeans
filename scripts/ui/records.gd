@@ -15,9 +15,11 @@ static func players() -> int:
 	var names := {}
 	for s: Dictionary in GameState.stats.values(): if s.has("name"): names[s.name] = true
 	return clampi(maxi(Net.player_count(), names.size()), 1, 4)
-static func key(players: int, goal: int, map := &"") -> String:
-	return "%dp_%d_strict%s" % [players, goal, "_ring" if (map if map != &"" else GameState.map) == &"ring" else ""]
-static func best(players: int, goal: int, map := &"") -> Dictionary: return _data().runs.get(key(players, goal, map), {})
+static func key(players: int, goal: int, map := &"", size := &"") -> String:
+	return "%dp_%d_strict%s" % [players, goal, "_ring" if (map if map != &"" else GameState.map) == &"ring" else ""] + _big(size if size != &"" else GameState.size)
+## Every size of land has records of its own. The small one keeps the names it had before there were others.
+static func _big(size: StringName) -> String: return "" if size == &"small" else "_" + size
+static func best(players: int, goal: int, map := &"", size := &"") -> Dictionary: return _data().runs.get(key(players, goal, map, size), {})
 ## The co-op game to go back to: {address, name}. {} when there is none.
 static func last_game() -> Dictionary:
 	var g = _data().get("last_game"); return g if g is Dictionary and str(g.get("address", "")) != "" else {}
@@ -25,8 +27,8 @@ static func set_last_game(address: String, host: String) -> void:
 	if str(last_game().get("address", "")) == address and str(last_game().get("name", "")) == host: return
 	_data()["last_game"] = {"address": address, "name": host}; _save()
 ## How far a lost run on this goal and map ever came: {kills, time}. {} when none did.
-static func furthest(goal: int, map := &"") -> Dictionary:
-	var f = _data().get("furthest"); return f.get(key(1, goal, map), {}) if f is Dictionary else {}
+static func furthest(goal: int, map := &"", size := &"") -> Dictionary:
+	var f = _data().get("furthest"); return f.get(key(1, goal, map, size), {}) if f is Dictionary else {}
 static func note_furthest() -> void:
 	if GameState.kills <= int(furthest(GameState.goal).get("kills", 0)): return
 	if not _data().get("furthest") is Dictionary: _d.furthest = {}
@@ -38,7 +40,7 @@ static func set_flag(n: String, v: bool) -> void: _data().flags[n] = v; _save()
 ## The run on screen now, as a record.
 static func current() -> Dictionary:
 	return {"time": GameState.run_time, "relax": GameState.relax_time, "kps": GameState.peak_kps, "volume": GameState.peak_volume, "built": GameState.buildings_built,
-		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "map": String(GameState.map), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
+		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "map": String(GameState.map), "size": String(GameState.size), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
 ## What fell in a run: {"tiers": [5 totals], "hand": by players, "auto": by the village, "share": hand / all}. {} for records without it.
 static func toll(run: Dictionary) -> Dictionary:
 	var k: Array = run.get("kinds", [])
@@ -93,8 +95,8 @@ static func _all(k: String) -> Array:
 	return [_d.runs.get(k, {}), _d.runs.get(k + "_side", {})].filter(func(r: Dictionary) -> bool: return not r.is_empty())
 ## Up to ten runs, best first: &"time" fastest, &"kinds" toughest horde, &"hand" most killed by players. Hands-off and continued
 ## runs are in it, see mark(). Runs from before kills were sorted by kind come last in the other two.
-static func top(players: int, goal: int, map := &"", by := &"time") -> Array[Dictionary]:
-	var out: Array[Dictionary] = []; out.assign(_sorted(_all(key(players, goal, map)), by)); return out
+static func top(players: int, goal: int, map := &"", by := &"time", size := &"") -> Array[Dictionary]:
+	var out: Array[Dictionary] = []; out.assign(_sorted(_all(key(players, goal, map, size)), by)); return out
 ## The number a ranking goes by, in words.
 static func score_text(run: Dictionary, by := &"time") -> String:
 	if by == &"time": return GameState.clock(run.time)

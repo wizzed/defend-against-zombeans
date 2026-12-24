@@ -5,6 +5,7 @@ class_name Radar extends HudPart
 const SHADER := "shader_type canvas_item;
 uniform sampler2D horde : filter_nearest;
 uniform vec4 yard;  // west, north, east, south
+uniform float land_half = 256.0; uniform float valley = 238.0; uniform sampler2D edge_tex : repeat_disable, filter_linear;  // See Land.
 uniform vec4 bub[64]; uniform int bubs = 0; uniform bool ring_map = false;  // The round valley.
 
 uniform vec2 me; uniform float yaw; uniform float range_m = 88.0; uniform float t; uniform float danger; uniform float pulse; uniform float edge = 0.0;  // 1 just after the player crossed the border, or the border moved.
@@ -26,7 +27,7 @@ void fragment() {
 	float px = range_m * fwidth(q.x) ;
 	vec3 col = deep;
 	if (ring_map) {
-		float d0 = length(w); float b = 1e5;
+		float d0 = length(w); d0 = d0 <= 60.0 ? d0 : 60.0 + (d0 - 60.0) * 178.0 / (valley - 60.0); float b = 1e5;
 		for (int i = 0; i < bubs; i++) b = min(b, length(w - bub[i].xy) - bub[i].z);
 		col = mix(col, grass, smoothstep(px, -px, b));
 		float rings[5] = {28.0, 60.0, 105.0, 160.0, 230.0};
@@ -34,18 +35,19 @@ void fragment() {
 		if (d0 > 235.0) col = deep * 0.45;
 		if (bubs > 0) col = rim(col, w, b, px);
 	} else {
-		float b = max(max(yard.x - w.x, w.x - yard.z), max(yard.y - w.y, w.y - yard.w));
+		vec2 ends = texture(edge_tex, vec2(0.5, ((w.y + land_half) * 0.5 + 0.5) / (land_half + 1.0))).rg;
+		float b = max(max(ends.x + 3.0 - w.x, w.x - ends.y + 3.0), max(yard.y - w.y, w.y - yard.w));
 		col = mix(col, grass, smoothstep(px, -px, b));
 		col = mix(col, col + 0.10, smoothstep(px * 1.6, px * 0.6, min(abs(w.y + 58.0), min(abs(w.y + 88.0), abs(w.y + 118.0)))));
 		// The Evil Towers' ground, and the cliffs.
 		col = mix(col, vec3(0.36, 0.08, 0.20), smoothstep(-px, px, -152.0 - w.y) * 0.8);
 		col = mix(col, vec3(0.95, 0.2, 0.35), smoothstep(px * 2.4, px * 1.0, abs(w.y + 152.0)));
-		if (max(abs(w.x) - 50.0, max(-200.0 - w.y, w.y - 42.0)) > 0.0) col = deep * 0.4;
+		if (max(max(w.x - ends.y, ends.x - w.x), max(-200.0 - w.y, w.y - 42.0)) > 0.0) col = deep * 0.4;
 		else col = rim(col, w, b, px);
 	}
 	// Horde: a jittered dot per 4 m patch, more of them where the 8 m cell is fuller.
-	vec2 g = w / 4.0; vec2 cell = floor(g); vec2 hc = floor((w + 256.0) / 8.0);
-	if (hc.x >= 0.0 && hc.y >= 0.0 && hc.x < 64.0 && hc.y < 64.0) {
+	vec2 g = w / 4.0; vec2 cell = floor(g); vec2 hc = floor((w + land_half) / 8.0); float hn = land_half / 4.0;
+	if (hc.x >= 0.0 && hc.y >= 0.0 && hc.x < hn && hc.y < hn) {
 		float n = texelFetch(horde, ivec2(hc), 0).r * 255.0;
 		float k = h21(cell + 7.0);
 		vec2 o = vec2(h21(cell), h21(cell + 3.1)) * 0.72 - 0.36;
@@ -74,7 +76,8 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new(); var s := Shader.new(); s.code = SHADER; _mat.shader = s
 	_dial = ColorRect.new(); _dial.material = _mat; _dial.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_dial)
 	_dial.position = _mid() - Vector2(R, R); _dial.size = Vector2(R, R) * 2.0
-	_tex = ImageTexture.create_from_image(Image.create_empty(64, 64, false, Image.FORMAT_RGBA8))
+	_tex = ImageTexture.create_from_image(Image.create_empty(Land.hn, Land.hn, false, Image.FORMAT_RGBA8))
+	_mat.set_shader_parameter("land_half", Land.half); _mat.set_shader_parameter("valley", Land.valley); _mat.set_shader_parameter("edge_tex", Terrain.edges())
 	for kv in [["horde", _tex], ["grass", Color("4d6b38")], ["deep", Color("33262f")], ["gold", UI.GOLD], ["zed", Color("a8e060")], ["hot", Color("ff6a3c")]]: _mat.set_shader_parameter(kv[0], kv[1])
 	_marks = Control.new(); _marks.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_marks); _marks.draw.connect(_draw_marks)
 	if Game.build: Game.build.breached.connect(func(b: Building) -> void: _breach[b.uid] = 6.0; _danger = 1.0)
@@ -99,9 +102,9 @@ func _process(dt: float) -> void:
 	if f: range_m = lerpf(range_m, clampf(60.0 + 0.6 * f.far(), 88.0, 150.0), 1.0 - exp(-dt * 2.0))
 	if _t > 0.0: return
 	_t = 0.1
-	if Game.horde and Game.horde._count.size() == 4096:
+	if Game.horde and Game.horde._count.size() == Land.hn * Land.hn:
 		# The count array is little-endian int32, so its bytes are an RGBA8 image with the count in red.
-		_tex.update(Image.create_from_data(64, 64, false, Image.FORMAT_RGBA8, Game.horde._count.to_byte_array()))
+		_tex.update(Image.create_from_data(Land.hn, Land.hn, false, Image.FORMAT_RGBA8, Game.horde._count.to_byte_array()))
 	_mat.set_shader_parameter("ring_map", not Terrain.canyon())
 	if f:
 		var h := Vector4.ZERO

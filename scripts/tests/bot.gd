@@ -262,7 +262,7 @@ func _pick_target(at: Vector3, reach: float) -> int:
 		# One beam through everything: line it up with as much of the crowd as possible.
 		var c := Vector2(at.x, at.z); var pts: Array[Vector3] = []
 		for k in mini(Game.turrets._hot_c.size(), 40):
-			var q: int = Game.turrets._hot_c[k]; var v := Vector2((q % HordeManager.HN) * 8.0 - 252.0, (q / HordeManager.HN) * 8.0 - 252.0) - c
+			var q: int = Game.turrets._hot_c[k]; var v := Vector2((q % HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0, (q / HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0) - c
 			if v.length() < minf(reach, 90.0): pts.append(Vector3(v.x, v.y, Game.turrets._hot_n[k]))
 		for i in pts.size():
 			var v := Vector2(pts[i].x, pts[i].y); var u := v.normalized(); var sum := 0.0
@@ -272,7 +272,7 @@ func _pick_target(at: Vector3, reach: float) -> int:
 			if sum > top: top = sum; best = clampi(int((v.x + c.x + 256.0) / 8.0), 0, 63) + clampi(int((v.y + c.y + 256.0) / 8.0), 0, 63) * HordeManager.HN
 	else: for k in mini(Game.turrets._hot_c.size(), 40):
 		var c: int = Game.turrets._hot_c[k]
-		var d := Vector2((c % HordeManager.HN) * 8.0 - 252.0 - at.x, (c / HordeManager.HN) * 8.0 - 252.0 - at.z).length()
+		var d := Vector2((c % HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0 - at.x, (c / HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0 - at.z).length()
 		if d > reach - 4.0: continue
 		var score: float = Game.turrets._hot_n[k] * (1.4 - d / reach)
 		if score > top: top = score; best = c

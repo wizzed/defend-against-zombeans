@@ -56,7 +56,7 @@ func setup(h: HordeManager) -> HordeView:
 		for l in LEVELS:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 			# Without this the engine measures all of them again at every upload.
-			mm.custom_aabb = AABB(Vector3(-260, -20, -260), Vector3(520, 80, 520))
+			mm.custom_aabb = Land.box(-20, 80)
 			var m := ShaderMaterial.new(); m.set_shader_parameter("height", d.height); m.set_shader_parameter("stride", 6.0 + d.speed * 1.1); m.set_shader_parameter("wide", d.radius)
 			m.set_shader_parameter("shoulder", Vector2(arm[0], arm[1])); m.set_shader_parameter("hip", Vector2(d.radius * 0.42, 0.1)); m.set_shader_parameter("tier_color", d.color)
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.visible = false; mi.custom_aabb = mm.custom_aabb

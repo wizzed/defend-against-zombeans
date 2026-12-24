@@ -17,9 +17,13 @@ func _ready() -> void:
 
 func rebuild() -> void:
 	if not Terrain.canyon(): _rebuild_round(); return
-	var y := sys.yard(); var im := Strip.new(); var a := y.position; var b := y.end
-	im.line(a, Vector2(b.x, a.y), 0.7, 2.4)
-	im.line(Vector2(b.x, a.y), b, 0.3, 0.9); im.line(b, Vector2(a.x, b.y), 0.3, 0.9); im.line(Vector2(a.x, b.y), a, 0.3, 0.9)
+	var y := sys.yard(); var im := Strip.new(); var front := y.position.y; var back := y.end.y; var e := Terrain.yard_at(front); var f := Terrain.yard_at(back)
+	im.line(Vector2(e.x, front), Vector2(e.y, front), 0.7, 2.4); im.line(Vector2(f.y, back), Vector2(f.x, back), 0.3, 0.9)
+	# Both sides follow the cliffs, straight as long as those are.
+	var z := front
+	while z < back - 0.01:
+		var to := back if z >= -34.0 else minf(z + 8.0, -34.0); e = Terrain.yard_at(z); f = Terrain.yard_at(to)
+		im.line(Vector2(e.y, z), Vector2(f.y, to), 0.3, 0.9); im.line(Vector2(f.x, to), Vector2(e.x, z), 0.3, 0.9); z = to
 	mesh = im.commit()
 	_wave = 1.0
 

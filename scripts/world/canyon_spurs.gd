@@ -9,8 +9,7 @@ const CLIMB := 0.55
 
 func build(t: Terrain, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_value * 71 + 29
-	for s in Terrain.SPURS:
-		for side: float in [-1.0, 1.0]: _spur(t, rng, side * Terrain.SPUR_X, s)
+	for q in Land.rocks: _spur(t, rng, q[0], q[1])
 
 func _spur(t: Terrain, rng: RandomNumberGenerator, x0: float, s: Vector4) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -57,7 +56,7 @@ static func register_nav(nav: FlowField) -> void:
 	var steep := PackedInt32Array()
 	for cell in FlowField.N * FlowField.N:
 		var p := FlowField.cell_pos(cell)
-		if absf(absf(p.x) - Terrain.SPUR_X) > 5.0 or Terrain.spur(p.x, p.y) < 0.4: continue
+		if Terrain.spur(p.x, p.y) < 0.4: continue
 		if nav.block[cell] == 0: nav.extra[cell] = maxf(nav.extra[cell], COST)
 		if absf(Terrain.spur(p.x + 1.0, p.y) - Terrain.spur(p.x - 1.0, p.y)) > 1.5 or Terrain.spur(p.x, p.y + 1.0) - Terrain.spur(p.x, p.y - 1.0) > 1.5: steep.append(cell)
 	nav.add_hazard(steep, 0.0, CLIMB)

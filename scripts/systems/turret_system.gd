@@ -268,14 +268,14 @@ func _find_crowds(h: HordeManager) -> void:
 	for r in _rigs:
 		if r.due_id >= 0: _due[r.due_id] += r.due_v
 	if h.relaxed or h.alive_count == 0: return
-	const HN := HordeManager.HN
+	var HN := HordeManager.HN
 	var cover := {}
 	for s in shells.live():
 		if s.keep >= 1.0: continue
 		# The people it will land on, where they stand now.
 		var p := s.b - s.drift * (1.0 - s.t) * s.flight; var r := s.radius * 0.8
-		for z in range(maxi(0, int((p.z - r + 256.0) * 0.125)), mini(HN - 1, int((p.z + r + 256.0) * 0.125)) + 1):
-			for x in range(maxi(0, int((p.x - r + 256.0) * 0.125)), mini(HN - 1, int((p.x + r + 256.0) * 0.125)) + 1):
+		for z in range(maxi(0, int((p.z - r + HordeManager.HALF) * 0.125)), mini(HN - 1, int((p.z + r + HordeManager.HALF) * 0.125)) + 1):
+			for x in range(maxi(0, int((p.x - r + HordeManager.HALF) * 0.125)), mini(HN - 1, int((p.x + r + HordeManager.HALF) * 0.125)) + 1):
 				var c := z * HN + x; cover[c] = float(cover.get(c, 1.0)) * s.keep
 	var keys: Array[int] = []
 	var cnt := h._count
@@ -327,7 +327,7 @@ func _big_near(r: TurretRig, h: HordeManager) -> BigEnemy:
 
 ## Closest zombie in the gun's own lane that is not already as good as dead. Guns side by side pick different ones.
 func _pick_near(r: TurretRig, h: HordeManager) -> int:
-	const HN := HordeManager.HN
+	var HN := HordeManager.HN
 	var ex := r.eye.x; var ez := r.eye.z; var best := NONE; var bs := 1e9
 	var big := _big_near(r, h)
 	if big: best = big.horde_id; bs = maxf(0.0, Vector2(big.global_position.x - ex, big.global_position.z - ez).length() - big.radius) * 0.6
@@ -335,7 +335,7 @@ func _pick_near(r: TurretRig, h: HordeManager) -> int:
 	var r2 := r.reach * r.reach; var m2 := r.min_reach * r.min_reach; var old := r.target; var seen := 0
 	var head := h._head; var next := h._next; var masked := not r.mask.is_empty(); var due := _due
 	var live := h.live; var px := h.px; var pz := h.pz; var hp := h.hp; var bits := h.bits
-	var cx := clampi(int((ex + 256.0) * 0.125), 0, HN - 1); var cz := clampi(int((ez + 256.0) * 0.125), 0, HN - 1)
+	var cx := clampi(int((ex + HordeManager.HALF) * 0.125), 0, HN - 1); var cz := clampi(int((ez + HordeManager.HALF) * 0.125), 0, HN - 1)
 	for k in int(ceilf(r.reach * 0.125)) + 2:
 		if best != NONE and ((k - 1) * 8.0 > bs + 4.0 or seen > 36): break
 		for z in range(maxi(0, cz - k), mini(HN - 1, cz + k) + 1):
@@ -430,13 +430,13 @@ func _pick_cell(r: TurretRig, h: HordeManager) -> int:
 	if big and (not cold or float(_marks.get(big.horde_id, 0.0)) < _t):
 		if cold: _marks[big.horde_id] = _t + r.slow_time * 0.7
 		return big.horde_id
-	const HN := HordeManager.HN
+	var HN := HordeManager.HN
 	var ex := r.eye.x; var ez := r.eye.z; var r2 := r.reach * r.reach; var m2 := r.min_reach * r.min_reach
 	var enough := 26.0 if cold else r.jumps * 1.5
 	var best := NONE; var bs := 0.0; var bc := -1; var masked := not r.mask.is_empty(); var due := _due
 	var head := h._head; var next := h._next; var count := h._count; var live := h.live; var px := h.px; var pz := h.pz; var hp := h.hp; var slow_t := h.slow_t; var slow_v := h.slow_v
-	for z in range(maxi(0, int((ez - r.reach + 256.0) * 0.125)), mini(HN - 1, int((ez + r.reach + 256.0) * 0.125)) + 1):
-		for x in range(maxi(0, int((ex - r.reach + 256.0) * 0.125)), mini(HN - 1, int((ex + r.reach + 256.0) * 0.125)) + 1):
+	for z in range(maxi(0, int((ez - r.reach + HordeManager.HALF) * 0.125)), mini(HN - 1, int((ez + r.reach + HordeManager.HALF) * 0.125)) + 1):
+		for x in range(maxi(0, int((ex - r.reach + HordeManager.HALF) * 0.125)), mini(HN - 1, int((ex + r.reach + HordeManager.HALF) * 0.125)) + 1):
 			var c := z * HN + x; var n := count[c]
 			if n == 0: continue
 			var i := head[c]; var left := 7; var sum := 0.0; var got := 0; var pick := NONE; var pv := -1.0; var pd := 0.0
@@ -470,7 +470,7 @@ func _pick_crowd(r: TurretRig, h: HordeManager) -> int:
 		var s := _hot_n[k]
 		if s <= bs: continue
 		var c := _hot_c[k]
-		var dx := (c % HordeManager.HN) * 8.0 - 252.0 - r.eye.x; var dz := (c / HordeManager.HN) * 8.0 - 252.0 - r.eye.z
+		var dx := (c % HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0 - r.eye.x; var dz := (c / HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0 - r.eye.z
 		var d2 := dx * dx + dz * dz
 		if d2 < r2 and d2 >= m2: best = k; bs = s
 	if best < 0: return NONE

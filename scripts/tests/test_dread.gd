@@ -96,7 +96,7 @@ func _camp() -> void:
 	var blind: Array[Vector2] = []
 	for x in range(-49, 50, 2):
 		for z in range(int(Terrain.TOP) + 1, int(Terrain.FRONT_MAX) - 10, 2):
-			if not DreadGate.TOWERS.any(func(t: Vector2) -> bool: return t.distance_to(Vector2(x, z)) < DreadGate.RANGE): blind.append(Vector2(x, z))
+			if not DreadGate.spots().any(func(t: Vector2) -> bool: return t.distance_to(Vector2(x, z)) < DreadGate.RANGE): blind.append(Vector2(x, z))
 	check(blind.is_empty(), "every step past %.0f is under a tower %s" % [Terrain.FRONT_MAX - 10.0, str(blind.slice(0, 4))])
 	# The furthest a building may go, whatever the relays do.
 	await sweep(); wake(false); p.teleport(ground(0, 26)); await steps(3); var chain := 0
@@ -108,7 +108,7 @@ func _camp() -> void:
 		for x in range(-46, 47, 4):
 			for z in range(-150, -116, 2):
 				var spot := b.snap(Vector3(x, 0, z), id, 0)
-				if b.why_not(id, spot, 0) == "": top = minf(top, spot.z); if DreadGate.TOWERS.any(func(t: Vector2) -> bool: return t.distance_to(Vector2(spot.x, spot.z)) < DreadGate.RANGE) and not id in hot: hot.append(id)
+				if b.why_not(id, spot, 0) == "": top = minf(top, spot.z); if DreadGate.spots().any(func(t: Vector2) -> bool: return t.distance_to(Vector2(spot.x, spot.z)) < DreadGate.RANGE) and not id in hot: hot.append(id)
 	check(top > Terrain.DREAD + 15.0, "nothing can be placed north of %.0f" % top); note("can be placed within the towers' reach: %s" % str(hot))
 	await sweep()
 

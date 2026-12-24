@@ -65,7 +65,7 @@ func _ready() -> void:
 func _add_mm(mm: MultiMesh) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.custom_aabb = AABB(Vector3(-250, -20, -250), Vector3(500, 80, 500))
+	mi.custom_aabb = Land.box(-20, 80)
 	add_child(mi)
 
 func _make_smoke() -> GPUParticles3D:

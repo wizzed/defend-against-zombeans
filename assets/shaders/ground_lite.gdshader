@@ -15,7 +15,7 @@ void vertex() {
 	float big = textureLod(paint_tex, p / 163.0, 2.0).r; float mid = textureLod(paint_tex, mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819)) * p / 47.0, 2.0).r;
 	Zones z = zones(p, big, mid);
 	za = vec4(z.pine, z.rust, z.scorch, z.needles); zb = vec4(z.plaza, z.home, z.eaten, z.danger);
-	float upland = ring_map ? smoothstep(240.0, 245.0, z.r) : smoothstep(2.0, 7.0, max(abs(p.x) - 50.0, max(-200.0 - p.y, p.y - 42.0)));
+	float upland = smoothstep(2.0, 7.0, cliffs(p));
 	zc = vec4(z.own, upland, smoothstep(0.80, 0.66, NORMAL.y), max(trodden(p) * (1.0 - z.scorch) * 0.62, claimed(p) * 0.75) * (1.0 - z.plaza) * (1.0 - upland));
 	green = grass_color(z);
 }

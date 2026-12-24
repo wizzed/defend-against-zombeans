@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 10
+const PROTOCOL := 11
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
@@ -38,7 +38,7 @@ var cmd_sender := 1
 var roster: Dictionary[int, Dictionary] = {}
 var online := false
 ## Host's lobby choices, mirrored to everyone. seed 0 means "roll one at start".
-var lobby := {"goal": 1_000_000, "seed": 0, "map": &"canyon"}
+var lobby := {"goal": 1_000_000, "seed": 0, "map": &"canyon", "size": &"small"}
 ## {seed, goal, map} while a run is on, else empty.
 var session := {}
 ## Client: the snapshot arrived, events may be applied. Always true on the host.
@@ -481,10 +481,10 @@ func _apply_me(peer: int, n: String, color: int) -> void:
 	for q in people: if int(q.peer) == peer: q.name = n; q.want = n
 	_push_roster()
 
-## map: empty keeps the one chosen before.
-func set_lobby(goal: int, run_seed := 0, map := &"") -> void:
+## map, size: empty keeps the one chosen before.
+func set_lobby(goal: int, run_seed := 0, map := &"", size := &"") -> void:
 	if not is_host(): return
-	lobby = {"goal": goal, "seed": run_seed, "map": map if map != &"" else StringName(lobby.get("map", &"canyon")), "dial": lobby.get("dial", "all")}
+	lobby = {"goal": goal, "seed": run_seed, "map": map if map != &"" else StringName(lobby.get("map", &"canyon")), "size": size if size != &"" else StringName(lobby.get("size", &"small")), "dial": lobby.get("dial", "all")}
 	if online and not multiplayer.get_peers().is_empty(): _rpc_lobby.rpc(lobby)
 	lobby_changed.emit()
 @rpc("authority", "call_remote", "reliable", 0)
@@ -494,10 +494,11 @@ func set_dial(who: String) -> void: lobby.dial = who; set_lobby(int(lobby.goal),
 
 ## Host: start (or restart) the run on every machine. Also fine offline.
 ## kept: the talents and the name of a run that goes on from a save, see Talents.begin().
-func start_session(run_seed := 0, goal := 0, map := &"", kept := {}) -> void:
+func start_session(run_seed := 0, goal := 0, map := &"", kept := {}, size := &"") -> void:
 	if not is_host(): return
 	if not Game.automated() and not (MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == goal) and MainMenu.open(goal)): goal = GameState.GOAL
-	var s := {"seed": run_seed if run_seed != 0 else -randi_range(1, 0x7FFFFFFE), "goal": goal if goal > 0 else GameState.GOAL, "map": map if map != &"" else GameState.map, "term": move.term}
+	var s := {"seed": run_seed if run_seed != 0 else -randi_range(1, 0x7FFFFFFE), "goal": goal if goal > 0 else GameState.GOAL, "map": map if map != &"" else GameState.map, "size": size if size != &"" else GameState.size, "term": move.term}
+	if RunSave.loading and RunSave.plain: s.plain = true
 	s.talents = kept if not kept.is_empty() else Talents.pack()
 	for p in roster: roster[p].in_run = false; roster[p].ready = false
 	_waiting.clear()
@@ -514,7 +515,7 @@ func _begin(s: Dictionary) -> void:
 	synced = is_host()
 	if online: for p in multiplayer.get_peers(): _be_patient(p)
 	horde_sync.stop(); run_sync.stop(); move.reset(); move.term = int(s.get("term", 0))
-	GameState.goal = s.goal; GameState.map = StringName(s.get("map", &"canyon"))
+	GameState.goal = s.goal; GameState.map = StringName(s.get("map", &"canyon")); GameState.size = StringName(s.get("size", &"small")); GameState.plain = bool(s.get("plain", false))
 	session_started.emit()
 	# With nobody wired up, drive the main scene directly.
 	var m := get_tree().current_scene

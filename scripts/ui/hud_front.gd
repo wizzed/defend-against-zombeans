@@ -52,7 +52,9 @@ var _hall := 1.0; var _ghost := 1.0; var _hurt := 0.0
 
 static func side_names() -> Array[String]: return LINE_SIDES if Terrain.canyon() else RING_SIDES
 static func side_of(p: Vector3) -> int:
-	if Terrain.canyon(): return 0 if p.x < -16.0 else (1 if p.x < 16.0 else 2)
+	if Terrain.canyon():
+		var a := Land.at(Land.west, p.z); var b := Land.at(Land.east, p.z)
+		return 0 if p.x < lerpf(a, b, 0.34) else (1 if p.x < lerpf(a, b, 0.66) else 2)
 	return (0 if p.z < 0.0 else 2) if absf(p.z) >= absf(p.x) else (1 if p.x > 0.0 else 3)
 ## Name of the ground a front line at z has reached.
 static func zone(z: float) -> String:
@@ -77,8 +79,8 @@ func _on_removed(b: Building, destroyed: bool) -> void:
 ## Where the trouble on a side is: the middle of whoever got in, else the last hole there, else the middle of that side.
 func spot(s: int) -> Vector3:
 	var sum := Vector2.ZERO; var n := 0
-	if Game.horde and Game.horde._count.size() == 4096:
-		for c in _cells[s]: var k: int = Game.horde._count[c]; n += k; sum += (Vector2(c % 64, c / 64) * 8.0 - Vector2(252, 252)) * k
+	if Game.horde and Game.horde._count.size() == Land.hn * Land.hn:
+		for c in _cells[s]: var k: int = Game.horde._count[c]; n += k; sum += (Vector2(c % Land.hn, c / Land.hn) * 8.0 - Vector2.ONE * (Land.half - 4.0)) * k
 	if n > 0: return Vector3(sum.x / n, 1.0, sum.y / n)
 	if _spot.has(s): return _spot[s]
 	if not ring: return Vector3((s - 1) * 34.0, 1.0, line)
@@ -100,15 +102,15 @@ func _measure() -> void:
 	for s in sides.size(): _cells[s] = PackedInt32Array(); _outer[s] = PackedInt32Array()
 	if Game.horde == null or Game.horde.nav == null: return
 	var nav := Game.horde.nav
-	for z in range(4, 60):
-		for x in range(4, 60):
-			var w := Vector2(x, z) * 8.0 - Vector2(256, 256); var ok := true
+	for z in range(4, Land.hn - 4):
+		for x in range(4, Land.hn - 4):
+			var w := Vector2(x, z) * 8.0 - Vector2.ONE * Land.half; var ok := true
 			for q: Vector2 in [Vector2(1, 1), Vector2(7, 1), Vector2(1, 7), Vector2(7, 7)]:
 				var c := Vector2i((w + q + Vector2.ONE * FlowField.HALF) * 0.5)
 				if nav.border[c.y * FlowField.N + c.x] == 0: ok = false; break
 			var m := Vector3(w.x + 4.0, 0, w.y + 4.0)
-			if ok: _cells[side_of(m)].append(z * 64 + x)
-			elif (m.z < line and m.z > line - COMING and absf(m.x) < 56.0) if not ring else (b.border_distance(m) > 0.0 and b.border_distance(m) < COMING): _outer[side_of(m)].append(z * 64 + x)
+			if ok: _cells[side_of(m)].append(z * Land.hn + x)
+			elif (m.z < line and m.z > line - COMING and m.x > Land.at(Land.west, m.z) - 6.0 and m.x < Land.at(Land.east, m.z) + 6.0) if not ring else (b.border_distance(m) > 0.0 and b.border_distance(m) < COMING): _outer[side_of(m)].append(z * Land.hn + x)
 
 func _process(dt: float) -> void:
 	clock += dt; _t -= dt; _hall_t -= dt; _hall_cool -= dt; _moment = maxf(0.0, _moment - dt)
@@ -133,7 +135,7 @@ func _hall_b() -> Building: return Game.build.town_hall if Game.build and is_ins
 
 ## Who is on the way, by side. Sleepers are not.
 func _count() -> void:
-	var on := Game.horde != null and Game.horde._count.size() == 4096 and not Game.horde.relaxed
+	var on := Game.horde != null and Game.horde._count.size() == Land.hn * Land.hn and not Game.horde.relaxed
 	for s in sides.size():
 		var n := 0
 		if on: for c in _outer[s]: n += Game.horde._count[c]
@@ -161,7 +163,7 @@ func _read() -> void:
 	var many := 8 + 6 * (Game.siren.level if Game.siren else 1); var fresh: Array[int] = []; var all_in := 0
 	for s in sides.size():
 		var n := 0
-		if Game.horde and Game.horde._count.size() == 4096:
+		if Game.horde and Game.horde._count.size() == Land.hn * Land.hn:
 			for c in _cells[s]: n += Game.horde._count[c]
 		all_in += n
 		var now := HOLD

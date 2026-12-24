@@ -29,6 +29,8 @@ const DAMAGED := "The saved run is damaged and cannot be opened."
 
 ## True while a saved run is being put back. Anything that greets a new run should look at this.
 var loading := false
+## The saved run is from before seeds shaped the land, see GameState.plain.
+var plain := false
 ## True from loading until the player lets go of the pause.
 var fresh := false
 ## GameState.run_time of the last save, -1 when this run has none yet.
@@ -158,7 +160,7 @@ func gather() -> Dictionary:
 ## What the menu shows.
 func summary() -> Dictionary:
 	var s := Game.siren; var b := Game.build
-	return {"twists": SeedTwist.on(), "talents": {"team": Talents.team, "rid": Talents.rid}, "map": String(GameState.map), "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
+	return {"twists": SeedTwist.on(), "talents": {"team": Talents.team, "rid": Talents.rid}, "map": String(GameState.map), "size": String(GameState.size), "plain": GameState.plain, "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
 		"when": int(Time.get_unix_time_from_system()), "siren": s.level if s else 1, "volume": s.volume if s else 0, "usd": int(Economy.bank.usd),
 		"buildings": b.buildings.size(), "hall": b.town_hall.ratio(), "guns": Game.player.weapons.owned.size()}
 
@@ -291,7 +293,8 @@ func restore(d: Dictionary, again := true) -> bool:
 	loading = true
 	# Saved before seeds did anything: the same land, and no surprises in the middle of a run.
 	if not d.head.has("twists"): d.net.state.seed = -absi(int(d.net.state.seed))
-	Net.start_session(d.net.state.seed, d.net.state.goal, StringName(d.head.map), d.head.get("talents", {"team": {}, "rid": "%d.old" % absi(int(d.net.state.seed))}))
+	plain = bool(d.head.get("plain", not d.head.has("size")))
+	Net.start_session(d.net.state.seed, d.net.state.goal, StringName(d.head.map), d.head.get("talents", {"team": {}, "rid": "%d.old" % absi(int(d.net.state.seed))}), StringName(d.head.get("size", "small")))
 	var ok := Game.world != null and Game.world.is_node_ready() and Game.player != null
 	if ok: _apply(d); ok = _whole(d)
 	loading = false
@@ -313,7 +316,7 @@ func _apply(d: Dictionary) -> void:
 
 ## A script error half way through loading does not stop the game, so look at the result before handing it over.
 func _whole(d: Dictionary) -> bool:
-	return GameState.phase == GameState.Phase.PLAYING and String(GameState.map) == d.head.map and GameState.kills == int(d.head.kills) \
+	return GameState.phase == GameState.Phase.PLAYING and String(GameState.map) == d.head.map and String(GameState.size) == str(d.head.get("size", "small")) and GameState.kills == int(d.head.kills) \
 		and Game.siren.level == int(d.head.siren) and Game.siren.volume == int(d.head.volume) and int(Economy.bank.usd) == int(d.head.usd) \
 		and Game.build.buildings.size() == d.net.sys[&"build"].size() and Game.build.town_hall != null and Game.build.town_hall.hp > 0.0 \
 		and Game.horde.alive_count == (d.own[&"horde"].live as PackedByteArray).count(1) and Game.player.weapons.owned.size() == d.own[&"player"].guns.owned.size()

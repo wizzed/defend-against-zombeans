@@ -12,7 +12,7 @@ func build(t: Terrain) -> void:
 	_shown.resize(list.size()); _shown.fill(1)
 	for i in list.size(): _place(i, true)
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = _mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.custom_aabb = AABB(Vector3(-250, -10, -250), Vector3(500, 60, 500)); add_child(mi)
+	mi.custom_aabb = Land.box(-10, 60); add_child(mi)
 
 func _place(i: int, on: bool) -> void:
 	var s := terrain.sources()[i]; var at := Vector3(s.x, terrain.height_at(s.x, s.y), s.y); var up := terrain.normal_at(s.x, s.y)

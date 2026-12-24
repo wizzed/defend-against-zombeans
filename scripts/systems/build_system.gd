@@ -7,7 +7,8 @@ signal upgraded(b: Building)
 signal border_changed
 signal breached(b: Building)
 
-const BN := 64
+static var BN: int:
+	get: return HordeManager.HN
 const BCELL := 8.0
 ## Largest half diagonal of any footprint. Bucket queries widen by this.
 const REACH := 5.8
@@ -51,7 +52,7 @@ var _counts := {}
 ## The yard: x, y are the west and north edges (world x, z).
 ## Round valley: {center: Vector2, radius: float, uid: int}. The union of these is the border. _yard is then their bounding box.
 var _bubbles: Array[Dictionary] = []
-var _yard := Rect2(-Terrain.YARD_W, Terrain.FRONT, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - Terrain.FRONT)
+var _yard := Rect2(-47.0, Terrain.FRONT, 94.0, Terrain.YARD_BACK - Terrain.FRONT)
 var _bodies: Dictionary[String, BoxShape3D] = {}
 ## Nav bookkeeping. Neighbours may share a cell, so each cell remembers all its owners.
 var _occ: Dictionary[int, PackedInt32Array] = {}
@@ -167,7 +168,7 @@ func pick(from: Vector3, dir: Vector3, reach: float) -> Building:
 		if t < bd: bd = t; best = b
 	return best
 
-static func _bc(v: float) -> int: return clampi(int((v + 256.0) * 0.125), 0, BN - 1)
+static func _bc(v: float) -> int: return clampi(int((v + HordeManager.HALF) * 0.125), 0, BN - 1)
 
 func inside_border(pos: Vector3) -> bool: return border_distance(pos) <= 0.0
 ## Meters outside the border, negative inside.
@@ -176,11 +177,11 @@ func border_distance(pos: Vector3) -> float:
 		var best := INF
 		for u in _bubbles: best = minf(best, Vector2(pos.x, pos.z).distance_to(u.center) - u.radius)
 		return best
-	var c := _yard.get_center(); var h := _yard.size * 0.5
-	var d := Vector2(absf(pos.x - c.x) - h.x, absf(pos.z - c.y) - h.y)
+	var y := Terrain.yard_at(pos.z)
+	var d := Vector2(maxf(y.x - pos.x, pos.x - y.y), maxf(_yard.position.y - pos.z, pos.z - _yard.end.y))
 	return d.max(Vector2.ZERO).length() + minf(maxf(d.x, d.y), 0.0)
 
-## The village's rectangle, and where its north edge stands now.
+## The box around the village's ground, and where its north edge stands now. Its sides follow the cliffs, see Terrain.yard_at.
 func yard() -> Rect2: return _yard
 func bubbles() -> Array[Dictionary]: return _bubbles
 ## Flat unit vector toward the enemy from here: north in the canyon, away from the hall in the round valley.
@@ -296,7 +297,7 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 	if d.kind == "dawn" and DawnEngine.why_not(pos) != "": return DawnEngine.why_not(pos)
 	var out := border_distance(pos); var allow := float(d.p("outside", 0.0))
 	# The last wall of a row may touch the cliff, a step past the yard. Else every line has a hole at both ends.
-	if Terrain.canyon() and is_wall(d) and absf(pos.x) > Terrain.YARD_W and pos.z >= front() and pos.z <= Terrain.YARD_BACK: allow = maxf(allow, 1.1)
+	if Terrain.canyon() and is_wall(d) and (pos.x < Terrain.yard_at(pos.z).x or pos.x > Terrain.yard_at(pos.z).y) and pos.z >= front() and pos.z <= Terrain.YARD_BACK: allow = maxf(allow, 1.1)
 	if out > allow: return "Outside the base" if allow <= 0.0 else "Too far from the base"
 	if not is_wall(d) and Terrain.on_spur(pos.x, pos.z, 6.0):
 		var y := lie(pos, d.size, rot * PI * 0.25)
@@ -745,8 +746,9 @@ static func _cells_of(b: Building, at: Vector3) -> PackedInt32Array:
 	var out := FlowField.rect_cells(at, b.data.size, b.yaw())
 	if not Terrain.canyon() or not is_wall(b.data): return out
 	for c in out.duplicate():
-		var q := FlowField.cell_pos(c); if absf(q.x) < Terrain.HALF_W - 3.5 or absf(q.x) > Terrain.HALF_W - 2.0: continue
-		var n := FlowField.cell_of(q.x + 2.0 * signf(q.x), q.y); if not out.has(n): out.append(n)
+		var way := 1 if FlowField.cell_pos(c).x > 0.0 else -1
+		if Land.edge[c + way] == 1 or Land.edge[c + way * 2] == 0: continue
+		if not out.has(c + way): out.append(c + way)
 	return out
 
 ## Takes a building off the grid and the nav map, and puts it back somewhere else. It stays the same building.
@@ -902,14 +904,15 @@ func _update_border() -> void:
 		if b.connected: line = minf(line, to)
 	for f in failing: if f.z > line - 11.5: line = minf(line, f.z - f.border)
 	line = maxf(line, Terrain.FRONT_MAX)
-	var box := Rect2(-Terrain.YARD_W, line, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - line)
+	var ends := Terrain.yard_at(line); var box := Rect2(minf(-47.0, ends.x), line, maxf(47.0, ends.y) - minf(-47.0, ends.x), Terrain.YARD_BACK - line)
 	if box == _yard and _yard_done: return
 	_yard = box; _yard_done = true
 	var nav := _nav()
 	if nav:
 		nav.border.fill(0)
 		for z in range(int((line + FlowField.HALF) * 0.5), int((Terrain.YARD_BACK + FlowField.HALF) * 0.5)):
-			for x in range(int((FlowField.HALF - Terrain.YARD_W) * 0.5), int((FlowField.HALF + Terrain.YARD_W) * 0.5) + 1): nav.border[z * FlowField.N + x] = 1
+			var y := Terrain.yard_at(z * 2.0 - FlowField.HALF + 1.0)
+			for x in range(int((FlowField.HALF + y.x) * 0.5), int((FlowField.HALF + y.y) * 0.5) + 1): nav.border[z * FlowField.N + x] = 1
 	border.rebuild()
 	border_changed.emit()
 	if Game.objectives: Game.objectives.overrun.call_deferred()

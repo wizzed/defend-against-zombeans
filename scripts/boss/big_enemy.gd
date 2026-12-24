@@ -157,7 +157,7 @@ func _enter() -> void:
 	if final_boss or Game.horde == null: return
 	if Terrain.canyon():
 		if global_position.z >= Terrain.DREAD: return
-		_gate = clampi(roundi(global_position.x / 28.0), -1, 1)
+		var side := (Terrain.GATES.size() - 1) / 2; _gate = clampi(roundi(global_position.x / 28.0), -side, side)
 		global_position.x = _gate * 33.3; global_position.z = ENTRY_Z - ENTRY_WALK; rotation.y = PI
 	elif hall_distance() < 80.0: return
 	else: _digs = true; _pos.Root = Vector3(0, -height * 1.15, 0)
@@ -206,7 +206,7 @@ func _entering(dt: float) -> void:
 			Game.fx.shake(0.18, global_position)
 		return
 	if act_t < 3.2: global_position.z += dt * ENTRY_WALK / 3.2
-	if beat and act_t < 2.0 and Game.dread: Game.dread.splash(_gate + 1, 1.0)
+	if beat and act_t < 2.0 and Game.dread: Game.dread.splash(_gate + (Terrain.GATES.size() - 1) / 2, 1.0)
 
 ## The moment it stands in the open. Every machine.
 func _arrive() -> void:

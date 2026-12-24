@@ -14,7 +14,7 @@ func _ready() -> void:
 	var m := ShaderMaterial.new(); m.shader = preload("res://assets/shaders/turret_beam.gdshader")
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	custom_aabb = AABB(Vector3(-260, -30, -260), Vector3(520, 200, 520))
+	custom_aabb = Land.box(-30, 200)
 
 func begin() -> void: _n = 0
 func add(from: Vector3, to: Vector3, width: float, color: Color) -> void:

@@ -2,7 +2,7 @@ class_name Scenery extends Node3D
 ## Scatters props over the canyon, zone by zone, from one seed. Tall things keep to the sides: the middle is the killing field. Drawn as MultiMeshes in
 ## 85 m sectors (so frustum and shadow culling work), collided as shared shapes per sector.
 const SECTOR := 86.0
-const SECTORS := 6
+var SECTORS := ceili(Land.half * 2.0 / SECTOR)
 ## r: footprint radius for spacing and clearing. hit: collider radius, 0 none, -1 box from the mesh.
 ## nav: extra path cost. far: draw distance, 0 unlimited. shadow: cast shadows.
 const KINDS := {
@@ -69,7 +69,7 @@ func _put(id: String, x: float, z: float, yaw := INF, s := 1.0, lift := 0.0) -> 
 	var u := rules(id)
 	var y := terrain.height_at(x, z) + lift
 	var p := {"id": id, "t": Transform3D(Basis(Vector3.UP, rng.randf() * TAU if yaw == INF else yaw).scaled(Vector3.ONE * s), Vector3(x, y, z)), "r": u.r * s, "u": u, "s": s, "off": false}
-	var key := Vector2i(clampi(int((x + 258.0) / SECTOR), 0, SECTORS - 1), clampi(int((z + 258.0) / SECTOR), 0, SECTORS - 1))
+	var key := Vector2i(clampi(int((x + Land.half + 2.0) / SECTOR), 0, SECTORS - 1), clampi(int((z + Land.half + 2.0) / SECTOR), 0, SECTORS - 1))
 	if not _pend.has(key): _pend[key] = {}
 	if not _pend[key].has(id): _pend[key][id] = []
 	_pend[key][id].append(p)
@@ -94,12 +94,12 @@ static func _north(r: float) -> float:
 		if r <= A[i]: return lerpf(B[i - 1], B[i], (r - A[i - 1]) / (A[i] - A[i - 1]))
 	return B[5]
 func _polar(r0: float, r1: float) -> Vector2:
-	return Vector2(rng.randf_range(-Terrain.HALF_W, Terrain.HALF_W), -rng.randf_range(_north(r0), _north(r1)))
+	var z := -rng.randf_range(_north(r0), _north(r1)); return Vector2(rng.randf_range(Land.at(Land.west, z), Land.at(Land.east, z)), z)
 
 ## Scatter n props between two radii.
 func _strew(ids: Array, n: int, r0: float, r1: float, s0 := 0.85, s1 := 1.2, road := 4.0) -> void:
 	# Counts were tuned for full rings; keep the density, not the number.
-	var share := Terrain.HALF_W * 2.0 * (_north(r1) - _north(r0)) / (PI * (r1 * r1 - r0 * r0))
+	var mid := -(_north(r1) + _north(r0)) * 0.5; var share := (Land.at(Land.east, mid) - Land.at(Land.west, mid)) * (_north(r1) - _north(r0)) / (PI * (r1 * r1 - r0 * r0))
 	for k in ceili(n * share * 0.9):
 		for attempt in 10:
 			var p := _polar(r0, r1)
@@ -128,10 +128,10 @@ func _salvage() -> void:
 	# Richer the further up you dare to go. The altars lie under the Evil Towers' guns.
 	for spec: Array in [["scrap", "scrap_pile", "scr", 15, 7, 33.0, 55.0, 1.0], ["crate", "scrap_crate", "scr", 15, 7, 60.0, 86.0, 1.15],
 			["fissure", "core_fissure", "cor", 4, 8, 90.0, 118.0, 1.0], ["altar", "titan_altar", "hrt", 1, 4, 126.0, 148.0, 1.0]]:
-		for k: int in spec[4]:
+		for k in roundi(spec[4] * (1.0 + 0.3 * Land.step())):
 			for attempt in 30:
 				# Left and right in turn, clear of the road.
-				var x := rng.randf_range(12.0, 43.0) * (1 if k % 2 == 0 else -1); var z := -rng.randf_range(spec[5], spec[6])
+				var z := -rng.randf_range(spec[5], spec[6]); var x := rng.randf_range(12.0, absf(Land.at(Land.east if k % 2 == 0 else Land.west, z)) - 7.0) * (1 if k % 2 == 0 else -1)
 				if attempt < 29 and (terrain.path_dist(x, z) < 6.0 or not _free(x, z, 3.0) or Terrain.on_spur(x, z, 2.5)): continue
 				_node(spec[0], spec[1], spec[2], spec[3], x, z, spec[7])
 				break
@@ -184,9 +184,9 @@ func _pines() -> void:
 	for side: int in [-1, 1]: _try(_pick(["car_wreck_a", "car_wreck_b"]), side * rng.randf_range(26.0, 34.0), -rng.randf_range(66.0, 84.0))
 	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 20, 62, 106, 1.0, 1.9, 6)
 	# Thick along the cliffs, thinning toward the open middle.
-	for k in 420:
-		var x := rng.randf_range(24.0, 49.0) * (1 if k % 2 == 0 else -1); var z := -rng.randf_range(56.0, 94.0)
-		if rng.randf() > smoothstep(22.0, 44.0, absf(x)) * 0.9: continue
+	for k in 420 + 260 * Land.step():
+		var z := -rng.randf_range(56.0, 94.0); var wide := absf(Land.at(Land.east if k % 2 == 0 else Land.west, z)); var x := rng.randf_range(24.0, wide - 1.0) * (1 if k % 2 == 0 else -1)
+		if rng.randf() > smoothstep(22.0, wide - 6.0, absf(x)) * 0.9: continue
 		_try(_pick(["pine_a", "pine_b", "pine_c"]), x, z, INF, rng.randf_range(0.8, 1.45), 6.5)
 	_strew(["bush_a", "bush_b"], 26, 62, 108, 0.8, 1.3)
 	_strew(["mushroom_a"], 34, 60, 106, 0.6, 1.3)

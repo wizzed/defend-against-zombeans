@@ -145,7 +145,7 @@ func _tower_z(x: float) -> float:
 	var g := Game.dread as DreadGate; var lim := -INF
 	if g == null or g.fallen: return lim
 	const FAR := DreadGate.RANGE + TOWER_GAP
-	for t in DreadGate.TOWERS:
+	for t in DreadGate.spots():
 		var dx := x - t.x
 		if absf(dx) < FAR: lim = maxf(lim, t.y + sqrt(FAR * FAR - dx * dx))
 	return lim
@@ -193,7 +193,7 @@ func _place(q: Squad, spot: Vector3, out: Vector3, key: int, used: Dictionary) -
 ## Shoulder to shoulder along the front, one row per trade, spread over the width of the canyon.
 func _line_up(squads: Array[Squad]) -> void:
 	squads.sort_custom(func(a: Squad, b: Squad) -> bool: return a.b.global_position.x < b.b.global_position.x)
-	var half := Terrain.YARD_W - 5.0
+	var ends := Terrain.yard_at(Game.build.front()); var half := (ends.y - ends.x) * 0.5 - 5.0; var mid := (ends.x + ends.y) * 0.5
 	for kind: String in RANK:
 		var row: Array[Squad] = []
 		for q in squads:
@@ -203,9 +203,10 @@ func _line_up(squads: Array[Squad]) -> void:
 			var q := row[k]; var w := q.men.size() * SPACING
 			# Between where their barracks is and an even share of the front.
 			var even := (float(k) + 0.5) / n * 2.0 - 1.0
-			var x := lerpf(q.b.global_position.x, even * half * 0.75, 0.6)
+			var x := lerpf(q.b.global_position.x - mid, even * half * 0.75, 0.6)
 			x = clampf(x, minf(from + w * 0.5, half - w * 0.5), half - w * 0.5); from = x + w * 0.5 + 1.0
 			var z := edge(q.b.global_position, RANK[kind]).z; var posts := PackedVector3Array()
+			x += mid
 			for i in q.men.size(): posts.append(Vector3(x + (i - (q.men.size() - 1) * 0.5) * SPACING, 0, z + 0.5 * (i & 1)))
 			_post(q, Vector3(x, 0, z), Game.build.outward(q.b.global_position), posts)
 
@@ -217,7 +218,7 @@ func _pressure() -> PackedInt32Array:
 	for c in h._count.size():
 		var n := h._count[c]
 		if n == 0: continue
-		var p := Vector3((c % HordeManager.HN) * 8.0 - 252.0, 0, (c / HordeManager.HN) * 8.0 - 252.0)
+		var p := Vector3((c % HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0, 0, (c / HordeManager.HN) * 8.0 - HordeManager.HALF + 4.0)
 		if Game.build.border_distance(p) < 40.0: out[_eighth(p)] += n
 	return out
 static func _eighth(p: Vector3) -> int: return posmod(roundi(atan2(p.x, p.z) / (TAU / 8.0)), 8)

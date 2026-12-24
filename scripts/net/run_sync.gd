@@ -191,7 +191,7 @@ func forward_heal(peer: int, amount: float) -> void: Net.send_to(peer, &"net", &
 const LIVE_KEYS: Array[String] = ["kills", "run_time", "relax_time", "kps", "peak_kps", "peak_volume", "overdrives", "buildings_built", "after"]
 
 func full_state() -> Dictionary:
-	var d := {"phase": GameState.phase, "goal": GameState.goal, "seed": GameState.run_seed, "map": GameState.map, "splits": GameState.splits, "stats": GameState.stats, "live": _live()}
+	var d := {"phase": GameState.phase, "goal": GameState.goal, "seed": GameState.run_seed, "map": GameState.map, "size": GameState.size, "splits": GameState.splits, "stats": GameState.stats, "live": _live()}
 	if Game.siren: d.cut = Game.siren.cut
 	if Game.horde: d.horde = [Game.horde.relaxed, Game.horde.haste, Game.horde._t]
 	return d

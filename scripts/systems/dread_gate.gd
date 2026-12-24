@@ -7,7 +7,11 @@ class_name DreadGate extends Node3D
 ## from the tower to your feet, then the bolt flies and the disc under it fills up. South of the dread line, leaving the
 ## disc saves you. North of it the disc is spiked and comes along.
 ## Host picks targets and deals damage; every machine draws the aim and flies the bolts it is told about.
-const TOWERS: Array[Vector2] = [Vector2(-38, -160), Vector2(-14, -166), Vector2(14, -166), Vector2(38, -160)]
+## One between every two gates, and one in front of each cliff.
+static func spots() -> Array[Vector2]:
+	var out: Array[Vector2] = [Vector2(12.0 - Terrain.HALF_W, -160)]
+	for k in Terrain.GATES.size() - 1: out.append(Vector2(Terrain.GATES[k] + Land.GATE_STEP * 0.5, -166))
+	out.append(Vector2(Terrain.HALF_W - 12.0, -160)); return out
 ## Short of FRONT_MAX by a hair: a finished front line is safe, anything built ahead of it is not.
 const RANGE := 41.0
 const SIGHT := 90.0
@@ -55,8 +59,9 @@ func _ready() -> void:
 		add_child(l); l.position = g.position + Vector3(0, 5.5, 5.0)
 		gates.append({"mat": m, "light": l, "power": 0.0, "since": 9.0})
 		_solid(g.position + Vector3(0, 9, 0), Vector3(33.4, 20, 6))
-	for i in TOWERS.size():
-		var at := TOWERS[i]; var n := ModelLib.make("dread/evil_tower", Vector3(5, 16, 5), Color("3a2b45")); add_child(n)
+	var list := spots()
+	for i in list.size():
+		var at := list[i]; var n := ModelLib.make("dread/evil_tower", Vector3(5, 16, 5), Color("3a2b45")); add_child(n)
 		n.position = Vector3(at.x, _y(at.x, at.y) - 0.3, at.y); n.scale = Vector3.ONE * 1.15
 		var h := n.find_child("Head", true, false) as Node3D; var m := n.find_child("Muzzle", true, false) as Node3D
 		if h: h.rotation.y = PI
@@ -264,7 +269,7 @@ func _process(dt: float) -> void:
 		for t in towers: _face(t, dt)
 	_fog -= dt
 	if _fog <= 0.0 and Game.fx and _heat > 0.05:
-		_fog = lerpf(0.4, 0.12, _heat); var x: float = Terrain.GATES[randi() % 3] * 1.19 + randf_range(-7, 7)
+		_fog = lerpf(0.4, 0.12, _heat); var x: float = Terrain.GATES[randi() % Terrain.GATES.size()] * 1.19 + randf_range(-7, 7)
 		Game.fx.puff(Vector3(x, _y(x, Terrain.GATE_Z) + 0.4, Terrain.GATE_Z - 3.0), Vector3(randf_range(-1, 1), 0.5, 4.5), randf_range(0.8, 1.7), Color("#4a1f52"), 2.0, 0.15, 0.8)
 	_warn -= dt; _told -= dt
 	var p := Game.player

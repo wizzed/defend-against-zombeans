@@ -91,7 +91,7 @@ void fragment() {
 	}
 
 	// Cliffs and steep crater lips. The plateau above the cliffs follows the zones below, without the cracks.
-	float upland = ring_map ? smoothstep(240.0, 245.0, z.r) : smoothstep(2.0, 7.0, max(abs(p.x) - 50.0, max(-200.0 - p.y, p.y - 42.0)));
+	float upland = smoothstep(2.0, 7.0, cliffs(p));
 	vec3 high = mix(vec3(0.075, 0.150, 0.060), vec3(0.175, 0.265, 0.085), dab) * mood_grass;
 	if (!ring_map) { high = mix(high, vec3(0.200, 0.150, 0.085) * (0.6 + 0.7 * dab), smoothstep(84.0, 104.0, z.r + (b.r - 0.5) * 24.0)); high = mix(high, ash * 1.15, smoothstep(112.0, 134.0, z.r + (b.r - 0.5) * 30.0)); }
 	col = mix(col, high, upland); em *= 1.0 - upland;

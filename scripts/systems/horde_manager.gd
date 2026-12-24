@@ -3,9 +3,9 @@ class_name HordeManager extends Node3D
 ## and drawn by HordeView. No nodes, no physics bodies.
 const MAX := 8000
 const DT := 1.0 / 30.0
-const HN := 64
+static var HN := 64
 const HCELL := 8.0
-const HALF := 256.0
+static var HALF := 256.0
 const CHUNK := 400
 const DIE_TIME := 0.42
 ## Seconds from appearing in a portal (or under the ground) to standing on its own feet. Shader work, see HordeFx.
@@ -940,7 +940,9 @@ func _front_rank(uid: int, n: int) -> float:
 ## (_cruise). Who does is decided by the distance to the base's edge and the slot, both the same on every machine; never by the camera.
 func _sim(j: int) -> void:
 	var t := _jobs[j * 3]; var from := _jobs[j * 3 + 1]; var to := _jobs[j * 3 + 2]
-	const N := FlowField.N
+	var N := FlowField.N; @warning_ignore("shadowed_variable")
+	var HN := HordeManager.HN; @warning_ignore("shadowed_variable")
+	var HALF := HordeManager.HALF; var west := Land.west; var east := Land.east
 	var l := lists[t]; var cruise := _cruise; var beat := _beat
 	var block := nav.block; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
 	var mad := fury
@@ -949,7 +951,7 @@ func _sim(j: int) -> void:
 	var agile: float = [0.20, 0.26, 0.12, 0.12, 0.10][t]
 	var off := relaxed; var fixing := net_client; var up := 0
 	var n_att := _att.size(); var pace := _pace; var canyon := Terrain.canyon()
-	var wide := Terrain.HALF_W - 1.5 if canyon else 250.0; var north := Terrain.TOP + 2.0 if canyon else -250.0; var south := Terrain.BACK - 1.5 if canyon else 250.0
+	var wide := HALF - 6.0; var north := Terrain.TOP + 2.0 if canyon else -wide; var south := Terrain.BACK - 1.5 if canyon else wide
 	var tall: float = DB.tiers[t].height + 0.6
 	var waving := _wave > 0.0; var host := _host; var calm := halt
 	var wdx := hunt.dirx; var wdz := hunt.dirz; var wd := hunt.dist; var lost := hunt.solves == 0
@@ -1077,7 +1079,9 @@ func _sim(j: int) -> void:
 			ux += (tx - ux) * ag; uz += (tz - uz) * ag
 			var mx := ux * DT; var mz := uz * DT
 			if fixing: mx += _net_ex[i] * 0.14; mz += _net_ez[i] * 0.14; _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
-			nx = clampf(x + mx, -wide, wide); nz = clampf(z + mz, north, south)
+			nz = clampf(z + mz, north, south)
+			if canyon: var row := int((nz + HALF) * 0.5); nx = clampf(x + mx, maxf(west[row], west[row + 1]) + 1.5, minf(east[row], east[row + 1]) - 1.5)
+			else: nx = clampf(x + mx, -wide, wide)
 			var nc := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
 			var bl := block[nc]
 			if bl > 0:
@@ -1184,7 +1188,7 @@ var net_births := PackedInt32Array()
 var net_deaths := PackedInt32Array()
 var net_cleared := false
 ## Positions travel as 12 bits per axis.
-const Q := 4095.0 / 500.0
+static func _q() -> float: return 4095.0 / (HALF * 2.0 - 12.0)
 ## How far a correction may be wrong before we give up blending and jump.
 const SNAP := 7.0
 const HIT_SLACK := 8.0
@@ -1197,8 +1201,8 @@ func net_begin(client: bool) -> void:
 	net_births.clear(); net_deaths.clear(); net_cleared = false
 	if client: _net_ex.resize(MAX); _net_ez.resize(MAX); _net_ex.fill(0.0); _net_ez.fill(0.0)
 
-static func net_q(v: float) -> int: return clampi(roundi((v + 250.0) * Q), 0, 4095)
-static func net_uq(v: int) -> float: return v / Q - 250.0
+static func net_q(v: float) -> int: return clampi(roundi((v + HALF - 6.0) * _q()), 0, 4095)
+static func net_uq(v: int) -> float: return v / _q() - HALF + 6.0
 
 ## 8 bytes: slot 13b, tier 3b | x 12b, z 12b | variant 3b, grade 2b, stands still for a boss 1b | speed | phase.
 func net_encode_birth(b: PackedByteArray, o: int, i: int) -> void:

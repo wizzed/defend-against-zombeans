@@ -37,10 +37,15 @@ func _trace() -> void:
 		for k in steps: _p.append(a.lerp(b, float(k) / steps)); _n.append(out)
 	var bend := func(at: Vector2, a0: float) -> void:
 		for k in 10: var o := Vector2.from_angle(a0 - k * PI / 20.0); _p.append(at + o * c); _n.append(o)
-	leg.call(Vector2(w, s - c), Vector2(w, n + c), Vector2(1, 0)); bend.call(Vector2(w - c, n + c), 0.0)
+	# The sides follow Land: a point every half metre of the way north, whatever the cliff does sideways.
+	var side := func(line: PackedFloat32Array, from: float, to: float, way: float) -> void:
+		var steps := int(absf(to - from) * 2.0)
+		for k in steps:
+			var z := lerpf(from, to, float(k) / steps); _p.append(Vector2(Land.at(line, z), z)); _n.append(Vector2(way, Land.lean(line, z)).normalized())
+	side.call(Land.east, s - c, n + c, 1.0); bend.call(Vector2(w - c, n + c), 0.0)
 	leg.call(Vector2(w - c, n), Vector2(-w + c, n), Vector2(0, -1)); bend.call(Vector2(-w + c, n + c), -PI * 0.5)
 	_west = _p.size()
-	leg.call(Vector2(-w, n + c), Vector2(-w, s - c), Vector2(-1, 0)); bend.call(Vector2(-w + c, s - c), PI)
+	side.call(Land.west, n + c, s - c, -1.0); w = 50.0; bend.call(Vector2(-w + c, s - c), PI)
 	leg.call(Vector2(-w + c, s), Vector2(w - c, s), Vector2(0, 1)); bend.call(Vector2(w - c, s - c), PI * 0.5)
 func _at(side: int, z: float) -> float: return (Terrain.BACK - CORNER - z) * 2.0 if side > 0 else _west + (z - Terrain.TOP - CORNER) * 2.0
 func _pos(s: float, out: float, y: float) -> Vector3:
@@ -230,7 +235,7 @@ func _mist(at: Vector3, r: float, hot: bool) -> void:
 
 func _landmarks() -> void:
 	for q: Array in SPANS:
-		var n := ModelLib.make("props/" + q[0]); n.position = Vector3(0, terrain.height_at(0, q[1]) + q[2], q[1]); add_child(n); _spans.append({"node": n, "z": q[1]})
+		var n := ModelLib.make("props/" + q[0]); n.position = Vector3((Land.at(Land.west, q[1]) + Land.at(Land.east, q[1])) * 0.5, terrain.height_at(0, q[1]) + q[2], q[1]); n.scale.x = (Land.at(Land.east, q[1]) - Land.at(Land.west, q[1])) / 100.0; add_child(n); _spans.append({"node": n, "z": q[1]})
 	for q: Array in NICHES:
 		var s := _at(q[0], q[1]); var g := ModelLib.make("props/guardian"); g.position = _pos(s, 3.9, _foot(s) + 0.5); g.rotation.y = _yaw(s); add_child(g)
 		var glow := g.find_child("Glow", true, false) as Node3D
@@ -257,7 +262,7 @@ func _process(dt: float) -> void:
 func _plateau() -> void:
 	var spots := {}; var clump := FastNoiseLite.new(); clump.seed = terrain.seed_value + 21; clump.frequency = 0.02; clump.fractal_octaves = 2
 	for k in 5200:
-		var x := _rng.randf_range(-190.0, 190.0); var z := _rng.randf_range(-254.0, 170.0); var e := Terrain.rim(x, z); var north := -z
+		var x := _rng.randf_range(-190.0, 190.0) * (1.0 + 0.15 * Land.step()); var z := _rng.randf_range(-254.0, 170.0); var e := Terrain.rim(x, z); var north := -z
 		if e < 19.0 or _rng.randf() > 1.12 - e / 150.0 or clump.get_noise_2d(x, z) + 0.22 < _rng.randf_range(-0.05, 0.22) + smoothstep(90.0, 130.0, north) * 0.24: continue
 		var id := "far_round" if _rng.randf() < 0.7 - north / 90.0 else "far_pine"
 		if _rng.randf() < smoothstep(88.0, 122.0, north): id = "far_dead"
@@ -272,8 +277,8 @@ func _plateau() -> void:
 func _smoulder() -> void:
 	for x: float in [-58.0, 6.0, 64.0]:
 		var p := _particles(46, 17.0, Vector3(9, 2, 5), Color(0.15, 0.09, 0.15, 0.42), 34.0, Vector3(1.3, 4.6, 0.6), 0.5); p.position = Vector3(x, terrain.height_at(x, -222.0) + 3.0, -222.0); add_child(p)
-	var ash := _particles(260, 9.0, Vector3(48, 9, 38), Color(0.62, 0.55, 0.58, 0.85), 0.16, Vector3(0.5, -0.9, 0.5), 0.5); ash.position = Vector3(0, 15.0, -148.0); add_child(ash)
-	var hot := _particles(200, 6.0, Vector3(47, 2, 36), Color(4.0, 1.1, 0.25, 1.0), 0.15, Vector3(0.7, 1.7, 0.5), 0.8); hot.position = Vector3(0, 8.5, -150.0); add_child(hot)
+	var ash := _particles(260, 9.0, Vector3(Terrain.HALF_W - 2.0, 9, 38), Color(0.62, 0.55, 0.58, 0.85), 0.16, Vector3(0.5, -0.9, 0.5), 0.5); ash.position = Vector3(0, 15.0, -148.0); add_child(ash)
+	var hot := _particles(200, 6.0, Vector3(Terrain.HALF_W - 3.0, 2, 36), Color(4.0, 1.1, 0.25, 1.0), 0.15, Vector3(0.7, 1.7, 0.5), 0.8); hot.position = Vector3(0, 8.5, -150.0); add_child(hot)
 
 func _particles(amount: int, life: float, box: Vector3, col: Color, size: float, drift: Vector3, turb: float) -> GPUParticles3D:
 	var p := GPUParticles3D.new(); p.amount = amount; p.lifetime = life; p.preprocess = life; p.fixed_fps = 0

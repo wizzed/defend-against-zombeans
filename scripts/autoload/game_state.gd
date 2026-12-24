@@ -25,9 +25,16 @@ func seed_text(n := run_seed) -> String: return str(maxi(0, n))
 ## Kill target for this run. The demo and tests lower it.
 var goal := GOAL
 var map := &"canyon": set = set_map
+## How much land and how many portals, see Land. Chosen with the map.
+const SIZES: Dictionary[StringName, String] = {&"small": "Small", &"medium": "Medium", &"large": "Large"}
+var size := &"small": set = set_size
+func set_size(s: StringName) -> void: size = s if SIZES.has(s) else &"small"
+## A run from before seeds shaped the land: it keeps its straight cliffs.
+var plain := false
 func set_map(m: StringName) -> void: map = m if MAPS.has(m) else &"canyon"
 func _ready() -> void:
 	if Game.flag("map"): map = StringName(Game.arg("map"))
+	if Game.flag("size"): size = StringName(Game.arg("size"))
 ## How often this run was loaded from a save. Goes into the records.
 var continued := 0
 var kps := 0.0

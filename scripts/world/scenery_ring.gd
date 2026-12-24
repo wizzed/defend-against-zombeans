@@ -20,7 +20,7 @@ func _try(id: String, x: float, z: float, yaw := INF, s := 1.0, road := 4.0) -> 
 ## One giant thing on every side, tall enough to be seen from the hall over the pines, so everybody knows which way they look:
 ## a crane in the north, a tower of containers in the east, bones in the south, a stone guardian in the west.
 func _landmarks() -> void:
-	const AT := 118.0
+	var AT := Land.far(118.0)
 	var n := terrain.road_point(3, AT, 14.0); _put("crane_wreck", n.x, n.z, 0.35, 1.7); _keep.append(Vector4(n.x, n.z, 12.0, 0))
 	var e := terrain.road_point(0, AT, 14.0); _keep.append(Vector4(e.x, e.z, 10.0, 0))
 	for k in 4: _put(["container_a", "container_b"][k % 2], e.x + [0.0, 0.7, -0.5, 0.4][k], e.z, [0.3, 1.2, 0.1, 0.9][k], 2.0, k * 5.6)
@@ -33,10 +33,11 @@ func _landmarks() -> void:
 
 func _polar(r0: float, r1: float) -> Vector2:
 	var a := rng.randf() * TAU
+	r0 = Land.far(r0); r1 = Land.far(r1)
 	return Vector2(cos(a), sin(a)) * sqrt(rng.randf_range(r0 * r0, r1 * r1))
 
 func _strew(ids: Array, n: int, r0: float, r1: float, s0 := 0.85, s1 := 1.2, road := 4.0) -> void:
-	for k in n:
+	for k in roundi(n * (pow(Land.far(r1), 2.0) - pow(Land.far(r0), 2.0)) / (r1 * r1 - r0 * r0)):
 		for attempt in 6:
 			var p := _polar(r0, r1)
 			if _try(_pick(ids), p.x, p.y, INF, rng.randf_range(s0, s1), road): break
@@ -46,9 +47,10 @@ func _salvage() -> void:
 	for spec: Array in [["scrap", "scrap_pile", "scr", 15, 7, 33.0, 56.0, 1.0], ["crate", "scrap_crate", "scr", 15, 7, 66.0, 100.0, 1.15],
 			["fissure", "core_fissure", "cor", 4, 8, 112.0, 152.0, 1.0], ["altar", "titan_altar", "hrt", 1, 4, 178.0, 212.0, 1.0]]:
 		var a0 := rng.randf() * TAU
-		for k: int in spec[4]:
+		var count_ := roundi(spec[4] * (1.0 + 0.3 * Land.step()))
+		for k in count_:
 			for attempt in 30:
-				var a: float = a0 + (k + rng.randf_range(-0.25, 0.25)) * TAU / spec[4]; var r := rng.randf_range(spec[5], spec[6])
+				var a: float = a0 + (k + rng.randf_range(-0.25, 0.25)) * TAU / count_; var r := Land.far(rng.randf_range(spec[5], spec[6]))
 				if attempt < 29 and (terrain.path_dist(cos(a) * r, sin(a) * r) < 7.0 or terrain.normal_at(cos(a) * r, sin(a) * r).y < 0.985): continue
 				_node(spec[0], spec[1], spec[2], spec[3], cos(a) * r, sin(a) * r, spec[7])
 				break
@@ -92,16 +94,16 @@ func _meadow() -> void:
 func _pines() -> void:
 	# Landmarks first; the woods fill in around them.
 	for way in 4:
-		for along: float in [70.0, 96.0]:
+		for along: float in [Land.far(70.0), Land.far(96.0)]:
 			var p := terrain.road_point(way, along, rng.randf_range(3.6, 4.6) * (1 if rng.randf() < 0.5 else -1))
 			_put("road_sign", p.x, p.z, _road_yaw(way, along) + PI)
-		var w := terrain.road_point(way, rng.randf_range(76.0, 92.0), rng.randf_range(5.0, 7.0) * (1 if rng.randf() < 0.5 else -1))
+		var w := terrain.road_point(way, Land.far(rng.randf_range(76.0, 92.0)), rng.randf_range(5.0, 7.0) * (1 if rng.randf() < 0.5 else -1))
 		_put(_pick(["car_wreck_a", "car_wreck_b"]), w.x, w.z)
 	_strew(["rock_a", "rock_b", "rock_c", "rock_d"], 20, 62, 106, 1.0, 1.9, 6)
 	# Groves come from noise: thick clumps with clear lanes between, never a wall.
 	var n := FastNoiseLite.new(); n.seed = terrain.seed_value + 9; n.frequency = 0.028; n.fractal_octaves = 2
-	for k in 5200:
-		var p := _polar(58, 112); var r := p.length(); var v := n.get_noise_2d(p.x, p.y)
+	for k in roundi(5200 * Land.stretch()):
+		var p := _polar(58, 112); var r := Land.old(p.length()); var v := n.get_noise_2d(p.x, p.y)
 		var edge := smoothstep(58.0, 70.0, r) * (1.0 - smoothstep(98.0, 112.0, r))
 		# Wider lanes where the walls end up standing: guns up there have to see what comes.
 		if v * 1.6 + 0.12 - 0.26 * (1.0 - smoothstep(82.0, 100.0, r)) < 1.0 - edge * 0.98 or terrain.path_dist(p.x, p.y) < 6.5: continue
@@ -143,16 +145,16 @@ func _rim() -> void:
 	var a := 0.0
 	while a < TAU:
 		var id := _pick(["cliff_a", "cliff_b", "cliff_c"]); var box := PropLib.mesh(id).get_aabb()
-		var s := rng.randf_range(27.0, 40.0) / maxf(box.size.y, 1.0); var r := 238.0 + rng.randf_range(-1.5, 2.5)
+		var s := rng.randf_range(27.0, 40.0) / maxf(box.size.y, 1.0); var r := Land.valley + rng.randf_range(-1.5, 2.5)
 		var x := cos(a) * r; var z := sin(a) * r
-		_put(id, x, z, -a - PI * 0.5 + PI + rng.randf_range(-0.25, 0.25), s, terrain.height_at(cos(a) * 233.0, sin(a) * 233.0) - terrain.height_at(x, z) - 4.5)
+		_put(id, x, z, -a - PI * 0.5 + PI + rng.randf_range(-0.25, 0.25), s, terrain.height_at(cos(a) * (Land.valley - 5.0), sin(a) * (Land.valley - 5.0)) - terrain.height_at(x, z) - 4.5)
 		a += clampf(box.size.x * s * 0.72, 8.0, 40.0) / r
 
 func _mountains() -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row: Array in [[318.0, 22, 62.0, 100.0], [430.0, 20, 105.0, 175.0]]:
 		for k: int in row[1]:
-			var a: float = (k + rng.randf_range(-0.3, 0.3)) * TAU / row[1]; var c: Vector3 = Vector3(cos(a), 0, sin(a)) * (row[0] + rng.randf_range(-14, 14))
+			var a: float = (k + rng.randf_range(-0.3, 0.3)) * TAU / row[1]; var c: Vector3 = Vector3(cos(a), 0, sin(a)) * (row[0] + (Land.valley - 238.0) + rng.randf_range(-14, 14))
 			var h := rng.randf_range(row[2], row[3]); var w := h * rng.randf_range(0.75, 1.0); const SIDES := 9
 			var rings: Array[PackedVector3Array] = []
 			for lv: Vector2 in [Vector2(1.0, -0.1), Vector2(0.62, 0.36), Vector2(0.34, 0.68), Vector2(0.14, 0.92)]:

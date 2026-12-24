@@ -1,11 +1,11 @@
 class_name FlowField extends RefCounted
-## Shared navigation for the whole horde: one 256x256 grid of 2m cells.
+## Shared navigation for the whole horde: one grid of 2m cells, 256x256 or more (Land).
 ## Distances come from an eikonal (fast marching) solve on a worker thread, so
 ## directions are smooth and walls simply cost "time to chew through".
-const N := 256
-const RIM := 246.0  # The round valley.
+static var N := 256
+static var RIM := 246.0  # The round valley.
 const CELL := 2.0
-const HALF := 256.0
+static var HALF := 256.0
 const FAR := 1e6
 
 ## Building id occupying each cell, 0 when free. Zombies stop and attack these.
@@ -33,6 +33,7 @@ var _task := -1
 var _res: Array = []
 
 func _init() -> void:
+	Land.lay_out()
 	for a in [extra, haz_dps, haz_slow, height, dirx, dirz, dist]:
 		a.resize(N * N); a.fill(0.0)
 	block.resize(N * N); leap.resize(N * N); border.resize(N * N); tar.resize(N * N)
@@ -100,12 +101,9 @@ func finish() -> void:
 
 func _solve(cost: PackedFloat32Array, src: Array) -> void:
 	var t0 := Time.get_ticks_usec()
-	var d := PackedFloat32Array(); d.resize(N * N); d.fill(FAR)
-	var done := PackedByteArray(); done.resize(N * N); var canyon := Terrain.canyon()
-	for z in N:
-		for x in N:
-			var wx := x * CELL - HALF + 1.0; var wz := z * CELL - HALF + 1.0
-			if (absf(wx) > Terrain.HALF_W or wz < Terrain.TOP or wz > Terrain.BACK if canyon else wx * wx + wz * wz > RIM * RIM) or x < 1 or z < 1 or x > N - 2 or z > N - 2: done[z * N + x] = 2
+	var N := FlowField.N; var HALF := FlowField.HALF; var d := PackedFloat32Array(); d.resize(N * N); d.fill(FAR)
+	var done := PackedByteArray(); done.resize(N * N); var edge := Land.edge
+	for c in N * N: if edge[c] == 1: done[c] = 2
 	const BUCKETS := 256
 	var q: Array[PackedInt32Array] = []; q.resize(BUCKETS)
 	var pending := 0; var maxb := 0

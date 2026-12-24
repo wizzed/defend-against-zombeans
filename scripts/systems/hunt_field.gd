@@ -2,7 +2,7 @@ class_name HuntField extends RefCounted
 ## The way to the nearest player, for everybody who hunts one: around walls and through gaps, and through a wall only
 ## when there is no reasonable way around. Same solver as FlowField, but only a patch around each player,
 ## so it can be done again twice a second.
-const N := FlowField.N
+var N := FlowField.N
 ## Meters around a player that get an answer, and the longest way worth walking (cells).
 const REACH := 92.0
 const LONGEST := 170.0
@@ -20,8 +20,6 @@ var _res: Array = []
 var _wait := 0.0
 var _was := PackedInt32Array()
 var _was_nav := -1
-static var _land := PackedByteArray()
-static var _land_map := ""
 
 func _init() -> void:
 	dirx.resize(N * N); dirz.resize(N * N); dist.resize(N * N); dist.fill(FAR)
@@ -43,21 +41,9 @@ func _take() -> void:
 func finish() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 
-## 1 where the map ends.
-static func _edge() -> PackedByteArray:
-	var map := "canyon" if Terrain.canyon() else "ring"
-	if _land_map == map: return _land
-	var out := PackedByteArray(); out.resize(N * N)
-	for z in N:
-		for x in N:
-			var wx := x * 2.0 - 255.0; var wz := z * 2.0 - 255.0
-			if x < 1 or z < 1 or x > N - 2 or z > N - 2 or (absf(wx) > Terrain.HALF_W or wz < Terrain.TOP or wz > Terrain.BACK if map == "canyon" else wx * wx + wz * wz > FlowField.RIM * FlowField.RIM): out[z * N + x] = 1
-	_land = out; _land_map = map
-	return out
-
 func _solve(cost: PackedFloat32Array, block: PackedInt32Array, src: PackedInt32Array) -> void:
 	var t0 := Time.get_ticks_usec()
-	var edge := _edge()
+	var edge := Land.edge; var N := FlowField.N
 	var d := PackedFloat32Array(); d.resize(N * N); d.fill(FAR)
 	var done := PackedByteArray(); done.resize(N * N); done.fill(2)
 	const R := int(REACH * 0.5)

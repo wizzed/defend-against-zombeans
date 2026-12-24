@@ -85,7 +85,7 @@ func _ready() -> void:
 			m.set_shader_parameter("glow", 1.8 if lit else [0.0, 0.0, 0.35, 0.6, 0.0][r])
 			mm.mesh.surface_set_material(f, m); _mats.append(m)
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-		mi.custom_aabb = AABB(Vector3(-250, -20, -250), Vector3(500, 80, 500))
+		mi.custom_aabb = Land.box(-20, 80)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); _mm.append(mm)
 
@@ -122,7 +122,7 @@ func drop(at: Vector3, r: String, n: int) -> void:
 func _spawn(at: Vector3, r: int, n: float) -> void:
 	# The fuller the field, the coarser the merging.
 	var q := 1 if _free.size() > 280 else (2 if _free.size() > 120 else 4)
-	var key := (int((at.z + 256.0) * 0.5) / q * q * 256 + int((at.x + 256.0) * 0.5) / q * q) * 4 + r
+	var key := (int((at.z + Land.half) * 0.5) / q * q * Land.n + int((at.x + Land.half) * 0.5) / q * q) * 4 + r
 	var i: int = _cell.get(key, -1)
 	if i >= 0:
 		amount[i] += n

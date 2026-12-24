@@ -13,7 +13,7 @@ func _ready() -> void:
 	await _snap("1_side", Vector3(-20, 6, -26), Vector3(50, 9, -52))
 	# A full village and a front that has gone all the way.
 	var b := Game.build; b.town_hall.level = 4
-	if Terrain.canyon(): b._yard = Rect2(-Terrain.YARD_W, Terrain.FRONT_MAX, Terrain.YARD_W * 2.0, Terrain.YARD_BACK - Terrain.FRONT_MAX); b.border_changed.emit()
+	if Terrain.canyon(): b._yard = Rect2(-47.0, Terrain.FRONT_MAX, 47.0 * 2.0, Terrain.YARD_BACK - Terrain.FRONT_MAX); b.border_changed.emit()
 	await get_tree().create_timer(2.2).timeout
 	await _snap("2_sweep", Vector3(0, 46, -20), Vector3(0, 0, -100))
 	await get_tree().create_timer(8.0).timeout

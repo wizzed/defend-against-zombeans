@@ -798,7 +798,7 @@ func _warn(what: StringName, at: Vector3) -> void:
 	if Game.hud == null or GameState.phase != GameState.Phase.PLAYING: return
 	Game.hud.alarm.ping(what, at)
 
-func _gate_pos() -> Vector3: return Vector3(clampf(_ear.x, -28.0, 28.0), 10.0, Terrain.GATE_Z)
+func _gate_pos() -> Vector3: return Vector3(clampf(_ear.x, Terrain.GATES[0], Terrain.GATES[-1]), 10.0, Terrain.GATE_Z)
 func _groan() -> void: _gate_cd = 6.0; play_at(&"dread_groan", _gate_pos(), 2.0, lerpf(1.08, 0.84, clampf(_gate_e / 700.0, 0.0, 1.0)))
 
 ## Canyon only: the gate answers the Siren, and the towers notice whoever walks up the hill.

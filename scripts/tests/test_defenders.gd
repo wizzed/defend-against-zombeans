@@ -47,14 +47,14 @@ func _line() -> void:
 	await secs(16.0); var close := 1e9
 	for k in 40:
 		await secs(0.25); safe()
-		for m: Soldier in men(): for t in DreadGate.TOWERS: close = minf(close, t.distance_to(Vector2(m.pos.x, m.pos.z)))
+		for m: Soldier in men(): for t in DreadGate.spots(): close = minf(close, t.distance_to(Vector2(m.pos.x, m.pos.z)))
 	check(b.front() == Terrain.FRONT_MAX and close > DreadGate.RANGE, "at %.0f the closest anyone gets to a tower is %.1f m" % [b.front(), close])
 	# With a crowd to chase, too.
 	wake(); for k in 40: still(0, -40 + k * 2, -138 - k % 5, 1e5)
 	close = 1e9
 	for k in 80:
 		await secs(0.25); safe()
-		for m: Soldier in men(): for t in DreadGate.TOWERS: close = minf(close, t.distance_to(Vector2(m.pos.x, m.pos.z)))
+		for m: Soldier in men(): for t in DreadGate.spots(): close = minf(close, t.distance_to(Vector2(m.pos.x, m.pos.z)))
 	check(close > DreadGate.RANGE, "nor when they have somebody to chase (%.1f m)" % close)
 	# Pushed or carried in there, they are fair game.
 	h.clear(); var m0: Soldier = men()[0]; var hit := false; var far := m0.max_hp

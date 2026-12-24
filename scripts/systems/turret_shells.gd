@@ -35,7 +35,7 @@ func _setup(mm: MultiMesh, mesh: Mesh, mat: Material) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh; mm.instance_count = CAP; mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat
-	mi.custom_aabb = AABB(Vector3(-260, -30, -260), Vector3(520, 200, 520))
+	mi.custom_aabb = Land.box(-30, 200)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

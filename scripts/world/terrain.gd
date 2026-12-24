@@ -4,19 +4,20 @@ class_name Terrain extends Node3D
 ## Everything comes from GameState.run_seed, so machines sharing a seed build the same valley.
 signal harvested(index: int, res: String, amount: int, pos: Vector3)
 
-## Playable rectangle: |x| < HALF_W, TOP < z < BACK. Cliffs everywhere else.
-const HALF_W := 50.0
+## The playable canyon: between the cliffs (Land.west, Land.east), TOP < z < BACK. HALF_W is half of its widest part, the hill.
+static var HALF_W := 50.0
 const TOP := -200.0
 const BACK := 42.0
-## The village yard: a rectangle from cliff to cliff. Relays move its front edge north, never past FRONT_MAX.
-const YARD_W := 47.0
+## The village yard reaches from cliff to cliff, YARD_GAP short of either. Relays move its front edge north, never past FRONT_MAX.
+const YARD_GAP := 3.0
 const YARD_BACK := 38.0
 const FRONT := -30.0
 const FRONT_MAX := -118.0
 ## North of this line the horde is veiled (cannot be hurt) and the Evil Towers hit whatever they see.
 const DREAD := -152.0
 const GATE_Z := -186.0
-const GATES: Array[float] = [-28.0, 0.0, 28.0]
+static var GATES: Array[float]:
+	get: return Land.gates
 ## Rock spurs left and right of the middle split the approach into three lanes, one below each gate. Each: metres north where
 ## its ramp starts, where the top starts, where it ends, height. The gaps lie where the front line and its wall come to stand.
 const SPUR_X := 21.0
@@ -24,11 +25,12 @@ const SPURS: Array[Vector4] = [Vector4(56, 62, 68, 2.9), Vector4(76, 82, 90, 3.2
 ## Land zones by distance north of the Town Hall: yard, meadow, pines, scrap yard, scorched hill.
 const RINGS: Array[float] = [30.0, 58.0, 88.0, 118.0, 200.0]
 ## The other map: a round valley with the village in the middle. Everything above is canyon only.
-const VALLEY_R := 238.0
+static var VALLEY_R: float:
+	get: return Land.valley
 const VALLEY_RINGS: Array[float] = [28.0, 60.0, 105.0, 160.0, 230.0]
-const G := 257
+var G := Land.n + 1
 const STEP := 2.0
-const HALF := 256.0
+var HALF := Land.half
 const CHUNK := 32
 const HARVEST_RANGE := 7.0
 
@@ -51,6 +53,7 @@ var _mask_dirty := false
 var _glint_t := 0.0
 
 func _enter_tree() -> void:
+	Land.lay_out(); G = Land.n + 1; HALF = Land.half
 	Game.terrain = self
 	seed_value = GameState.dice()
 	_build_heights(); LoadingScreen.beat("heights")
@@ -76,7 +79,7 @@ func _on_removed(b: Building, _destroyed: bool) -> void: release_cells(b.cells)
 # ---------------------------------------------------------------- queries
 
 func height_at(x: float, z: float) -> float:
-	var u := clampf((x + HALF) * 0.5, 0.0, 255.999); var v := clampf((z + HALF) * 0.5, 0.0, 255.999)
+	var u := clampf((x + HALF) * 0.5, 0.0, G - 1.001); var v := clampf((z + HALF) * 0.5, 0.0, G - 1.001)
 	var i := int(u); var j := int(v); var fu := u - i; var fv := v - j; var o := j * G + i
 	var a := _h[o]; var c := _h[o + G]
 	a += (_h[o + 1] - a) * fu; c += (_h[o + G + 1] - c) * fu
@@ -89,7 +92,7 @@ func height_texture() -> Texture2D: return _mats[0].get_shader_parameter("height
 static func canyon() -> bool: return GameState.map != &"ring"
 static func ring_of(x: float, z: float) -> int:
 	if not canyon():
-		var r := sqrt(x * x + z * z)
+		var r := Land.old(sqrt(x * x + z * z))
 		for i in VALLEY_RINGS.size():
 			if r < VALLEY_RINGS[i]: return i
 		return 5
@@ -99,28 +102,33 @@ static func ring_of(x: float, z: float) -> int:
 ## Signed meters to the foot of the cliffs, negative on playable ground.
 static func rim(x: float, z: float) -> float:
 	if not canyon(): return sqrt(x * x + z * z) - VALLEY_R
-	var dx := absf(x) - HALF_W; var dz := maxf(TOP - z, z - BACK)
+	var side := Land.east if x > 0.0 else Land.west; var lean := Land.lean(side, z)
+	var dx := (absf(x) - absf(Land.at(side, z))) / sqrt(1.0 + lean * lean); var dz := maxf(TOP - z, z - BACK)
 	return Vector2(maxf(dx, 0.0), maxf(dz, 0.0)).length() + minf(maxf(dx, dz), 0.0)
 static func inside(x: float, z: float, margin := 0.0) -> bool: return rim(x, z) < -margin
 ## Height of the rock spurs over the canyon floor here, 0 beside them. Six metres wide on top, one steep cell on each side.
 ## Part of the height map: players walk up the ramp, zombies clamber over, so nobody up there is out of their reach.
 static func spur(x: float, z: float) -> float:
 	if not canyon(): return 0.0
-	var side := clampf((5.0 - absf(absf(x) - SPUR_X)) * 0.5, 0.0, 1.0); var n := -z
-	if side <= 0.0: return 0.0
-	for s in SPURS:
-		if n > s.x and n < s.z + 2.0: return s.w * side * minf(clampf((n - s.x) / (s.y - s.x), 0.0, 1.0), clampf((s.z + 2.0 - n) * 0.5, 0.0, 1.0))
+	var n := -z
+	if n < 54.0 or n > 116.0: return 0.0
+	for q in Land.rocks:
+		var side := clampf((5.0 - absf(x - float(q[0]))) * 0.5, 0.0, 1.0); var s: Vector4 = q[1]
+		if side > 0.0 and n > s.x and n < s.z + 2.0: return s.w * side * minf(clampf((n - s.x) / (s.y - s.x), 0.0, 1.0), clampf((s.z + 2.0 - n) * 0.5, 0.0, 1.0))
 	return 0.0
 ## Anything of radius r here would stand in the rocks.
 static func on_spur(x: float, z: float, r := 0.0) -> bool:
-	if not canyon() or absf(absf(x) - SPUR_X) > 5.0 + r: return false
-	for s in SPURS: if -z > s.x - r and -z < s.z + 2.0 + r: return true
+	if not canyon(): return false
+	for q in Land.rocks: if absf(x - float(q[0])) <= 5.0 + r and -z > q[1].x - r and -z < q[1].z + 2.0 + r: return true
 	return false
 static func hold(p: Vector3, margin := 1.0) -> Vector3:
 	if not canyon():
 		var f := Vector2(p.x, p.z).limit_length(VALLEY_R - margin)
 		return Vector3(f.x, p.y, f.y)
-	return Vector3(clampf(p.x, -HALF_W + margin, HALF_W - margin), p.y, clampf(p.z, TOP + margin, BACK - margin))
+	var at := clampf(p.z, TOP + margin, BACK - margin)
+	return Vector3(clampf(p.x, Land.at(Land.west, at) + margin, Land.at(Land.east, at) - margin), p.y, at)
+## Where the village yard ends on both sides at this distance: west and east.
+static func yard_at(z: float) -> Vector2: return Vector2(Land.at(Land.west, z) + YARD_GAP, Land.at(Land.east, z) - YARD_GAP)
 
 ## Meters to the middle of the road north. There is only the one. Mirrors path_lat() in ground_common.
 func path_dist(x: float, z: float) -> float:
@@ -142,14 +150,14 @@ static func _path_offset(a: float, ph: float) -> float:
 ## Remove scenery and grass where something gets built. Safe to call twice.
 func clear_props(cells: PackedInt32Array) -> void:
 	scenery.clear_cells(cells); life.claim(cells)
-	for c in cells: _mask.set_pixel(c % 256, c / 256, Color.WHITE)
+	for c in cells: _mask.set_pixel(c % Land.n, c / Land.n, Color.WHITE)
 	_mask_dirty = true
 ## Let the grass grow back once a building is gone.
 func release_cells(cells: PackedInt32Array) -> void:
 	# Walls that meet at an angle share cells: what the neighbour still stands on stays bare.
 	if Game.build: cells = PackedInt32Array(Array(cells).filter(func(c: int) -> bool: return not Game.build._occ.has(c)))
 	life.release(cells)
-	for c in cells: _mask.set_pixel(c % 256, c / 256, Color.BLACK)
+	for c in cells: _mask.set_pixel(c % Land.n, c / Land.n, Color.BLACK)
 	_mask_dirty = true
 
 # ---------------------------------------------------------------- salvage
@@ -262,13 +270,18 @@ func _build_heights() -> void:
 			_h[j * G + i] = y
 
 func _dig_craters(rng: RandomNumberGenerator) -> void:
-	for k in 34:
-		var a := rng.randf() * TAU; var r := rng.randf_range(172.0, 224.0); var s := rng.randf_range(6.5, 13.0)
+	for k in roundi(34 * Land.stretch()):
+		var a := rng.randf() * TAU; var r := Land.far(rng.randf_range(172.0, 224.0)); var s := rng.randf_range(6.5, 13.0)
 		var p := Vector2(cos(a), sin(a)) * r
 		if path_dist(p.x, p.y) > s * 0.8 + 3.0: _craters.append(Vector4(p.x, p.y, s, s * rng.randf_range(0.10, 0.15)))
 	for c in _craters: _sources.append(Vector4(c.x, c.y, c.z * 0.55, 0.0))
 	# Three rings of burrows, a few on every side, so there is always one a fair walk outside the base.
-	for q: Array in [[79.0, 10], [112.0, 12], [146.0, 12]]:
+	# A bigger valley has more rings of them, and a typed seed moves the rings and changes how many stand in each.
+	var rings := [[79.0, 10], [112.0, 12], [146.0, 12]]
+	for k in Land.step() * 2: rings.append([178.0 + k * 31.0, 13 + k])
+	if Land.shape() > 0:
+		for q: Array in rings: q[0] += rng.randf_range(-9.0, 9.0); q[1] = int(q[1]) + rng.randi_range(-3, 3)
+	for q: Array in rings:
 		for k: int in q[1]:
 			for attempt in 12:
 				var a: float = (k + rng.randf_range(-0.3, 0.3)) * TAU / float(q[1]); var r: float = q[0] + rng.randf_range(-5.0, 6.0); var p := Vector2(sin(a), cos(a)) * r
@@ -278,7 +291,7 @@ func _dig_craters(rng: RandomNumberGenerator) -> void:
 func sources() -> Array[Vector4]: return _sources
 
 func _valley_height(x: float, z: float, swell: FastNoiseLite, peaks: FastNoiseLite) -> float:
-	var r := sqrt(x * x + z * z)
+	var far := sqrt(x * x + z * z); var r := Land.old(far); var out := far - VALLEY_R + 238.0
 	var y := 0.0
 	if r > 60.0:
 		# A shallow bowl: the far horde stands on rising ground, so it can be read from the wall.
@@ -288,13 +301,13 @@ func _valley_height(x: float, z: float, swell: FastNoiseLite, peaks: FastNoiseLi
 			for c in _craters:
 				var dx := x - c.x; var dz := z - c.y; var d := sqrt(dx * dx + dz * dz) / c.z
 				if d < 1.6: y += c.w * (-1.0 + 2.0 * d * d - 0.65 * d * d * d) if d < 1.0 else c.w * 0.35 * (1.0 - smoothstep(1.0, 1.6, d))
-		if r > 240.0:
-			y += smoothstep(240.0, 252.0, r) * (24.0 + peaks.get_noise_2d(x, z) * 12.0) + maxf(0.0, r - 251.0) * 0.28
+		if out > 240.0:
+			y += smoothstep(240.0, 252.0, out) * (24.0 + peaks.get_noise_2d(x, z) * 12.0) + maxf(0.0, out - 251.0) * 0.28
 	return y
 
 func _build_ground() -> void:
 	var himg := Image.create_from_data(G, G, false, Image.FORMAT_RF, _h.to_byte_array())
-	_mask = Image.create(256, 256, false, Image.FORMAT_R8)
+	_mask = Image.create(Land.n, Land.n, false, Image.FORMAT_R8)
 	_mask_tex = ImageTexture.create_from_image(_mask)
 	_mats.append(_material("res://assets/shaders/ground.gdshader", ImageTexture.create_from_image(himg)))
 	var nrm := PackedVector3Array(); nrm.resize(G * G)
@@ -306,8 +319,9 @@ func _build_ground() -> void:
 		for i in CHUNK:
 			var o := j * w + i
 			idx.append_array([o, o + 1, o + w, o + 1, o + w + 1, o + w])
-	for cj in 256 / CHUNK:
-		for ci in 256 / CHUNK:
+	var chunks := Land.n / CHUNK; var mid := (chunks - 1) * 0.5
+	for cj in chunks:
+		for ci in chunks:
 			var v := PackedVector3Array(); var n := PackedVector3Array()
 			for j in w:
 				for i in w:
@@ -317,7 +331,7 @@ func _build_ground() -> void:
 			arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_INDEX] = idx
 			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = _mats[0]
-			var rim := absf(ci - 3.5) > 0.6 if canyon() else Vector2(ci - 3.5, cj - 3.5).length() > 2.6
+			var rim := absf(ci - mid) > 0.6 if canyon() else Vector2(ci - mid, cj - mid).length() > mid - 0.9
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if rim else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 
@@ -326,8 +340,14 @@ func _material(shader: String, height: Texture2D) -> ShaderMaterial:
 	m.set_shader_parameter("paint_tex", _mipped("ground_paint")); m.set_shader_parameter("cobble_tex", _mipped("ground_cobble"))
 	m.set_shader_parameter("height_tex", height); m.set_shader_parameter("mask_tex", _mask_tex)
 	m.set_shader_parameter("path_phase", phases); m.set_shader_parameter("ring_map", not canyon())
+	m.set_shader_parameter("land_half", HALF); m.set_shader_parameter("valley", VALLEY_R); m.set_shader_parameter("edge_tex", edges())
 	return m
 
+## The cliffs as a strip of pixels, two metres each from north to south: r west, g east. For the shaders.
+static func edges() -> Texture2D:
+	var raw := PackedFloat32Array()
+	for i in Land.west.size(): raw.append(Land.west[i]); raw.append(Land.east[i])
+	return ImageTexture.create_from_image(Image.create_from_data(1, Land.west.size(), false, Image.FORMAT_RGF, raw.to_byte_array()))
 static var _tex := {}
 ## PNG imports have no mipmaps by default, and the ground would shimmer without them.
 static func _mipped(id: String) -> Texture2D:
@@ -369,7 +389,7 @@ func _build_grass() -> void:
 		_mats.append(m); _grass.append(m)
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.custom_aabb = AABB(Vector3(-260, -10, -260), Vector3(520, 60, 520))
+		mi.custom_aabb = Land.box(-10, 60)
 		add_child(mi); _grass_nodes.append(mi)
 
 ## Five fat, curved blades. Wide and few reads as toy turf, thin and many reads as noise.

@@ -1,6 +1,6 @@
 class_name RunFlow
 ## The few ways out of a run. Always deferred: the button that calls these lives inside the world being freed.
-static func start(seed_value: int, goal: int, map := &"") -> void: Net.start_session.call_deferred(seed_value, goal, map)
+static func start(seed_value: int, goal: int, map := &"", size := &"") -> void: Net.start_session.call_deferred(seed_value, goal, map, {}, size)
 static func retry(same_seed: bool) -> void: start(GameState.run_seed if same_seed else 0, GameState.goal)
 ## Back into the saved run. When that fails the menu says why.
 static func resume(path := RunSave.PATH) -> void: _resume.call_deferred(path)

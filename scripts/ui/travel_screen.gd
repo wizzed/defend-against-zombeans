@@ -22,7 +22,7 @@ func _ready() -> void:
 			_stops.append({"b": r, "name": names[r.uid], "pos": p + inward})
 	if b and not Terrain.canyon():
 		_reach = 90.0
-		for q in b.bubbles(): _reach = clampf(q.center.length() + q.radius + 8.0, _reach, 235.0)
+		for q in b.bubbles(): _reach = clampf(q.center.length() + q.radius + 8.0, _reach, Land.valley - 3.0)
 	# A pad has no spare button for the quick portal hop at the hall, so its door is on the map.
 	if b and Pad.active and from == b.town_hall:
 		for q in b.of_kind("portal"): _stops.append({"b": q, "name": "Portal", "pos": Vector3.ZERO, "portal": true}); break
@@ -81,28 +81,32 @@ func _draw_map() -> void:
 	UI.circle(ci, C, R + 16, UI.INK); UI.circle(ci, C, R + 8, UI.BRASS); UI.circle(ci, C, R, UI.INK)
 	var cols := [Color("5e4a44"), Color("6d6a4a"), Color("5f7a4a"), Color("7a9a55"), Color("9cc068")]
 	if Terrain.canyon():
-		var bar := func(z0: float, z1: float, w: float, c: Color) -> void:
-			var a := _at(Vector3(-w, 0, z0)); RenderingServer.canvas_item_add_rect(ci, Rect2(a, _at(Vector3(w, 0, z1)) - a), c)
+		# In slices, because the cliffs are not straight. gap: metres short of them.
+		var bar := func(z0: float, z1: float, gap: float, c: Color) -> void:
+			var at := z0
+			while at < z1 - 0.01:
+				var to := minf(at + 6.0, z1); var m := (at + to) * 0.5; var a := _at(Vector3(Land.at(Land.west, m) + gap, 0, at))
+				RenderingServer.canvas_item_add_rect(ci, Rect2(a, _at(Vector3(Land.at(Land.east, m) - gap, 0, to)) - a + Vector2(0, 0.6)), c); at = to
 		UI.circle(ci, C, R - 4, Color("3a2f35"))
 		var z := Terrain.BACK
-		for i in 5: bar.call(-Terrain.RINGS[i], z, Terrain.HALF_W, cols[4 - i]); z = -Terrain.RINGS[i]
-		bar.call(Terrain.TOP, Terrain.DREAD, Terrain.HALF_W, Color("7a2440"))
+		for i in 5: bar.call(-Terrain.RINGS[i], z, 0.0, cols[4 - i]); z = -Terrain.RINGS[i]
+		bar.call(Terrain.TOP, Terrain.DREAD, 0.0, Color("7a2440"))
 		if Game.build:
 			var y := Game.build.yard()
-			bar.call(y.position.y - 1.5, y.end.y + 1.5, Terrain.YARD_W + 1.5, UI.GOLD); bar.call(y.position.y, y.end.y, Terrain.YARD_W, Color("b9d987"))
+			bar.call(y.position.y - 1.5, y.end.y + 1.5, Terrain.YARD_GAP - 1.5, UI.GOLD); bar.call(y.position.y, y.end.y, Terrain.YARD_GAP, Color("b9d987"))
 	else:
-		for i in 5: UI.circle(ci, C, minf(R - 4, R * Terrain.VALLEY_RINGS[4 - i] / _reach), cols[i] if i % 2 == 0 else cols[i].lightened(0.04))
+		for i in 5: UI.circle(ci, C, minf(R - 4, R * Land.far(Terrain.VALLEY_RINGS[4 - i]) / _reach), cols[i] if i % 2 == 0 else cols[i].lightened(0.04))
 		if Game.build:
 			for b in Game.build.bubbles(): UI.circle(ci, C + b.center / _reach * R, b.radius / _reach * R + 5, UI.GOLD)
 			for b in Game.build.bubbles(): UI.circle(ci, C + b.center / _reach * R, b.radius / _reach * R, Color("b9d987"))
 	if Game.build:
 		for b: Building in Game.build.buildings.values():
 			if not b.data.kind in ["relay", "core"]: UI.circle(ci, _at(b.global_position), 6.0, UI.INK); UI.circle(ci, _at(b.global_position), 3.5, UI.CREAM_2)
-	if Game.horde and Game.horde._count.size() == 4096:
-		for i in 4096:
+	if Game.horde and Game.horde._count.size() == Land.hn * Land.hn:
+		for i in Land.hn * Land.hn:
 			var n: int = Game.horde._count[i]
 			if n <= 0: continue
-			var q := _at(Vector3((i % 64) * 8 - 252 + sin(i * 12.9) * 3.0, 0, (i / 64) * 8 - 252 + cos(i * 7.7) * 3.0))
+			var q := _at(Vector3((i % Land.hn) * 8 - Land.half + 4.0 + sin(i * 12.9) * 3.0, 0, (i / Land.hn) * 8 - Land.half + 4.0 + cos(i * 7.7) * 3.0))
 			if q.distance_to(C) < R - 14: UI.circle(ci, q, minf(11.0, 3.0 + n * 0.5), Color(UI.RED, 0.8))
 	if Game.terrain:
 		for n in Game.terrain.nodes:
