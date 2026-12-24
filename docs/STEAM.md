@@ -108,6 +108,7 @@ Launch options: one per OS. Upload with SteamPipe (`steamcmd +run_app_build`) to
 ## 6. Store checklist
 
 - Capsules: header 920 x 430, small 462 x 174, main 1232 x 706, vertical 748 x 896, library 600 x 900, hero 3840 x 1240, logo 1280 x 720. Sizes change, so check Steamworks before drawing.
+- They are drawn: `marketing/steam/`, the group photo with everybody in it. Made from the game's models by `tools/steam/buddies.py` (Blender) and `tools/steam/cut.py` (title and sizes); the big title comes from `bake_splash.tscn --big=3`.
 - At least 5 screenshots at 1920 x 1080 (gameplay, no menus), one trailer that shows the horde in the first five seconds.
 - Tags: Base Building, Co-op, Horde, FPS, Tower Defense, Automation, Cute, Speedrun.
 - Categories: single-player, online co-op, Steam Achievements, Leaderboards, Cloud, Stats. Tick controller support only when it is real.

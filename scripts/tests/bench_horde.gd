@@ -12,6 +12,8 @@ func _ready() -> void:
 	for k in 10: await get_tree().process_frame
 	while not Audio._warm.is_empty(): await get_tree().process_frame  # Sounds load bit by bit after the start: not part of a siege.
 	Game.hud.guide.off = true; Game.player.max_hp = 1e9; Game.player.hp = 1e9; _village("late")
+	# --spare=60 draws what the game drew before it kept to the camera's cone.
+	Game.horde.view.spare = deg_to_rad(float(Game.arg("spare", "0")))
 	var only := Game.arg("only", "")
 	for k in int(float(Game.arg("warm", "6")) * 60.0): await get_tree().physics_frame
 	if only != "gpu": await _sim_cost()

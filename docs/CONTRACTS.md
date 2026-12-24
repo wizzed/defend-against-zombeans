@@ -177,3 +177,11 @@ Warm, soft, storybook toy box with something wrong in the woods. Relax Mode is a
 ## Zombean levels of detail
 
 `HordeView` draws each tier at four levels (LENS, NEAR, LOW, FAR). The shared animation is `assets/shaders/zombie_body.gdshaderinc`; `zombie_near`, `zombie_ball`, `zombie_far` and `zombie_dance` include it with their own defines.
+
+## What can be harvested has an outline
+
+`HarvestRim.wrap(model, key, color)` puts a thin line of light around a model; `HarvestRim.show(node, on)` switches it. Everything one can salvage has it, nothing else does: no loose `scrap_pile` or `scrap_crate` as decoration.
+
+## Only zombeans the camera faces are drawn
+
+`HordeView` keeps to a cone around the picture (`SPARE`, wider while turning) and picks again at once when the view leaves it (`jumped()`). `test_cone.tscn` proves that nobody in the picture is ever missing; it needs a window.

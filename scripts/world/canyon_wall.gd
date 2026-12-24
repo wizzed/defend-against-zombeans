@@ -178,7 +178,7 @@ func _dress() -> void:
 				var s := _rng.randf_range(b.a + 2.0, b.b - 2.0); var at := _pos(s, b.out + _rng.randf_range(2.1, 3.2), b.top - 0.05); var id: String; var size := _rng.randf_range(0.8, 1.25)
 				if north < 60.0: id = ["bush_a", "bush_b", "far_round", "far_round", "far_pine"][_rng.randi() % 5]
 				elif north < 94.0: id = ["far_pine", "far_pine", "bush_b", "far_pine"][_rng.randi() % 4]
-				elif north < 116.0: id = ["far_dead", "scrap_pile", "bush_b", "far_dead"][_rng.randi() % 4]
+				elif north < 116.0: id = ["far_dead", "rock_b", "bush_b", "far_dead"][_rng.randi() % 4]
 				else: id = ["far_dead", "crater_spike", "far_dead"][_rng.randi() % 3]
 				if id.begins_with("far"): size *= 0.72
 				_add(spots, id, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), at))

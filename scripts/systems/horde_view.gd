@@ -14,8 +14,13 @@ const CUT_MIN := [22.0, 60.0]
 const CUT_MAX := [70.0, 230.0]
 ## A level is left this much later than it is entered, in both directions.
 const HOLD := 0.06
-## What is more than 120 degrees off the way we look, and further off than this, is not drawn. Nobody turns that far within a tick.
-const BACK := 14.0
+## Only what the camera faces is drawn: a cone around the corners of the picture and SPARE more, wider while we turn, since a pick holds for
+## up to HOLDS seconds. Whoever turns out of the cone all the same gets a new pick at once, see jumped(). Within BACK metres everybody is drawn:
+## their shadows and shoulders reach into the picture.
+const BACK := 9.0
+const SPARE := deg_to_rad(16.0)
+const HOLDS := 0.09
+const MOST := deg_to_rad(125.0)
 ## By the detail setting: how the meshes are called, the shaders and the two borders above. At 0 everybody is a ball with two hands, near ones too.
 const SHADERS: Array[Array] = [["zombie_ball", "zombie_ball", "zombie_ball", "zombie_far"], ["zombie", "zombie_near", "zombie_near", "zombie_far"]]
 const MESHES: Array[Array] = [["_ball", "_ball", "_ball", "_ball_far"], ["", "", "_low", "_far"]]
@@ -30,6 +35,12 @@ var wrote := PackedInt32Array()
 ## Per tier: squared distances at which [grade * LEVELS + level] ends, below (towards us) and above, and the plain border between two.
 var lo: Array[PackedFloat32Array] = []; var hi: Array[PackedFloat32Array] = []; var cut: Array[PackedFloat32Array] = []
 var eye := Vector3.ZERO; var look := Vector3.FORWARD
+## Cosine of the cone's half angle for this pick. The far levels may still show the pick before it.
+var cone := -0.5
+## Added to SPARE. Benches set it to compare.
+var spare := 0.0
+var _wide := MOST; var _look_was := Vector3.FORWARD; var _wide_was := MOST
+var _turn := 0.0; var _seen := Vector3.FORWARD; var _seen_at := 0
 ## Bodies drawn per level, for tests and benches.
 var drawn := PackedInt32Array([0, 0, 0, 0])
 var _mm: Array[MultiMesh] = []; var _mi: Array[MultiMeshInstance3D] = []
@@ -98,16 +109,40 @@ func _measure(lines: float) -> void:
 ## A cut to another camera, or a leap across the map: the last tick chose its levels for a place we are no longer at.
 func jumped() -> bool:
 	var cam := get_viewport().get_camera_3d()
-	return cam != null and horde.alive_count > 0 and (cam.global_position.distance_squared_to(eye) > 64.0 or look.dot(-cam.global_basis.z) < 0.6)
+	if cam == null: return false
+	var now := -cam.global_basis.z; var t := Time.get_ticks_usec(); var dt := (t - _seen_at) / 1e6
+	# How fast we turn: up at once, down slowly, or a mouse that stutters would narrow the cone in between.
+	if dt > 0.0005: _turn = maxf(_seen.angle_to(now) / maxf(dt, 0.004), _turn * exp(-dt * 8.0)); _seen = now; _seen_at = t
+	if horde.alive_count == 0: return false
+	if cam.global_position.distance_squared_to(eye) > 64.0: return true
+	var need := corner(cam) + EDGE
+	return minf(look.angle_to(now) + need, PI) > _wide + 0.001 or minf(_look_was.angle_to(now) + need, PI) > _wide_was + 0.001
+
+## A body on the rim of the picture is this wide, as an angle, from BACK metres on.
+const EDGE := deg_to_rad(5.0)
+## Half the angle from corner to corner of what a camera shows.
+static func corner(cam: Camera3D) -> float:
+	if cam.projection != Camera3D.PROJECTION_PERSPECTIVE: return PI
+	var s := cam.get_viewport().get_visible_rect().size; var a := tan(deg_to_rad(cam.fov) * 0.5); var r := s.x / maxf(s.y, 1.0)
+	return atan(a * sqrt(1.0 + r * r)) if cam.keep_aspect == Camera3D.KEEP_HEIGHT else atan(a * sqrt(1.0 + 1.0 / (r * r)))
 
 ## Before the workers start: where we look from, and paper for each of them.
 func aim(jobs: int) -> void:
 	var vp := get_viewport(); var cam := vp.get_camera_3d()
-	if cam: eye = cam.global_position; look = -cam.global_basis.z
+	_look_was = look; _wide_was = _wide
+	if cam:
+		eye = cam.global_position; look = -cam.global_basis.z; var need := corner(cam) + SPARE + spare
+		_wide = need + minf(_turn * HOLDS, 1.2)
+		# As wide as half the world: then all of it, and nothing to check again.
+		if need >= PI or _wide >= MOST and need < MOST: _wide = MOST if need < PI else PI
+		cone = cos(minf(_wide, PI))
 	var lines := vp.get_visible_rect().size.y * vp.scaling_3d_scale if vp is SubViewport else get_window().size.y * vp.scaling_3d_scale
 	if absf(lines - _lines) > 20.0: _measure(lines)
 	while pics.size() < jobs: var p := PackedFloat32Array(); p.resize(SPAN * LEVELS); pics.append(p)
 	wrote.resize(jobs * LEVELS); wrote.fill(0)
+
+## A pick for every level at once: nobody shows an older one.
+func settle() -> void: _look_was = look; _wide_was = _wide
 
 ## After the workers: jobs lists [tier, from, to] of each. far: the tiers whose LOW and FAR are due, one bit each.
 func deal(jobs: PackedInt32Array, far: int) -> void:

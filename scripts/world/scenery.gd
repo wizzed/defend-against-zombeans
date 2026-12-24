@@ -114,6 +114,7 @@ func _road_yaw(way: int, along: float) -> float:
 func _node(kind: String, model: String, res: String, amount: int, x: float, z: float, s := 1.0) -> void:
 	var n := ModelLib.make("props/" + model, Vector3(1.6, 1.2, 1.6), {"scr": Color("a8793f"), "cor": Color("a94fe0"), "hrt": Color("ff3557")}[res])
 	n.position = Vector3(x, terrain.height_at(x, z), z); n.rotation.y = rng.randf() * TAU; n.scale = Vector3.ONE * s
+	HarvestRim.wrap(n, model, HarvestRim.COLORS[res])
 	var holder := Node3D.new(); holder.name = "Salvage%d" % terrain.nodes.size()
 	holder.position = n.position; n.position = Vector3.ZERO
 	holder.add_child(n); add_child(holder)
@@ -205,7 +206,8 @@ func _yard() -> void:
 	_strew(["container_a", "container_b"], 22, 110, 156, 1, 1, 6)
 	_strew(["car_wreck_a", "car_wreck_b"], 20, 108, 158, 1, 1, 5)
 	_strew(["pipe_big"], 14, 110, 156, 1, 1.2, 6)
-	_strew(["scrap_pile"], 20, 108, 158, 0.9, 1.5, 6)
+	# No loose scrap piles here: what looks like salvage is salvage.
+	_strew(["stone_ruin_a", "stone_ruin_b"], 20, 108, 158, 0.9, 1.5, 6)
 	_strew(["tree_dead_a", "tree_dead_b"], 46, 106, 162, 0.8, 1.3, 5)
 	_strew(["rock_b", "rock_d"], 22, 106, 160, 0.8, 1.5, 5)
 	_strew(["road_sign"], 8, 108, 156, 1, 1, 4)

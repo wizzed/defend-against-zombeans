@@ -102,7 +102,7 @@ var _dens := PackedFloat32Array(); var _haste := PackedFloat32Array()
 var _stamp := PackedInt32Array(); var _stamp_id := 0
 var view: HordeView
 ## By id: the level it is drawn at (HordeView), and whether it is marching with nothing on its mind: 0 think every tick, 2 to 4 every so many (see _sim).
-var _lod := PackedByteArray(); var _cruise := PackedByteArray()
+var _lod := PackedByteArray(); var _cruise := PackedByteArray(); var _lit := PackedByteArray()  # _lit: hunts somebody, has a rim of light
 var _beat := 0; var _far_due := 0
 var _jobs := PackedInt32Array(); var _out_dead: Array = []; var _out_atk: Array = []; var _out_up := PackedInt32Array()
 var _att: Array[Dictionary] = []; var _att_cell := PackedInt32Array(); var _ab := PackedByteArray(); var _aw := PackedByteArray()
@@ -146,7 +146,7 @@ func _enter_tree() -> void: Game.horde = self
 func _ready() -> void:
 	for a in [px, py, pz, vx, vz, hp, spd, phase, flash, scl, hop, slow_t, slow_v, stun_t, burn_t, burn_v, acid_t, acid_v, die_t, fsin, fcos, rise, pose, ready_t, wake_t, bark_t, doze_t, stun_ok, flinch_ok, born]: a.resize(MAX)
 	for a in [tier, variant, bits, cell, hcell, slot, last_hit, _next]: a.resize(MAX)
-	live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); pose.fill(1.0)
+	live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
 	for a in [_head, _count, _stamp, _att_cell]: a.resize(HN * HN)
 	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1)
 	for i in range(MAX - 1, -1, -1): free_ids.append(i)
@@ -195,7 +195,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 		if risers.size() < 256: risers.append(i)
 	act[i] = 0; pose[i] = 1.0; ready_t[i] = 0.0; wake_t[i] = 0.0; bark_t[i] = 0.0; doze_t[i] = 0.0; stun_ok[i] = 0.0; flinch_ok[i] = 0.0; born[i] = maxf(0.0, _t)
 	if not relaxed: bits[i] |= S_AWAKE
-	live[i] = 1; _lod[i] = HordeView.FAR; _cruise[i] = 0
+	live[i] = 1; _lit[i] = 0; _lod[i] = HordeView.FAR; _cruise[i] = 0
 	slot[i] = lists[t].size(); lists[t].append(i)
 	alive_count += 1; tier_counts[t] += 1
 	if var_kind > 0: special[i] = var_kind; var_counts[var_kind] += 1
@@ -782,19 +782,22 @@ func _hand_out() -> int:
 
 ## The camera has jumped, or time stands still and it moves: everybody drawn again from where they are, without a tick.
 func look_again() -> void:
-	var jobs := _hand_out(); _far_due = 31; var h := view
-	for j in jobs:
-		var t := _jobs[j * 3]; var pic := h.pics[j]; var at := PackedInt32Array([0, HordeView.SPAN, HordeView.SPAN * 2, HordeView.SPAN * 3])
-		for k in range(_jobs[j * 3 + 1], _jobs[j * 3 + 2]):
-			var i := lists[t][k]; var to := Vector3(px[i], py[i], pz[i]) - h.eye; var e2 := to.length_squared(); var g := grade(i) * 4; var ahead := to.dot(h.look)
-			var lv := 0 if e2 < h.cut[t][g] else 1 if e2 < h.cut[t][g + 1] else 2 if e2 < h.cut[t][g + 2] else 3
-			_lod[i] = lv
-			if ahead < 0.0 and e2 > HordeView.BACK * HordeView.BACK and ahead * ahead > 0.25 * e2 and rise[i] <= 0.0: continue
-			var o := at[lv]; at[lv] = o + 12; var sc := scl[i]; var step := DT * (2.0 if lv >= 2 else 1.0); var dead := live[i] == 0
-			pic[o] = fcos[i] * sc; pic[o + 1] = minf(phase[i], 0.999) + ceilf(rise[i] / RISE * 1000.0); pic[o + 2] = fsin[i] * sc; pic[o + 3] = px[i]; pic[o + 4] = vx[i] * step; pic[o + 5] = sc * pose[i]
-			pic[o + 6] = vz[i] * step; pic[o + 7] = py[i] + hop[i]; pic[o + 9] = float((bits[i] & 0x670) | S_DYING) + clampf(1.0 - die_t[i] / DIE_TIME, 0.01, 0.98) if dead else float(bits[i]) + minf(flash[i], 0.98); pic[o + 11] = pz[i]
-		for v in 4: h.wrote[j * 4 + v] = at[v] - v * HordeView.SPAN
-	h.deal(_jobs, _far_due)
+	# Between two ticks: the turns of the tiers go on as if nothing had happened.
+	_fresh = _far_due; var jobs := _hand_out(); _beat -= 1; _far_due = 31
+	if jobs > 0: WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(_look, jobs, -1, true))
+	view.settle(); view.deal(_jobs, _far_due)
+var _fresh := 31
+func _look(j: int) -> void:
+	var h := view; var t := _jobs[j * 3]; var pic := h.pics[j]; var at := PackedInt32Array([0, HordeView.SPAN, HordeView.SPAN * 2, HordeView.SPAN * 3])
+	for k in range(_jobs[j * 3 + 1], _jobs[j * 3 + 2]):
+		var i := lists[t][k]; var to := Vector3(px[i], py[i], pz[i]) - h.eye; var e2 := to.length_squared(); var g := grade(i) * 4; var ahead := to.dot(h.look)
+		var lv := 0 if e2 < h.cut[t][g] else 1 if e2 < h.cut[t][g + 1] else 2 if e2 < h.cut[t][g + 2] else 3
+		_lod[i] = lv
+		if e2 > HordeView.BACK * HordeView.BACK and rise[i] <= 0.0 and ahead < h.cone * sqrt(e2): continue
+		var o := at[lv]; at[lv] = o + 12; var sc := scl[i]; var step := DT * (2.0 if lv >= 2 else 1.0); var dead := live[i] == 0; var on := DT if lv >= 2 and _fresh >> t & 1 == 0 else 0.0
+		pic[o] = fcos[i] * sc; pic[o + 1] = minf(phase[i], 0.999) + ceilf(rise[i] / RISE * 1000.0); pic[o + 2] = fsin[i] * sc; pic[o + 3] = px[i] + vx[i] * on; pic[o + 4] = vx[i] * step; pic[o + 5] = sc * pose[i]
+		pic[o + 6] = vz[i] * step; pic[o + 7] = py[i] + hop[i]; pic[o + 9] = float((bits[i] & 0x670) | S_DYING) + clampf(1.0 - die_t[i] / DIE_TIME, 0.01, 0.98) if dead else float(bits[i] | (S_MARK if _lit[i] == 1 else 0)) + minf(flash[i], 0.98); pic[o + 11] = pz[i] + vz[i] * on
+	for v in 4: h.wrote[j * 4 + v] = at[v] - v * HordeView.SPAN
 
 func _rebuild_grid() -> void:
 	# Every tick, both: a body whose own weight still lies in the cell it has just left is pushed on by itself, and big ones drift out of reach.
@@ -913,9 +916,9 @@ func _sim(j: int) -> void:
 	# A Heavy turns like a barn door, so it can be flanked.
 	var turn: float = [0.3, 0.3, 0.2, 0.07, 0.12][t]
 	# The picture: see HordeView. Twelve floats a body; from LOW on they come every other tick and carry two ticks of way.
-	var vw := view; var pic := vw.pics[j]; var lod := _lod; var due := _far_due >> t & 1 == 1; var lo := vw.lo[t]; var hi := vw.hi[t]; var cut := vw.cut[t]
+	var vw := view; var pic := vw.pics[j]; var lod := _lod; var lit := _lit; var due := _far_due >> t & 1 == 1; var lo := vw.lo[t]; var hi := vw.hi[t]; var cut := vw.cut[t]
 	var eye_x := vw.eye.x; var eye_y := vw.eye.y; var eye_z := vw.eye.z; var look_x := vw.look.x; var look_y := vw.look.y; var look_z := vw.look.z
-	const FAR := HordeView.FAR; const LOW := HordeView.LOW; const SPAN := HordeView.SPAN; const BACK2 := HordeView.BACK * HordeView.BACK
+	const FAR := HordeView.FAR; const LOW := HordeView.LOW; const SPAN := HordeView.SPAN; const BACK2 := HordeView.BACK * HordeView.BACK; var cone := vw.cone
 	var at := PackedInt32Array([0, SPAN, SPAN * 2, SPAN * 3])
 	for k in range(from, to):
 		var i := l[k]
@@ -1076,12 +1079,13 @@ func _sim(j: int) -> void:
 			cruise[i] = 0 if a >= 0 or busy or b & (S_SLOW | S_ACID | S_BURN) or target != 0 or bl > 0 or ac > 0 or hop[i] > 0.0 or hz_s[nc] > 0.0 or hz_d[nc] > 0.0 else 4 if pace[hc] > 1.3 else 3 if pace[hc] > 1.2 else 2 if pace[hc] > 1.08 else 0
 			# Whoever hunts a player has a rim of light.
 			if chase or ac > 0: b |= S_MARK
+			lit[i] = 1 if chase or ac > 0 else 0
 		# ---- the picture
 		var lv := lod[i]
 		if lv >= LOW and not due: continue
 		var y := py[i]; var ex := nx - eye_x; var ey := y - eye_y; var ez := nz - eye_z; var e2 := ex * ex + ey * ey + ez * ez
 		var ahead := ex * look_x + ey * look_y + ez * look_z
-		if ahead < 0.0 and e2 > BACK2 and stage == 0.0 and ahead * ahead > 0.25 * e2: continue
+		if e2 > BACK2 and stage == 0.0 and ahead < cone * sqrt(e2): continue
 		var g := (b >> S_GRADE & 3) * 4
 		if e2 < lo[g + lv] or e2 > hi[g + lv]:
 			lv = 0 if e2 < cut[g] else 1 if e2 < cut[g + 1] or not due else LOW if e2 < cut[g + 2] else FAR
@@ -1120,7 +1124,7 @@ func save_apply(s: Dictionary) -> void:
 		slot[i] = lists[t].size(); lists[t].append(i)
 		alive_count += 1; tier_counts[t] += 1
 		if variant[i] > 0: special[i] = variant[i]; var_counts[variant[i]] += 1
-	act.fill(0); pose.fill(1.0); _cruise.fill(0); _lod.fill(HordeView.FAR)
+	act.fill(0); pose.fill(1.0); _cruise.fill(0); _lod.fill(HordeView.FAR); _lit.fill(0)
 	_rebuild_grid()
 
 # ---------------------------------------------------------------- networking

@@ -17,12 +17,14 @@ void fragment() {
 	float rim = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.001, 1.0), 1.5);
 	ALBEDO = tint.rgb * power * rim * smoothstep(0.0, 0.02, up) * pow(clamp(1.0 - up, 0.0001, 1.0), 1.4) * (0.85 + 0.15 * sin(TIME * 2.0 - up * 30.0));
 }"
+## What one takes home gets the outline of everything harvestable.
+const RIMS := {"wreck": "car_wreck_b", "fissure": "core_fissure", "crate": "scrap_crate", "bag": "scrap_crate"}
 static var _shader: Shader
 
 func _model(o: Dictionary) -> Node3D:
 	var root := Node3D.new(); var m: Node3D
 	match o.kind:
-		"wreck": m = ModelLib.make("props/car_wreck_b", Vector3(2.7, 2, 4)); m.rotation.y = o.pos.x; var p := ModelLib.make("props/scrap_pile", Vector3.ONE * 2.0); p.position = Vector3(2.2, 0, 0.6); root.add_child(p)
+		"wreck": m = ModelLib.make("props/car_wreck_b", Vector3(2.7, 2, 4)); m.rotation.y = o.pos.x; var p := ModelLib.make("props/scrap_pile", Vector3.ONE * 2.0); p.position = Vector3(2.2, 0, 0.6); root.add_child(p); HarvestRim.wrap(p, "scrap_pile", Objectives.LOOKS[o.kind].color)
 		"fissure": m = ModelLib.make("props/core_fissure", Vector3(3, 2, 3)); m.scale = Vector3.ONE * 1.35
 		"raid": m = ModelLib.make("props/flag_foe", Vector3(1, 6, 1)); m.scale = Vector3.ONE * 1.75
 		"banner": m = ModelLib.make("props/flag_foe", Vector3(1, 6, 1)); m.scale = Vector3.ONE * 1.2
@@ -32,6 +34,7 @@ func _model(o: Dictionary) -> Node3D:
 			m = MeshInstance3D.new(); (m as MeshInstance3D).mesh = Burrows.hole()
 			for k in 5: var s := ModelLib.make("props/crater_spike", Vector3(1, 3, 1)); s.position = Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 5.0) * 4.4; s.rotation.y = k * 2.0; s.scale = Vector3.ONE * 0.42; root.add_child(s)
 	root.add_child(m)
+	if RIMS.has(o.kind): HarvestRim.wrap(m, RIMS[o.kind], Objectives.LOOKS[o.kind].color)
 	if o.kind == "crate":
 		# It came down on a parachute, which lies beside it.
 		var c := MeshInstance3D.new(); var d := SphereMesh.new(); d.radius = 2.0; d.height = 1.5; d.is_hemisphere = true; d.radial_segments = 10; d.rings = 3; c.mesh = d; c.position = Vector3(2.6, -0.1, 0.8); c.rotation.z = 0.2

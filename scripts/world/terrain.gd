@@ -181,7 +181,7 @@ func ev_harvested(index: int) -> void:
 		Game.fx.impact(n.pos + Vector3.UP, col, 12)
 		Game.fx.text(n.pos + Vector3.UP * 1.8, "+%d %s" % [n.amount, Economy.SYMBOL[n.res]], col)
 	Audio.play_at(&"harvest", n.pos)
-	var node: Node3D = n.node3d
+	var node: Node3D = n.node3d; HarvestRim.show(node, false)
 	var tw := create_tween()
 	tw.tween_property(node, "scale", Vector3(1.2, 0.65, 1.2), 0.08)
 	# Fissures and altars stay behind, dark and empty. Scrap is carried off.
@@ -191,6 +191,7 @@ func ev_harvested(index: int) -> void:
 	harvested.emit(index, n.res, n.amount, n.pos)
 func _retire(n: Dictionary) -> void:
 	var node: Node3D = n.node3d; var glow := node.find_child("Glow", true, false) as Node3D
+	HarvestRim.show(node, false)
 	if glow: glow.hide(); return
 	node.hide()
 	for c: CollisionShape3D in node.find_children("*", "CollisionShape3D", true, false): c.disabled = true
@@ -200,7 +201,7 @@ func ev_refilled(list: PackedInt32Array) -> void:
 		if i < 0 or i >= nodes.size() or not nodes[i].taken: continue
 		nodes[i].taken = false; var node: Node3D = nodes[i].node3d; var glow := node.find_child("Glow", true, false) as Node3D
 		if glow: glow.show()
-		node.show(); node.scale = Vector3.ONE
+		node.show(); node.scale = Vector3.ONE; HarvestRim.show(node, true)
 ## One byte per node, 1 when taken. Send this to late joiners.
 func nodes_state() -> PackedByteArray:
 	var b := PackedByteArray()
