@@ -14,7 +14,7 @@ func play() -> void:
 	if want("finale"): await _finale()
 	if want("again"): await _again()
 
-func lot() -> void: Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}
+func lot() -> void: Economy.bank = {"usd": 900_000_000}
 ## Ground far enough for it, and where it may stand.
 func reach() -> void:
 	for k in 14:

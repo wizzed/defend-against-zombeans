@@ -262,6 +262,10 @@ func ev_sync(list: Array) -> void:
 func ev_die(uid: int) -> void:
 	var b := by_uid(uid)
 	if b == null: return
+	if Net.is_host():
+		var all: float = b.dealt.hands + b.dealt.base + b.dealt.sun
+		if all > 0.0: GameState.boss_hand += b.dealt.hands / all; GameState.boss_n += 1
+		if Game.boons: Game.boons.boss_down()
 	b.die(); active.erase(b)
 	if b.final_boss: _fall(b)
 	else:
@@ -283,17 +287,13 @@ func _bury(b: BigEnemy) -> void:
 	if Game.horde: Game.horde.remove_big(b)
 	b.queue_free()
 
-## Coins burst out for the magnet and the drones. Rare parts go straight to the bank:
-## a Titan Heart lost in the woods would be cruel.
+## Coins burst out for the magnet and the drones.
 func _pay(b: BigEnemy) -> void:
 	var usd := maxf(PURSE_LEAST * sqrt(maxf(50.0, GameState.kills)) * (Game.siren.usd_mult() if Game.siren else 1.0), income()) * float(b.loot.get("pay", 0.0)) * Boons.mult(&"boss_pay")
 	_purses += usd
-	var rich := clampf(sqrt(GameState.kills / 150000.0), 0.35, 3.0)
 	if Game.loot:
 		for k in 12: Game.loot.drop(b.global_position + Vector3(cos(k * 0.52), 0, sin(k * 0.52)) * randf_range(2.0, 6.0), "usd", int(usd / 12.0))
 	else: Economy.earn("usd", usd)
-	for k: String in ["scr", "cor", "hrt"]:
-		if b.loot.has(k): var n: float = b.loot[k] * rich; Economy.earn(k, maxf(1.0, n) if k != "hrt" or n >= 1.0 else n)
 
 func war_horn(haste: float, seconds: float) -> void: _horn_haste = haste; _horn_t = seconds
 

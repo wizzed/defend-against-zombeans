@@ -53,7 +53,7 @@ func _late() -> void:
 
 func _counter() -> void:
 	if host:
-		Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}; Economy.earn("usd", 1)
+		Economy.bank = {"usd": 900_000_000}; Economy.earn("usd", 1)
 		await meet("counter"); await meet("bought"); mate_id = Game.players.keys().filter(func(q: int) -> bool: return q != 1)[0]
 		var off := []; for id: String in DB.weapons: if g.mk_of(mate_id, id) != 5: off.append(id)
 		check(off.is_empty() and g.loadout(mate_id).weapons.size() == 22, "the host has the friend's 22 guns at Mk V %s" % str(off))

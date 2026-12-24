@@ -49,7 +49,7 @@ func _join() -> void:
 	for k in 200:
 		Net.join_game("127.0.0.1"); await wait(0.7)
 		if Net.online and not Net.roster.is_empty(): return
-func _bank(usd: int, rest := 900) -> void: Economy.bank = {"usd": usd, "scr": rest, "cor": rest, "hrt": rest}; Economy._dirty = true
+func _bank(usd: int, _rest := 900) -> void: Economy.bank = {"usd": usd}; Economy._dirty = true
 func _row(id: String, at: Vector3, n: int, dir := 0) -> void: cmd(&"build", &"cmd_place_run", [id, b.snap(at, id, dir) if at.is_finite() else at, dir % 4, dir, n])
 
 func _books() -> Dictionary:

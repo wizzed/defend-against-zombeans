@@ -65,7 +65,7 @@ func _placement() -> void:
 	check(b.pick(Vector3(1, 1.5, 20), Vector3.FORWARD, 10) == w, "pick finds the tower")
 	check(b.nearest(Vector3(2, 0, 15), 10) == w and b.nearest(Vector3(2, 0, 15), 10, func(x: Building) -> bool: return x != w) == s, "nearest with filter")
 	var mg := b.place_free("mega_grinder", Vector3(-18, 0, 0))
-	check(mg.body.get_child_count() == 2 and absf(mg.body.get_child(0).position.x) == 3.0, "mega grinder: open tunnel, solid sides")
+	check(mg.body.get_child_count() == 2 and is_equal_approx(absf(mg.body.get_child(0).position.x), mg.data.size.x * 0.375) and mg.data.size.x == 6.0, "mega grinder: open tunnel, solid sides")
 	b.cmd_sell(mg.uid)
 	b.cmd_sell(s.uid)
 	check(is_zero_approx(h.nav.haz_dps[FlowField.cell_of(7, 15)]), "hazard gone after selling")
@@ -173,10 +173,10 @@ func _border_ring() -> void:
 func _money() -> void:
 	Game.siren.relaxed = true; GameState.run_time = 100.0
 	rich()
-	var steel := DB.building("steel_wall"); var usd := int(steel.cost.usd); var scr := int(steel.cost.scr)
+	var steel := DB.building("steel_wall"); var usd := int(steel.cost.usd)
 	var w := put("steel_wall", Vector3(0, 0, 21))
-	check(Economy.bank.usd == 1_000_000 - usd and Economy.bank.scr == 1_000_000 - scr, "price paid")
-	check(b.sell_value(w) == {"usd": usd, "scr": scr}, "full refund while relaxed and fresh")
+	check(Economy.bank.usd == 1_000_000 - usd, "price paid")
+	check(b.sell_value(w) == {"usd": usd}, "full refund while relaxed and fresh")
 	GameState.run_time = 116.0
 	check(b.sell_value(w).usd == int(usd * 0.8), "80% later")
 	GameState.run_time = 101.0; Game.siren.relaxed = false
@@ -271,7 +271,7 @@ func _passive() -> void:
 	check(is_equal_approx(t.rate_bonus, 0.5), "overclock level 3")
 	var rs: Array[Building] = []
 	for k in 4: rs.append(b.place_free("refinery", Vector3(-20 + k * 6, 0, 20)))
-	check(is_equal_approx(b.mat_bonus(Vector3.ZERO), 0.45), "refineries stack to three (%.2f)" % b.mat_bonus(Vector3.ZERO))
+	check(is_equal_approx(b.pay_bonus(Vector3.ZERO), 0.30), "refineries stack to three (%.2f)" % b.pay_bonus(Vector3.ZERO))
 	var a := b.place_free("amplifier", Vector3(16, 0, -14))
 	check(is_equal_approx(b.amp_bonus().vol, 0.2) and is_equal_approx(b.amp_bonus().usd, 0.15), "amplifier")
 	b.place_free("relay", Vector3(50, 0, 6)); var l := b.place_free("satellite_siren", Vector3(44, 0, 0))
@@ -301,7 +301,7 @@ func _snapshot() -> void:
 	b.cmd_sell(w2.uid)
 
 func _scale() -> void:
-	rich(); var t0 := Time.get_ticks_usec(); var n := 0
+	rich(); Economy.bank.usd = 1_000_000_000_000_000; var t0 := Time.get_ticks_usec(); var n := 0
 	if TestMap.canyon():
 		for r: Vector3 in [Vector3(4, 0, -42), Vector3(-4, 0, -72), Vector3(4, 0, -102)]: b.place_free("citadel", r)
 		for z in range(-116, 36, 5):

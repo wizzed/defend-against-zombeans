@@ -20,7 +20,7 @@ func play() -> void:
 
 func systems() -> Dictionary:
 	var out := {"state": GameState, "economy": Economy, "horde": Game.horde, "build": Game.build, "plan": Game.build.plan, "passives": Game.build.passives, "siren": Game.siren, "bosses": Game.bosses, "loot": Game.loot, "turrets": Game.turrets,
-		"units": Game.units, "gadgets": Game.gadgets, "player": Game.player, "weapons": Game.player.weapons, "director": Game.director, "dawn": Game.dawn, "works": Game.dawn.works, "guide": Game.hud.guide, "tracker": Platform.tracker, "terrain": Game.terrain,
+		"units": Game.units, "gadgets": Game.gadgets, "player": Game.player, "weapons": Game.player.weapons, "director": Game.director, "elites": Game.elites, "dawn": Game.dawn, "works": Game.dawn.works, "guide": Game.hud.guide, "tracker": Platform.tracker, "terrain": Game.terrain,
 		"hype": Game.hype, "boons": Game.boons, "auto": Game.auto, "keeper": Game.auto.keeper, "crew": Game.auto.crew, "goals": Game.objectives}
 	if Game.dread: out.dread = Game.dread
 	for uid in Game.build.buildings: out["building %d %s" % [uid, Game.build.buildings[uid].data.id]] = Game.build.buildings[uid]
@@ -89,7 +89,7 @@ const LOOKS: Array[String] = ["^.build._awake", "^.guide.(step|_begun|_base|_nea
 	"^.weapons.(_cool|_trigger|_since|_scan|_snd_hit|_frenzy|_pool_t|_pop_t|_streak|_bloom|_burst|_nth|_left|_numbers|_batch|_wrench_t|_jet|_ramp|swap_t|spin|aim|_bw|refilling)", "^.gadgets.(_bolts|_burst_bank|_shot_bank|_pool|_names)", "^.director.(_spit_t|_fuse)", "^.dawn.(_t|_slow|_sync|_warm|_open|_model|_yaw|_pitch|_halo|_petals|_muzzle|_spins|_prev|_s_t|_want|_from|_to |_power|_bite|_aim|_show|_wave)", "^.works.(_t|_zap_t|_wave_t|_bass|_saws|_rockets)",
 	"^.guide.(_s |clock|_due|_seen|_t )", "^.tracker.(_t |_save_t|_seen|_open)", "^.terrain.(_mask|_glint|_craters)", "^.dread.(towers.*(yaw|pitch|node|muzzle)|gates|_wrath|_warn|_told|_heat|_fog|_t |_bolts)", "^.building.*(flash|tween|custom_anim|model|mats)", "^.rig.*(mask|walls_v|boost|eye|shown|acq|phase|last_tick|near|cam_d|yaw_n|pitch_n|spot|drift|keep|target|kick|done|due|beam|jet_t|puffs|spin|parity|strike|home)",
 	"^.big.*(act_t|act_len|act_to|_rot|_pos|_want|_bump|_cycle|_landed|_last|_puff|_t |_target|_walk_w|_net|_flash|_foot|_fk|_meshes|_rings|_stalled|_leg|_open_ribs|_poise|_drip|_hall|_gate|_digs|\\.act\\b|_gulp|_later|_from|_lane)", "^.horde.(bigs|attacked|act\\b|pose|hunted|hunting|_barks|_pack_r|_out_time|_tell_t|_awake_t|_host|_pace|_from)", "^.player.(@rot|_target)", "^.guide.off", "^.bosses._corpses",
-	"^.hype.(_pose|_awake|_deep|_nudge|_sync|_sent|_to |_cheer)", "^.auto.(_idle|_look_was|_others|_tell_t|_said)", "^.keeper.(_cells|_see)", "^.crew.(waiting|bill)", "^.goals.(_t |_crater_t|_last_pos|driven|_fresh|clock|_next_at)", "^.state._hand_was", "^.horde.(_a[bw] |_pack_r|_pace|hunted)", "^.director._told_rise", "^.guide._on_t", "^.tracker.(_quiet|_visit)", "^.boons.(_wall_t|_near_t)", "^.gadgets.(live.*bait|_decoy_at)", "^.rig [0-9]+.(walls_v|mask)", "^.turrets.(_walls_v|_tallest|_line_)"]
+	"^.elites.(_at|_tell_t|_clock_t)", "^.hype.(_pose|_awake|_deep|_nudge|_sync|_sent|_to |_cheer)", "^.auto.(_idle|_look_was|_others|_tell_t|_said)", "^.keeper.(_cells|_see)", "^.crew.(waiting|bill)", "^.goals.(_t |_crater_t|_last_pos|driven|_fresh|clock|_next_at)", "^.state._hand_was", "^.horde.(_a[bw] |_pack_r|_pace|hunted)", "^.director._told_rise", "^.guide._on_t", "^.tracker.(_quiet|_visit)", "^.boons.(_wall_t|_near_t)", "^.gadgets.(live.*bait|_decoy_at)", "^.rig [0-9]+.(walls_v|mask)", "^.turrets.(_walls_v|_tallest|_line_)"]
 func compare(was: Dictionary, now: Dictionary, what: String) -> void:
 	var out := PackedStringArray(); diff(was, now, "", out); var real := PackedStringArray(); var re := RegEx.new()
 	for l in out:
@@ -122,7 +122,7 @@ func menu_again() -> void:
 
 # ---------------------------------------------------------------- a village in the middle of a run
 
-func lot() -> void: Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}
+func lot() -> void: Economy.bank = {"usd": 900_000_000}
 func shop(guns: Dictionary, kit: Array) -> void:
 	p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4.5)); await steps(4)
 	for id: String in guns:
@@ -152,6 +152,7 @@ func _one() -> void:
 	for k in 5: var n := Game.terrain.nearest_node(p.global_position, 200.0); if n >= 0: Net.broadcast(&"terrain", &"ev_harvested", [n])
 	cmd(&"siren", &"cmd_unlock"); cmd(&"siren", &"cmd_shift_mix", [1, 20]); cmd(&"siren", &"cmd_set_volume", [60])
 	await hunt(20.0); hurt_some(); await hunt(6.0); cmd(&"siren", &"cmd_overdrive"); lot(); Economy.bank.usd = 123_456
+	Game.elites.off = false; Game.elites.on = true; Game.elites.n = 3; Game.elites.t = 0.05; await steps(10); check(Game.elites.left() >= 3, "an elite squad is out: %d" % Game.elites.left())
 	Game.bosses.spawn_miniboss("hulk", Vector3.INF, 1.0)
 	for k in 3: cmd(&"gadgets", &"cmd_gadget", ["cryomine", p.eye_pos(), Vector3(k * 3 - 3, 3, -5)]); Game.gadgets.loadout(1).cd.clear()
 	await hunt(3.0); p.bot_look(0.7, -0.2); crowd(60); await steps(20)
@@ -164,7 +165,7 @@ func _two() -> void:
 	check(RunSave.exists(), "the slot is there in a new process"); var was: Dictionary = get_file(FP); var head: Dictionary = RunSave.slot().data.head
 	check(await load_run(), "the run continues"); if not GameState.active(): return
 	check(get_tree().paused and Game.hud.screen_name == "pause" and RunSave.fresh, "in the pause menu"); check(GameState.continued == 1, "counted as continued"); var t := GameState.run_time; await secs(1.0); check(GameState.run_time == t, "and nothing moves")
-	compare(was, print_of(), "loaded")
+	check(Game.elites.left() >= 1 and Game.elites.n == 4, "the elites are back: %d, next is number %d" % [Game.elites.left(), Game.elites.n]); compare(was, print_of(), "loaded")
 	check(String(GameState.map) == head.map, "same map (%s)" % head.map)
 	var k0 := GameState.kills; await unpause(); await hunt(12.0); check(GameState.kills > k0 and GameState.run_time > t + 10.0, "and is played on: %d more kills, %d alive" % [GameState.kills - k0, h.alive_count])
 	check(b.of_kind("turret").all(func(x: Building) -> bool: return Game.turrets._by_uid.has(x.uid)), "every turret has its gun"); check(b.plan.lost.size() >= 2, "the walls it lost can still be rebuilt (%d)" % b.plan.lost.size())
@@ -173,7 +174,7 @@ func _two() -> void:
 	await pause(); was = print_of(); var one := bytes(); await to_menu(); check(RunSave.exists() and bytes() == one, "leaving keeps the save")
 	check(await load_run() and GameState.continued == 2, "continued again"); compare(was, print_of(), "second load"); await unpause(); Records._data().runs = {}; Platform.local.boards.clear()
 	await win(); check(not RunSave.exists() and not FileAccess.file_exists(RunSave.TEMP), "won: the slot is empty"); var r := Records.best(1, 50_000)
-	check(int(r.get("continued", 0)) == 2, "the record says continued %s" % str(r.get("continued"))); check(Platform.best_time(Platform.board_name(1, 50_000)) == 0.0, "no time went to the leaderboard")
+	check(int(r.get("continued", 0)) == 2, "the record says continued %s" % str(r.get("continued"))); check(Platform.best_score(Platform.board_name(1, 50_000)) == 0, "no time went to the leaderboard")
 
 ## The last kill, and then the Colossus.
 func win() -> void:
@@ -201,7 +202,7 @@ func _defeat() -> void:
 	RunSave.erase(); await fresh(50_000, 5); await secs(1.0); await pause(); check(RunSave.exists(), "saved"); await to_menu(); check(await load_run(), "continued"); await unpause(); b.damage(1, 1e9); await steps(3)
 	check(GameState.phase == GameState.Phase.DEFEAT and not RunSave.exists(), "defeat empties the slot"); await secs(4.0); RunSave.save_now(true); check(not RunSave.exists(), "and nothing writes it again (%s)" % RunSave.blocked()); await to_menu(); check(not RunSave.exists() and main.menu._slot.is_empty(), "no Continue in the menu")
 	# For comparison: a run that was never loaded does send its time.
-	Platform.local.boards.clear(); await fresh(50_000, 5); await win(); check(Platform.best_time(Platform.board_name(1, 50_000)) > 0.0 or not Platform.tracker.enabled(), "a straight run sends its time"); await to_menu()
+	Platform.local.boards.clear(); await fresh(50_000, 5); await win(); check(Platform.best_score(Platform.board_name(1, 50_000)) > 0 or not Platform.tracker.enabled(), "a straight run sends its time"); await to_menu()
 
 # ---------------------------------------------------------------- the village at its largest
 
@@ -327,7 +328,7 @@ func _cheat() -> void:
 		await to_menu(); if not await load_run(): check(false, "load %d" % k); return
 		if k == 0: check(get_tree().paused, "load %d: paused at first" % (k + 1))
 		var now := purse(); if not get_tree().paused: worst += 1
-		for r: String in ["usd", "scr", "cor", "hrt"]: if now.bank[r] > was.bank[r]: worst += 1; note("load %d: %s %d, was %d" % [k + 1, r, now.bank[r], was.bank[r]])
+		for r: String in ["usd"]: if now.bank[r] > was.bank[r]: worst += 1; note("load %d: %s %d, was %d" % [k + 1, r, now.bank[r], was.bank[r]])
 		if now.kills > was.kills or now.time < was.time: worst += 1; note("load %d: kills %d, was %d; clock %f, was %f" % [k + 1, now.kills, was.kills, now.time, was.time])
 	check(worst == 0, "six loads: never paid, never closer to the goal"); compare(was, purse(), "purse after six loads"); compare(full, print_of(), "world after six loads"); check(GameState.continued == 6, "all six are counted (%d)" % GameState.continued)
 	# The same again, but with one step played after each load: the pause must not refill anything.

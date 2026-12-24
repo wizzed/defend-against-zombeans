@@ -15,10 +15,27 @@ class_name Boons extends Node
 signal offered
 signal voted
 signal taken_changed(id: String)
+## The bounty of the player at this machine broke; it stood at this many kills.
+signal broke(kills: int)
 ## The crew went up to this level, and this much health came with it. Not for a run that was joined or loaded.
 signal leveled(level: int, health: float)
 
-## Kills that make each level, for a goal of a million. Shorter runs scale them. No step is shorter than the one before.
+## Experience (owner's rule, December 2026): every kill gives some, each kind its own, and more the tougher it has become. The crew
+## shares it. What a player shoots counts in full and times the bounty, what the village shoots counts VILLAGE.
+const XP_TIER: Array[float] = [10.0, 16.0, 28.0, 45.0, 80.0]
+const XP_GRADE: Array[float] = [1.0, 2.0, 4.0, 30.0]  ## Plain, giant, titan, elite.
+const XP_TOUGH := 0.5     ## Twice the health is 1.41 times the experience.
+const XP_VILLAGE := 0.35
+const XP_BOSS := 0.5      ## Of the step to the next level.
+## The bounty: kills in a row by one player, none more than BOUNTY_T seconds after the one before. [from this many kills, experience x]
+const BOUNTY_T := 1.5
+const BOUNTY: Array = [[0, 1.0], [10, 1.25], [25, 1.5], [60, 2.0], [150, 2.5], [400, 3.0]]
+## What a level adds to the damage of a player's guns: 2.16 times as much at level 30.
+const DAMAGE := 0.04
+## Experience that makes each level, for a goal of a million. Shorter runs scale it.
+const XP: Array[int] = [0, 10_000, 17_000, 25_000, 38_000, 55_000, 75_000, 97_000, 122_000, 150_000, 210_000, 276_000, 350_000, 427_000, 510_000,
+	600_000, 715_000, 848_000, 1_000_000, 1_155_000, 1_320_000, 1_500_000, 1_770_000, 2_100_000, 2_500_000, 2_930_000, 3_430_000, 4_000_000, 5_300_000, 7_000_000]
+## Kills that made each level before there was experience. Only for old saves.
 const LEVELS: Array[int] = [0, 1_000, 1_700, 2_500, 3_800, 5_500, 7_500, 9_700, 12_200, 15_000, 21_000, 27_600, 35_000, 42_700, 51_000,
 	60_000, 71_500, 84_800, 100_000, 115_500, 132_000, 150_000, 177_000, 210_000, 250_000, 293_000, 343_000, 400_000, 530_000, 700_000]
 ## The levels that deal a hand of cards. The place in this list is the number of the hand, which saves remember.
@@ -59,7 +76,11 @@ static var always := false  ## Deal even in a test run.
 static var shocking := false
 static var thorny := false
 
-## The crew's level. Follows the kills, see _rise().
+## peer -> [kills in a row, seconds left]. The host knows everybody's, a guest only its own.
+var streaks: Dictionary[int, Array] = {}
+var _told_t := 0.0; var _told := {}
+var _tough := PackedFloat64Array(); var _tough_t := 0.0
+## The crew's level. Follows the experience, see _rise().
 var level := 1
 ## Taken so far, in order, of which grade, and when (run seconds).
 var taken: Array[String] = []
@@ -122,22 +143,75 @@ static func _forget() -> void:
 
 # ---------------------------------------------------------------- levels
 
-## Kills that make this level in the run being played.
-static func need(l: int) -> int: return GameState.mile(LEVELS[clampi(l, 1, LEVELS.size()) - 1])
-static func level_of(kills: int) -> int:
+## Experience that makes this level in the run being played.
+static func need(l: int) -> int: return GameState.mile(XP[clampi(l, 1, XP.size()) - 1] * 0.1) * 10
+static func level_of(xp: float) -> int:
 	var l := 1
-	while l < LEVELS.size() and kills >= need(l + 1): l += 1
+	while l < XP.size() and xp >= need(l + 1): l += 1
 	return l
 ## How far it is to the next level, 0..1. 1 at the top.
-static func progress(kills: int) -> float:
-	var l := level_of(kills); var a := need(l)
-	return 1.0 if l >= LEVELS.size() else clampf((kills - a) / maxf(1.0, need(l + 1) - a), 0.0, 1.0)
+static func progress(xp: float) -> float:
+	var l := level_of(xp); var a := need(l)
+	return 1.0 if l >= XP.size() else clampf((xp - a) / maxf(1.0, need(l + 1) - a), 0.0, 1.0)
+## The experience a run from before there was any would have by now: the same level, as far on the way to the next.
+static func from_kills(kills: int) -> float:
+	var l := 1
+	while l < LEVELS.size() and kills >= GameState.mile(LEVELS[l]): l += 1
+	if l >= LEVELS.size(): return need(l)
+	var a := GameState.mile(LEVELS[l - 1]); return lerpf(need(l), need(l + 1), clampf((kills - a) / maxf(1.0, GameState.mile(LEVELS[l]) - a), 0.0, 0.99))
+## Tests of guns and prices count hits and coins: nobody levels up there.
+static func learning() -> bool: return not Game.flag("test") or always or Game.flag("xp")
+## What a kind gives right now: its own worth, more the more health they are born with.
+func xp_of(h: HordeManager, t: int, g := 0) -> float:
+	if _tough_t <= 0.0 or _tough.is_empty():
+		_tough_t = 0.5; _tough.resize(5)
+		for k in 5: _tough[k] = pow(maxf(1.0, h.birth_hp(k) / DB.tiers[k].hp), XP_TOUGH)
+	return XP_TIER[t] * XP_GRADE[g] * _tough[t]
+## Host: one kill. Whoever shot it keeps the bounty going, the village never does.
+func earn(h: HordeManager, i: int, src: int) -> void:
+	if not learning() or not GameState.active(): return
+	var peer := h.last_hit[i]; var by := XP_VILLAGE
+	if src == HordeManager.Src.PLAYER and peer > 0: by = bounty_mult(_streak(peer))
+	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * by
+## Host: a boss is worth half a level.
+func boss_down() -> void:
+	if learning() and level < XP.size(): GameState.xp += (need(level + 1) - need(level)) * XP_BOSS
+
+# ---------------------------------------------------------------- the bounty
+
+func _streak(peer: int) -> int:
+	var s: Array = streaks.get_or_add(peer, [0, 0.0]); s[0] += 1; s[1] = BOUNTY_T; return s[0]
+static func bounty_mult(n: int) -> float:
+	var m := 1.0
+	for q: Array in BOUNTY: if n >= int(q[0]): m = q[1]
+	return m
+## The bounty of the player at this machine: [kills, seconds left].
+func bounty() -> Array: return streaks.get(Net.my_id(), [0, 0.0])
+func _count_down(dt: float) -> void:
+	_tough_t -= dt
+	for peer: int in streaks.keys():
+		var s := streaks[peer]; s[1] -= dt
+		if s[1] > 0.0: continue
+		streaks.erase(peer)
+		if peer == Net.my_id(): broke.emit(int(s[0]))
+	if not Net.online or not Net.is_host(): return
+	# Everybody sees their own bar, ten times a second at most.
+	_told_t -= dt
+	if _told_t > 0.0: return
+	_told_t = 0.1
+	for peer: int in streaks:
+		if peer == 1 or _told.get(peer, 0) == streaks[peer][0] or not Net.roster.has(peer): continue
+		_told[peer] = streaks[peer][0]; Net.send_to(peer, &"boons", &"ev_bounty", [streaks[peer][0], streaks[peer][1]])
+	for peer: int in _told.keys(): if not streaks.has(peer): _told.erase(peer)
+func ev_bounty(n: int, t: float) -> void: streaks[Net.my_id()] = [n, minf(t, BOUNTY_T)]
 ## What the crew's level makes of a bean's own health.
 static func vigor() -> float: return 1.0 + HEALTH * ((Game.boons.level if Game.boons else 1) - 1)
+## And of the damage of whatever a bean fires.
+static func might() -> float: return 1.0 + DAMAGE * ((Game.boons.level if Game.boons else 1) - 1)
 
-## Every machine by itself: all of them have the same kills. The new health comes filled.
+## Every machine by itself: all of them have the same experience. The new health comes filled.
 func _rise() -> void:
-	var l := level_of(GameState.kills)
+	var l := level_of(GameState.xp)
 	if l == level and not _joining: return
 	var up := l > level and not _joining; var p := Game.player; var was := p._max_hp() if p else 0.0
 	level = l; _joining = false
@@ -216,7 +290,7 @@ static func shot_effect(e: Dictionary, w: WeaponData) -> void:
 	if plus(&"cold_lead") > 0.0 and not e.has("slow"): e.slow = [plus(&"cold_lead"), 2.0]
 ## Room the host leaves a client on top of what its guns can do, see HordeManager._hit_limits.
 static func room() -> float:
-	return Talents.room() * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets"))
+	return might() * Talents.room() * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets"))
 
 ## Burning and slowed at the same time.
 static func shock(h: HordeManager, id: int) -> float: return mult(&"shock") if h.burn_t[id] > 0.0 and h.slow_t[id] > 0.0 else 1.0
@@ -323,12 +397,12 @@ func _busy() -> bool: return _quiet > 0.0 or (Game.bosses != null and not Game.b
 
 func _physics_process(dt: float) -> void:
 	if not GameState.active() or RunSave.loading: return
-	_quiet -= dt; _still += dt; _rise()
+	_quiet -= dt; _still += dt; _count_down(dt); _rise()
 	if not offer.is_empty(): offer_t += dt
 	if not Net.is_host(): return
 	_work(dt)
 	if not offer.is_empty(): _settle()
-	elif next < CARDS_AT.size() and GameState.phase == GameState.Phase.PLAYING and GameState.kills >= at(next) and not _busy():
+	elif next < CARDS_AT.size() and GameState.phase == GameState.Phase.PLAYING and GameState.xp >= at(next) and not _busy():
 		Net.broadcast(&"boons", &"ev_offer", [next, _cards(next), false])
 
 ## Time to close the vote?
@@ -437,6 +511,7 @@ var _deadly := false
 
 ## A zombie has just died. Up to 1,500 times a second.
 func on_kill(h: HordeManager, i: int, src: int) -> void:
+	if src != HordeManager.Src.CHEAT: earn(h, i, src)
 	if not _deadly or src == HordeManager.Src.CHEAT: return
 	var t := h.tier[i]; var p := Vector3(h.px[i], h.py[i], h.pz[i]); var peer := h.last_hit[i]
 	if t == 0 and _add.has(&"shambler_pop"): _queue(POP, p, 2.5, full(h, i) * plus(&"shambler_pop"), peer)
@@ -506,4 +581,4 @@ func net_apply(s: Dictionary) -> void:
 	if not offer.is_empty(): offered.emit()
 func save_state() -> Dictionary: return RunSave.pick(self, ["_quiet", "_still", "_shot", "_jack"])
 ## The kills are back by now, and the player reads their health right after this.
-func save_apply(s: Dictionary) -> void: RunSave.put(self, s); level = level_of(GameState.kills); _joining = false
+func save_apply(s: Dictionary) -> void: RunSave.put(self, s); level = level_of(GameState.xp); _joining = false

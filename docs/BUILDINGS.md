@@ -8,9 +8,11 @@ The tables come from `data/buildings.json` through `python tools/docs/building_t
 
 - **Placing.** In the village or inside a relay's circle. Relays go anywhere. Nothing can be placed where zombeans stand; sleepers are pushed aside.
 - **Under fire.** A wall placed with zombies within 12 m starts at 35% health and hardens to full in 4 s.
-- **Upgrades** cost the coins of a level 1 times 1.4, then 2.6; scrap and cores times 1, then 1.5; hearts are never multiplied. Every level of a gun reaches, hits or holds more, and looks different.
-- **Copies.** Coins climb with every copy of a gun past the fourth: 7% each, 12% for Artillery and Lasers. Walls, gates and flags stay flat.
-- **Selling** gives 80% back, less what is broken. In Relax Mode the first 15 s give everything back.
+- **Upgrades** cost what a level 1 costs times 1.4, then 2.6. Gold is the only currency. Every level of a gun reaches, hits or holds more, and looks different.
+- **Copies.** Each kind of tower climbs by itself: from the third one on every copy costs 14% more (12% for Artillery and Lasers, 18% for barracks, 15% for relays and ammo crates, 7% for traps). Walls, gates and flags stay flat. So a tower is never nearly free, and the next kind is always the better buy.
+- **Size.** Models stand at 70% to 85% of the size they were made in (`art` in the data), heights and footprints with them. Walls lose only height, so rows stay closed.
+- **Menu.** B always brings the menu and the pointer, on foot or from above. Picking something puts the menu away and shows the hologram; B brings it back, right click stops building.
+- **Selling:** hold T, in build mode or with the wrench in hand. It gives 80% back, less what is broken. In Relax Mode the first 15 s give everything back.
 - **Repair** costs 10% of what a building cost for a full bar. The Town Hall is free. While it is being hit, all healing together stays below what a crowd can do to it.
 - **Moving the line** (`G`, canyon): the walls go to the new front and take every gun, barracks, crate, beacon, pylon and trap within 14 m behind them along, for the difference between selling and buying. What does not fit or cannot be paid stays.
 
@@ -18,20 +20,20 @@ The tables come from `data/buildings.json` through `python tools/docs/building_t
 <!-- table:1 -->
 | Building | Size | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- |
-| **Town Hall** | 8 x 8 m | free | $1,200 + 10 SCR<br>$20,000 + 40 SCR + 10 COR<br>$250,000 + 80 SCR + 40 COR + 4 HRT | 2,000 / 4,000 / 6,500 / 10,000 | The heart of the village. Lose it and the run ends. |
-| **Armory / Forge** | 5 x 5 m | free | none | 1,000 | Buy guns, gadgets and gear. |
-| **Armory Link** | 3 x 3 m | $300 + 8 SCR | none | 600 | A second Armory, closer to the fight. |
+| **Town Hall** | 6 x 6 m | free | $1,400<br>$22,000<br>$265,000 | 2,000 / 4,000 / 6,500 / 10,000 | The heart of the village. Lose it and the run ends. |
+| **Armory / Forge** | 4 x 4 m | free | none | 1,000 | Buy guns, gadgets and gear. |
+| **Armory Link** | 2 x 2 m | $460 | none | 600 | A second Armory, closer to the fight. |
 | **Ammo & Supply Crate** | 2 x 2 m | $120 | $168<br>$312 | 250 / 500 / 900 | Refills your ammo inside its ring. |
-| **Salvage Refinery** | 4 x 4 m | $450 + 12 SCR | $630 + 12 SCR<br>$1,170 + 18 SCR | 500 / 900 / 1,400 | More scrap and cores from kills nearby. |
+| **Gold Refinery** | 3 x 3 m | $690 | $966<br>$1,794 | 500 / 900 / 1,400 | Makes gold while the Siren calls. Kills nearby pay more. |
 <!-- /table -->
 
 ## Sirens
 <!-- table:2 -->
 | Building | Size | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- |
-| **Master Siren** | 4 x 4 m | free | none | 99,999 | Louder means more zombeans, and more coins. |
-| **Satellite Relay Siren** | 3 x 3 m | $2,500 + 12 SCR | $3,500 + 12 SCR<br>$6,500 + 18 SCR | 600 / 1,100 / 1,800 | Lures some of them here. Kills in its ring pay more. |
-| **Acoustic Amplifier** | 3 x 3 m | $8,000 + 18 SCR + 5 COR | none | 500 | Next to a Siren: louder, and more coins. |
+| **Master Siren** | 3 x 3 m | free | none | 99,999 | Louder means more zombeans, and more coins. |
+| **Satellite Relay Siren** | 2 x 2 m | $2,740 | $3,836<br>$7,124 | 600 / 1,100 / 1,800 | Lures some of them here. Kills in its ring pay more. |
+| **Acoustic Amplifier** | 2 x 2 m | $8,950 | none | 500 | Next to a Siren: louder, and more coins. |
 | **Baffle / Hush Wall** | 4 x 2 m | $90 | $126<br>$234 | 700 / 1,300 / 2,200 | Zombeans walk around it. |
 <!-- /table -->
 
@@ -40,21 +42,21 @@ The Master Siren:
 | Level | Loudest dial | Cost |
 | --- | --- | --- |
 | 1 | 120 | free |
-| 2 | 200 | $2,200 + 6 SCR |
-| 3 | 300 | $30,000 + 20 SCR + 4 COR |
-| 4 | 430 | $700,000 + 250 SCR + 120 COR |
-| 5 | 600 | $6,000,000 + 600 SCR + 500 COR + 3 HRT |
-| 6 | 900 | $20,000,000 + 900 SCR + 1500 COR + 40 HRT |
+| 2 | 200 | $2,300 |
+| 3 | 300 | $30,000 |
+| 4 | 430 | $700,000 |
+| 5 | 600 | $6,000,000 |
+| 6 | 900 | $20,000,000 |
 <!-- /table -->
 
 ## Ground and travel
 <!-- table:3 -->
 | Building | Size | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- |
-| **Forward Relay** | 3 x 3 m | $350 + 6 SCR | $490 + 6 SCR<br>$910 + 9 SCR | 700 / 1,300 / 2,200 | Powers a circle you can build in. |
-| **Heavy Relay Citadel** | 4 x 4 m | $1,500 + 14 SCR + 2 COR | $2,100 + 14 SCR + 2 COR<br>$3,900 + 21 SCR + 3 COR | 2,200 / 4,000 / 6,500 | A bigger circle, with its own gun and ammo. |
+| **Forward Relay** | 2 x 2 m | $470 | $658<br>$1,222 | 700 / 1,300 / 2,200 | Powers a circle you can build in. |
+| **Heavy Relay Citadel** | 3 x 3 m | $2,020 | $2,828<br>$5,252 | 2,200 / 4,000 / 6,500 | A bigger circle, with its own gun and ammo. |
 | **Boost Jump Pad** | 2 x 2 m | $140 | none | 200 | Throws you over the wall. |
-| **Portal Link** | 3 x 3 m | $1,500 + 16 SCR + 3 COR | none | 500 | A shortcut to the Town Hall. |
+| **Portal Link** | 3 x 3 m | $2,180 | none | 500 | A shortcut to the Town Hall. |
 <!-- /table -->
 
 Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) needs power: it runs in the village itself and inside the circle of any standing relay (24 m, Citadel 34 m; on the round map 28 m and 42 m). When its last relay falls it goes dark at once and does nothing until there is a relay again. Two circles that overlap are a backup. Walls, gates, traps, the Dawn Engine and the starting buildings need no power.
@@ -65,13 +67,13 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 <!-- table:4 -->
 | Building | Size | Height | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Wood Wall** | 4 x 2 m | 1.1 m / 2.4 m / 2.8 m | $25 | $35<br>$65 | 380 / 760 / 1,300 | Cheap and quick. |
-| **Reinforced Gate** | 4 x 2 m | 3 m | $75 + 2 SCR | $105 + 2 SCR<br>$195 + 3 SCR | 600 / 1,200 / 2,000 | Opens for friends, never for zombeans. |
-| **Steel Bunker Wall** | 4 x 2 m | 3 m | $140 + 5 SCR | $196 + 5 SCR<br>$364 + 8 SCR | 1,500 / 3,000 / 5,000 | Tough. Acid does nothing to it. |
-| **Titan Bastion Wall** | 4 x 2 m | 4.5 m | $900 + 12 SCR + 2 COR | $1,260 + 12 SCR + 2 COR<br>$2,340 + 18 SCR + 3 COR | 4,500 / 9,000 / 16,000 | The toughest wall. Low guns can't shoot over it. |
+| **Wood Wall** | 4 x 2 m | 0.77 m / 1.68 m / 1.96 m | $25 | $35<br>$65 | 380 / 760 / 1,300 | Cheap and quick. |
+| **Reinforced Gate** | 4 x 2 m | 2.1 m | $115 | $161<br>$299 | 600 / 1,200 / 2,000 | Opens for friends, never for zombeans. |
+| **Steel Bunker Wall** | 4 x 2 m | 2.1 m | $240 | $336<br>$624 | 1,500 / 3,000 / 5,000 | Tough. Acid does nothing to it. |
+| **Titan Bastion Wall** | 4 x 2 m | 3.15 m | $1,380 | $1,932<br>$3,588 | 4,500 / 9,000 / 16,000 | The toughest wall. Low guns can't shoot over it. |
 | **Spike Strip** | 4 x 4 m | 0.4 m | $60 | $84<br>$156 | 350 / 600 / 900 | 18 / 28 / 42 damage a second, 16 bodies at once; up to 6 m outside the base; 1 HP gone per kill; Hurts everyone who stands on it. |
-| **Tar Pit** | 4 x 4 m | 0.2 m | $160 + 4 SCR | $224 + 4 SCR<br>$416 + 6 SCR | 450 / 700 / 1,000 | slows 50% / 58% / 66%; up to 6 m outside the base; 0.3 HP gone per kill; Slows them. Fire burns twice as hot here. |
-| **Sawblade Grinder** | 4 x 2 m | 0.8 m | $340 + 10 SCR + 2 COR | $476 + 10 SCR + 2 COR<br>$884 + 15 SCR + 3 COR | 750 / 1,300 / 2,000 | 140 / 220 / 320 damage a second, 8 bodies at once; up to 6 m outside the base; 0.5 HP gone per kill; Saws in the floor. Cuts through armor. |
+| **Tar Pit** | 4 x 4 m | 0.2 m | $240 | $336<br>$624 | 450 / 700 / 1,000 | slows 50% / 58% / 66%; up to 6 m outside the base; 0.3 HP gone per kill; Slows them. Fire burns twice as hot here. |
+| **Sawblade Grinder** | 4 x 2 m | 0.8 m | $780 | $1,092<br>$2,028 | 750 / 1,300 / 2,000 | 140 / 220 / 320 damage a second, 8 bodies at once; up to 6 m outside the base; 0.5 HP gone per kill; Saws in the floor. Cuts through armor. |
 <!-- /table -->
 
 - **Traps wear.** Zombies never attack them, but every kill takes health, so a trap line lives off repairs. Its kills count for whoever laid it, and it bites harder under the Dawn Engine like every gun.
@@ -82,14 +84,14 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 | Building | Cost | Upgrades | Damage a second, each | Hits | Aims at | Range | Extra | HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Watchtower** | $110 | $154<br>$286 | 28 / 56 / 95 | 1 / 2 / 3 in a row | the nearest | 34 m / 38 m / 44 m | - | 300 / 520 / 850 |
-| **Twin Gatling** | $320 + 8 SCR | $448 + 8 SCR<br>$832 + 12 SCR | 85 / 160 / 270 | 2 / 3 / 4 in a row | the nearest | 30 m / 32 m / 35 m | slows 15% / 20% / 25% | 450 / 800 / 1,300 |
-| **Flamer Pillbox** | $380 + 10 SCR | $532 + 10 SCR<br>$988 + 15 SCR | 72 / 130 / 220 | up to 12 / 18 / 26, cone | the nearest | 15 m / 17 m / 20 m | burns for 12 / 20 / 32 | 700 / 1,200 / 1,900 |
-| **Frost Turret** | $600 + 10 SCR + 2 COR | $840 + 10 SCR + 2 COR<br>$1,560 + 15 SCR + 3 COR | 35 / 60 / 100 | up to 16 / 24 / 36, 4.5 m / 5.5 m / 7 m circle | the thickest crowd | 28 m | slows 50% / 60% / 70% | 450 / 800 / 1,300 |
-| **Rail-Sniper Tower** | $1,500 + 16 SCR + 4 COR | $2,100 + 16 SCR + 4 COR<br>$3,900 + 24 SCR + 6 COR | 160 / 300 / 520 | 6 / 10 / 16 in a row | the toughest | 85 m / 95 m / 110 m | ignores 80% of armor | 400 / 700 / 1,100 |
-| **Arc Tesla Coil** | $2,500 + 18 SCR + 6 COR | $3,500 + 18 SCR + 6 COR<br>$6,500 + 27 SCR + 9 COR | 110 / 200 / 340 | jumps to 6 / 9 / 13 | the thickest crowd | 26 m / 28 m / 31 m | - | 500 / 900 / 1,400 |
-| **Mortar Pit** | $1,800 + 16 SCR + 4 COR | $2,520 + 16 SCR + 4 COR<br>$4,680 + 24 SCR + 6 COR | 135 / 240 / 400 | up to 24 / 34 / 48, 6 m / 7 m / 8.5 m circle | the thickest crowd | 18 to 90 m | - | 550 / 950 / 1,500 |
-| **Heavy Artillery Battery** | $12,000 + 30 SCR + 12 COR | $16,800 + 30 SCR + 12 COR<br>$31,200 + 45 SCR + 18 COR | 420 / 760 / 1,250 | up to 50 / 70 / 100, 11 m / 12.5 m / 14 m circle | the thickest crowd | 30 to 180 m | - | 900 / 1,500 / 2,400 |
-| **Laser Prism Spire** | $15,000 + 32 SCR + 20 COR + 1 HRT | $21,000 + 32 SCR + 20 COR + 1 HRT<br>$39,000 + 48 SCR + 30 COR + 1 HRT | 350 / 600 / 1,000 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
+| **Twin Gatling** | $480 | $672<br>$1,248 | 85 / 160 / 270 | 2 / 3 / 4 in a row | the nearest | 30 m / 32 m / 35 m | slows 15% / 20% / 25% | 450 / 800 / 1,300 |
+| **Flamer Pillbox** | $580 | $812<br>$1,508 | 72 / 130 / 220 | up to 12 / 18 / 26, cone | the nearest | 15 m / 17 m / 20 m | burns for 12 / 20 / 32 | 700 / 1,200 / 1,900 |
+| **Frost Turret** | $1,040 | $1,456<br>$2,704 | 35 / 60 / 100 | up to 16 / 24 / 36, 4.5 m / 5.5 m / 7 m circle | the thickest crowd | 28 m | slows 50% / 60% / 70% | 450 / 800 / 1,300 |
+| **Rail-Sniper Tower** | $2,300 | $3,220<br>$5,980 | 160 / 300 / 520 | 6 / 10 / 16 in a row | the toughest | 85 m / 95 m / 110 m | ignores 80% of armor | 400 / 700 / 1,100 |
+| **Arc Tesla Coil** | $3,580 | $5,012<br>$9,308 | 110 / 200 / 340 | jumps to 6 / 9 / 13 | the thickest crowd | 26 m / 28 m / 31 m | - | 500 / 900 / 1,400 |
+| **Mortar Pit** | $2,600 | $3,640<br>$6,760 | 135 / 240 / 400 | up to 24 / 34 / 48, 6 m / 7 m / 8.5 m circle | the thickest crowd | 18 to 90 m | - | 550 / 950 / 1,500 |
+| **Heavy Artillery Battery** | $14,000 | $19,600<br>$36,400 | 420 / 760 / 1,250 | up to 50 / 70 / 100, 11 m / 12.5 m / 14 m circle | the thickest crowd | 30 to 180 m | - | 900 / 1,500 / 2,400 |
+| **Laser Prism Spire** | $20,000 | $28,000<br>$52,000 | 350 / 600 / 1,000 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
 <!-- /table -->
 
 - **Walls in the way.** A gun shoots over every wall no taller than itself. Watchtower, Rail-Sniper, Tesla and Laser see over all of them, shells come down from above, a Gatling or Frost Turret needs a wall of 3 m or less, a Flamer 2.4 m or less, or a place in the line itself.
@@ -101,10 +103,10 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 <!-- table:6 -->
 | Building | Size | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- |
-| **Rifle Barracks** | 5 x 4 m | $260 + 4 SCR | $364 + 4 SCR<br>$676 + 6 SCR | 600 / 1,000 / 1,600 | Three soldiers who hold the line. |
-| **Shotgun Breach Squad** | 5 x 4 m | $520 + 12 SCR | $728 + 12 SCR<br>$1,352 + 18 SCR | 800 / 1,300 / 2,000 | Shotgun soldiers who knock down packs. |
-| **Rocket / Heavy Bay** | 5 x 5 m | $2,400 + 20 SCR + 6 COR | $3,360 + 20 SCR + 6 COR<br>$6,240 + 30 SCR + 9 COR | 800 / 1,300 / 2,000 | Rocket soldiers and big barrages. |
-| **Field Medic Tent** | 4 x 4 m | $480 + 10 SCR | $672 + 10 SCR<br>$1,248 + 15 SCR | 400 / 700 / 1,100 | Heals soldiers and you. |
+| **Rifle Barracks** | 4 x 3 m | $340 | $476<br>$884 | 600 / 1,000 / 1,600 | Three soldiers who hold the line. |
+| **Shotgun Breach Squad** | 4 x 3 m | $760 | $1,064<br>$1,976 | 800 / 1,300 / 2,000 | Shotgun soldiers who knock down packs. |
+| **Rocket / Heavy Bay** | 4 x 4 m | $3,520 | $4,928<br>$9,152 | 800 / 1,300 / 2,000 | Rocket soldiers and big barrages. |
+| **Field Medic Tent** | 3 x 3 m | $680 | $952<br>$1,768 | 400 / 700 / 1,100 | Heals soldiers and you. |
 | **Forward Rally Flag** | 1 x 1 m | $40 | none | 120 | Your soldiers gather here. |
 <!-- /table -->
 
@@ -112,12 +114,12 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 <!-- table:7 -->
 | Building | Size | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- |
-| **Scavenger Drone Hub** | 3 x 3 m | $200 + 4 SCR | $280 + 4 SCR<br>$520 + 6 SCR | 350 / 600 / 950 | Drones that bring loot home. |
-| **Auto-Repair Drone Bay** | 3 x 3 m | $1,200 + 12 SCR + 2 COR | $1,680 + 12 SCR + 2 COR<br>$3,120 + 18 SCR + 3 COR | 350 / 600 / 950 | Drones that repair everything nearby. |
-| **Auto-Upgrader Relay** | 3 x 3 m | $6,000 + 24 SCR + 8 COR | none | 500 | Upgrades everything nearby by itself. |
-| **Siren Keeper** | 3 x 3 m | $60,000 + 60 SCR + 25 COR | none | 900 | Runs the Siren for you. |
-| **Overclock Beacon** | 2 x 2 m | $4,000 + 20 SCR + 6 COR | $5,600 + 20 SCR + 6 COR<br>$10,400 + 30 SCR + 9 COR | 400 / 700 / 1,100 | Turrets nearby fire faster. |
-| **Magnet Collector Pylon** | 2 x 2 m | $320 + 6 SCR | $448 + 6 SCR<br>$832 + 9 SCR | 350 / 600 / 950 | Collects every drop nearby. |
+| **Scavenger Drone Hub** | 2 x 2 m | $280 | $392<br>$728 | 350 / 600 / 950 | Drones that bring loot home. |
+| **Auto-Repair Drone Bay** | 2 x 2 m | $1,680 | $2,352<br>$4,368 | 350 / 600 / 950 | Drones that repair everything nearby. |
+| **Auto-Upgrader Relay** | 2 x 2 m | $7,450 | none | 500 | Upgrades everything nearby by itself. |
+| **Siren Keeper** | 2 x 2 m | $64,000 | none | 900 | Runs the Siren for you. |
+| **Overclock Beacon** | 2 x 2 m | $5,100 | $7,140<br>$13,260 | 400 / 700 / 1,100 | Turrets nearby fire faster. |
+| **Magnet Collector Pylon** | 2 x 2 m | $440 | $616<br>$1,144 | 350 / 600 / 950 | Collects every drop nearby. |
 <!-- /table -->
 
 See `docs/AUTOMATION.md` for what these do together.
@@ -126,8 +128,8 @@ See `docs/AUTOMATION.md` for what these do together.
 <!-- table:8 -->
 | Building | Size | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- |
-| **Mega Meat-Grinder Gate** | 8 x 6 m | $30,000 + 45 SCR + 18 COR + 2 HRT | $42,000 + 45 SCR + 18 COR + 2 HRT<br>$78,000 + 68 SCR + 27 COR + 2 HRT | 4,000 / 7,000 / 11,000 | Grinds everyone inside and throws giant saws. |
-| **Aegis Shield Dome** | 4 x 4 m | $35,000 + 40 SCR + 22 COR + 3 HRT | $49,000 + 40 SCR + 22 COR + 3 HRT<br>$91,000 + 60 SCR + 33 COR + 3 HRT | 1,500 / 2,500 / 4,000 | A shield over everything nearby. |
-| **Orbital Ion Beacon** | 6 x 6 m | $80,000 + 60 SCR + 35 COR + 4 HRT | $112,000 + 60 SCR + 35 COR + 4 HRT<br>$208,000 + 90 SCR + 53 COR + 4 HRT | 1,500 / 2,500 / 4,000 | A column of fire from the sky. |
-| **The Dawn Engine** | 8 x 8 m | $150,000 + 100 SCR + 40 COR | $500,000 + 150 SCR + 80 COR<br>$1,500,000 + 200 SCR + 150 COR<br>$4,000,000 + 300 SCR + 250 COR + 2 HRT<br>$9,000,000 + 400 SCR + 400 COR + 5 HRT | 3,000 / 5,000 / 8,000 / 12,000 / 20,000 | Build your own sun, in five stages. |
+| **Mega Meat-Grinder Gate** | 6 x 5 m | $37,000 | $51,800<br>$96,200 | 4,000 / 7,000 / 11,000 | Grinds everyone inside and throws giant saws. |
+| **Aegis Shield Dome** | 3 x 3 m | $44,500 | $62,300<br>$115,700 | 1,500 / 2,500 / 4,000 | A shield over everything nearby. |
+| **Orbital Ion Beacon** | 5 x 5 m | $93,500 | $130,900<br>$243,100 | 1,500 / 2,500 / 4,000 | A column of fire from the sky. |
+| **The Dawn Engine** | 6 x 6 m | $157,000 | $515,000<br>$1,520,000<br>$4,050,000<br>$9,050,000 | 3,000 / 5,000 / 8,000 / 12,000 / 20,000 | Build your own sun, in five stages. |
 <!-- /table -->

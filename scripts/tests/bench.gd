@@ -50,7 +50,7 @@ func _strip(stage: String) -> void:
 		steps[k][0].call(); var r := await _gpu(); steps[k][1].call()
 		if absf(base[0] - r[0]) > base[0] * 0.01 or base[1] - r[1] > 20: print("STRIP %-7s without %-28s %6.1f ms saved  %5dk triangles  %4d draws" % [stage, k, base[0] - r[0], base[1] - r[1], base[2] - r[2]])
 func _village(stage: String) -> void:
-	var late := stage == "late"; var b := Game.build; Economy.bank = {"usd": 9e6, "scr": 9000, "cor": 9000, "hrt": 900}; b.town_hall.hp = 1e12
+	var late := stage == "late"; var b := Game.build; Economy.bank = {"usd": 9e6}; b.town_hall.hp = 1e12
 	var kinds := ["gatling", "tesla", "watchtower", "mortar", "frost", "gatling", "watchtower", "tesla", "artillery", "railsniper", "laser", "gatling"]; var n := 0; var want := 70 if late else 22
 	for z in range(int(b.front()) + 4, 40, 6):
 		for x in range(-42, 43, 7):

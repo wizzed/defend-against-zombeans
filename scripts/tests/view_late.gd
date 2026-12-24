@@ -5,7 +5,7 @@ func _ready() -> void:
 	GameState.reset(int(Game.arg("seed", "4")))
 	var w := GameWorld.new(); add_child(w)
 	await get_tree().physics_frame
-	var b := Game.build; Economy.bank = {"usd": 9_000_000, "scr": 9000, "cor": 9000, "hrt": 900}
+	var b := Game.build; Economy.bank = {"usd": 9_000_000}
 	for q in [[1, 0], [-1, 0], [0, 1], [0, -1]]: b.place_free("citadel", Vector3(q[0] * 44, 0, q[1] * 44), 0, 3)
 	var kinds := ["gatling", "tesla", "flamer", "mortar", "frost", "watchtower", "gatling", "tesla", "artillery", "railsniper", "laser", "gatling"]
 	for r: float in [22.0, 34.0, 48.0, 58.0]:

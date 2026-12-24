@@ -17,6 +17,7 @@ const TIPS := [
 	{"id": "sleep", "t": "They are asleep", "d": "Go outside and they wake. From inside they pay 20%.", "g": "bean_down"},
 	{"id": "edge", "t": "You are outside", "d": "The further you go, the more of them come. Up to +50%.", "g": "warn"},
 	{"id": "pistol", "t": "Gun empty?", "d": "Pistols never run dry: [slot_2]", "pad": "Pistols never run dry: [next_item]", "g": "sidearm"},
+	{"id": "bounty", "t": "Keep the bounty going", "d": "Every kill within 1.5 seconds of the last one is worth more experience. Levels make you hit harder.", "g": "star"},
 	{"id": "mark", "t": "Make your gun stronger", "d": "At the Armory. Every mark (Mk) hits harder.", "g": "up"},
 	{"id": "walls", "t": "Walls hold them back", "d": "[build_mode], then Walls. Put a few in front of your turrets.", "g": "cat4"},
 	{"id": "ammo", "t": "Running low", "d": "Refill in the ring of an ammo crate or at the Town Hall.", "g": "bag"},
@@ -162,7 +163,7 @@ func now() -> Dictionary:
 	# In the wrong place for this step: the way out first.
 	if on == "siren" and not what in ["siren", "loud"]: return {"g": "horn", "t": "Close the Siren", "key": "siren_console", "d": "They are on their way."}
 	if on == "armory" and what != "gun": return {"g": "bag", "t": "Close the Armory", "key": "B" if Pad.active else "pause", "d": "Back to the zombeans."}
-	if p.build_mode and what != "turret": return {"g": "hammer", "t": "Stop building", "key": "dash" if Pad.active else "build_mode", "d": "Then you can shoot again."}
+	if p.build_mode and what != "turret": return {"g": "hammer", "t": "Stop building", "key": "dash" if Pad.active else "build_mode" if p.menu_open() else "alt_fire", "d": "Then you can shoot again."}
 	match what:
 		"siren": return _dial(FIRST_DIAL, "Ring the Siren", "It calls zombeans. Kill %s to win." % UI.commas(GameState.goal))
 		"loud": return _dial(LOUD, "Turn the Siren up", "Louder means more zombeans and more gold.")
@@ -177,6 +178,7 @@ func now() -> Dictionary:
 			if d == null: return {"g": "cat5", "t": "Build a turret", "key": "build_mode", "d": "It shoots for you. You have the gold."}
 			if d.kind != "turret": return {"g": "cat5", "t": "Pick Turrets", "key": "tab_next" if Pad.active else "5", "d": "They shoot for you."}
 			if not Economy.can_afford(Game.build.price(p.build_id)): return {"g": "cat5", "t": "Pick the Watchtower", "key": "build_prev" if Pad.active else "next_item", "d": "You have the gold for that one."}
+			if p.picking: return {"g": "cat5", "t": "Pick the %s" % d.name, "d": "Click it on the shelf."}
 			return {"g": "cat5", "t": "Place your turret", "key": "fire", "d": "Beside the road, where they come." if Terrain.canyon() else "On free ground, near the Town Hall.", "at": _spot + Vector3.UP * 1.2 if _spot != Vector3.INF else Vector3.INF, "far": true}
 		"gun":
 			var w := first_gun(); var arm: Building = Game.build.of_kind("armory")[0] if not Game.build.of_kind("armory").is_empty() else null
@@ -214,6 +216,7 @@ func _time_for(id: String) -> bool:
 		"edge": return h.status.outside and not s.relaxed and s.volume > 0
 		"pistol": return counts and ammo == 0 and left == 0
 		"ammo": return counts and left < p.weapons.mag_size(w.id)
+		"bounty": return Game.boons != null and int(Game.boons.bounty()[0]) >= 10
 		"mark": return w != null and p.weapons.owned.size() > 1 and p.weapons.level(w.id) == 1 and not p.weapons.next_cost(w.id).is_empty() and Economy.can_afford(p.weapons.next_cost(w.id))
 		"walls": return Game.build.of_kind("turret").size() >= 2 and Game.build.of_kind("wall").is_empty() and Economy.bank.usd >= 150
 	return false

@@ -2,11 +2,11 @@
  "position":[11,0,-8],
  "levels":[
   {"cap":120,"pull":80,"cost":{}},
-  {"cap":200,"pull":115,"cost":{"usd":2200,"scr":6}},
-  {"cap":300,"pull":155,"cost":{"usd":30000,"scr":20,"cor":4}},
-  {"cap":430,"pull":195,"cost":{"usd":700000,"scr":250,"cor":120}},
-  {"cap":600,"pull":235,"cost":{"usd":6000000,"scr":600,"cor":500,"hrt":3}},
-  {"cap":900,"pull":999,"cost":{"usd":20000000,"scr":900,"cor":1500,"hrt":40}}
+  {"cap":200,"pull":115,"cost":{"usd":2300}},
+  {"cap":300,"pull":155,"cost":{"usd":30000}},
+  {"cap":430,"pull":195,"cost":{"usd":700000}},
+  {"cap":600,"pull":235,"cost":{"usd":6000000}},
+  {"cap":900,"pull":999,"cost":{"usd":20000000}}
  ],
  "spin_down":5.0,"jam_radius":12.0,
  "overdrive":{"boost":50,"duration":45,"cooldown":180,"usd_bonus":0.35,"min_level":2}

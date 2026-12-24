@@ -68,7 +68,7 @@ func _on_phase(p: GameState.Phase) -> void:
 			# A continued run counts for your own records, but a leaderboard cannot say that it was continued.
 			# Nor can it tell a run with a goal typed on the command line from a real one.
 			# And a typed seed is another game: some are kinder than others.
-			if not GameState.continued and not SeedTwist.on() and not Talents.used() and MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == GameState.goal): Platform.submit_time(Platform.board_name(_players(), GameState.goal), GameState.run_time, _details())
+			if not GameState.continued and not SeedTwist.on() and not Talents.used() and MainMenu.GOALS.any(func(g: Array) -> bool: return g[0] == GameState.goal): Platform.submit_score(Platform.board_name(_players(), GameState.goal), int(Records.current().score), _details())
 			Platform.local.save()
 		GameState.Phase.DEFEAT, GameState.Phase.MENU:
 			if _in_run: _totals(); Platform.local.save()
@@ -122,10 +122,10 @@ func _watch() -> void:
 			elif s.volume > 0: _stop = Stop.NONE
 		Stop.QUIET: if s.volume > 0: _stop = Stop.NONE; _recovered += 1
 
-## What fell, for the leaderboard: five tiers, then the part of it that players shot themselves.
+## For the leaderboard, see Platform.submit_score.
 func _details() -> PackedInt32Array:
 	var t := Records.toll(Records.current())
-	return PackedInt32Array(t.tiers + [t.hand]) if not t.is_empty() else PackedInt32Array()
+	return PackedInt32Array(t.tiers + [t.hand, int(GameState.run_time), GameState.peak_guns]) if not t.is_empty() else PackedInt32Array()
 
 func _mine() -> Dictionary: return GameState.stats.get(Net.my_id(), {})
 ## Everyone who took part, also those who left early: a four player clear is a four player clear.
@@ -165,7 +165,7 @@ func metrics(won: bool) -> Dictionary:
 		"relax_after": GameState.relax_time - maxf(0.0, _first_horn), "kps": maxf(_top, GameState.kps), "overdrives": GameState.overdrives,
 		"volume": s.volume if s else 0, "horns": s.unlocked if s else 1, "relaxed": 1 if s == null or s.relaxed else 0,
 		"buildings": b.buildings.size() if b else 0, "turrets": b.of_kind("turret").size() if b else 0, "hall_low": _hall_low,
-		"alive": Game.horde.alive_count if Game.horde else 0, "usd": Economy.bank.usd, "hearts": Economy.total_earned.hrt,
+		"alive": Game.horde.alive_count if Game.horde else 0, "usd": Economy.bank.usd, "earned": Economy.total_earned.usd,
 		"hands_off": maxf(_hands_off(), _hands_goal), "hype_full": Game.hype.full_share() if Game.hype and Game.hype.lit_time() >= 300.0 else 0.0,
 		"canyon": 1 if Terrain.canyon() else 0, "present": 1.0 - _missed / maxf(1.0, GameState.run_time),
 		"crew": mates, "guns": guns, "big_guns": big, "mark": mark, "lit_at": _lit_at, "quiet": _quiet, "loud": _loud, "stop_low": _stop_low,

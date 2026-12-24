@@ -40,6 +40,8 @@ const MORNING := 10.0
 const CLOSE := 10.0
 ## Someone on a ledge up to this high is still clawed at by those right below.
 const CLIMB := 6.0
+## How high up they still get at somebody: a Shambler not over a full grown wall, a Heavy over most of them.
+static func grasp(t: int) -> float: return (DB.tiers[t].height + 0.6) * 0.7
 ## How many hunt one player at once: this many and so many more per Siren level. The others keep marching.
 const PACK := 40
 const PACK_LEVEL := 20
@@ -151,6 +153,7 @@ func learned(t: int) -> float:
 	return sqrt(out) if Game.dawn and Game.dawn.lit else out
 ## The health one of them is born with right now.
 func birth_hp(t: int, g := 0) -> float:
+	if g == ELITE and Game.elites: return Game.elites.birth_hp(t)
 	return DB.tiers[t].hp * _hp_mult * GameState.grit() * learned(t) * loud_hp() * (_map_hp if t > 0 else 1.0) * Boons.mult(&"zombie_hp") * GRADE_HP[g]
 ## Said once per step. More than one step at a time is a loaded game or a friend who just came in: no news.
 const STEPS: Array[float] = [1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0, 20.0, 30.0, 50.0]
@@ -216,9 +219,9 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	tier[i] = t; variant[i] = var_kind
 	hp[i] = birth_hp(t, g)
 	var v: Dictionary = DB.variants[var_kind]
-	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * GRADE_SPEED[g] * randf_range(0.86, 1.14)
+	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * (GRADE_SPEED[g] if g != ELITE else float(Elites.of_tier(t).speed)) * randf_range(0.86, 1.14)
 	phase[i] = randf(); flash[i] = 0.0; hop[i] = 0.0; last_hit[i] = 0
-	scl[i] = d.scale * GRADE_SIZE[g] * randf_range(0.92, 1.08)
+	scl[i] = d.scale * (GRADE_SIZE[g] if g != ELITE else float(Elites.of_tier(t).size)) * randf_range(0.92, 1.08)
 	slow_t[i] = 0; slow_v[i] = 0; stun_t[i] = 0; burn_t[i] = 0; burn_v[i] = 0; caught[i] = 0; acid_t[i] = 0; acid_v[i] = 0; die_t[i] = 0
 	bits[i] = (S_VAR_A if var_kind in [1, 2, 4] else 0) | (S_VAR_B if var_kind == 3 else 0) | g << S_GRADE
 	var fl := sqrt(x * x + z * z) + 0.01
@@ -235,6 +238,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	alive_count += 1; tier_counts[t] += 1
 	if var_kind > 0: special[i] = var_kind; var_counts[var_kind] += 1
 	if net_host: net_births.append(i)
+	if g == ELITE and Game.elites: Game.elites.born(i)
 	return i
 
 func clear() -> void:
@@ -298,10 +302,14 @@ func dozing() -> bool: return relaxed or _wave > 0.0
 ## Tiers 6 to 10 and 11 to 15 of the five million: the same five again, as giants and as titans. A body's grade (0, 1, 2) sits in
 ## its status bits, so saves, the shader and the network have it for free. The share of each by Siren level.
 const S_GRADE := 9
-const GRADE_SIZE: Array[float] = [1.0, 1.4, 1.85]; const GRADE_HP: Array[float] = [1.0, 3.0, 9.0]; const GRADE_FIST: Array[float] = [1.0, 1.6, 2.5]
-const GRADE_PAY: Array[float] = [1.0, 2.5, 6.0]; const GRADE_LUCK: Array[float] = [1.0, 1.8, 3.0]; const GRADE_SPEED: Array[float] = [1.0, 0.96, 0.92]
+## The fourth grade is no size but a rank: see Elites, which has their health, fists and looks by kind.
+const ELITE := 3
+const GRADE_SIZE: Array[float] = [1.0, 1.4, 1.85, 1.75]; const GRADE_HP: Array[float] = [1.0, 3.0, 9.0, 9.0]; const GRADE_FIST: Array[float] = [1.0, 1.6, 2.5, 2.0]
+const GRADE_PAY: Array[float] = [1.0, 2.5, 6.0, 6.0]; const GRADE_LUCK: Array[float] = [1.0, 1.8, 3.0, 3.0]; const GRADE_SPEED: Array[float] = [1.0, 0.96, 0.92, 1.0]
 const GIANTS: Array[float] = [0.12, 0.25, 0.4, 0.55, 0.7, 0.8]; const TITANS: Array[float] = [0.0, 0.02, 0.08, 0.18, 0.3, 0.4]
 func grade(id: int) -> int: return bits[id] >> S_GRADE & 3
+func elite(id: int) -> bool: return bits[id] >> S_GRADE & 3 == ELITE
+func fist(id: int) -> float: return Game.elites.fist(tier[id]) if elite(id) and Game.elites else GRADE_FIST[grade(id)]
 func _roll_grade() -> int:
 	if not GameState.giants(): return 0
 	var l := clampi((Game.siren.level if Game.siren else 1) - 1, 0, 5); var r := randf()
@@ -500,7 +508,7 @@ func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, ar
 	if rage > 0.0 and src != Src.CHEAT: amount /= 1.0 + rage
 	hp[id] -= amount
 	# A blink, sized by how much the hit hurt. Never refreshed mid-blink, or steady fire turns a crowd solid white.
-	var blink := clampf(amount / DB.tiers[tier[id]].hp * 2.5, 0.25, 0.9)
+	var blink := clampf(amount / (DB.tiers[tier[id]].hp if not elite(id) else birth_hp(tier[id], ELITE)) * 2.5, 0.25, 0.9)
 	if flash[id] <= 0.0 or blink > flash[id] + 0.3: flash[id] = blink
 	if peer > 0: last_hit[id] = peer
 	# With a peer, a blast is a strike this player called or a sweep they aim.
@@ -556,7 +564,7 @@ func chain(first: int, jumps: int, reach: float, amount: float, src := Src.TURRE
 
 func push(i: int, x: float, z: float) -> void:
 	if i < 0: return
-	_cruise[i] = 0; var w: float = [1.0, 0.9, 0.35, 0.25, 0.08][tier[i]]
+	_cruise[i] = 0; var w: float = [1.0, 0.9, 0.35, 0.25, 0.08][tier[i]] * (0.3 if elite(i) else 1.0)
 	vx[i] = clampf(vx[i] + x * w, -14, 14); vz[i] = clampf(vz[i] + z * w, -14, 14)
 func slow(id: int, factor: float, time: float) -> void:
 	if id >= 0: _cruise[id] = 0; slow_v[id] = maxf(factor, slow_v[id] if slow_t[id] > 0.0 else 0.0); slow_t[id] = maxf(slow_t[id], time)
@@ -587,7 +595,7 @@ const STUN_TIER: Array[float] = [1.0, 1.0, 0.6, 0.35, 0.15]
 const STUN_REST := 1.5
 func stun_for(id: int, time: float) -> void:
 	if id < 0 or live[id] == 0 or time <= 0.0 or _t < stun_ok[id] or (time < 0.5 and _t < flinch_ok[id]): return
-	_cruise[id] = 0; var real := time * STUN_TIER[tier[id]]; stun_t[id] = maxf(stun_t[id], real); flinch_ok[id] = _t + real + STUN_REST
+	_cruise[id] = 0; var real := time * STUN_TIER[tier[id]] * (0.4 if elite(id) else 1.0); stun_t[id] = maxf(stun_t[id], real); flinch_ok[id] = _t + real + STUN_REST
 	if time >= 0.5: stun_ok[id] = flinch_ok[id]
 	if act[id] > 0 and real >= 0.3 and _host: brawl.interrupt(id)
 ## The Colossus silences the whole valley with this: that is not a stun but an order.
@@ -613,9 +621,10 @@ func _kill(i: int, src: int) -> void:
 		if Game.build and (nav.haz_dps[cell[i]] > 0.0 or nav.haz_slow[cell[i]] > 0.0): last_hit[i] = Game.build.trap_fed(cell[i], src == Src.HAZARD, last_hit[i])
 		met[t] += 1
 		# Before add_kills(): the last one ends the phase, and it counts too.
-		if GameState.phase == GameState.Phase.PLAYING and not GameState.full(): kills_kind[(t + 5 * grade(i)) * 2 + int(src == Src.PLAYER)] += 1
+		if GameState.phase == GameState.Phase.PLAYING and not GameState.full(): kills_kind[(t + 5 * (grade(i) % ELITE)) * 2 + int(src == Src.PLAYER)] += 1
 		GameState.add_kills(1, last_hit[i]); kills_by[src] += 1
 		if Game.loot: Game.loot.on_kill(t, p, variant[i], src, last_hit[i], _share(i, src), grade(i))
+		if Game.elites and elite(i): Game.elites.fell(i, src)
 		if Game.boons: Game.boons.on_kill(self, i, src)
 	if Game.fx: Game.fx.zombie_death(t, p, Vector3(vx[i], 0, vz[i]))
 	if t == 2 and Net.is_host():
@@ -902,13 +911,13 @@ func _apply_results(jobs: int) -> void:
 			if variant[i] == 3 and who > 0:
 				if Net.is_host(): _detonate(i)
 				continue
-			var dm := DB.tiers[tier[i]].damage * GRADE_FIST[grade(i)] * DT
+			var dm := DB.tiers[tier[i]].damage * fist(i) * DT
 			if who < 0 and _att_pl[-who - 1] == 1:
 				# The big ones do not rub off on players, they strike (see HordeBrawl). Out of reach is half out of danger.
 				if tier[i] >= 2:
 					if _host and is_instance_valid(_att[-who - 1].n): brawl.contact(i, _att[-who - 1].n)
 					continue
-				if _al[-who - 1] >= DB.tiers[tier[i]].height + 0.6: dm *= 0.5
+				if _al[-who - 1] >= grasp(tier[i]): dm *= 0.5
 			if who > 0:
 				attacked[who] = attacked.get(who, 0.0) + dm; crowd[who] = crowd.get(who, 0) + 1
 				if who == hall: at_hall = i
@@ -955,7 +964,7 @@ func _sim(j: int) -> void:
 	var off := relaxed; var fixing := net_client; var up := 0
 	var n_att := _att.size(); var pace := _pace; var canyon := Terrain.canyon()
 	var wide := HALF - 6.0; var north := Terrain.TOP + 2.0 if canyon else -wide; var south := Terrain.BACK - 1.5 if canyon else wide
-	var tall: float = DB.tiers[t].height + 0.6
+	var tall: float = grasp(t)
 	var waving := _wave > 0.0; var host := _host; var calm := halt
 	var wdx := hunt.dirx; var wdz := hunt.dirz; var wd := hunt.dist; var lost := hunt.solves == 0
 	var tally := PackedInt32Array(); tally.resize(n_att); var woken := PackedInt32Array(); var barks := PackedInt32Array()
@@ -1215,7 +1224,7 @@ func net_encode_birth(b: PackedByteArray, o: int, i: int) -> void:
 	b[o + 7] = clampi(int(phase[i] * 256.0), 0, 255)
 
 func _base_speed(i: int) -> float:
-	return float(DB.variants[variant[i]].get("speed", DB.tiers[tier[i]].speed)) * Boons.tier_speed(tier[i]) * GRADE_SPEED[grade(i)]
+	return float(DB.variants[variant[i]].get("speed", DB.tiers[tier[i]].speed)) * Boons.tier_speed(tier[i]) * (GRADE_SPEED[grade(i)] if not elite(i) else float(Elites.of_tier(tier[i]).speed))
 
 func net_apply_birth(b: PackedByteArray, o: int) -> int:
 	var h := b.decode_u16(o); var i := h & 8191; var t := h >> 13; var p := b.decode_u32(o + 2); var k := p >> 24
@@ -1224,7 +1233,7 @@ func net_apply_birth(b: PackedByteArray, o: int) -> int:
 	# The pool hands out its last entry; on a client only its length matters.
 	free_ids[-1] = i
 	_net_apply = true
-	spawn(t, net_uq(p & 4095), net_uq(p >> 12 & 4095), mini(k & 7, DB.variants.size() - 1), mini(k >> 3 & 3, 2))
+	spawn(t, net_uq(p & 4095), net_uq(p >> 12 & 4095), mini(k & 7, DB.variants.size() - 1), k >> 3 & 3)
 	_net_apply = false
 	spd[i] = _base_speed(i) * (0.8 + b[o + 6] / 637.5); phase[i] = b[o + 7] / 256.0
 	# Whoever comes in during the last dance has to be told who stands still.

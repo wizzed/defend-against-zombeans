@@ -3,7 +3,7 @@ extends PlayKit
 ## Undo, fix, group orders and moving the line: test_build_feel_b. Two machines: tools/pair_test.sh test_build_feel_net 27775.
 func play() -> void:
 	await start()
-	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["sell", _sell], ["pad", _pad]]:
+	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["clicks", _clicks], ["sell", _sell], ["pad", _pad]]:
 		if want(part[0]): await start(); await (part[1] as Callable).call()
 
 # ---------------------------------------------------------------- helpers shared with part b
@@ -29,7 +29,7 @@ func times(c: Dictionary, n: int) -> Dictionary:
 func age() -> void: for x: Building in b.buildings.values(): x.placed_at = -1000.0
 ## Ground to the north, so long rows fit. Leaves the middle and x = 18 free.
 func more_ground() -> void:
-	for z: float in ([-36.0, -54.0, -72.0, -90.0] if Terrain.canyon() else [-42.0, -82.0]): b.place_free("relay", ground(0, z))
+	for z: float in ([-36.0, -54.0, -72.0, -90.0] if Terrain.canyon() else [-40.0, -80.0]): b.place_free("relay", ground(0, z))
 	await steps(3)
 func over(at: Vector3) -> void:
 	if not p.overhead: p._set_overhead(true); await secs(0.6)
@@ -60,7 +60,7 @@ func _drag() -> void:
 	# Straight away from the enemy.
 	await sweep(); was = purse(); p.build_rot = 0; await pull("wood_wall", Vector3(20, 0, 14), Vector3(20.5, 0, -10)); w = walls(); check(w.size() == 7 and w.all(func(x: Building) -> bool: return x.rot % 4 == 2) and chained(w, 4.0), "north turns the walls by itself (%d)" % w.size())
 	# The longest one, and longer than that.
-	await sweep(); await more_ground(); was = purse(); await pull("wood_wall", Vector3(18, 0, 1), Vector3(18, 0, -99)); w = walls(); check(w.size() == 26 and chained(w, 4.0) and same(spent(was), {"usd": 650}), "100 m is 26 walls for %s (%d)" % [spent(was), w.size()])
+	await sweep(); await more_ground(); was = purse(); await pull("wood_wall", Vector3(18, 0, 1), Vector3(18, 0, -99)); w = walls(); check(w.size() == 26 and chained(w, 4.0) and same(spent(was), {"usd": 650}), "100 m is 26 walls for %s (%d) %s" % [spent(was), w.size(), "" if w.size() == 26 else b.why_not("wood_wall", b.snap(Vector3(18, 0, -22), "wood_wall", 2), 2) + str(b.snap(Vector3(18, 0, -22), "wood_wall", 2))])
 	for x in w: b.ev_removed(x.uid, false)
 	was = purse(); await pull("wood_wall", Vector3(18, 0, 9), Vector3(18, 0, -110)); w = walls(); check(w.size() == 26 and same(spent(was), {"usd": 650}), "longer than that stops at 26 (%d)" % w.size())
 	for x in w: b.ev_removed(x.uid, false)
@@ -84,9 +84,9 @@ func _drag() -> void:
 	await over(Vector3(0, 0, 22)); p.bot_press("fire"); await steps(4); check(b.count("wood_wall") == 1, "a click is one wall")
 
 func _poor() -> void:
-	var z := row_z(); Economy.bank = {"usd": 135, "scr": 0, "cor": 0, "hrt": 0}; await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().size() == 5 and Economy.bank.usd == 10, "$135 buys 5 of 8, $%d left" % Economy.bank.usd)
-	await sweep(); rich(); Economy.bank.scr = 13; var was := purse(); await pull("steel_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().size() == 2 and same(spent(was), {"usd": 280, "scr": 10}), "13 scrap is 2 steel walls: %s" % spent(was))
-	await sweep(); Economy.bank = {"usd": 20, "scr": 0, "cor": 0, "hrt": 0}; await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().is_empty() and Economy.bank.usd == 20, "no money, no walls")
+	var z := row_z(); Economy.bank = {"usd": 135}; await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().size() == 5 and Economy.bank.usd == 10, "$135 buys 5 of 8, $%d left" % Economy.bank.usd)
+	await sweep(); rich(); var st1 := int(DB.building("steel_wall").cost.usd); Economy.bank.usd = st1 * 2 + 9; var was := purse(); await pull("steel_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().size() == 2 and same(spent(was), {"usd": st1 * 2}), "gold for 2 is 2 steel walls: %s" % spent(was))
+	await sweep(); Economy.bank = {"usd": 20}; await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().is_empty() and Economy.bank.usd == 20, "no money, no walls")
 	# Something is in the way half way along.
 	rich(); b.place_free("watchtower", ground(1, z)); await steps(2); was = purse(); await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); var n := walls().size(); check(n > 4 and n < 8 and same(spent(was), {"usd": 25 * n}), "a tower in the way: %d walls, %s" % [n, spent(was)])
 	# Nobody can order what the preview would refuse.
@@ -122,10 +122,10 @@ func _snap() -> void:
 func _swap() -> void:
 	var z := row_z(); await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); age(); var w := walls(); var mid := w[4].position; var n := w.size(); var was := purse()
 	p.select_building("gate"); await over(mid + Vector3(0.7, 0, 0.6)); check(b.ghost._row.size() == 1 and p.note_ok, "a gate over a wall is news: %s" % Game.hud.reticle.prompt_text); p.bot_press("fire"); await steps(4)
-	check(b.count("gate") == 1 and walls().size() == n and b.of_kind("gate")[0].position == mid, "the gate takes the wall's place"); check(same(spent(was), {"usd": 75 - 20, "scr": 2}), "for the difference: %s" % spent(was))
+	check(b.count("gate") == 1 and walls().size() == n and b.of_kind("gate")[0].position == mid, "the gate takes the wall's place"); check(same(spent(was), {"usd": int(DB.building("gate").cost.usd) - 20}), "for the difference: %s" % spent(was))
 	# A stronger row over a weaker one, longer than it.
 	was = purse(); w = walls(); var x0 := w[0].position; await pull("steel_wall", x0 + Vector3(-8, 0, 0), x0 + Vector3(12, 0, 0)); var st := b.count("steel_wall"); var took := n - 1 - b.count("wood_wall")
-	check(took == 4 and st >= 5, "steel over wood: 4 swapped, %d new" % (st - took)); check(same(spent(was), {"usd": st * 140 - took * 20, "scr": st * 5}), "for the difference: %s" % spent(was))
+	check(took == 4 and st >= 5, "steel over wood: 4 swapped, %d new" % (st - took)); check(same(spent(was), {"usd": st * int(DB.building("steel_wall").cost.usd) - took * 20}), "for the difference: %s" % spent(was))
 	# Not the other way round, and not with itself.
 	was = purse(); var before := b.buildings.keys(); await pull("wood_wall", x0, x0 + Vector3(8, 0, 0)); check(b.buildings.keys() == before and spent(was).is_empty(), "wood does not replace steel"); await pull("steel_wall", x0, x0 + Vector3(4, 0, 0)); check(b.buildings.keys() == before and spent(was).is_empty(), "nor steel steel")
 	# Levels are paid back too, damage is not.
@@ -136,11 +136,11 @@ func _swap() -> void:
 
 ## The real mouse and keyboard.
 func _hands() -> void:
-	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_V); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4 and V: walls from above (%s)" % p.build_id)
+	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_V); await key(KEY_ENTER); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4 and V: walls from above (%s)" % p.build_id)
 	await point(Vector3(-14, 0, z)); var was := purse(); mouse(MOUSE_BUTTON_LEFT, true); await steps(4); await point(Vector3(5, 0, z)); check(walls().is_empty(), "nothing stands before the button is let go"); mouse(MOUSE_BUTTON_LEFT, false); await steps(5); var n := walls().size(); check(n >= 5 and same(spent(was), {"usd": 25 * n}), "drag with the mouse: %d walls" % n)
 	await key(KEY_Z); await steps(4); check(walls().is_empty() and same(purse(), was), "Z takes them back, all of the money too")
 	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await steps(10); check(p._prompt.begins_with("Hold T to sell Wood Wall for $"), "the prompt says how: %s" % p._prompt); await key(KEY_T); await steps(4); check(walls().size() == 1, "a tap of T sells nothing"); await key(KEY_T, 40); await steps(4); check(walls().is_empty(), "T held sells it")
-	await key(KEY_5); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
+	await key(KEY_5); await key(KEY_ENTER); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
 	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and p.build_mode, "right click comes down"); mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.build_mode, "and again stops building")
 	p.virtual_input = true
@@ -152,6 +152,37 @@ func mouse(i: MouseButton, down: bool) -> void: var e := InputEventMouseButton.n
 func point(at: Vector3) -> void:
 	p._over_pos = ground(at.x, at.z); await steps(2); await get_tree().process_frame; await get_tree().process_frame
 	var e := InputEventMouseMotion.new(); e.position = p.camera.unproject_position(ground(at.x, at.z)); e.relative = Vector2(3, 0); get_viewport().push_input(e, true); await steps(2)
+
+## B brings the menu and the pointer, on foot and from above. Choosing puts both away, and nothing gets built on the way.
+func _clicks() -> void:
+	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
+	var bar := Game.hud.build_bar; p.teleport(ground(0, 26)); p.yaw = 0.0
+	for up: bool in [false, true]:
+		var how := "from above" if up else "on foot"; var was := purse(); var n := b.buildings.size()
+		await key(KEY_V if up else KEY_B); await secs(0.8); check(p.build_mode and p.picking and p.menu_open() and p.overhead == up and bar._s.x > 0.9, "%s: the menu is up with a pointer" % how)
+		var yaw := p.yaw; var look := InputEventMouseMotion.new(); look.position = Vector2(300, 200); look.relative = Vector2(90, 0); get_viewport().push_input(look, true); await steps(2); check(p.yaw == yaw and p.cursor() == Vector2(300, 200), "the mouse moves the pointer, not the view")
+		if not up: var d := InputEventMouseButton.new(); d.button_index = MOUSE_BUTTON_LEFT; d.pressed = true; Input.parse_input_event(d); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(3)
+		for c: int in [5, 8, 4, 5]:
+			await _press(bar, func(q: Array) -> bool: return q[1] == c); check(bar.cat == c and p.picking, "a click opens %s" % DB.CATEGORIES[c])
+		check(b.buildings.size() == n and same(purse(), was) and not b.ghost.visible, "nothing built behind the menu, no hologram yet")
+		for k: int in [2, 1]:
+			await _press(bar, func(q: Array) -> bool: return q[1] == 0 and q[2] == k); var id: String = bar._lists[5][k]
+			check(p.build_id == id and not p.picking and p.build_mode, "a click picks the %s and the menu goes" % DB.building(id).name); check(b.buildings.size() == n, "that click builds nothing")
+			await secs(0.7); check(bar._s.x < 0.05 and bar._slim.x > 0.9 and b.ghost.visible, "only the small plate stays, and the hologram is there"); await key(KEY_B); await secs(0.6); check(p.build_mode and p.picking and bar._s.x > 0.9, "B brings the menu back")
+		# Pressed on a card, dragged onto the ground, let go there.
+		await _press(bar, func(q: Array) -> bool: return q[2] == 0, false)
+		if up: await point(Vector3(9, 0, 21))
+		else: face(ground(6, 20))
+		await secs(0.4); check(b.buildings.size() == n, "a press that began on the menu builds nothing outside it"); mouse(MOUSE_BUTTON_LEFT, false); await steps(4)
+		mouse(MOUSE_BUTTON_LEFT, true); await steps(4); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.buildings.size() == n + 1 and b.count("watchtower") > 0, "the next click on the ground builds it (%s, %s)" % [p.build_id, p._prompt])
+		await key(KEY_4); await secs(0.4); check(p.picking and bar.cat == 4, "a number opens that shelf"); await key(KEY_B); await steps(3); check(not p.build_mode and not p.picking and not p.overhead, "B again leaves"); await sweep()
+	p.virtual_input = true
+func _press(bar: BuildBar, which: Callable, off := true) -> void:
+	await get_tree().process_frame; await get_tree().process_frame
+	var i := bar._hits.find_custom(which); check(i >= 0, "it is on the screen"); var at: Vector2 = bar.get_global_transform_with_canvas() * (bar._hits[i][0] as Rect2).get_center()
+	var e := InputEventMouseMotion.new(); e.position = at; e.relative = Vector2(3, 0); get_viewport().push_input(e, true); p.set_cursor(at); await steps(2)
+	for d: bool in ([true, false] if off else [true]):
+		var m := InputEventMouseButton.new(); m.button_index = MOUSE_BUTTON_LEFT; m.pressed = d; m.position = get_viewport().get_final_transform() * at; Input.parse_input_event(m); await steps(3)
 
 ## Selling on foot: the wrench and one held key.
 func _sell() -> void:

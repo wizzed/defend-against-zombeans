@@ -2,7 +2,7 @@ class_name HUD extends CanvasLayer
 ## In-run interface. Owns every widget and every screen, and decides who has the mouse.
 signal screen_changed(name: String)
 var root: Control
-var outside: Control; var alarm: HudAlarm; var counter: HudCounter; var status: HudStatus; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
+var outside: Control; var alarm: HudAlarm; var counter: HudCounter; var status: HudStatus; var elites: HudElites; var bounty: HudBounty; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
 var reticle: Reticle; var messages: HudMessages; var team: HudTeam; var guide: Guide; var build_bar: BuildBar; var inspect: InspectCard; var scores: HudScores; var badge: HudBadge; var front: HudFront; var goal: HudGoal; var auto: HudAuto; var hype: HudHype; var orders: BuildOrders
 var tale: HudTale
 ## The first steps at the top, and which panels have mattered yet.
@@ -28,10 +28,12 @@ func _ready() -> void:
 	reticle = Reticle.new(); _board.add_child(reticle)
 	# Every widget hangs in a corner. The corners are what grows with the HUD size setting, see _fit().
 	_tl = _corner(0, 0); _tr = _corner(1, 0); _bl = _corner(0, 1); _br = _corner(1, 1); _bc = _corner(0, 1); _tray = _corner(0.5, 1); _side = _corner(1, 0.5); _mid = _corner(0.5, 0.5)
+	bounty = HudBounty.new().pin(0.5, 0.5, Vector2(-HudBounty.W * 0.5, 118), Vector2(HudBounty.W, HudBounty.H)); _mid.add_child(bounty)
 	show_ = HudShow.new()
 	radar = Radar.new().pin(1, 1, Vector2(-330, -366), Vector2(320, 320)); _br.add_child(radar)
 	counter = HudCounter.new().pin(0, 0, Vector2(28, 26), Vector2(640, 190)); _tl.add_child(counter)
 	status = HudStatus.new().pin(1, 0, Vector2(-358, 26), Vector2(330, HudStatus.H)); _tr.add_child(status)
+	elites = HudElites.new().pin(1, 0, Vector2(-358, 232), Vector2(HudElites.W, HudElites.H)); _tr.add_child(elites)
 	status.crossed.connect(func(_out: bool) -> void: radar.flash_edge())
 	front = HudFront.new().pin(1, 1, Vector2(-299, -56), HudFront.PLATE); _br.add_child(front)
 	front.breach.connect(_on_breach); front.hall_hit.connect(func() -> void: _on_breach([] as Array[int])); front.moved.connect(_on_moved)
@@ -149,7 +151,7 @@ func _closed() -> void:
 
 func _mouse() -> void:
 	if Game.automated(): return
-	var free := any_open() or not GameState.active() or (Game.player != null and Game.player.overhead)
+	var free := any_open() or not GameState.active() or (Game.player != null and (Game.player.overhead or Game.player.picking))
 	Input.mouse_mode = Pad.free_cursor() if free else Input.MOUSE_MODE_CAPTURED
 
 # ---------------------------------------------------------------- input and flow
@@ -211,8 +213,8 @@ func _fit() -> void:
 	_bc.position.x = clampf(v.x * 0.5, 26.0 + 818.0 * row, maxf(26.0 + 818.0 * row, v.x - 656.0 * row))
 	if orders.scale.x != tray: orders.scale = Vector2.ONE * tray
 	_size(outside, k)
-	# Right side: clock to Siren is 240 high, with the list of jobs beside it 534. The card about a building goes between them and the map.
-	var card := minf(k, (v.y * 0.5 - 12.0 - MAP_H * low) / (240.0 - INSPECT_UP)); var top := 534.0 if auto.visible else 240.0
+	# Right side: clock to Siren is 240 high, with the elites' clock under it 312, with the list of jobs beside it 534. The card about a building goes between them and the map.
+	var card := minf(k, (v.y * 0.5 - 12.0 - MAP_H * low) / (lerpf(240.0, 312.0, elites.shown) - INSPECT_UP)); var top := 534.0 if auto.visible else lerpf(240.0, 312.0, elites.shown)
 	_size(_side, card); _size(_tr, lerpf(minf(k, (v.y - 10.0 - MAP_H * low) / top), minf(k, (v.y * 0.5 - INSPECT_UP * card - 12.0) / top), look))
 	# Left side: down to the last card or friend, and never into the emergency stop hint beside the Siren pill.
 	var end := (632.0 + 84.0 * (1.0 - b)) if team.visible else 450.0 - 80.0 * b

@@ -38,56 +38,56 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Rusty Pistol** | T0 | `10` | `4.5/s` | `endless` | `50m` | Free, and it never runs dry. Aim for the head. | **Starter (Free)** |
 | 2 | **Twin Revolvers** | T1 | `22` | `3.2/s` | `endless` | `48m` | One shot, one Shambler. Every kill speeds up both guns. | `$180` |
-| 3 | **Heavy Magnum** | T2 | `71` | `2.1/s` | `endless` | `65m` | Goes through one zombie. Cracks armor for everybody's shots. | `$420` + `6 SCR` |
-| 4 | **Burst Autopistol** | T2 | `20` | `10/s` (bursts of 3) | `endless` | `42m` | Three-round bursts that trip Runners: 40% slower. | `$580` + `10 SCR` |
+| 3 | **Heavy Magnum** | T2 | `71` | `2.1/s` | `endless` | `65m` | Goes through one zombie. Cracks armor for everybody's shots. | `$540` |
+| 4 | **Burst Autopistol** | T2 | `20` | `10/s` (bursts of 3) | `endless` | `42m` | Three-round bursts that trip Runners: 40% slower. | `$780` |
 
 ### Category B — Shotguns
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5 | **Pump Shotgun** | T1 | `11 × 8` (`88`) | `1.5/s` | `6 / 1.5s` | `24m` | Shoves the crowd back off your gate. Pellets go through one. | `$220` |
-| 6 | **Double-Barrel Coach** | T2 | `19 × 10` (`190`) | `2.4/s` | `2 / 0.9s` | `26m` | Alt fire: both barrels at once. Goes through one. | `$750` + `12 SCR` |
-| 7 | **Auto-Flak Shotgun** | T3 | `28 × 8` (`224`) | `3.2/s` | `16 / 2s` | `34m` | Every pellet bursts into shrapnel. | `$4,500` + `20 SCR` + `5 COR` |
+| 6 | **Double-Barrel Coach** | T2 | `19 × 10` (`190`) | `2.4/s` | `2 / 0.9s` | `26m` | Alt fire: both barrels at once. Goes through one. | `$990` |
+| 7 | **Auto-Flak Shotgun** | T3 | `28 × 8` (`224`) | `3.2/s` | `16 / 2s` | `34m` | Every pellet bursts into shrapnel. | `$5,500` |
 
 ### Category C — SMGs
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | **Scrap SMG** | T1 | `13` | `11/s` | `32 / 1.3s` | `34m` | +10% move speed while held. | `$320` + `5 SCR` |
-| 9 | **Vector Shredder** | T2 | `22` | `16/s` | `40 / 1.4s` | `36m` | Melts Runners. Goes through one zombie. | `$950` + `14 SCR` |
-| 10 | **Akimbo Plasma SMGs** | T4 | `125` | `18/s` | `80 / 1.5s` | `65m` | One in each hand. Shots arc to four neighbors. | `$45,000` + `24 SCR` + `14 COR` |
+| 8 | **Scrap SMG** | T1 | `13` | `11/s` | `32 / 1.3s` | `34m` | +10% move speed while held. | `$340` |
+| 9 | **Vector Shredder** | T2 | `22` | `16/s` | `40 / 1.4s` | `36m` | Melts Runners. Goes through one zombie. | `$1,230` |
+| 10 | **Akimbo Plasma SMGs** | T4 | `125` | `18/s` | `80 / 1.5s` | `65m` | One in each hand. Shots arc to four neighbors. | `$47,000` |
 
 ### Category D — Rifles & Precision
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 11 | **Assault Carbine** | T2 | `34` | `8.5/s` | `30 / 1.6s` | `72m` | Reliable at any distance. Goes through one zombie. | `$680` + `10 SCR` |
-| 12 | **Marksman Rifle** | T2 | `100` | `3/s` | `12 / 1.6s` | `120m` | Pops Bloaters from a safe distance. | `$840` + `12 SCR` |
-| 13 | **Anti-Materiel Sniper** | T3 | `620` | `1.1/s` | `6 / 2s` | `180m` | Goes through seven zombies. One shot fells a Heavy. | `$6,000` + `20 SCR` + `8 COR` |
-| 14 | **Hyper-Pulse DMR** | T4 | `420` | `5.2/s` | `20 / 1.5s` | `140m` | Goes through five. Every fourth shot is an EMP burst. | `$60,000` + `25 SCR` + `20 COR` |
+| 11 | **Assault Carbine** | T2 | `34` | `8.5/s` | `30 / 1.6s` | `72m` | Reliable at any distance. Goes through one zombie. | `$880` |
+| 12 | **Marksman Rifle** | T2 | `100` | `3/s` | `12 / 1.6s` | `120m` | Pops Bloaters from a safe distance. | `$1,080` |
+| 13 | **Anti-Materiel Sniper** | T3 | `620` | `1.1/s` | `6 / 2s` | `180m` | Goes through seven zombies. One shot fells a Heavy. | `$7,350` |
+| 14 | **Hyper-Pulse DMR** | T4 | `420` | `5.2/s` | `20 / 1.5s` | `140m` | Goes through five. Every fourth shot is an EMP burst. | `$63,000` |
 
 ### Category E — Elemental & Crowd Control
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 15 | **Flamethrower** | T2 | `18` + burn `12/s` | `10/s` | `100 / 2.2s` | `15m` | Sets everything in the cone alight. Half as hot at the far end. | `$2,200` + `16 SCR` + `2 COR` |
-| 16 | **Cryo Sprayer** | T3 | `44` | `10/s` | `80 / 1.9s` | `19m` | 55% slow. Frozen zombies take 35% more damage. | `$5,000` + `18 SCR` + `6 COR` |
-| 17 | **Corrosive Acid Hose** | T3 | `100` | `8/s` | `75 / 2s` | `24m` | Strips 60% of armor for six seconds. | `$8,000` + `22 SCR` + `10 COR` |
+| 15 | **Flamethrower** | T2 | `18` + burn `12/s` | `10/s` | `100 / 2.2s` | `15m` | Sets everything in the cone alight. Half as hot at the far end. | `$2,760` |
+| 16 | **Cryo Sprayer** | T3 | `44` | `10/s` | `80 / 1.9s` | `19m` | 55% slow. Frozen zombies take 35% more damage. | `$6,100` |
+| 17 | **Corrosive Acid Hose** | T3 | `100` | `8/s` | `75 / 2s` | `24m` | Strips 60% of armor for six seconds. | `$9,650` |
 
 ### Category F — Heavy & Explosive
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 18 | **Grenade Launcher** | T2 | `115` (`4.6 m` blast) | `1.8/s` | `6 / 2s` | `58m` | Lobs shells over your own walls. | `$3,000` + `18 SCR` + `3 COR` |
-| 19 | **Rotary Minigun** | T3 | `62` | `18/s` | `200 / 3s` | `80m` | Goes through four zombies, eighteen times a second. | `$12,000` + `30 SCR` + `10 COR` |
-| 20 | **Quad Rocket Pod** | T4 | `1700` (`7 m` blast) | `2.2/s` | `8 / 2.4s` | `110m` | Alt fire sends all four. | `$80,000` + `32 SCR` + `28 COR` |
+| 18 | **Grenade Launcher** | T2 | `115` (`4.6 m` blast) | `1.8/s` | `6 / 2s` | `58m` | Lobs shells over your own walls. | `$3,720` |
+| 19 | **Rotary Minigun** | T3 | `62` | `18/s` | `200 / 3s` | `80m` | Goes through four zombies, eighteen times a second. | `$13,800` |
+| 20 | **Quad Rocket Pod** | T4 | `1700` (`7 m` blast) | `2.2/s` | `8 / 2.4s` | `110m` | Alt fire sends all four. | `$84,000` |
 
 ### Category G — Energy & Endgame Super-Weapons
 
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 21 | **Arc Tesla Cannon** | T4 | `620` | `6/s` | heat bar | `70m` | Jumps between sixteen targets. Overheats, never reloads. | `$70,000` + `25 SCR` + `30 COR` |
-| 22 | **Singularity Railgun** | T5 | `4000` | `1.45/s` | `8 / 1.7s` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$300,000` + `40 SCR` + `40 COR` + `5 HRT` |
+| 21 | **Arc Tesla Cannon** | T4 | `620` | `6/s` | heat bar | `70m` | Jumps between sixteen targets. Overheats, never reloads. | `$74,000` |
+| 22 | **Singularity Railgun** | T5 | `4000` | `1.45/s` | `8 / 1.7s` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$315,000` |
 
 *(Plus **Special Slot 4 Calldown Weapons** below!)*
 
@@ -103,11 +103,11 @@ Bought at the Armory for the gun you own, per player, lost at the end of the run
 | Fire rate | x1 | x1 | x1.1 | x1.15 | x1.25 |
 | Magazine | x1 | x1.25 | x1.5 | x1.75 | x2 |
 | Reload time | x1 | x0.9 | x0.8 | x0.7 | x0.6 |
-| Price, times the gun's own | - | x0.6 | x1.5 | x4 | x10 |
+| Price, times the gun's own | - | x0.6 | x1.7 | x5 | x14 |
 
-A gun may bend this curve (`up.mult`). Scrap joins at Mk III, cores at Mk IV, a heart at Mk V for guns of tier 2 and up. The free pistol is priced as if it cost $120. Tier 4 guns ask for cores, never hearts, and their Mk V is a fixed $3M. The Railgun's is $8M and 8 hearts.
+A gun may bend this curve (`up.mult`). The free pistol is priced as if it cost $120. Everything is paid in gold. A few guns name their own price for Mk V (`up.cost`).
 
-**Endless levels.** After Mk V come V+1, V+2 and so on up to V+20: x1.08 damage each, a hair more blast. The first costs x14 the gun's price ($1M for tier 4, $2M for the Railgun), each next one x1.35, plus cores.
+**Endless levels.** After Mk V come V+1, V+2 and so on up to V+20: x1.08 damage each, a hair more blast. The first costs x18 the gun's price ($1M for tier 4, $2M for the Railgun), each next one x1.35.
 
 **Ladder.** On paper Mk I of a tier beats Mk III of the tier below in the same slot, on one body or on a crowd. In the close test below the tier 3 heavies at Mk III still clear small zombies faster than a Mk I rocket or rail. No gun is beaten at both by something cheaper on the day it is bought. `test_guns` checks both. **The Dawn Engine** counts double for hand guns: x2.5 for the village is x4 for you.
 
@@ -188,10 +188,10 @@ Players can craft **one upgrade per slot** (resets every run, zero meta-progress
 
 | Category | Tier 1 | Tier 2 | Tier 3 |
 | --- | --- | --- | --- |
-| **Armor Vest** | **Work Vest** (`+50 HP`) — `$200` | **Riot Plate** (`+120 HP, 20% acid resist`) — `$750 + 12 SCR` | **Exo-Carapace** (`+260 HP, 35% resist, auto-regen`) — `$2,800 + 12 COR + 1 HRT` |
-| **Boots / Mobility** | **Runner Boots** (`+18% speed`) — `$250` | **Dash Boots** (own key: `Left Ctrl` or `Mouse 4`, pad `B`; `4s` CD, bites slip off for 0.35 s and the crowd is shoved aside) — `$850 + 10 SCR` | **Jump-Pack Rig** (Short hover boost over walls & hordes) — `$2,400 + 10 COR + 1 HRT` |
-| **Loot Magnet** | **Pocket Magnet** (`6m → 11m`) — `$150` | **Turbo Vacuum** (`18m` pull) — `$600 + 8 SCR` | **Relay Uplink** (`Remote Siren/Buy anywhere`) — `$1,800 + 6 COR` |
-| **Hand Gloves (DPS)** | **Grip Tape** (`+20% reload speed`) — `$220` | **Loader Rig** (`+35% mag size`) — `$900 + 10 SCR` | **Cyber Hands** (`+25% fire rate, +25% dmg`) — `$3,600 + 14 COR + 2 HRT` |
+| **Armor Vest** | **Work Vest** (`+50 HP`) — `$200` | **Riot Plate** (`+120 HP, 20% acid resist`) — `$990` | **Exo-Carapace** (`+260 HP, 35% resist, auto-regen`) — `$6,250` |
+| **Boots / Mobility** | **Runner Boots** (`+18% speed`) — `$250` | **Dash Boots** (own key: `Left Ctrl` or `Mouse 4`, pad `B`; `4s` CD, bites slip off for 0.35 s and the crowd is shoved aside) — `$1,050` | **Jump-Pack Rig** (Short hover boost over walls & hordes) — `$5,600` |
+| **Loot Magnet** | **Pocket Magnet** (`6m → 11m`) — `$150` | **Turbo Vacuum** (`18m` pull) — `$760` | **Relay Uplink** (`Remote Siren/Buy anywhere`) — `$2,520` |
+| **Hand Gloves (DPS)** | **Grip Tape** (`+20% reload speed`) — `$220` | **Loader Rig** (`+35% mag size`) — `$1,100` | **Cyber Hands** (`+25% fire rate, +25% dmg`) — `$9,300` |
 
 ---
 

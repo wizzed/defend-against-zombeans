@@ -90,7 +90,7 @@ func _movement() -> void:
 	p.set_gear("boots", 0); home(); await steps(60)
 
 func _economy() -> void:
-	Economy.bank = {"usd": 100, "scr": 0, "cor": 0, "hrt": 0}
+	Economy.bank = {"usd": 100}
 	p.teleport(Vector3(-11, 0.2, -1)); await steps(3)
 	p.weapons.buy("pump"); check(not "pump" in p.weapons.owned and Economy.bank.usd == 100, "cannot buy without money")
 	Economy.bank.usd = 1000
@@ -100,7 +100,7 @@ func _economy() -> void:
 		home(); await steps(2); p.weapons.buy("revolvers"); check(not "revolvers" in p.weapons.owned, "no shopping far from the Armory"); p.teleport(Vector3(-11, 0.2, -1)); await steps(3)
 	p.buy_gear("vest"); check(p.gear.vest == 1 and is_equal_approx(p.max_hp, 150.0) and is_equal_approx(p.hp, 150.0), "vest adds 50 HP")
 	p.weapons.buy_gadget("frag"); check("frag" in p.weapons.gadgets, "bought frags")
-	Economy.bank = {"usd": 999999, "scr": 9999, "cor": 9999, "hrt": 999}
+	Economy.bank = {"usd": 999999}
 	for id in DB.weapons: p.weapons.buy(id)
 	for id in DB.gadgets: p.weapons.buy_gadget(id)
 	check(p.weapons.owned.size() == 22, "owns %d guns" % p.weapons.owned.size())
@@ -178,13 +178,13 @@ func _world() -> void:
 		p.teleport(Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.2, 4.5)); await steps(12); check(p._target.get("kind", "") == "armory", "armory prompt")
 	var n := 0
 	while n < Game.terrain.nodes.size() and Game.terrain.nodes[n].taken: n += 1
-	var np: Vector3 = Game.terrain.nodes[n].pos; var was: int = Economy.bank[Game.terrain.nodes[n].res]; var res: String = Game.terrain.nodes[n].res
+	var np: Vector3 = Game.terrain.nodes[n].pos; var was: int = Economy.bank.usd; var res := "usd"
 	p.teleport(np + Vector3(-np.x, 0, -np.z).normalized() * 2.0 + Vector3.UP * 0.6); await steps(15)
 	p.bot_hold("interact", true); await steps(70); p.bot_hold("interact", false)
 	# What is found outside is carried, and counts once it is home.
 	check(Game.objectives.load_of(p.peer).get(res, 0) > 0 and Economy.bank[res] == was, "salvage is carried: %s" % Game.objectives.load_of(p.peer))
 	p.teleport(Vector3(0, 0.3, 14)); await steps(40); check(Economy.bank[res] > was and Game.objectives.load_of(p.peer).is_empty(), "salvage: +%d %s once home" % [Economy.bank[res] - was, res])
-	Economy.bank = {"usd": 999999, "scr": 9999, "cor": 9999, "hrt": 999}
+	Economy.bank = {"usd": 999999}
 	var pad := Game.build.place_free("jump_pad", Vector3(-9, 0, 17)); await steps(3)
 	p.bot_look(PI, 0); p.teleport(pad.global_position + Vector3(0, 0.6, 0)); var a := p.global_position; var out := 0.0
 	for k in 110: await steps(1); out = maxf(out, Vector2(p.global_position.x - a.x, p.global_position.z - a.z).length())

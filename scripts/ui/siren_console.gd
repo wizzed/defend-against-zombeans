@@ -60,6 +60,8 @@ func _ready() -> void:
 
 var _quiet: TinButton
 var _ring: TinButton
+## 0..1: the pointer is on it.
+var _on := 0.0
 ## Over the name plate, the one bright thing on a dimmed desk: nobody may wonder why the count stands still.
 const RING_AT := Rect2(520, 18, 880, 176)
 ## The call and who comes, in the middle, between a devil and the key.
@@ -70,8 +72,7 @@ func _draw_ring_face() -> void:
 	UI.text(ci, Vector2(w * 0.5, 62), "RING FOR THE BOSS", 58, UI.INK, 1, UI.black)
 	UI.text(ci, Vector2(w * 0.5, 118), t, fs, UI.RED_2, 1, UI.black)
 	Glyphs.draw(ci, "horns", Vector2(84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, 0.08 * sin(clock * 9.0))
-	if not Pad.active: UI.keycap(ci, Vector2(w - 78, 84), "Enter", 56, 1)
-	else: Glyphs.draw(ci, "horns", Vector2(w - 84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, -0.08 * sin(clock * 9.0))
+	Glyphs.draw(ci, "horns", Vector2(w - 84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, -0.08 * sin(clock * 9.0))
 func _draw_ring(ci: RID) -> void:
 	UI.poly(ci, UI.tin(Rect2(210, 150, 1500, 806), 70, 5.0, 3), Color(UI.INK, 0.5))
 	var c := RING_AT.get_center(); var n := 18
@@ -80,9 +81,9 @@ func _draw_ring(ci: RID) -> void:
 		var u := Vector2.from_angle(a - 0.085); var v := Vector2.from_angle(a + 0.085)
 		var low := clampf(minf(u.y, v.y) * 5.0, 0.0, 1.0)  # Only over the desk, not across the screen behind it.
 		if low > 0.0: UI.poly(ci, PackedVector2Array([c, c + Vector2(u.x, u.y * 0.62) * far, c + Vector2(v.x, v.y * 0.62) * far]), Color(UI.GOLD, (0.30 if i % 2 == 0 else 0.16) * low))
-	UI.rr(ci, RING_AT.grow(20.0 + 6.0 * sin(clock * 6.0)), 46, Color(UI.GOLD, 0.55)); UI.rr(ci, RING_AT.grow(14.0), 40, UI.INK)
+	UI.rr(ci, RING_AT.grow(20.0 + 6.0 * sin(clock * 6.0) + 22.0 * _on), 46 + 16 * _on, Color(UI.GOLD.lerp(Color.WHITE, _on), 0.55 + 0.3 * _on)); UI.rr(ci, RING_AT.grow(14.0 + 8.0 * _on), 40, UI.INK)
 	# Bulbs around it that chase each other.
-	var r := RING_AT.grow(7.0); var all := 2.0 * (r.size.x + r.size.y); var bulbs := 44
+	var r := RING_AT.grow(7.0 + 8.0 * _on); var all := 2.0 * (r.size.x + r.size.y); var bulbs := 44
 	for i in bulbs:
 		var d := all * i / bulbs; var p := r.position
 		if d < r.size.x: p += Vector2(d, 0)
@@ -154,7 +155,6 @@ func _input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_LEFT, KEY_A, KEY_DOWN, KEY_S: _dial_to(_now() - 10)
 			KEY_RIGHT, KEY_D, KEY_UP, KEY_W: _dial_to(_now() + 10)
-			KEY_ENTER, KEY_KP_ENTER: if GameState.waiting(): _ring_it()
 			KEY_HOME, KEY_0, KEY_R: _hush()
 			KEY_END: _dial_to(Game.siren.cap())
 			KEY_O: Net.send_cmd(&"siren", &"cmd_overdrive")
@@ -198,7 +198,7 @@ func _process(dt: float) -> void:
 	var maxed: bool = s.level >= DB.siren.levels.size()
 	var jam := _jammed(); _quiet.text = "EMERGENCY STOP" if jam else "RELAX"; _quiet.color = UI.RED if jam else UI.GREEN; _quiet.font_size = 28 if jam else 32; _quiet.disabled = s.dead
 	_ring.visible = GameState.waiting()
-	if _ring.visible: _face.queue_redraw(); _ring.scale = Vector2.ONE * (1.0 + 0.025 * sin(clock * 6.0))
+	if _ring.visible: _face.queue_redraw(); _on = move_toward(_on, 1.0 if _ring.is_hovered() or Pad.focus_on(_ring) else 0.0, dt * 8.0); _ring.scale = Vector2.ONE * (1.0 + 0.025 * sin(clock * 6.0) + 0.05 * _on)
 	for b in stage.get_children(): if b is TinButton and b != _ring: b.modulate = Color(0.62, 0.58, 0.62) if _ring.visible else Color.WHITE
 	_spot.modulate.a = 0.35 if jam else 1.0 # The highlight runs across the words on the jam lamp.
 	_up.text = "Full power" if maxed else "Siren level %d" % (s.level + 1); _up.disabled = maxed or s.dead; _up.show_cost = not maxed
@@ -328,15 +328,12 @@ func _draw_lever(ci: RID, s: SirenController) -> void:
 	var t := "Level %d" % int(o.min_level) if locked else ("ON %ds" % ceili(s.overdrive) if on else ("+%d%%" % int(o.boost) if s.overdrive_cd <= 0.0 else "IN %ds" % ceili(s.overdrive_cd)))
 	UI.text(ci, Vector2(x, 676), t, 23, UI.GOLD if ready or on else UI.MUTE, 1, UI.black)
 
-## How often one of them drops something, in the fewest signs that are still true.
-static func odds(p: float) -> String:
-	return ("%.1f" % (p * 100.0)).trim_suffix(".0") + "%" if p >= 0.00095 else "1 in %s" % UI.commas(roundi(1.0 / maxf(p, 1e-6)))
-## Why a higher horn is worth it: what each of them may leave behind, beside the coins that always fall.
+static func odds(p: float) -> String: return ("%.1f" % (p * 100.0)).trim_suffix(".0") + "%"
+## Why a higher horn is worth it: what each of them pays, and how often one pays five times that.
 func _draw_drops(ci: RID, x: float, d: ZombieTierData, open: bool) -> void:
-	for k in 3:
-		var r: String = Economy.KEYS[k + 1]; var y := 378.0 + k * 23.0; var t := odds(float(d.drops.get(r, 0.0)) * Boons.mult(&"mats")); var fs := 21
-		while fs > 16 and UI.width(t, fs, UI.black) > COL_W - 46.0: fs -= 1
-		Glyphs.draw(ci, r, Vector2(x + 22, y), 22, UI.RES_COLOR[r], 2.5); UI.text(ci, Vector2(x + 38, y), t, fs, UI.CREAM if open else UI.CREAM_3, 0, UI.black)
+	var c := UI.CREAM if open else UI.CREAM_3; var y := 386.0
+	for l: Array in [["usd", UI.GOLD, UI.commas(int(d.usd))], ["star", UI.GOLD, odds(d.lucky * Boons.mult(&"lucky"))]]:
+		Glyphs.draw(ci, l[0], Vector2(x + 30, y), 27, l[1], 2.5); UI.text(ci, Vector2(x + 50, y), l[2], 24, c, 0, UI.black); y += 31.0
 
 func _draw_columns(ci: RID, s: SirenController) -> void:
 	for t in 5:
@@ -357,7 +354,7 @@ func _draw_columns(ci: RID, s: SirenController) -> void:
 				var cost: Dictionary = s.unlock_cost(); var y := 633.0; var n := 0
 				for r in Economy.KEYS:
 					if int(cost.get(r, 0)) > 0: UI.cost(ci, Vector2(mid, y + n * 27), {r: cost[r]}, 21, UI.CREAM, 1); n += 1
-				UI.text(ci, Vector2(mid, 520), "$%d each" % int(d.usd), 22, UI.GOLD, 1)
+				UI.text(ci, Vector2(mid, 520), "Open it", 22, UI.GOLD, 1)
 			else: UI.text(ci, Vector2(mid, 520), "Locked", 22, UI.MUTE, 1)
 			continue
 		# Ten light segments

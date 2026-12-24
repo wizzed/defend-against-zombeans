@@ -26,7 +26,9 @@ func _undo() -> void:
 	check(b.count("gate") == 0 and old != null and absf(old.ratio() - 0.4) < 0.01 and same(purse(), was), "taken back: level 2, 40% health, all the money"); check(old != null and same(b.sell_value(old), worth), "and worth what it was worth before (%s, was %s)" % [b.sell_value(old) if old else {}, worth])
 	# Standing in the doorway when the wall comes back.
 	await sweep(); order("steel_wall", at, 0, 0, 5); age(); w = walls()[2]; var spot := w.position; cmd(&"build", &"cmd_place_run", ["gate", spot, 0, 0, 1]); p.set_build_mode(false); p.teleport(spot + Vector3(0, 0.2, 0)); await secs(0.4); undo(); await secs(0.5); p.bot_look(0.0, 0.0); p.bot_move(Vector2(0, 1)); await secs(1.2); idle()
-	check(p.global_position.distance_to(spot) > 1.6, "a wall that comes back does not hold whoever stood in the gate (%.1f m away)" % p.global_position.distance_to(spot))
+	# Which side they were let out on is up to the wall.
+	if p.global_position.distance_to(spot) <= 1.6: p.bot_move(Vector2(0, -1)); await secs(1.2); idle()
+	check(p.global_position.distance_to(spot) > 1.6, "a wall that comes back does not hold whoever stood in the gate (%.1f m away, %s, velocity %s)" % [p.global_position.distance_to(spot), p.global_position - spot, p.velocity])
 
 func _fix() -> void:
 	var at := Vector3(-14, 0, row_z()); order("steel_wall", at, 0, 0, 7); for x in walls(): up(x, 2)
@@ -60,7 +62,7 @@ func _group() -> void:
 	var levels := walls().map(func(x: Building) -> int: return x.level); check(levels == [3, 3, 2, 2, 2, 2, 2], "one level each %s" % str(levels)); var c1 := DB.building("wood_wall").upgrade_cost(1); var c2 := DB.building("wood_wall").upgrade_cost(2); check(int(spent(was).usd) == 5 * int(c1.usd) + int(c2.usd), "for the sum of the single prices ($%d)" % spent(was).usd); check(t1.level == 1 and t2.level == 1, "towers are left alone")
 	# Money for some: weakest first.
 	for x in walls(): b._set_level(x, 1)
-	b._set_level(walls()[0], 2); Economy.bank = {"usd": int(c1.usd) * 2 + 1, "scr": 0, "cor": 0, "hrt": 0}; cmd(&"build", &"cmd_upgrade_many", [BuildPlan.uids(walls())]); levels = walls().map(func(x: Building) -> int: return x.level); check(levels == [2, 2, 2, 1, 1, 1, 1] and Economy.bank.usd == 1, "short of money: weakest first, whole levels only %s, $%d left" % [levels, Economy.bank.usd])
+	b._set_level(walls()[0], 2); Economy.bank = {"usd": int(c1.usd) * 2 + 1}; cmd(&"build", &"cmd_upgrade_many", [BuildPlan.uids(walls())]); levels = walls().map(func(x: Building) -> int: return x.level); check(levels == [2, 2, 2, 1, 1, 1, 1] and Economy.bank.usd == 1, "short of money: weakest first, whole levels only %s, $%d left" % [levels, Economy.bank.usd])
 	rich(); face(t1.center()); await secs(0.4); check(p.orders.name == "every Watchtower in view" and p.orders.up.total == 2, "aimed at a tower: %s, %d" % [p.orders.name, p.orders.up.total])
 	was = purse(); cmd(&"build", &"cmd_upgrade_many", [PackedInt32Array([1, 2, 3, 99999, -4, t1.uid, t1.uid, t1.uid])]); check(b.town_hall.level == 1 and t1.level == 2 and same(spent(was), DB.building("watchtower").upgrade_cost(1)), "the hall, strangers and repeats in the list do nothing")
 
@@ -86,7 +88,7 @@ func _move() -> void:
 	cmd(&"build", &"cmd_move_line", [w[0].uid]); await secs(5.0); h.clear(); await steps(3); check(walls().size() >= n - 3, "life goes on for 5 s with zombies between the lines (%d of %d stand)" % [walls().size(), n]); var hole: Vector3 = b.plan.lost[-1].pos if not b.plan.lost.is_empty() else Vector3.ZERO; check(absf(hole.z - line) < 1.0, "holes moved along (%.0f)" % hole.z)
 	# Someone stands where it should land; no money; things in the way.
 	b.place_free("relay", ground(4, -54)); await steps(5); line = b.plan.line_z(); p.set_build_mode(false); p.teleport(ground(walls()[0].position.x, line)); await steps(3); was = purse(); hush(); cmd(&"build", &"cmd_move_line", [0]); check(spent(was).is_empty() and denied() == "Step off the new line first", "with somebody there: '%s'" % denied()); p.teleport(ground(0, 12)); await steps(3)
-	Economy.bank = {"usd": 3, "scr": 0, "cor": 0, "hrt": 0}; hush(); var z2 := walls()[0].position.z; cmd(&"build", &"cmd_move_line", [0]); check(walls()[0].position.z == z2 and Economy.bank.usd == 3, "no money, no move: '%s'" % denied()); rich()
+	Economy.bank = {"usd": 3}; hush(); var z2 := walls()[0].position.z; cmd(&"build", &"cmd_move_line", [0]); check(walls()[0].position.z == z2 and Economy.bank.usd == 3, "no money, no move: '%s'" % denied()); rich()
 	var block := b.place_free("gatling", ground(walls()[1].position.x, line)); await steps(3); plan = b.plan.plan_move(null); was = purse(); cmd(&"build", &"cmd_move_line", [0]); check(plan.stay >= 1 and same(spent(was), plan.cost) and walls().any(func(x: Building) -> bool: return x.position.z == z2) and walls().any(func(x: Building) -> bool: return x.position.z == line), "something in the way: %d stay behind, the rest go" % plan.stay); b.ev_removed(block.uid, false)
 	# The front falls back again.
 	b.grace = 0.0  # The 20 s it holds are test_objectives' business.

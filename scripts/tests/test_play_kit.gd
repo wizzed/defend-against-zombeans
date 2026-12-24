@@ -63,7 +63,7 @@ func press(root: Node, caption: String) -> bool:
 	for x: TinButton in root.find_children("*", "TinButton", true, false):
 		if x.text == caption and x.is_visible_in_tree() and not x.disabled: x.pressed.emit(); return true
 	return check(false, "button '%s' exists" % caption)
-func rich() -> void: Economy.bank = {"usd": 9_000_000, "scr": 9000, "cor": 9000, "hrt": 900}
+func rich() -> void: Economy.bank = {"usd": 9_000_000}
 func cmd(sys: StringName, m: StringName, args := []) -> void: Net.send_cmd(sys, m, args)
 func hall() -> Building: return b.town_hall
 ## Zombies out, without anyone turning the dial. The director stays quiet.

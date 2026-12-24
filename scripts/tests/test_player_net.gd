@@ -34,7 +34,7 @@ func _start() -> void:
 	print("[%s] RESULT %s" % ["host" if host else "client", "OK" if fails == 0 else "%d FAILED" % fails]); get_tree().quit(fails)
 
 func _host() -> void:
-	Economy.bank = {"usd": 99999, "scr": 999, "cor": 999, "hrt": 99}; Economy.earn("usd", 1)
+	Economy.bank = {"usd": 99999}; Economy.earn("usd", 1)
 	var h := Game.horde
 	for k in 90:
 		h.relaxed = false; Game.siren.relaxed = false; p.hp = p.max_hp

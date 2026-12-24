@@ -333,7 +333,7 @@ func _hints(dt: float) -> void:
 	_stir_t -= dt; _help_t -= dt
 	var p := Game.player
 	if p == null or Game.hud == null or Game.horde == null: return
-	if relaxed and Game.horde.stirred > 0 and _stir_t <= 0.0 and Game.build and Game.build.border_distance(p.global_position) > 0.0:
+	if relaxed and Game.horde.stirred > (Game.elites.left() if Game.elites else 0) and _stir_t <= 0.0 and Game.build and Game.build.border_distance(p.global_position) > 0.0:
 		_stir_t = 25.0; Game.hud.toast("You are outside. Sleepers near you wake up", Color("#e8423a")); Audio.play(&"horde_howl")
 	if not relaxed and volume > 0 and _hall_hurt < 0.5 and _help_t <= 0.0:
 		_help_t = 60.0; Game.hud.toast("Town Hall under attack! Too many? %s" % HudStatus.stop_text(), Color("#e8423a"))

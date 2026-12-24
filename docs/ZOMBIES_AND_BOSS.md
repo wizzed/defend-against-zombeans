@@ -8,13 +8,13 @@ This document locks down **every enemy type**, **how the Siren Frequency Mixer c
 
 Players unlock higher channels on the **Master Siren Console** and shift the **100% spawn mix** in `10%` increments (`100/0 → 90/10 → 80/20…`).
 
-| Tier | Siren Channel & Sound | Name | HP (1P) | Speed | Damage | Drops (`$` + Mats) | Visual Silhouette & Combat Role |
+| Tier | Siren Channel & Sound | Name | HP (1P) | Speed | Damage | Gold, and how often five times that | Visual Silhouette & Combat Role |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **T1** | Ch.1 — *Low Hand-Crank Hum* | **Shambler** | `20` *(2 Pistol hits)* | `3.6 m/s` | `10` | **`$8`**, 4% scrap, 0.2% core, 0.02% heart | Lime-green round head, outstretched arms. Pure swarm fodder. |
-| **T2** | Ch.2 — *Air-Raid Wail* | **Runner** | `55` | `6.2 m/s` | `16` | **`$24`**, 10% scrap, 1.5% core, 0.1% heart | Lean amber silhouette, hunched sprint. Punishes slow turrets & unguarded flanks. |
-| **T3** | Ch.3 — *Deep Coastal Foghorn* | **Bloater** | `180` | `3.0 m/s` | `38` + burst | **`$75`**, 12% scrap, 8% core, 0.4% heart | Huge toxic-purple belly. **Bursts in `4.5m` acid splash on death** (damages walls if stacked right on gates!). |
-| **T4** | Ch.4 — *Industrial Steel Klaxon* | **Armored Heavy** | `560` *(40% armor)* | `3.2 m/s` | `65` | **`$220`**, 15% scrap, 14% core, 1.2% heart | Blue-steel helmet + shoulder plates. Shrugs off light guns; rewards Acid, Sniper, Tesla, Heavy Barracks. |
-| **T5** | Ch.5 — *Sub-Bass Doom Pulse* | **Apex Juggernaut** | `2,200` | `3.9 m/s` | `160` | **`$700`**, 20% scrap, 20% core, 4% heart | Towering horned crimson brute. Mini-boss energy — shakes ground & drops **Titan Hearts**. |
+| **T1** | Ch.1 — *Low Hand-Crank Hum* | **Shambler** | `20` *(2 Pistol hits)* | `3.6 m/s` | `10` | **`$8`**, 3% lucky | Lime-green round head, outstretched arms. Pure swarm fodder. |
+| **T2** | Ch.2 — *Air-Raid Wail* | **Runner** | `55` | `6.2 m/s` | `16` | **`$24`**, 4% lucky | Lean amber silhouette, hunched sprint. Punishes slow turrets & unguarded flanks. |
+| **T3** | Ch.3 — *Deep Coastal Foghorn* | **Bloater** | `180` | `3.0 m/s` | `38` + burst | **`$75`**, 5% lucky | Huge toxic-purple belly. **Bursts in `4.5m` acid splash on death** (damages walls if stacked right on gates!). |
+| **T4** | Ch.4 — *Industrial Steel Klaxon* | **Armored Heavy** | `560` *(40% armor)* | `3.2 m/s` | `65` | **`$220`**, 6% lucky | Blue-steel helmet + shoulder plates. Shrugs off light guns; rewards Acid, Sniper, Tesla, Heavy Barracks. |
+| **T5** | Ch.5 — *Sub-Bass Doom Pulse* | **Apex Juggernaut** | `2,200` | `3.9 m/s` | `160` | **`$700`**, 8% lucky | Towering horned crimson brute. Mini-boss energy — shakes ground & pays best. |
 
 *(Each zombie always counts as **1 base kill** — keeping the 1,000,000 goal pure and transparent!)*
 
@@ -56,7 +56,7 @@ Each gate of the count (`GameState.boss_at`) stops the score until somebody ring
 - **Limits:** however strong the guns, the base alone needs at least 40, 44 and 48 s for a Hulk, Broodmother or Dreadnought; a player 90, 100 and 110 s on the hide and half that on a weak point. Both add up, and openings count x2.5.
 - **It strikes first:** until its first blow has landed, or a good shot has stopped it, a mini-boss braces: under 40% health only a tenth of the damage counts. Hurt it on the way in and it hurries.
 - **Stagger:** 4% of its health into the weak spot during a windup stops the attack, not more often than every 12 s. Stunned or kneeling, it takes x2.5 from everything.
-- **Purse:** 20 seconds of what the village earns, cores and hearts, and a full lens for a burning Dawn Engine. A group shares one purse.
+- **Purse:** 20 seconds of what the village earns, and a full lens for a burning Dawn Engine. A group shares one purse.
 - **Overdrive** calls a smaller one (health, damage and purse x0.5 to x1).
 
 ---

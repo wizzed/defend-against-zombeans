@@ -4,7 +4,7 @@ extends Node
 func _ready() -> void:
 	GameState.reset(int(Game.arg("seed", "4"))); var w := GameWorld.new(); add_child(w)
 	await get_tree().physics_frame
-	Economy.bank = {"usd": 9_000_000, "scr": 9000, "cor": 9000, "hrt": 900}
+	Economy.bank = {"usd": 9_000_000}
 	var b := Game.build
 	if Terrain.canyon():
 		for k in 14: b.place_free("wood_wall" if k != 7 else "gate", b.snap(Vector3(-26 + k * 4.0, 0, -28), "wood_wall", 0), 0, 1)

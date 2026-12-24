@@ -67,7 +67,7 @@ func _start() -> void:
 	world = GameWorld.new(); world.name = "World"; add_child(world)
 	if role == "host":
 		t = 0.0
-		for r: Array in [["usd", 200000], ["scr", 5000], ["cor", 2000], ["hrt", 200]]: Economy.earn(r[0], r[1])
+		Economy.earn("usd", 900000)
 	else:
 		var id: int = await Net.peer_ready
 		t = 0.0

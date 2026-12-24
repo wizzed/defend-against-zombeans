@@ -205,7 +205,7 @@ func _bench() -> void:
 	# Nobody dies here: the benchmark wants the full crew working the whole time.
 	for uid in bs.buildings: bs.buildings[uid].hp = 1e9
 	spawn.call(3000); h.tick()
-	for k in 40: loot.drop(Vector3(randf_range(-46, 46), 0, randf_range(-118, 34)), "scr", 2)
+	for k in 40: loot.drop(Vector3(randf_range(-46, 46), 0, randf_range(-118, 34)), "usd", 2)
 	for k in 600:
 		ts._physics_process(DT); um._physics_process(DT)
 		for s in um._men: s.hp = 1e6
@@ -221,7 +221,7 @@ func _bench() -> void:
 		if k & 1: h.tick(); loot._process(DT * 2.0)
 		if k % 6 == 0:
 			var short := 3000 - h.alive_count; kills += short; spawn.call(short)
-		if k % 20 == 0: loot.drop(Vector3(randf_range(-46, 46), 0, randf_range(-118, 34)), "scr", 2)
+		if k % 20 == 0: loot.drop(Vector3(randf_range(-46, 46), 0, randf_range(-118, 34)), "usd", 2)
 	times.sort(); print("p50 %.2f, p95 %.2f, p99 %.2f ms" % [times[frames / 2], times[frames * 95 / 100], times[frames * 99 / 100]])
 	var avg := (t_t + t_u) / frames / 1000.0
 	print("turrets %.2f ms, units %.2f ms, worst frame %.2f ms, %d soldiers, %d drones, %.0f kills/s" % [t_t / frames / 1000.0, t_u / frames / 1000.0, worst, um.soldier_count(), um.fleet.drones.size(), kills / (frames * DT)])

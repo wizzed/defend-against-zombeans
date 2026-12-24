@@ -12,6 +12,7 @@ export OMZ_SANDBOX="${OMZ_SANDBOX:-$HERE/../../.omz-sandbox}"
 SECS="${1:-60}"; ZOMBIES="${2:-3000}"; N="${3:-3}"; PORT="${PORT:-27615}"
 SCENE=res://scripts/tests/test_net.tscn
 LOGS="$OMZ_SANDBOX/net_logs"; mkdir -p "$LOGS"
+. "$HERE/boxes.sh"; keep_boxes "$OMZ_SANDBOX"/net_{host,a,b,c}
 # The limit for the whole test: every process ends itself this long after its start, and they start together.
 export TIMEOUT=$((SECS + 240))
 bash "$HERE/gd.sh" net_host --headless --quit-after 2 >"$LOGS/import.log" 2>&1

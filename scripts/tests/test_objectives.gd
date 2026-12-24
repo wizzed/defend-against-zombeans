@@ -32,14 +32,14 @@ func _kinds() -> void:
 	await _new(); var r := o.open("raid", out(20.0)); await steps(2); check(o.driven.size() > 8, "a Dread Banner drives on %d cells" % o.driven.size()); o.items[r].until = 0.0; await secs(0.6); check(not o.items.has(r) and o.driven.is_empty(), "nobody came: it is gone")
 
 func _carry() -> void:
-	var at := out(30.0); p.teleport(at); await steps(2); o.carry(1, {"hrt": 2, "scr": 30}); var bank := Economy.bank.duplicate(); await secs(1.0); check(Economy.bank == bank and o.load_of(1) == {"hrt": 2, "scr": 30}, "goods stay on the back outside")
+	var at := out(30.0); p.teleport(at); await steps(2); o.carry(1, {"usd": 4600}); var bank := Economy.bank.duplicate(); await secs(1.0); check(Economy.bank == bank and o.load_of(1) == {"usd": 4600}, "goods stay on the back outside")
 	p.max_hp = 100.0; p.hp = 100.0; p.take_damage(500.0, &"hit"); await secs(0.6); check(p.downed and o.load_of(1).is_empty(), "knocked down: they are gone from the back")
 	var bag := o.items.values().filter(func(q: Dictionary) -> bool: return q.kind == "bag"); check(bag.size() == 1 and bag[0].pos.distance_to(at) < 4.0 and Economy.bank == bank, "and lie where you fell")
 	await until(func() -> bool: return not p.downed, 12.0); p.max_hp = 1e7; p.hp = 1e7
-	if bag.size() == 1: p.teleport(bag[0].pos + Vector3(1.5, 0.3, 0)); await secs(0.3); check(await hold_e(bag[0].uid) and o.load_of(1) == {"hrt": 2, "scr": 30}, "picked up again"); p.teleport(home()); await secs(0.5); check(Economy.bank.hrt == bank.hrt + 2, "and brought home")
+	if bag.size() == 1: p.teleport(bag[0].pos + Vector3(1.5, 0.3, 0)); await secs(0.3); check(await hold_e(bag[0].uid) and o.load_of(1) == {"usd": 4600}, "picked up again"); p.teleport(home()); await secs(0.5); check(Economy.bank.usd == bank.usd + 4600, "and brought home")
 	# Salvage obeys the same rule, and what lies outside fills up again.
 	var n := -1; for i in Game.terrain.nodes.size(): if Game.terrain.nodes[i].res == "cor": n = i; break
-	p.teleport(Game.terrain.nodes[n].pos + Vector3(2, 0.3, 0)); await steps(3); bank = Economy.bank.duplicate(); cmd(&"terrain", &"cmd_harvest", [n]); check(Economy.bank == bank and o.load_of(1).get("cor", 0) == 4, "salvage is carried too"); p.teleport(home()); await secs(0.5); check(Economy.bank.cor == bank.cor + 4, "and banked")
+	p.teleport(Game.terrain.nodes[n].pos + Vector3(2, 0.3, 0)); await steps(3); bank = Economy.bank.duplicate(); cmd(&"terrain", &"cmd_harvest", [n]); check(Economy.bank == bank and o.load_of(1).get("usd", 0) == Game.terrain.worth(n), "salvage is carried too"); p.teleport(home()); await secs(0.5); check(Economy.bank.usd == bank.usd + Game.terrain.worth(n), "and banked")
 	o._refill(); check(not Game.terrain.nodes[n].taken, "the fissure has filled up again")
 
 ## A whole run of them: legal places, further out as you go, better near the enemy.
@@ -53,7 +53,7 @@ func _spots() -> void:
 		else: far += d / 30.0
 		if d < 10.0 or not Terrain.inside(q.x, q.z, 5.0) or Terrain.on_spur(q.x, q.z) or (Terrain.canyon() and q.z < Terrain.DREAD): bad.append("%s at %s" % [kind, q])
 	check(bad.is_empty() and none <= 6, "60 places, all legal %s, %d draws without one" % [str(bad.slice(0, 4)), none]); check(far > near + 15.0, "each one done sends the next further out (%.0f m, later %.0f m)" % [near, far])
-	check(Objectives.prize("raid", 1.0, 4).hrt > Objectives.prize("raid", 0.0, 4).hrt and Objectives.prize("wreck", 0.5, 6).scr > Objectives.prize("wreck", 0.5, 1).scr, "more near the enemy, more later in the run")
+	check(Objectives.prize("raid", 1.0, 4).usd > Objectives.prize("raid", 0.0, 4).usd and Objectives.prize("wreck", 0.5, 6).usd > Objectives.prize("wreck", 0.5, 1).usd, "more near the enemy, more later in the run")
 	o._next_at = 0.0; await secs(1.0); check(o.roving() == 1, "they open by themselves"); for k in 6: o._next_at = 0.0; await secs(0.5)
 	check(o.roving() == o.want(), "and never more than %d at once" % o.want())
 	p.teleport(out(60.0)); await steps(2); var far_one := h.spawn(0, p.global_position.x + 5.0, p.global_position.z); h.last_hit[far_one] = 1; h.bits[far_one] |= HordeManager.S_AWAKE
@@ -101,7 +101,7 @@ func _recall() -> void:
 
 ## Two players on one host: the second one's goods are theirs, and the state survives the trip.
 func _share() -> void:
-	var at := out(20.0); o.open("wreck", at); o.open("crate", at + Vector3(0, 0, 30 if not Terrain.canyon() else -30)); o.carry(1, {"scr": 5}); o.ev_plug(at, 50.0); p.teleport(at); await steps(3)
+	var at := out(20.0); o.open("wreck", at); o.open("crate", at + Vector3(0, 0, 30 if not Terrain.canyon() else -30)); o.carry(1, {"usd": 5}); o.ev_plug(at, 50.0); p.teleport(at); await steps(3)
 	var a := o.net_state(); o.net_apply(bytes_to_var(var_to_bytes(a))); var c := o.net_state(); a.erase("fail"); c.erase("fail"); var same := str(a.items.map(func(r: Array) -> Array: return [r[0], r[1], r[2], r[4], r[6]])) == str(c.items.map(func(r: Array) -> Array: return [r[0], r[1], r[2], r[4], r[6]])); check(same and a.taken == c.taken and a.carried == c.carried and c.plugs.size() == 1, "a client is told everything")
 	check(o.view._nodes.size() == o.items.size(), "and sees it"); var u: int = o.items.keys()[-1]; o.items[u].pos = at; Net.cmd_sender = 77; o.cmd_take(u); check(not o.items.has(u), "taken by somebody who has just left: no error"); Net.cmd_sender = 1; check(o.load_of(77).is_empty(), "nobody carries it")
 

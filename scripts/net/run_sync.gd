@@ -188,7 +188,7 @@ func forward_heal(peer: int, amount: float) -> void: Net.send_to(peer, &"net", &
 
 # ---------------------------------------------------------------- run state
 
-const LIVE_KEYS: Array[String] = ["kills", "run_time", "relax_time", "kps", "peak_kps", "peak_volume", "overdrives", "buildings_built", "after"]
+const LIVE_KEYS: Array[String] = ["kills", "run_time", "relax_time", "kps", "peak_kps", "peak_volume", "overdrives", "buildings_built", "after", "peak_guns", "boss_hand", "boss_n", "xp"]
 
 func full_state() -> Dictionary:
 	var d := {"phase": GameState.phase, "goal": GameState.goal, "seed": GameState.run_seed, "map": GameState.map, "size": GameState.size, "splits": GameState.splits, "stats": GameState.stats, "live": _live()}
@@ -213,10 +213,11 @@ func apply_full(d: Dictionary) -> void:
 	_refresh()
 
 func _apply_live(a: Array, news := true) -> void:
-	for k in LIVE_KEYS.size():
+	for k in mini(a.size(), LIVE_KEYS.size()):  # Saves from before the score have fewer.
 		# Our own clock runs too. Small differences are latency, not error.
 		if LIVE_KEYS[k] in ["run_time", "relax_time"] and news and absf(GameState.get(LIVE_KEYS[k]) - a[k]) < 0.25: continue
 		GameState.set(LIVE_KEYS[k], a[k])
+	if a.size() < LIVE_KEYS.size(): GameState.xp = Boons.from_kills(GameState.kills)  # When levels still went by kills.
 	if not news: GameState._hist.clear()  # A late joiner's first total is not a burst of kills.
 	while not GameState._gated and GameState._next_ms < GameState.boss_count() and GameState.kills >= GameState.boss_at(GameState._next_ms):
 		GameState._next_ms += 1

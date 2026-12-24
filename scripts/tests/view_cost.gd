@@ -5,7 +5,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.max_fps = 0
 	GameState.reset(4); var w := GameWorld.new(); add_child(w)
 	await get_tree().physics_frame
-	Economy.bank = {"usd": 9_000_000, "scr": 9000, "cor": 9000, "hrt": 900}
+	Economy.bank = {"usd": 9_000_000}
 	var s := Game.siren; s.level = 4; s.unlocked = 4; s.mix = PackedInt32Array([50, 30, 10, 10, 0]); s.cmd_set_volume(200); Game.director.heard = 200.0
 	Game.hud.guide.skip()
 	await get_tree().create_timer(8.0).timeout

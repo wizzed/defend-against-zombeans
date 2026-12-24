@@ -10,7 +10,7 @@ func _ready() -> void:
 		if only.size() > 0 and not m[0] in only: continue
 		GameState.reset(4); var w := GameWorld.new(); add_child(w); hud = Game.hud; await get_tree().physics_frame
 		hud.guide.off = true; await secs(0.4); hud.messages._queue.clear(); hud.messages._banner = {}
-		Game.player.virtual_input = true; Game.player.teleport(Vector3(2, 0.5, -20)); Game.player.bot_look(0.0, 0.0); Economy.bank = {"usd": 18_480, "scr": 212, "cor": 18, "hrt": 1}
+		Game.player.virtual_input = true; Game.player.teleport(Vector3(2, 0.5, -20)); Game.player.bot_look(0.0, 0.0); Economy.bank = {"usd": 18_480}
 		GameState.kills = 7600; hud.counter.shown = 7600; GameState._next_ms = 99; hud.messages._next = 99; Game.boons.next = 11; if Game.flag("zoom"): Settings.values["hud_scale"] = float(Game.arg("zoom"))
 		for k in 60: Game.horde.spawn(k % 2, randf_range(-24, 24), -32.0 - randf_range(0, 30))
 		await m[1].call()

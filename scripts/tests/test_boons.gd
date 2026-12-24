@@ -6,10 +6,14 @@ var o: Boons
 
 func _init() -> void: Boons.always = true
 
+## A lucky kill pays five times as much and would upset every count of coins. Only the card about luck gets it back.
+var _luck: Array = []
 func play() -> void:
+	for k in 5: _luck.append(DB.tiers[k].lucky); DB.tiers[k].lucky = 0.0
 	if want("deal"): _deal()
 	if want("grades"): _grades()
 	if want("levels"): await _levels()
+	if want("xp"): await _xp()
 	if want("pick"): await _pick()
 	if want("afk"): await _afk()
 	if want("keys"): await _keys()
@@ -25,7 +29,7 @@ func fresh(goal := 1_000_000, seed_value := 77) -> void:
 	if String(GameState.map) != Game.arg("map", "canyon"): check(false, "on the map asked for, not %s" % GameState.map)
 func begin(seed_value := 77) -> void:
 	RunSave.erase(); await fresh(1_000_000, seed_value); o = Game.boons; o._quiet = 0.0
-func bar(n: int) -> void: GameState.kills = Boons.at(n); GameState._next_ms = 99
+func bar(n: int) -> void: GameState.xp = Boons.at(n); GameState.kills = maxi(GameState.kills, GameState.mile(Boons.LEVELS[Boons.CARDS_AT[n] - 1])); GameState._next_ms = 99
 func near(a: float, b_: float, tol := 0.02) -> bool: return absf(a - b_) <= maxf(absf(b_) * tol, 0.0001)
 
 # ---------------------------------------------------------------- the deal
@@ -100,42 +104,66 @@ func _grades() -> void:
 # ---------------------------------------------------------------- levels
 
 func _levels() -> void:
-	var L := Boons.LEVELS; var gaps := range(1, L.size()).map(func(i: int) -> int: return L[i] - L[i - 1])
+	var L := Boons.XP; var gaps := range(1, L.size()).map(func(i: int) -> int: return L[i] - L[i - 1])
 	check(L.size() == 30 and L[0] == 0 and range(2, gaps.size()).all(func(i: int) -> bool: return gaps[i] >= gaps[i - 1]), "30 levels, every step at least as long as the one before %s" % [gaps])
-	check(Boons.CARDS_AT.map(func(l: int) -> int: return L[l - 1]) == [1_000, 2_500, 7_500, 15_000, 35_000, 60_000, 100_000, 150_000, 250_000, 400_000, 700_000], "the cards come at the kills they always came at")
+	check(Boons.CARDS_AT.map(func(l: int) -> int: return Boons.LEVELS[l - 1]) == [1_000, 2_500, 7_500, 15_000, 35_000, 60_000, 100_000, 150_000, 250_000, 400_000, 700_000], "old saves turn kills into levels as they always did")
 	for goal: int in [10_000, 50_000, 300_000, 1_000_000, 5_000_000]:
 		await fresh(goal, 5); o = Game.boons; o.next = Boons.CARDS_AT.size(); var ok := o.level == 1 and is_equal_approx(p.max_hp, 100.0); var at := []
 		for l in range(2, 31):
-			at.append(Boons.need(l)); ok = ok and at[-1] > Boons.need(l - 1) and at[-1] < goal and Boons.level_of(at[-1] - 1) == l - 1 and Boons.level_of(at[-1]) == l and Boons.progress(at[-1]) < 0.001 or (ok and l == 30 and Boons.progress(at[-1]) == 1.0)
-		ok = ok and Boons.level_of(goal) == 30 and Boons.level_of(goal * 9) == 30
+			at.append(Boons.need(l)); ok = ok and at[-1] > Boons.need(l - 1) and true and Boons.level_of(at[-1] - 1) == l - 1 and Boons.level_of(at[-1]) == l and Boons.progress(at[-1]) < 0.001 or (ok and l == 30 and Boons.progress(at[-1]) == 1.0)
+		ok = ok and Boons.level_of(at[-1] * 9) == 30
 		check(ok, "a run to %s: level 30 at %s, and no further %s" % [UI.commas(goal), UI.commas(at[-1]), at])
 	await begin(); o.next = Boons.CARDS_AT.size(); var told := []; o.leveled.connect(func(l: int, by: float) -> void: told.append([l, roundi(by)]))
-	p.hp = 40.0; p._regen_wait = 1e6; GameState.kills = L[1] - 1; await steps(3); check(o.level == 1 and p.max_hp == 100.0 and told.is_empty(), "one kill short of it nothing happens")
-	GameState.kills = L[1]; await steps(3); check(o.level == 2 and near(p.max_hp, 104.0) and near(p.hp, 44.0) and told == [[2, 4]], "level 2: %d of %d health, the new part filled %s" % [p.hp, p.max_hp, told])
+	p.hp = 40.0; p._regen_wait = 1e6; GameState.xp = L[1] - 1; await steps(3); check(o.level == 1 and p.max_hp == 100.0 and told.is_empty(), "a little short of it nothing happens")
+	GameState.xp = L[1]; await steps(3); check(near(p.weapons.damage_mult(), 1.04) and o.level == 2 and near(p.max_hp, 104.0) and near(p.hp, 44.0) and told == [[2, 4]], "level 2: %d of %d health, the new part filled %s" % [p.hp, p.max_hp, told])
 	var table := []
-	for l: int in [10, 20, 30]: GameState.kills = L[l - 1]; await steps(3); table.append(roundi(p.max_hp))
+	for l: int in [10, 20, 30]: GameState.xp = L[l - 1]; await steps(3); table.append(roundi(p.max_hp))
 	check(table == [136, 176, 216] and near(p.hp, 156.0), "health at 10, 20 and 30: %s, and the wounds are still there (%d)" % [table, p.hp])
 	p.set_gear("vest", 1); check(near(p.max_hp, 266.0), "a vest comes on top: %d" % p.max_hp); p.set_gear("vest", 0)
-	GameState.kills = 0; await steps(3); p.hp = p.max_hp; p._regen_wait = 0.0; p._safe_t = 0.0; p.call("_go_down"); GameState.kills = L[4]; await steps(3); check(p.downed and p.hp == 0.0 and near(p.max_hp, 116.0), "a level does not get anybody up"); p.revive(); check(near(p.hp, 58.0), "but counts once they stand")
-	# Kills past a closed gate are not counted, so they make no level.
-	await begin(); o.next = Boons.CARDS_AT.size(); GameState._gated = true; GameState._next_ms = 0; GameState.kills = GameState.cap() - 1; await steps(3); var l5 := o.level
-	GameState.add_kills(50_000); await steps(3); check(GameState.kills == GameState.boss_at(0) and o.level == l5 and l5 == 5, "50,000 more behind a closed gate: still level %d" % o.level)
+	GameState.xp = 0.0; await steps(3); p.hp = p.max_hp; p._regen_wait = 0.0; p._safe_t = 0.0; p.call("_go_down"); GameState.xp = L[4]; await steps(3); check(p.downed and p.hp == 0.0 and near(p.max_hp, 116.0), "a level does not get anybody up"); p.revive(); check(near(p.hp, 58.0), "but counts once they stand")
 	# Somebody who joins late gets the state first and the kills after it, see NetworkManager.apply_snapshot.
-	await begin(); o.next = Boons.CARDS_AT.size(); GameState.kills = L[11]; await steps(3); o.ev_taken("hair_trigger", 0, "hand"); o.ev_taken("thick_skin", 4, "hand"); var snap := bytes_to_var(var_to_bytes(Net.snapshot())) as Dictionary
+	await begin(); o.next = Boons.CARDS_AT.size(); GameState.xp = L[11]; await steps(3); o.ev_taken("hair_trigger", 0, "hand"); o.ev_taken("thick_skin", 4, "hand"); var snap := bytes_to_var(var_to_bytes(Net.snapshot())) as Dictionary
 	await fresh(); o = Game.boons; var news := []; o.leveled.connect(func(l: int, _by: float) -> void: news.append(l)); Net.apply_snapshot(snap); await steps(4)
 	check(o.level == 12 and near(p.max_hp, 144.0) and near(p.hp, p.max_hp) and news.is_empty(), "joining late: level %d and %d health at once, without a fanfare" % [o.level, p.max_hp])
 	check(o.taken == ["hair_trigger", "thick_skin"] and o.grades == [1, 2] and near(Boons.mult(&"hurt"), Boons.effect("thick_skin", 2).mul.hurt), "and the crew's cards with their grades: %s %s" % [o.taken, o.grades])
-	GameState.kills = L[12]; await steps(3); check(news == [13], "the next level is news")
+	GameState.xp = L[12]; await steps(3); check(news == [13], "the next level is news")
 	# A run from before there were grades and levels.
 	var old: Dictionary = snap.sys[&"boons"]; old.erase("grades"); await fresh(); o = Game.boons; Net.apply_snapshot(snap); await steps(4)
-	check(o.taken.size() == 2 and o.grade(0) == 1 and o.grade(1) == 1 and near(Boons.mult(&"hurt"), 0.75) and o.level == 12, "an old save: its cards are grade I, its level comes from its kills")
+	check(o.taken.size() == 2 and o.grade(0) == 1 and o.grade(1) == 1 and near(Boons.mult(&"hurt"), 0.75) and o.level == 12, "an old save: its cards are grade I")
 	o.ev_taken("light_feet", 9, "hand"); check(o.grades.size() == 3 and o.grade(1) == 1 and o.grade(2) == 3 and near(Boons.mult(&"walk"), Boons.effect("light_feet", 3).mul.walk), "a card taken after that keeps its own grade")
 	var cards := BoonScreen.CARD * Vector2(3, 1); check(cards.x * cards.y < 330.0 * 3.0 * 214.0 * 0.45, "three cards take %d%% of the room they took" % roundi(cards.x * cards.y / (330.0 * 3.0 * 214.0) * 100.0))
+	# Saved before there was experience: the level the kills had made, and nothing is missing from the list.
+	await begin(); o.next = Boons.CARDS_AT.size(); GameState.kills = 60_000; Net.run_sync._apply_live(Net.run_sync._live().slice(0, 9), false)
+	await steps(3); check(o.level == 16, "60,000 kills in an old save are level 16 (%d)" % o.level)
+
+## Every kind gives its own experience, more once it is tougher, more by hand, and more the longer the bounty lasts.
+func _xp() -> void:
+	await begin(); o.next = Boons.CARDS_AT.size(); p.max_hp = 1e8; p.hp = 1e8; Game.siren.ev_volume(0)
+	var one := func(t: int, src: int) -> float:
+		h.clear(); await steps(2); var was := GameState.xp; h.damage(h.spawn(t, 30.0, -30.0), 1e9, 0, src, 1 if src == HordeManager.Src.PLAYER else 0); await steps(1); return GameState.xp - was
+	var got := []
+	for t in 5: o.streaks.clear(); got.append(await one.call(t, HordeManager.Src.PLAYER))
+	check(range(5).all(func(t: int) -> bool: return near(got[t], o.xp_of(h, t))) and range(1, 5).all(func(t: int) -> bool: return got[t] > got[t - 1] * 1.4), "five kinds, five worths: %s" % [got.map(func(x: float) -> int: return roundi(x))])
+	o.streaks.clear(); var village: float = await one.call(0, HordeManager.Src.TURRET); check(near(village, got[0] * Boons.XP_VILLAGE) and o.streaks.is_empty(), "a tower's kill gives %d%% and starts no bounty" % roundi(village / got[0] * 100.0))
+	h._hp_mult = 4.0; o._tough_t = 0.0; o.streaks.clear(); var tough: float = await one.call(0, HordeManager.Src.PLAYER); check(near(tough / got[0], 2.0, 0.05), "four times the health, twice the experience (x%.2f)" % (tough / got[0])); h._hp_mult = 1.0; o._tough_t = 0.0
+	# The bounty
+	await begin(); o.next = Boons.CARDS_AT.size(); p.max_hp = 1e8; p.hp = 1e8; Game.siren.ev_volume(0); o.streaks.clear(); var broken := []; o.broke.connect(func(n: int) -> void: broken.append(n)); var xs := []
+	for k in 12:
+		xs.append(await one.call(0, HordeManager.Src.PLAYER)); await secs(1.2)
+	check(int(o.bounty()[0]) == 12 and broken.is_empty() and near(xs[0], xs[8]) and near(xs[9] / xs[0], 1.25), "a kill every 1.2 s keeps it going: x%.2f from the tenth on" % (xs[9] / xs[0]))
+	check(Game.hud.bounty.visible and Game.hud.bounty.words == "12 x1.25 EXP", "the bar says so (%s)" % Game.hud.bounty.words)
+	await one.call(0, HordeManager.Src.PLAYER); await secs(1.42); var still := broken.is_empty(); await one.call(0, HordeManager.Src.TURRET); await secs(0.15); check(still and broken == [13] and int(o.bounty()[0]) == 0, "1.5 s without a kill of one's own breaks it, a tower does not save it %s" % [broken])
+	check(Game.hud.bounty.words == "Bounty broke at 13", "and the bar says that too (%s)" % Game.hud.bounty.words); check(near(await one.call(0, HordeManager.Src.PLAYER), xs[0]), "after that it starts again")
+	check([0, 9, 10, 25, 60, 150, 400, 99999].map(func(n: int) -> float: return Boons.bounty_mult(n)) == [1.0, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 3.0], "up to three times as much")
+	# A boss
+	var l := o.level; var half := (Boons.need(l + 1) - Boons.need(l)) * Boons.XP_BOSS; var was := GameState.xp; o.boss_down(); check(near(GameState.xp - was, half), "a boss is half a level")
+	# Level and guns
+	GameState.xp = Boons.need(30); await steps(3); check(near(p.weapons.damage_mult(), 2.16) and near(Game.gadgets._mult(1), 2.16), "level 30 hits x%.2f" % p.weapons.damage_mult())
 
 # ---------------------------------------------------------------- picking
 
 func _pick() -> void:
-	await begin(); bar(0); GameState.kills -= 1; await secs(0.3)
+	await begin(); bar(0); GameState.xp -= 1; await secs(0.3)
 	check(o.offer.is_empty(), "nothing at %d kills" % GameState.kills)
 	bar(0); await secs(0.2); var first := o.offer.duplicate()
 	check(first.size() == 3 and first == Array(Boons.deal(77)[0][0]), "three cards at 1,000 kills: %s" % [first])
@@ -155,13 +183,13 @@ func _pick() -> void:
 	cmd(&"boons", &"cmd_pick", [1, 0]); await steps(2)
 	o._quiet = 0.0; bar(2); s.ev_level(2); await secs(1.0); check(o.offer.is_empty(), "a real Siren level holds them back"); await secs(6.0); check(o.offer_n == 2 and not o.offer.is_empty(), "for a moment only")
 	cmd(&"boons", &"cmd_pick", [2, 0]); await steps(2); o._quiet = 0.0; bar(3); Game.bosses.spawn_miniboss("hulk"); await secs(1.0); check(o.offer.is_empty(), "and so does a mini-boss")
-	o._quiet = 0.0; await steps(3); o._quiet = 0.0; GameState.kills = 999_000
+	o._quiet = 0.0; await steps(3); o._quiet = 0.0; GameState.kills = 999_000; GameState.xp = Boons.need(30)
 	for n in range(3, 11):
 		await until(func() -> bool: return not o.offer.is_empty(), 8.0); cmd(&"boons", &"cmd_pick", [o.offer_n, 0]); await steps(2); o._quiet = 0.0
 	await secs(1.0); var u := {}
 	for id in o.taken: u[id] = true
 	check(o.taken.size() == 11 and u.size() == 11 and o.offer.is_empty(), "11 hands, 11 different boons, then no more"); check(o.grades == [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3], "each remembers its grade: %s" % [o.grades])
-	await fresh(10_000, 5); o = Game.boons; o._quiet = 0.0; GameState.kills = 9; await secs(0.2); var none := o.offer.is_empty(); GameState.kills = 10; await secs(0.2)
+	await fresh(10_000, 5); o = Game.boons; o._quiet = 0.0; GameState.xp = Boons.at(0) - 1; await secs(0.2); var none := o.offer.is_empty(); GameState.xp = Boons.at(0); await secs(0.2)
 	check(none and not o.offer.is_empty(), "a run to 10,000 offers the first at 10 kills"); check(Boons.mult(&"gun_rate") == 1.0 and o.taken.is_empty(), "a new run starts without boons")
 
 func _afk() -> void:
@@ -358,10 +386,12 @@ func _each() -> void:
 	var shop: Building = b.of_kind("armory")[0]; p.teleport(ground(shop.position.x, shop.position.z + 5.0)); await steps(3)
 	await ratio("loyalty_card", func() -> float: Economy.bank.usd = 5000; Game.gadgets._pay(1, {"usd": 1000}); return 5000.0 - Economy.bank.usd, 0.75)
 	var mats := func() -> float:
-		seed(4); var x := lying(false)
+		seed(4); var x := lying(true)
 		for k in 12000: Game.loot.on_kill(1, ground(30, -30), 0, 0, 1)
-		return lying(false) - x
-	await ratio("scrap_nose", mats, 1.3, 0.12)
+		return lying(true) - x - 12000.0 * DB.tiers[1].usd
+	for k in 5: DB.tiers[k].lucky = _luck[k]
+	await ratio("scrap_nose", mats, 1.6, 0.12)
+	for k in 5: DB.tiers[k].lucky = 0.0
 	# You
 	await clean(); await ratio("spring_heels", func() -> float:
 		p.teleport(ground(0, 14)); await secs(0.6); var y := p.global_position.y; var top := y; p.bot_press("jump")

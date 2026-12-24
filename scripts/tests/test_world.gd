@@ -33,9 +33,9 @@ func _ready() -> void:
 	check(kinds.scr == 14 and kinds.cor == 8 and kinds.hrt == 4, "salvage counts %s" % kinds)
 	check(Terrain.ring_of(t.nodes[-1].pos.x, t.nodes[-1].pos.z) == 4, "altars in Ring 4")
 	var i := t.nearest_node(t.nodes[0].pos + Vector3(1, 0, 0), 3.0)
-	check(i == 0, "nearest node"); var scr: int = Economy.bank.scr
+	check(i == 0, "nearest node"); var gold: int = Economy.bank.usd
 	t.cmd_harvest(0); t.cmd_harvest(0); t.cmd_harvest(999)
-	check(Economy.bank.scr == scr + 15 and t.nodes[0].taken, "harvest pays once"); check(t.nearest_node(t.nodes[0].pos, 3.0) == -1, "taken node is gone")
+	check(Economy.bank.usd == gold + t.worth(0) and t.worth(0) == 300 and t.nodes[0].taken, "harvest pays once"); check(t.nearest_node(t.nodes[0].pos, 3.0) == -1, "taken node is gone")
 	t.cmd_harvest(14); t._retire(t.nodes[14])
 	check(not (t.nodes[14].node3d.find_child("Glow", true, false) as Node3D).visible and t.nodes[14].node3d.visible, "a spent fissure stays, dark")
 	check(t.nodes_state()[0] == 1 and t.nodes_state()[1] == 0, "late join state")

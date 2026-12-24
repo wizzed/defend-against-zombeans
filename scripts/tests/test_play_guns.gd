@@ -5,10 +5,10 @@ func play() -> void:
 	await fresh(); wake()
 	var arm := b.of_kind("armory")[0]
 	Economy.bank.usd = 100000; p.teleport(ground(60, 60)); await steps(3); p.weapons.buy("pump"); await steps(2); check(not "pump" in p.weapons.owned, "no shopping from across the map")
-	p.teleport(arm.position + Vector3(0, 0.3, 4.5)); await steps(3); Economy.bank = {"usd": 1, "scr": 0, "cor": 0, "hrt": 0}; p.weapons.buy("pump"); await steps(2); check(not "pump" in p.weapons.owned and Economy.bank.usd == 1, "nor without money")
+	p.teleport(arm.position + Vector3(0, 0.3, 4.5)); await steps(3); Economy.bank = {"usd": 1}; p.weapons.buy("pump"); await steps(2); check(not "pump" in p.weapons.owned and Economy.bank.usd == 1, "nor without money")
 	for id: String in DB.weapons:
 		var w := DB.weapon(id); if id in p.weapons.owned: continue
-		h.clear(); Economy.bank = {"usd": int(w.cost.get("usd", 0)), "scr": int(w.cost.get("scr", 0)), "cor": int(w.cost.get("cor", 0)), "hrt": int(w.cost.get("hrt", 0))}
+		h.clear(); Economy.bank = {"usd": int(w.cost.get("usd", 0))}
 		p.teleport(arm.position + Vector3(0, 0.3, 4.5)); await steps(2); p.weapons.buy(id); await steps(3)
 		check(id in p.weapons.owned and Economy.bank.values().all(func(v: int) -> bool: return v == 0), "%s is bought for exactly its price" % id)
 	for id: String in DB.weapons:

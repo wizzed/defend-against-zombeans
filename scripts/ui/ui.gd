@@ -21,7 +21,7 @@ const BRASS := Color("dba248")
 const BRASS_2 := Color("94602a")
 const BRASS_3 := Color("f6d18a")
 const HANDS: Array[Color] = [Color("fbe3c0"), Color("ff8f6b"), Color("8fd14f"), Color("6fb7e8"), Color("ffc93c"), Color("c98be8"), Color("f2f0ea"), Color("5a4a55")]
-const RES_COLOR := {"usd": GOLD, "scr": Color("a9b7c4"), "cor": Color("c078ee"), "hrt": Color("ff5a68")}
+const RES_COLOR := {"usd": GOLD}
 ## Second shade for a face colour: the lip of a tin plate.
 static func dark(c: Color) -> Color:
 	match c:

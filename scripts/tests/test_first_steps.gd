@@ -62,7 +62,7 @@ func _order() -> void:
 	check(g.id() == "loud" and line() == "Turn the Siren up", line()); p.bot_press("siren_console"); await secs(0.3); press(hud.screen, "+10"); await steps(3); press(hud.screen, "+10"); await secs(0.2); check(s.volume >= Guide.LOUD, "at %d%%" % s.volume)
 	check(await until(func() -> bool: return g.off and g.bye > 0.0, 3.0), "all done"); hud.close_all(); await secs(0.2); check(line() == "You know it all!" and Records.flag(Guide.FLAG), "a last word, and it is written down")
 	await secs(7.5); check(g.now().is_empty() and not hud.steps.visible, "then the line is gone"); check(await until(func() -> bool: return hud.goal.visible, 8.0), "the next goal takes over: %s" % hud.goal.goal.get("t", "")); check(beams(true) == 0 or hud.goal.for_banners(), "beams only for banners asked for (%d)" % beams(true)); note("all steps in %.0f s" % GameState.run_time); check(GameState.run_time < 300.0, "within five minutes")
-	s.unlocked = 5; Economy.bank = {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}; await secs(1.5)
+	s.unlocked = 5; Economy.bank = {"usd": 0}; await secs(1.5)
 	if Terrain.canyon(): check(hud.goal.for_banners() == (beams(true) > 0), "banners shine while they are the goal: %s, %d beams" % [hud.goal.goal.get("t", ""), beams(true)])
 
 ## Whatever is done already is never asked for.

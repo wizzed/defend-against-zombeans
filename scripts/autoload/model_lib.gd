@@ -23,9 +23,13 @@ func make(path: String, placeholder := Vector3.ONE, tint := Color(0.7, 0.6, 0.5)
 	return root
 
 ## Highest art level that exists for a building: watchtower_l3, else _l2, else _l1.
+## The art sits in a node of its own, scaled there, so whoever takes the result may stretch and bounce it freely.
 func building(id: String, level: int, size: Vector3) -> Node3D:
 	for l in range(level, 0, -1):
-		if has_model("buildings/%s_l%d" % [id, l]): return make("buildings/%s_l%d" % [id, l])
+		if not has_model("buildings/%s_l%d" % [id, l]): continue
+		var root := Node3D.new(); var n := make("buildings/%s_l%d" % [id, l]); var d := DB.building(id)
+		if d: n.scale *= d.art
+		root.add_child(n); return root
 	return make("buildings/%s_l1" % id, size)
 
 ## First mesh inside a GLB, for MultiMesh use.

@@ -24,7 +24,7 @@ const FORMAT := 2
 const HEAD := 44
 const EVERY := 120.0
 const GROUP := &"run_save"
-const ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"horde", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"player", &"director", &"dread", &"env", &"dawn", &"auto", &"hype", &"economy"]
+const ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"horde", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"player", &"director", &"elites", &"dread", &"env", &"dawn", &"auto", &"hype", &"economy"]
 const DAMAGED := "The saved run is damaged and cannot be opened."
 
 ## True while a saved run is being put back. Anything that greets a new run should look at this.
@@ -244,7 +244,7 @@ static func _check(d: Dictionary) -> String:
 	if not GameState.MAPS.has(StringName(d.head.map)): return OLD
 	var n: Dictionary = d.net
 	if not (n.get("state") is Dictionary and n.get("sys") is Dictionary and n.get("bank") is Dictionary and n.get("total") is Dictionary): return DAMAGED
-	if not n.state.has_all(["phase", "goal", "seed", "splits", "stats", "live"]) or n.state.live.size() != RunSync.LIVE_KEYS.size(): return OLD
+	if not n.state.has_all(["phase", "goal", "seed", "splits", "stats", "live"]) or n.state.live.size() < 9: return OLD
 	if not (n.sys.get(&"build") is Array and n.sys.get(&"siren") is Dictionary): return DAMAGED
 	var hall := false
 	for r in n.sys[&"build"]:
@@ -306,7 +306,7 @@ func _apply(d: Dictionary) -> void:
 	# The engine cannot tell us where its dice were, so they roll on from a new but repeatable place.
 	seed(hash([d.net.state.seed, d.head.kills, d.head.continued, d.head.time]))
 	# Old earnings are not news.
-	Economy.total_earned = d.net.total.duplicate()
+	Economy.total_earned = Economy.fold(d.net.total)
 	Net.apply_snapshot(d.net)
 	for k in ORDER:
 		var o := _system(k); LoadingScreen.beat("saved run")

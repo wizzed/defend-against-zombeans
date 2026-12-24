@@ -57,7 +57,7 @@ func _fix() -> void:
 	for x: Building in [g, r, home]: b.damage(x.uid, 1e7)
 	await steps(3); check(b.plan.lost_count() == 3, "three fell"); b.clock += 5.0; rich(); var plan := b.plan.plan_fix(p.global_position, BuildPlan.HERE)
 	check(plan.wait == "" and plan.lost == 3 and plan.rows.size() == 3 and plan.rows[0][1] == "relay", "rebuild everything: %s, the relay first" % str(plan.rows.map(func(q: Array) -> String: return q[1])))
-	Economy.bank = {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}; plan = b.plan.plan_fix(p.global_position, BuildPlan.HERE); check(plan.count == 0, "without money nothing")
+	Economy.bank = {"usd": 0}; plan = b.plan.plan_fix(p.global_position, BuildPlan.HERE); check(plan.count == 0, "without money nothing")
 	rich(); cmd(&"build", &"cmd_fix", [p.global_position, BuildPlan.HERE]); await steps(3); check(b.count("relay") == 1 and b.count("gatling") == 1 and b.count("watchtower") == 1 and b.of_kind("turret").all(func(x: Building) -> bool: return x.powered), "one order brings back all three, from the other end of the map")
 
 func _trouble() -> void:

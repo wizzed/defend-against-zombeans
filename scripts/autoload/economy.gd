@@ -2,14 +2,20 @@ extends Node
 ## The shared village bank. Only the host changes it; clients get ev_sync.
 signal changed
 signal earned(res: String, amount: int)
-const KEYS: Array[String] = ["usd", "scr", "cor", "hrt"]
-const SYMBOL := {"usd": "$", "scr": "scrap", "cor": "cores", "hrt": "hearts"}
+## One currency: gold. Prices stay dictionaries, so everything that adds, compares and draws them keeps working.
+const KEYS: Array[String] = ["usd"]
+## Runs saved when there were scrap, cores and hearts too: what those are worth now.
+const OLD_WORTH := {"scr": 20, "cor": 120, "hrt": 2000}
+static func fold(d: Dictionary) -> Dictionary:
+	var sum := float(d.get("usd", 0))
+	for k: String in OLD_WORTH: sum += float(d.get(k, 0)) * OLD_WORTH[k]
+	return {"usd": int(sum)}
 const START_USD := 220
 ## Every further player brings some, for a gun of their own.
 const START_MATE := 160
-var bank := {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
-var total_earned := {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
-var _frac := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
+var bank := {"usd": 0}
+var total_earned := {"usd": 0}
+var _frac := {"usd": 0.0}
 var _dirty := false
 var _t := 0.0
 
@@ -42,7 +48,7 @@ func earn(res: String, amount: float) -> void:
 	earned.emit(res, whole); changed.emit()
 
 func earn_all(cost: Dictionary, mult := 1.0) -> void:
-	for k in cost: earn(k, float(cost[k]) * mult)
+	earn("usd", float(fold(cost).usd) * mult)
 
 func _process(dt: float) -> void:
 	_t += dt
@@ -52,14 +58,14 @@ func _process(dt: float) -> void:
 
 ## Saves: the pennies. Bank and totals are in the snapshot.
 func save_state() -> Dictionary: return _frac
-func save_apply(s: Dictionary) -> void: _frac.assign(s)
+func save_apply(s: Dictionary) -> void: _frac = {"usd": float(s.get("usd", 0.0))}
 
 func ev_sync(b: Dictionary, total: Dictionary) -> void:
 	# What a late joiner's snapshot brings was earned before they came.
 	for k in KEYS:
 		var gain := int(total[k]) - int(total_earned[k])
 		if gain > 0 and Net.synced: earned.emit(k, gain)
-	bank = b; total_earned = total
+	bank = fold(b); total_earned = fold(total)
 	changed.emit()
 
 static func short(n: float) -> String:
@@ -72,5 +78,5 @@ static func cost_text(cost: Dictionary) -> String:
 	if cost.is_empty(): return "Free"
 	var parts := PackedStringArray()
 	for k in KEYS:
-		if cost.get(k, 0) > 0: parts.append("$%s" % short(cost[k]) if k == "usd" else "%d %s" % [cost[k], SYMBOL[k]])
+		if cost.get(k, 0) > 0: parts.append("$%s" % short(cost[k]))
 	return " + ".join(parts)

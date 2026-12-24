@@ -10,7 +10,7 @@ func snap(name: String) -> void:
 func play() -> void:
 	if Game.flag("map"): GameState.map = StringName(Game.arg("map"))
 	var z := -29.0 if Terrain.canyon() else -19.0
-	await fresh(); Economy.bank = {"usd": 1500, "scr": 90, "cor": 40, "hrt": 0}
+	await fresh(); Economy.bank = {"usd": 1500}
 	p.teleport(ground(0, z + 9)); p.select_building("wood_wall"); p.bot_look(0.9, -0.12); await secs(0.6); await snap("ghost")
 	# Over the top: the whole front in one pull.
 	p.bot_press("build_cam"); await secs(0.8); p._over_pos = ground(0, z + 5); await secs(0.2)

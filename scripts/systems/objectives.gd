@@ -25,8 +25,8 @@ const REACH := 4.6
 ## The host allows for lag.
 const SLACK := 5.0
 const LOOKS := {
-	"wreck": {"name": "Scrap wreck", "do": "strip the wreck", "glyph": "scr", "color": Color("ffb45c")},
-	"fissure": {"name": "Core fissure", "do": "break out the cores", "glyph": "cor", "color": Color("c77bff")},
+	"wreck": {"name": "Old wreck", "do": "strip the wreck", "glyph": "hammer", "color": Color("ffb45c")},
+	"fissure": {"name": "Crystal fissure", "do": "break out the crystals", "glyph": "star", "color": Color("c77bff")},
 	"raid": {"name": "Dread Flag", "do": "pull it down", "glyph": "skull", "color": Color("ff3b5c")},
 	"crate": {"name": "Supply drop", "do": "pick it up", "glyph": "bag", "color": Color("5fc8ff")},
 	"crater": {"name": "Open crater", "do": "plug the crater", "glyph": "warn", "color": Color("ff7a2e")},

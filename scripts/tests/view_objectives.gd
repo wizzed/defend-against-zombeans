@@ -15,7 +15,7 @@ func play() -> void:
 	if want("maps"):
 		p.teleport(home()); await secs(0.5); o.open("raid", ground(-30, -70) if cy else ground(-60, -50)); o.open("wreck", ground(28, -60) if cy else ground(75, 20)); o.open("crate", ground(12, -120) if cy else ground(10, 90)); b.place_free("relay", Vector3(6, 0, -37) if cy else Vector3(0, 0, -46)); await secs(4.0)
 		p.teleport(ground(3, -26) if cy else ground(0, -24)); face(Vector3(0, 6, -90)); await secs(0.6); await snap("from_wall")
-		p.teleport(ground(8, -66) if cy else ground(-64, -30)); o.carry(1, {"scr": 40, "cor": 12}); face(Vector3(0, 4, -120)); p.bot_hold("recall", true); await secs(1.6); await snap("recall"); p.bot_hold("recall", false)
+		p.teleport(ground(8, -66) if cy else ground(-64, -30)); o.carry(1, {"usd": 2240}); face(Vector3(0, 4, -120)); p.bot_hold("recall", true); await secs(1.6); await snap("recall"); p.bot_hold("recall", false)
 		Game.hud.open_travel(hall()); await secs(1.0); await snap("travel"); Game.hud.close_all()
 	if want("zones") and cy:
 		await fresh(1_000_000, 4); rich(); o = Game.objectives; o._next_at = 1e9; p.max_hp = 1e7; p.hp = 1e7

@@ -41,7 +41,7 @@ func _move() -> void:
 	check(set_of.gatling.level == 2 and is_equal_approx(set_of.gatling.hp, hp) and Game.turrets._by_uid.has(set_of.gatling.uid), "the gun keeps level, dents and aim"); check(Game.units.soldier_count() == men and men >= 3, "nobody in the squad was lost (%d)" % men)
 	cmd(&"build", &"cmd_undo"); await steps(3); check(set_of.gatling.position.is_equal_approx(was.gatling), "and all of it can be taken back")
 	# No money: the walls go, the guns that cannot be paid stay.
-	await secs(8.0); wake(); Economy.bank = {"usd": 60, "scr": 90, "cor": 40, "hrt": 0}; plan = b.plan.plan_move(null); check(plan.walls == 9 and plan.stay > 0 and int(plan.cost.usd) <= 60, "with $60: %s, %d stay" % [plan.what, plan.stay])
+	await secs(8.0); wake(); Economy.bank = {"usd": 60}; plan = b.plan.plan_move(null); check(plan.walls == 9 and plan.stay > 0 and int(plan.cost.usd) <= 60, "with $60: %s, %d stay" % [plan.what, plan.stay])
 	await sweep(); wake(false)
 
 ## The buildings no bot ever bought: each shows here that it does something worth its price. Armory Link, Jump Pad, Portal,
@@ -129,11 +129,10 @@ func _life() -> void:
 	await sweep()
 
 func _economy() -> void:
-	var r := lay("refinery", Vector3(14, 0, 14)); Economy.bank = {"usd": 5000, "scr": 0, "cor": 0, "hrt": 0}
-	await secs(10.2); var got: int = Economy.bank.scr; var batch := int(r.data.lv("smelt", 1)); check(got >= batch * 4 and got <= batch * 6 and Economy.bank.usd == 5000 - got * BuildPassives.SMELT_PRICE.scr, "refinery turns coins into %d scrap in 10 s (%s)" % [got, Economy.bank])
-	Economy.bank = {"usd": 830, "scr": 0, "cor": 0, "hrt": 0}; await secs(4.2); check(Economy.bank.usd == 830, "and leaves the reserve alone (%d)" % Economy.bank.usd)
-	rich(); up(r, 2); Economy.bank = {"usd": 9000, "scr": 200, "cor": 0, "hrt": 0}; await secs(4.2); check(Economy.bank.cor >= 2, "level 2 smelts cores when scrap is plenty (%s)" % Economy.bank)
-	check(is_equal_approx(b.mat_bonus(r.position + Vector3(30, 0, 0)), 0.22) and b.mat_bonus(r.position + Vector3(45, 0, 0)) == 0.0, "drop bonus within 40 m")
+	var r := lay("refinery", Vector3(14, 0, 14)); Economy.bank = {"usd": 5000}
+	wake(false); await secs(4.2); check(Economy.bank.usd == 5000, "a refinery rests with the Siren"); wake(); Game.siren.volume = 50; await secs(10.2); var got: int = Economy.bank.usd - 5000; var rate := int(r.data.lv("gold", 1)); check(got >= rate * 8 and got <= rate * 12, "and pours %d gold in 10 s while it calls" % got)
+	rich(); up(r, 2); wake(false)
+	check(is_equal_approx(b.pay_bonus(r.position + Vector3(30, 0, 0)), 0.15) and b.pay_bonus(r.position + Vector3(45, 0, 0)) == 0.0, "drop bonus within 40 m")
 	await sweep(); rich()
 	p.teleport(ground(0, -24)); await steps(2)
 	var m := lay("magnet_pylon", Vector3(0, 0, 18)); var usd: int = Economy.bank.usd

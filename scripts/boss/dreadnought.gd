@@ -26,8 +26,8 @@ var _lungs := false
 
 func _init() -> void:
 	kind = "dreadnought"; display_name = "War-Horn Dreadnought"
-	max_hp = 24000.0; height = 13.0; radius = 3.6; base_speed = 2.7; grit = 48.0; player_grit = 110.0; slow_take = 0.6; hide = 0.8
-	loot = {"pay": 1.0, "cor": 20, "hrt": 3}
+	max_hp = 24000.0; height = 13.0; radius = 3.6; base_speed = 2.7; grit = 62.0; player_grit = 110.0; slow_take = 0.6; hide = 0.8
+	loot = {"pay": 1.15}
 
 func _setup() -> void:
 	for k: String in ["KneeL", "KneeR"]: weak_point(k, 2.0, Color("#ffb62e"), true, max_hp * 0.13, 0.9)

@@ -3,9 +3,9 @@ class_name Treasury extends RefCounted
 ## all of it cost lately. Everybody's settings, the host's rules. Lives in Game.auto; the card is TreasuryScreen.
 ##
 ## Out of the box nobody has to open it: while a Dawn Engine is going up, upgrades leave its next stage in the bank, in
-## every resource. Walls, repairs and the basic stock of the smelters go on meanwhile, or there would be no village to light.
-const WHO: Array[StringName] = [&"upgrade", &"rebuild", &"repair", &"smelt"]
-const NAMES := {&"upgrade": "Upgrades", &"rebuild": "Rebuilding", &"repair": "Repairs", &"smelt": "Smelting"}
+## every resource. Walls, and repairs go on meanwhile, or there would be no village to light.
+const WHO: Array[StringName] = [&"upgrade", &"rebuild", &"repair"]
+const NAMES := {&"upgrade": "Upgrades", &"rebuild": "Rebuilding", &"repair": "Repairs"}
 const KEEP: Array[int] = [0, 10_000, 100_000, 1_000_000]
 const KEEP_NAMES: Array[String] = ["Nothing", "$10K", "$100K", "$1M", "Next Dawn stage"]
 ## keep at this value: save for the Dawn Engine.

@@ -10,6 +10,7 @@ var units: UnitManager
 var loot: LootManager
 var siren: SirenController
 var director: WaveDirector
+var elites: Elites
 var bosses: BossManager
 var dread: Node3D
 ## The Dawn Engine and the other mega machines. Always there; lit only late in a good run.
@@ -57,6 +58,7 @@ func sys(n: StringName) -> Object:
 		&"loot": return loot
 		&"siren": return siren
 		&"director": return director
+		&"elites": return elites
 		&"bosses": return bosses
 		&"dread": return dread
 		&"dawn": return dawn

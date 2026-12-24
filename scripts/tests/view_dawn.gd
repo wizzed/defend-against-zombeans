@@ -12,7 +12,7 @@ func _ready() -> void:
 	if Game.flag("map"): GameState.map = StringName(Game.arg("map"))
 	GameState.reset(int(Game.arg("seed", "4"))); add_child(GameWorld.new())
 	await get_tree().physics_frame
-	var b := Game.build; var out := Vector3.FORWARD; Economy.bank = {"usd": 9_000_000, "scr": 9000, "cor": 9000, "hrt": 900}
+	var b := Game.build; var out := Vector3.FORWARD; Economy.bank = {"usd": 9_000_000}
 	for z in [38, 52, 66, 80, 94, 106]: _put("relay", out * z + Vector3(9, 0, 0), 2)
 	print("DAWN front=%.0f ground=%s" % [b.front() if Terrain.canyon() else -b.border_distance(Vector3.ZERO), DawnEngine.ground_won()])
 	var s := Game.siren

@@ -19,7 +19,7 @@ func _ready() -> void:
 	if Game.flag("dbg"): get_viewport().debug_draw = int(Game.arg("dbg")) as Viewport.DebugDraw
 	if Game.flag("nohud"): Game.hud.visible = false
 	if Game.flag("nossao"): get_viewport().find_world_3d().environment.ssao_enabled = false
-	Economy.bank = {"usd": 999999, "scr": 9999, "cor": 9999, "hrt": 999}
+	Economy.bank = {"usd": 999999}
 	for id in DB.weapons: if not id in p.weapons.owned: p.weapons.give(id)
 	for id in DB.gadgets: p.weapons.give_gadget(id)
 	for item in Game.arg("list", "pistol").split(",", false):

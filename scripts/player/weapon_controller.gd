@@ -97,7 +97,7 @@ func data(id: String) -> WeaponData:
 	return w.at(level(id)) if w else null
 ## Mk level, 1 to 5. The host's word, kept by GadgetSystem.
 func level(id: String) -> int: return Game.gadgets.mk_of(Net.my_id(), id) if Game.gadgets is GadgetSystem else 1
-## What the next level costs, e.g. {"usd": 130, "scr": 3}. {} when it is maxed or not yours.
+## What the next level costs, e.g. {"usd": 130}. {} when it is maxed or not yours.
 func next_cost(id: String) -> Dictionary: return DB.weapon(id).upgrade_cost(level(id) + 1) if id in owned else {}
 ## Ask the host for the next level. Same rules as buy(): near an Armory, and paid from the shared bank.
 func upgrade(id: String) -> void: GadgetSystem.cmd(&"cmd_upgrade_weapon", [id])
@@ -121,7 +121,7 @@ func fire_rate(w: WeaponData) -> float:
 	# Gloves about reloading and magazines do something for a gun that has neither.
 	if w.endless: hot *= 1.0 + 0.4 * _gloves("reload") + 0.2 * _gloves("mag")
 	return w.rate * (1.0 + _gloves("rate")) * hot * Boons.mult(&"gun_rate")
-func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage")
+func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage") * Boons.might()
 func move_mult() -> float:
 	var w := current_data()
 	return 1.0 + float(w.p("move")) if w else 1.0

@@ -39,8 +39,9 @@ static func flag(n: String) -> bool: return bool(_data().flags.get(n, false))
 static func set_flag(n: String, v: bool) -> void: _data().flags[n] = v; _save()
 ## The run on screen now, as a record.
 static func current() -> Dictionary:
-	return {"time": GameState.run_time, "relax": GameState.relax_time, "kps": GameState.peak_kps, "volume": GameState.peak_volume, "built": GameState.buildings_built,
+	var run := {"goal": GameState.goal, "guns": GameState.peak_guns, "boss": GameState.boss_hand / maxf(1.0, GameState.boss_n), "time": GameState.run_time, "relax": GameState.relax_time, "kps": GameState.peak_kps, "volume": GameState.peak_volume, "built": GameState.buildings_built,
 		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "map": String(GameState.map), "size": String(GameState.size), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "grades": Game.boons.grades.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
+	run.score = int(RunScore.of(run).get("total", -1)); return run
 ## What fell in a run: {"tiers": [5 totals], "hand": by players, "auto": by the village, "share": hand / all}. {} for records without it.
 static func toll(run: Dictionary) -> Dictionary:
 	var k: Array = run.get("kinds", [])
@@ -71,14 +72,15 @@ static func mark(run: Dictionary) -> String:
 # ---------------------------------------------------------------- top 10
 
 const TOP := 10
-## The three rankings. "time" is the one that counts; the others look at the same runs from another side.
-const ORDERS: Array[StringName] = [&"time", &"kinds", &"hand"]
+## The rankings. "score" is the one that counts, see RunScore; the others look at the same runs from another side.
+const ORDERS: Array[StringName] = [&"score", &"time", &"kinds", &"hand"]
 ## How much health the horde of a run had to lose: kills weighted by the hp of their tier. -1 when it was not counted.
 static func toughness(run: Dictionary) -> float:
 	var t := toll(run)
 	if t.is_empty(): return -1.0
 	return float(t.hp)
 static func _rank(run: Dictionary, by: StringName) -> float:
+	if by == &"score": return -float(RunScore.total(run))
 	if by == &"kinds": return -toughness(run)
 	if by == &"hand": var t := toll(run); return -float(t.share) if not t.is_empty() else 1.0
 	return float(run.time)
@@ -93,12 +95,13 @@ static func _all(k: String) -> Array:
 	var tops: Variant = _data().get("tops")
 	if tops is Dictionary and tops.get(k) is Array: return tops[k]
 	return [_d.runs.get(k, {}), _d.runs.get(k + "_side", {})].filter(func(r: Dictionary) -> bool: return not r.is_empty())
-## Up to ten runs, best first: &"time" fastest, &"kinds" toughest horde, &"hand" most killed by players. Hands-off and continued
+## Up to ten runs, best first: &"score" highest, &"time" fastest, &"kinds" toughest horde, &"hand" most killed by players. Hands-off and continued
 ## runs are in it, see mark(). Runs from before kills were sorted by kind come last in the other two.
 static func top(players: int, goal: int, map := &"", by := &"time", size := &"") -> Array[Dictionary]:
 	var out: Array[Dictionary] = []; out.assign(_sorted(_all(key(players, goal, map, size)), by)); return out
 ## The number a ranking goes by, in words.
 static func score_text(run: Dictionary, by := &"time") -> String:
+	if by == &"score": return UI.commas(RunScore.total(run)) if RunScore.total(run) >= 0 else "no score"
 	if by == &"time": return GameState.clock(run.time)
 	var t := toll(run)
 	if t.is_empty(): return "not counted"

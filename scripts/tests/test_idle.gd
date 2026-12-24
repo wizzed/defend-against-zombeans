@@ -26,7 +26,7 @@ func play() -> void:
 
 # ---------------------------------------------------------------- short checks
 
-func lot() -> void: Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}
+func lot() -> void: Economy.bank = {"usd": 900_000_000}
 func put(id: String, x: float, z: float, lv := 1, rot := 0) -> Building: return b.place_free(id, b.snap(Vector3(x, 0, z), id, rot), rot, lv)
 func job(id: StringName) -> bool: return Game.auto.on(id)
 ## Everything the engine needs but the light.
@@ -83,7 +83,7 @@ func _cut() -> void:
 ## Who may spend what.
 func _bank() -> void:
 	await village(); var t := Game.auto.treasury; var g := put("gatling", 6, 24); var x := await sun(2); var need := x.data.upgrade_cost(2)
-	Economy.bank = {"usd": int(need.usd) + 900, "scr": 90000, "cor": 90000, "hrt": 9000}; await secs(6.0); check(g.level == 1 and int(Economy.bank.usd) >= int(need.usd), "a rising engine: upgrades leave its next stage alone (%s)" % Economy.cost_text(need))
+	Economy.bank = {"usd": int(need.usd) + 900}; await secs(6.0); check(g.level == 1 and int(Economy.bank.usd) >= int(need.usd), "a rising engine: upgrades leave its next stage alone (%s)" % Economy.cost_text(need))
 	cmd(&"auto", &"cmd_treasury", ["on", 14]); lot(); await secs(6.0); check(g.level == 1, "upgrades switched off: nothing goes up"); cmd(&"auto", &"cmd_treasury", ["on", 15]); await secs(6.0); check(g.level > 1, "and on again")
 	await secs(1.0); check(t.last_minute()[0] > 0 and t.total[0] > 0, "the ledger knows ($%d)" % t.last_minute()[0])
 	put("siren_keeper", 22, 6); b.ev_upgraded(x.uid, 5, 0); var far := put("gatling", 20, 60) if Terrain.canyon() else put("gatling", 60, 60); await secs(1.0); lot(); await secs(40.0); check(Game.auto.running() and x.level == 5, "lit: nobody feeds the sun unasked"); check(far.level == far.data.max_level(), "all six jobs: the whole village is in reach (%d)" % far.level)
@@ -173,7 +173,7 @@ func _boss() -> void:
 
 ## Somewhere legal near the hall.
 func near_hall(id: String) -> Vector3:
-	var bank := Economy.bank; Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}; var out := Vector3.INF
+	var bank := Economy.bank; Economy.bank = {"usd": 900_000_000}; var out := Vector3.INF
 	for r in range(8, 90, 3):
 		for k in 24:
 			var at := b.snap(Vector3(cos(k * TAU / 24.0) * r, 0, sin(k * TAU / 24.0) * r), id, 0)
@@ -256,7 +256,7 @@ func _watch() -> void:
 			st.hall_low = minf(st.hall_low, b.town_hall.ratio()) if b.town_hall else 0.0
 			tick += 1
 			if tick % 600 == 0:
-				for m: String in ["usd", "scr", "cor", "hrt"]: if Economy.bank[m] == 0: st.zero[m] = st.zero.get(m, 0) + 10
+				for m: String in ["usd"]: if Economy.bank[m] == 0: st.zero[m] = st.zero.get(m, 0) + 10
 		vol = s.volume
 		if now > stop: st.end = "TIME"; _tell()
 	while true: await get_tree().physics_frame  # The bot closes the game.

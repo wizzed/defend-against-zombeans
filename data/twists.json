@@ -7,7 +7,7 @@
  {"id": "big_guns", "mul": {"gun_damage": 1.3}},
  {"id": "moon", "mul": {"jump": 1.9, "walk": 1.1}},
  {"id": "traps", "mul": {"trap_damage": 1.6, "trap_coins": 1.2}},
- {"id": "scrapyard", "mul": {"mats": 1.6}},
+ {"id": "scrapyard", "mul": {"lucky": 2.5}},
  {"id": "garrison", "mul": {"soldier_hp": 1.5, "soldier_damage": 1.35}},
  {"id": "oak", "mul": {"wall_hp": 1.7}},
  {"id": "tinker", "mul": {"gadget_wait": 0.55}},
@@ -25,6 +25,6 @@
  {"id": "big_bosses", "mul": {"boss_hp": 1.3}},
  {"id": "poor", "mul": {"coins": 0.88}},
  {"id": "near_towers", "mul": {"turret_reach": 0.92}},
- {"id": "slow_hands", "mul": {"gadget_wait": 1.5, "mats": 0.85}}
+ {"id": "slow_hands", "mul": {"gadget_wait": 1.5, "lucky": 0.7}}
 ]
 }

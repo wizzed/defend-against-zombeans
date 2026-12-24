@@ -1,7 +1,7 @@
 class_name HudVitals extends HudPart
 ## Bottom left: bank with gain pops, health, armor, the crew's level and stamina.
-var _shown := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
-var _gain := {}; var _gain_t := {}; var _bump := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
+var _shown := {"usd": 0.0}
+var _gain := {}; var _gain_t := {}; var _bump := {"usd": 0.0}
 var _pops: Array[Dictionary] = []
 var _hp := 1.0; var _ghost := 1.0; var _flash := 0.0
 ## 1 when the crew goes up a level, fading: a gold ring around health, and what it grew by.
@@ -12,7 +12,7 @@ var _fresh := 9.0
 ## Room each number takes at full size. It grows at once and gives way only after HOLD quiet seconds,
 ## so 999.9K and 1.00M taking turns do not make the whole purse breathe.
 const HOLD := 4.0
-var _wide := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}; var _wide_t := {"usd": 0.0, "scr": 0.0, "cor": 0.0, "hrt": 0.0}
+var _wide := {"usd": 0.0}; var _wide_t := {"usd": 0.0}
 static func _full(k: String) -> int: return 32 if k == "usd" else 26
 func _measure(dt: float) -> void:
 	for k in Economy.KEYS:
@@ -26,29 +26,17 @@ func _ready() -> void:
 	Economy.earned.connect(_on_earned)
 	(func() -> void: if Game.boons: Game.boons.leveled.connect(func(_l: int, by: float) -> void: _more = by if _up <= 0.0 else _more + by; _up = 1.0)).call_deferred()
 
-const WIDE := {"usd": 36.0, "scr": 214.0, "cor": 328.0, "hrt": 442.0}
+const WIDE := {"usd": 36.0}
 static func _short(k: String, v: int) -> String: return (Economy.short(v) if k == "usd" else "%.1fK" % (v / 1000.0) if v < 10000 else "%dK" % (v / 1000)) if v >= 100000 or (k != "usd" and v >= 1000) else UI.commas(v)
-## The purse moves together while the build tray, or a big hotbar, needs its right end: {w, x: per resource, small: how much smaller, end}
+## As long as the number in it, and smaller only while a big build tray needs the room: {w, x: per resource, small: how much smaller}
 func purse() -> Dictionary:
-	var bar := Game.hud.build_bar if Game.hud else null; var out := {"w": 560.0, "x": WIDE, "small": 0, "end": 0.0}
-	var z := maxf(0.01, get_global_transform().get_scale().x); var hot := Game.hud.hotbar if Game.hud else null; var b := clampf(bar._s.x, 0.0, 1.0) if bar else 0.0
-	var beside := (hot.global_position.x + 32.0 * hot.get_global_transform().get_scale().x - global_position.x) / z - 10.0 if hot else 560.0
-	var room := lerpf(beside, (bar.tray_left() - global_position.x) / z - 10.0, b) if bar else 560.0
-	var n := 0.0 if room >= 560.0 else 1.0 if beside < 560.0 else b; var at := {}
+	var bar := Game.hud.build_bar if Game.hud else null; var out := {"w": 0.0, "x": WIDE, "small": 0}
+	var z := maxf(0.01, get_global_transform().get_scale().x)
+	var room := lerpf(560.0, (bar.tray_left() - global_position.x) / z - 10.0, clampf(bar._s.x, 0.0, 1.0)) if bar else 560.0
 	while true:
-		var x := 30.0
-		for k in Economy.KEYS: at[k] = lerpf(WIDE[k], x, n); out.end = at[k] + 24.0 + _wide[k] * float(_full(k) - out.small) / _full(k); x += out.end - at[k] + 28.0
-		if n == 0.0 or out.end <= room - 14.0 or out.small >= 12: break
+		out.w = maxf(150.0, WIDE.usd + 26.0 + _wide.usd * float(32 - out.small) / 32.0 + 26.0)
+		if out.w <= room or out.small >= 12: return out
 		out.small += 1
-	out.x = at; out.w = lerpf(560.0, room, n)
-	# Early on the purse is only as long as what is in it.
-	var u := Game.hud.show_ if Game.hud else null
-	if u and u.k("hrt") < 1.0:
-		var end := 0.0
-		for k in Economy.KEYS:
-			var s := 1.0 if k == "usd" else clampf(u.k(k), 0.0, 1.0)
-			if s > 0.0: end = lerpf(end, at[k] + 24.0 + _wide[k] * float(_full(k) - out.small) / _full(k) + 26.0, s)
-		out.w = minf(out.w, end)
 	return out
 
 func _on_earned(res: String, n: int) -> void: _gain[res] = _gain.get(res, 0) + n
@@ -81,11 +69,10 @@ func _draw() -> void:
 	UI.plate(ci, bank, UI.PLUM, {"r": 22, "inset": UI.PLUM_3, "inset_gap": 6.0, "wonk": 2.5, "seed": 21, "shine": false})
 	var xs: Dictionary = fit.x
 	for k in Economy.KEYS:
-		var p: Vector2 = bank.position + Vector2(xs[k], 27); var b: float = _bump[k]; var s := 1.0 if k == "usd" else Game.hud.show_.k(k)
-		if s < 0.5: continue
+		var p: Vector2 = bank.position + Vector2(xs[k], 27); var b: float = _bump[k]; var s := 1.0
 		Glyphs.draw(ci, k, p - Vector2(0, b * 5.0), (40 + b * 9.0) * s, UI.RES_COLOR[k], 4, sin(b * 6.0) * 0.12)
 		var v := int(_shown[k])
-		UI.text(ci, p + Vector2(26 if fit.x == WIDE else 24, 0), _short(k, v), (32 if k == "usd" else 26) - fit.small, UI.CREAM.lerp(UI.GOLD, b), 0, UI.black)
+		UI.text(ci, p + Vector2(26, 0), _short(k, v), (32 if k == "usd" else 26) - fit.small, UI.CREAM.lerp(UI.GOLD, b), 0, UI.black)
 	for p in _pops:
 		var e: float = 1.0 - pow(1.0 - minf(1.0, p.t / 0.45), 3.0); var a := clampf((0.9 - p.t) * 4.0, 0, 1)
 		UI.text(ci, bank.position + Vector2(xs[p.k] + 10, -6 - e * 30.0), "+" + (UI.commas(p.n) if p.n < 10000 else Economy.short(p.n)), 28, Color(UI.RES_COLOR[p.k].lightened(0.2), a), 1, UI.black, 5, Color(UI.INK, a))
@@ -123,7 +110,7 @@ func _draw() -> void:
 func _draw_level(ci: RID, h: float) -> void:
 	var k := clampf(Game.hud.show_.k("level"), 0.0, 1.0) if Game.hud else 1.0
 	if k < 0.05 or Game.boons == null: return
-	var l := Game.boons.level; var top := Boons.LEVELS.size(); var y := h - 31.0
+	var l := Game.boons.level; var top := Boons.XP.size(); var y := h - 31.0
 	var from := 1; var to := top
 	for c in Boons.CARDS_AT:
 		if c > l: to = c; break
@@ -132,7 +119,7 @@ func _draw_level(ci: RID, h: float) -> void:
 	UI.rr(ci, Rect2(a - 4, y - 7, w + 8, 14), 7, UI.INK)
 	for i in n:
 		var r := Rect2(a + w * i / n + (1.5 if i > 0 else 0.0), y - 3, w / n - (3.0 if n > 1 else 0.0), 6)
-		var f := 1.0 if done or from + i < l else Boons.progress(GameState.kills) if from + i == l else 0.0
+		var f := 1.0 if done or from + i < l else Boons.progress(GameState.xp) if from + i == l else 0.0
 		UI.rr(ci, r, 3, UI.PLUM_3)
 		if f > 0.0: UI.rr(ci, Rect2(r.position, Vector2(maxf(3.0, r.size.x * f), r.size.y)), 3, UI.GOLD)
 	if not done:

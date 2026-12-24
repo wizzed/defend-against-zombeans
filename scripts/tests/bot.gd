@@ -2,6 +2,7 @@ class_name Bot extends Node
 ## Plays the game through the same commands a person uses, at a person's pace, and logs the run as CSV.
 ##   tools/gd.sh bot --headless --fixed-fps 60 res://scenes/main.tscn -- --bot --goal=1000000 --log=C:/.../run.csv
 ## --skill=0.2..1     aim, speed of hand and judgement on the dial
+## --few=15           never more guns and barracks than this: levels them up, spends on its own guns and shoots. What the score rewards.
 ## --quit_at=<game seconds>   --bank=<coins>  rich start
 ## --afk_from=lit|jobs|<seconds>   from then on it touches nothing: Dawn Engine lit, all six jobs running, or run time
 ## --snap=<prefix>    writes <prefix>_<minute>.snap every 5 minutes, and --start=<file.snap> continues from one
@@ -22,8 +23,8 @@ const ROW := {"frost": 1, "ammo_crate": 0, "magnet_pylon": 1, "barracks": 2, "ov
 ## Wall pieces (4 m each, from the middle) kept low and wooden, for a tree where taller walls stop bullets.
 const LOW := 0
 const PUSH_GUNS: Array[int] = [14, 20, 26, 32, 38, 44, 50]
-const SMELT := {"scr": 45, "cor": 240, "hrt": 4000}
 var skill := 0.7
+var _few := 0
 var log_file: FileAccess
 var _t_act := 0.0; var _t_log := 0.0; var _t_aim := 0.0; var _t_hand := 0.0; var _t_shop := 20.0; var _t_tower := 0.0
 var _target := -1
@@ -48,7 +49,7 @@ var _snap_n := 0
 var _t0 := 0.0
 
 func _ready() -> void:
-	skill = float(Game.arg("skill", "0.7"))
+	skill = float(Game.arg("skill", "0.7")); _few = int(Game.arg("few", "0"))
 	var f := float(Game.arg("fast", "1"))
 	Engine.time_scale = f
 	Engine.physics_ticks_per_second = int(60 * f)
@@ -56,9 +57,9 @@ func _ready() -> void:
 	if Game.flag("goal"): GameState.goal = int(Game.arg("goal"))
 	if Game.flag("log"):
 		log_file = FileAccess.open(Game.arg("log"), FileAccess.WRITE)
-		log_file.store_line("t,kills,kps,volume,effective,siren,mix,alive,usd,scr,cor,hrt,earned,buildings,turrets,hall,gun,php,sim_ms,fps,nodes,front,gunkills,atwall,mk,downs,jobs,hype,boss,flood,gone,again,dark,hall_lv")
+		log_file.store_line("t,kills,kps,volume,effective,siren,mix,alive,usd,scr,cor,hrt,earned,buildings,turrets,hall,gun,php,sim_ms,fps,nodes,front,gunkills,atwall,mk,downs,jobs,hype,boss,flood,gone,again,dark,hall_lv,xp,level,guns,score")
 	if Game.flag("start"): _load_snap(Game.arg("start"))
-	if Game.flag("bank"): Economy.bank = {"usd": int(Game.arg("bank")), "scr": 20000, "cor": 12000, "hrt": 200}
+	if Game.flag("bank"): Economy.bank = {"usd": int(Game.arg("bank"))}
 	_plan_yard(); Game.build.border_changed.connect(_plan_yard)
 	Game.build.removed.connect(func(_b: Building, destroyed: bool) -> void:
 		if destroyed: _gone += 1
@@ -93,6 +94,7 @@ func _on_phase(p: int) -> void:
 		_log()
 		print("BOT END ", _state())
 		print("BOT RESULT %s time=%s kills=%d peak_kps=%.0f relax=%s built=%d" % [GameState.Phase.keys()[p], GameState.clock(GameState.run_time), GameState.kills, GameState.peak_kps, GameState.clock(GameState.relax_time), GameState.buildings_built])
+		print("BOT SCORE %s  %s" % [UI.commas(maxi(0, int(Records.current().score))), ", ".join(RunScore.parts(Records.current()))])
 		get_tree().create_timer(4.0).timeout.connect(get_tree().quit)
 
 ## A person walks around a turret in the way; the bot only walks straight. When it gets nowhere it is put where
@@ -449,7 +451,8 @@ func _active(b: Building) -> bool:
 func guns() -> int:
 	var n := 0
 	for t in Game.build.of_kind("turret"): if _active(t): n += 1
-	return n
+	# Few but tall ones: it moves on as if it had the usual sixty.
+	return n if _few == 0 else int(n * 60.0 / _few)
 ## Things that follow the front are counted there. The rest is counted anywhere.
 func _have(id: String) -> int:
 	var d := DB.building(id)
@@ -513,7 +516,7 @@ func _trap_one() -> bool:
 	var b := Game.build; var n := 0
 	for x: Building in b.of_kind("hazard"): if _active(x) and b.border_distance(x.position) > -8.0: n += 1
 	if n >= mini(36, guns() * 2) or _at_wall > _nerve(): return false
-	var teeth := "grinder" if Economy.bank.usd > 2500 and Economy.bank.cor > 6 else "spikes"
+	var teeth := "grinder" if Economy.bank.usd > 2500 else "spikes"
 	for k in 18:
 		for id: String in [teeth, "tar_pit"]:
 			var d := DB.building(id); var off := d.size.y * 0.5 + (4.0 if id == "tar_pit" else 0.0)
@@ -552,6 +555,7 @@ func _count_all(id: String) -> int: return Game.build.count(id)
 
 func _put(plan: String) -> bool:
 	var b := Game.build; var d := DB.building(plan)
+	if _few > 0 and d.kind in ["turret", "barracks"] and RunScore.guns_now() >= _few: _fails[plan] = 9; return false
 	if not _spare(b.price(plan)): return false
 	if _canyon() and d.kind == "hazard":
 		for x: float in [0.0, -12.0, 12.0, -24.0, 24.0]:
@@ -586,7 +590,7 @@ func _try(id: String, at: Vector3) -> bool:
 	if Game.build.why_not(id, pos, 0) != "": return false
 	_cmd(&"build", &"cmd_place", [id, pos, 0]); return true
 
-static func _worth(c: Dictionary) -> float: return float(c.get("usd", 0)) + c.get("scr", 0) * 45.0 + c.get("cor", 0) * 240.0 + c.get("hrt", 0) * 4000.0
+static func _worth(c: Dictionary) -> float: return float(c.get("usd", 0))
 
 ## The best gun for the money. The richer the village, the less the price matters.
 func _best_gun() -> String:
@@ -738,8 +742,8 @@ func _bubble() -> bool:
 	return false
 
 func _wall_id() -> String:
-	if Economy.bank.usd > 400000 and Economy.bank.cor > 60 and Economy.bank.scr > 200: return "titan_wall"
-	return "steel_wall" if Economy.bank.usd > 12000 and Economy.bank.scr > 120 else "wood_wall"
+	if Economy.bank.usd > 400000: return "titan_wall"
+	return "steel_wall" if Economy.bank.usd > 12000 else "wood_wall"
 func _wall_z() -> float: return Game.build.front() + 2.0
 func _walls_missing() -> int:
 	if not _canyon(): return 0
@@ -784,8 +788,6 @@ func _spare(cost: Dictionary) -> bool:
 	if _goal_cost.is_empty(): return true
 	var keep := minf(float(_goal_cost.get("usd", 0)), (float(Economy.total_earned.usd) - _saved_from) * (0.9 if _strong else 0.5))
 	if float(Economy.bank.usd) - float(cost.get("usd", 0)) < keep: return false
-	for m: String in ["scr", "cor", "hrt"]:
-		if cost.has(m) and int(Economy.bank[m]) - int(cost[m]) < int(_goal_cost.get(m, 0)): return false
 	return true
 
 ## Next thing to buy at the Armory: ["gun"|"mark"|"gear", id], or [] for nothing yet.
@@ -849,7 +851,7 @@ func _load_snap(path: String) -> void:
 	while GameState._next_ms < GameState.boss_count() and GameState.kills >= GameState.boss_at(GameState._next_ms): GameState._next_ms += 1
 	Economy.bank = d.bank; Economy.total_earned = d.earned
 	if d.has("boons"): Game.boons.net_apply(d.boons)
-	else: while Game.boons.next < Boons.CARDS_AT.size() and GameState.kills >= Boons.at(Game.boons.next): Game.boons.next += 1
+	else: while Game.boons.next < Boons.CARDS_AT.size() and GameState.xp >= Boons.at(Game.boons.next): Game.boons.next += 1
 	Game.siren.ev_level(d.siren[1]); Game.siren.ev_unlocked(d.siren[3]); Game.siren.ev_mix(d.siren[2])
 	Game.build.net_apply(d.build)
 	var l: Dictionary = Game.gadgets.loadout(me)
@@ -870,9 +872,9 @@ func _gun_kills() -> int: return int(Game.horde.kills_by[HordeManager.Src.PLAYER
 func _log() -> void:
 	var s := Game.siren; var bank := Economy.bank; var b := Game.build; var w := Game.player.weapons
 	var hall: Building = b.town_hall; var mine := _gun_kills()
-	var row := [int(GameState.run_time), GameState.kills, "%.1f" % GameState.kps, s.volume, int(s.effective()), s.level, "/".join(Array(s.mix).map(func(x): return str(x))), Game.horde.alive_count, bank.usd, bank.scr, bank.cor, bank.hrt, Economy.total_earned.usd, b.buildings.size(), b.of_kind("turret").size(), "%.2f" % (hall.hp / hall.max_hp() if hall else 0.0), w.current_id(), int(Game.player.hp), "%.2f" % Game.horde.sim_ms, Engine.get_frames_per_second(), get_tree().get_node_count(), int(b.front()) if _canyon() else -int(b.count("relay")), mine, _at_wall, w.level(w.current_id()) if w.has_method("level") else 1]
+	var row := [int(GameState.run_time), GameState.kills, "%.1f" % GameState.kps, s.volume, int(s.effective()), s.level, "/".join(Array(s.mix).map(func(x): return str(x))), Game.horde.alive_count, bank.usd, 0, 0, 0, Economy.total_earned.usd, b.buildings.size(), b.of_kind("turret").size(), "%.2f" % (hall.hp / hall.max_hp() if hall else 0.0), w.current_id(), int(Game.player.hp), "%.2f" % Game.horde.sim_ms, Engine.get_frames_per_second(), get_tree().get_node_count(), int(b.front()) if _canyon() else -int(b.count("relay")), mine, _at_wall, w.level(w.current_id()) if w.has_method("level") else 1]
 	var auto: Variant = Game.get("auto"); var hype: Variant = Game.get("hype"); var big: BigEnemy = Game.bosses.colossus if Game.bosses else null
-	row.append_array([_downs, "".join(auto.jobs().map(func(j: Dictionary) -> String: return "1" if j.on else "0")) if auto else "-", "%.2f" % (hype.value if hype else 0.0), "%.2f" % (big.hp / big.max_hp if big and is_instance_valid(big) else 0.0), "%.2f" % float(Game.director.flood), _gone, _again, int(_dark), hall.level if hall else 0])
+	row.append_array([_downs, "".join(auto.jobs().map(func(j: Dictionary) -> String: return "1" if j.on else "0")) if auto else "-", "%.2f" % (hype.value if hype else 0.0), "%.2f" % (big.hp / big.max_hp if big and is_instance_valid(big) else 0.0), "%.2f" % float(Game.director.flood), _gone, _again, int(_dark), hall.level if hall else 0, int(GameState.xp), Game.boons.level if Game.boons else 1, GameState.peak_guns, int(Records.current().score)])
 	var line := ",".join(row.map(func(x): return str(x)))
 	if log_file: log_file.store_line(line); log_file.flush()
 	if int(GameState.run_time) % 60 < 10:

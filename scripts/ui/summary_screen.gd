@@ -1,13 +1,16 @@
 class_name SummaryScreen extends UiScreen
 ## Victory card: official time, splits against the best, the numbers worth bragging about, and who did what.
 var run := {}; var best := {}
+## The best score there was before this one, -1 for none.
+var _high := -1
 var _t := 0.0
 var _first: TinButton
 func pad_default() -> Control: return _first
 var _confetti: Array[Dictionary] = []
 func _ready() -> void:
 	closable = false; dim = 0.78; stage.draw.connect(_draw_card)
-	run = Records.current(); best = Records.submit(run); _rank()
+	run = Records.current(); var tops := Records.top(Records.players(), GameState.goal, &"", &"score"); _high = RunScore.total(tops[0]) if not tops.is_empty() else -1
+	best = Records.submit(run); _rank()
 	var x := 560.0
 	if Net.is_host():
 		var b := TinButton.make("Go again", UI.RED, func(): RunFlow.retry(false), "play", 38); UI.place(b, stage, Rect2(x, 950, 330, 96)); focus(b); _first = b; x += 350
@@ -54,7 +57,12 @@ func _draw_card() -> void:
 	UI.title(ci, Vector2(960, 134), "VILLAGE SAVED", 84, UI.CREAM, 1)
 	# Time
 	UI.text(ci, Vector2(960, 258), "%s zombeans, %s" % [UI.commas(GameState.goal), "solo" if solo else "%d players" % maxi(2, GameState.stats.size())], 30, UI.PLUM_3, 1)
-	UI.title(ci, Vector2(960, 336), GameState.clock(run.time), 124, UI.GOLD, 1, 9.0, 12)
+	# The score is what counts, the time stands beside it. A run without one (a goal typed by a test) shows the time alone.
+	var points := RunScore.total(run)
+	if points < 0: UI.title(ci, Vector2(960, 336), GameState.clock(run.time), 124, UI.GOLD, 1, 9.0, 12)
+	else:
+		var k := 1.0 - pow(1.0 - clampf((_t - 0.3) / 1.4, 0.0, 1.0), 3.0); UI.title(ci, Vector2(900, 318), UI.commas(roundi(points * k)), 82, UI.GOLD, 1, 8.0, 11); UI.text(ci, Vector2(1390, 328), GameState.clock(run.time), 54, UI.INK, 1, UI.black)
+		UI.text(ci, Vector2(900, 387), "New high score" if _high >= 0 and points > _high else "Score" if _high < 0 else "Score. Your best is %s" % UI.commas(_high), 23, UI.GREEN_2 if points > _high and _high >= 0 else UI.PLUM_3, 1, UI.black); UI.text(ci, Vector2(1390, 387), "Time", 23, UI.PLUM_3, 1, UI.black)
 	# A continued or hands-off run never takes the place of a clean one, however fast.
 	var gap := 0.0 if best.is_empty() else float(best.time) - float(run.time); var said := ""; var good := true
 	if best.is_empty(): said = "First win. That is the time to beat."
@@ -71,10 +79,11 @@ func _draw_card() -> void:
 	else:
 		tolls(ci, Rect2(330, 474, 1260, 130), toll, true)
 		var ranks := PackedStringArray()
-		if _place.has(&"kinds"): ranks.append("%s toughest horde" % _place[&"kinds"])
-		if _place.has(&"hand"): ranks.append("%s by hand" % _place[&"hand"])
+		if points >= 0: ranks.append("     ".join(RunScore.parts(run).slice(1)))
+		if points < 0 and _place.has(&"kinds"): ranks.append("%s toughest horde" % _place[&"kinds"])
+		if points < 0 and _place.has(&"hand"): ranks.append("%s by hand" % _place[&"hand"])
 		if GameState.giants(): ranks.append("%s giants and %s titans among them" % [UI.commas(int(toll.grades[1])), UI.commas(int(toll.grades[2]))])
-		if not ranks.is_empty(): UI.text(ci, Vector2(960, 584), ", ".join(ranks), 23, UI.RED_2, 1, UI.black)
+		if not ranks.is_empty(): UI.text(ci, Vector2(936, 584), ", ".join(ranks), 23, UI.RED_2, 1, UI.black)
 	if Talents.gained > 0: seeds(ci, Vector2(1690, 190), _t)
 	# Numbers
 	var rows := [["bean", "Relax time", GameState.clock(run.relax, false)], ["skull", "Peak kills/s", UI.commas(roundi(run.kps))], ["horn", "Loudest", "%d%%" % roundi(run.volume)], ["hammer", "Buildings", UI.commas(run.built)], ["usd", "Coins earned", Economy.short(run.usd)], ["flag", "World", GameState.seed_text(int(run.seed))]]

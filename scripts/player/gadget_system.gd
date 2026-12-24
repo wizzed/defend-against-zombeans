@@ -191,7 +191,7 @@ func _unlocked(id: String) -> bool:
 		"orbital_beacon": return Game.turrets != null and Game.turrets.has_orbital()
 	return true
 
-func _mult(peer: int) -> float: return 1.0 + float(DB.gear_item("gloves", loadout(peer).gear.gloves).get("dmg", 0.0))
+func _mult(peer: int) -> float: return (1.0 + float(DB.gear_item("gloves", loadout(peer).gear.gloves).get("dmg", 0.0))) * Boons.might()
 
 # ---------------------------------------------------------------- shots that need the host
 

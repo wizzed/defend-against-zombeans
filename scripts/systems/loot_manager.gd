@@ -7,13 +7,13 @@ const LIFE := 45.0
 const LATE := 0.5
 const FLY := 0.38
 const ARC := 0.5
-const KEYS: Array[String] = ["usd", "scr", "cor", "hrt"]
-## One MultiMesh per look: the four resources, then a coin stack for big piles.
-const MODELS: Array[String] = ["props/coin", "props/scrap", "props/core", "props/heart", "props/coin_stack"]
-const STACK := 4
+const KEYS: Array[String] = ["usd"]
+## One MultiMesh per look: a coin, and a stack of them for big piles.
+const MODELS: Array[String] = ["props/coin", "props/coin_stack"]
+const STACK := 1
 const STACK_AT := 400.0
-const TINT: Array[Color] = [Color("#ffc93c"), Color("#a9b4c2"), Color("#b45cff"), Color("#ff3557"), Color("#ffc93c")]
-const SOUNDS: Array[StringName] = [&"coin", &"pickup_scr", &"pickup_cor", &"pickup_hrt"]
+const TINT: Array[Color] = [Color("#ffc93c"), Color("#ffc93c")]
+const SOUNDS: Array[StringName] = [&"coin"]
 enum { FREE, REST, HOMING, CLAIMED }
 
 const CODE := """
@@ -58,7 +58,7 @@ var _free := PackedInt32Array()
 ## 2 m cell and resource -> slot, for merging.
 var _cell: Dictionary[int, int] = {}
 var _mm: Array[MultiMesh] = []; var _mats: Array[ShaderMaterial] = []
-var _bank := PackedFloat32Array([0, 0, 0, 0])
+var _bank := PackedFloat32Array([0])
 var _t := 0.0; var _t_scan := 0.0; var _t_bank := 0.0; var _t_net := 0.0; var _t_snd := 0.0
 var _streak := 0; var _t_streak := 0.0
 var _net_new := PackedInt32Array(); var _net_gone := PackedInt32Array()
@@ -82,7 +82,7 @@ func _ready() -> void:
 			var m := ShaderMaterial.new(); m.shader = sh
 			var lit := mm.mesh.surface_get_material(f) == ModelLib.material("M_glow")
 			m.set_shader_parameter("tint", TINT[r]); m.set_shader_parameter("use_tint", 0.0 if real else 1.0)
-			m.set_shader_parameter("glow", 1.8 if lit else [0.0, 0.0, 0.35, 0.6, 0.0][r])
+			m.set_shader_parameter("glow", 1.8 if lit else 0.0)
 			mm.mesh.surface_set_material(f, m); _mats.append(m)
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		mi.custom_aabb = Land.box(-20, 80)
@@ -90,9 +90,7 @@ func _ready() -> void:
 		add_child(mi); _mm.append(mm)
 
 func _stand_in(r: int) -> Mesh:
-	if r == 0 or r == STACK: var c := CylinderMesh.new(); c.top_radius = 0.28; c.bottom_radius = 0.28; c.height = 0.1; c.radial_segments = 12; return c
-	if r == 3: var s := SphereMesh.new(); s.radius = 0.35; s.height = 0.7; s.radial_segments = 10; s.rings = 5; return s
-	var b := BoxMesh.new(); b.size = Vector3(0.4, 0.4, 0.4); return b
+	var c := CylinderMesh.new(); c.top_radius = 0.28; c.bottom_radius = 0.28; c.height = 0.1; c.radial_segments = 12; return c
 
 # ---------------------------------------------------------------- drops
 
@@ -103,14 +101,13 @@ func on_kill(tier: int, at: Vector3, _variant: int, _src: int, _peer: int, share
 	var usd := float(d.usd) * HordeManager.GRADE_PAY[grade] * share * Boons.pay(_src)
 	var b := Game.build
 	if Game.siren: usd *= Game.siren.usd_mult()
-	if b: usd *= 1.0 + b.usd_bonus(at)
+	if b: usd *= 1.0 + b.usd_bonus(at) + b.pay_bonus(at)
+	# Now and then a lucky one. Sleepers shot from inside keep their small share of the luck too.
+	if randf() < d.lucky * Boons.mult(&"lucky") * minf(share, 1.0) * HordeManager.GRADE_LUCK[grade]:
+		usd *= lucky_pays()
+		if Game.fx: Game.fx.glint(at + Vector3.UP, "usd")
 	_spawn(at, 0, usd)
-	# Coins always. Each of the other three has its own chance; a sleeper shot from inside gives its small share of those too.
-	var luck := Boons.mult(&"mats") * (1.0 + (b.mat_bonus(at) if b else 0.0)) * minf(share, 1.0) * HordeManager.GRADE_LUCK[grade]
-	for k in range(1, KEYS.size()):
-		# The expected count, with the fraction as luck.
-		var n := int(float(d.drops[KEYS[k]]) * luck + randf())
-		if n > 0: _spawn(at, k, n)
+static func lucky_pays() -> float: return float(DB.lucky_pays)
 
 ## Host only. Boss rewards, crates and the like.
 func drop(at: Vector3, r: String, n: int) -> void:
@@ -152,9 +149,8 @@ func _unlist(i: int) -> void:
 	_mm[v].visible_instance_count = l.size()
 	if last != i: _write(last)
 
-static func size_for(r: int, n: float) -> float:
-	var base: float = [8.0, 1.0, 1.0, 1.0][r]
-	return clampf(0.7 + 0.11 * log(maxf(n / base, 1.0)), 0.7, 1.5)
+static func size_for(_r: int, n: float) -> float:
+	return clampf(0.7 + 0.11 * log(maxf(n / 8.0, 1.0)), 0.7, 1.5)
 
 func _write(i: int) -> void:
 	var m := _mm[look[i]]; var k := _at[i]
@@ -237,7 +233,7 @@ func _process(dt: float) -> void:
 	if _t_scan >= 0.066: _t_scan = 0.0; _scan()
 	if _t_bank >= 0.1:
 		_t_bank = 0.0
-		for r in 4:
+		for r in KEYS.size():
 			if _bank[r] > 0.0: Economy.earn(KEYS[r], _bank[r]); _bank[r] = 0.0
 	if _t_net >= 0.15: _t_net = 0.0; _sync()
 
@@ -341,9 +337,10 @@ func save_state() -> Dictionary:
 	return {"drops": drops, "bank": _bank}
 func save_apply(s: Dictionary) -> void:
 	for i in MAX: _release(i)
-	_cell.clear(); _homing.clear(); _bank = s.bank
+	_cell.clear(); _homing.clear(); _bank = PackedFloat32Array([s.bank[0]])
 	for d: Array in s.drops:
 		var i: int = d[0]
+		if d[1] > 0: continue  # Scrap, cores and hearts of an older version.
 		_free.erase(i); _put(i, d[1], d[3], d[2])
 		born[i] = _t - d[4]; _key[i] = d[5]; _write(i)
 		if d[5] >= 0: _cell[d[5]] = i

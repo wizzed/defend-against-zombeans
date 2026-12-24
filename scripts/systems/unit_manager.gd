@@ -385,7 +385,8 @@ func _free_spot(p: Vector3) -> Vector3:
 
 func _think(q: Squad, s: Soldier, h: HordeManager) -> void:
 	s.post = _slot_pos(q, s.slot); s.hurt_t += 0.2
-	if h.relaxed: _rest(q, s); return
+	# Elites come with the Siren off too, and whoever woke up is fair game.
+	if h.relaxed and h.stirred == 0: _rest(q, s); return
 	s.calm_t = 0.0; s.nap = 0.0
 	if s.hurt_t > 6.0: s.heal(1.2)
 	# Badly hurt: walk to a medic tent and stay until nearly whole.

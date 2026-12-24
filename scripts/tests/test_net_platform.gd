@@ -43,13 +43,13 @@ func _ready() -> void:
 	check(bad.is_empty(), "every condition names a real metric %s" % [bad])
 	check(AchievementTracker.passes([["kills", ">=", 10], ["won", "==", 1]], {"kills": 12, "won": 1}) and not AchievementTracker.passes([["time", "<", 10]], {"time": 10}), "conditions evaluate")
 	Platform.unlock("first_blood"); Platform.add_stat("kills", 41)
-	var b := Platform.board_name(2, 1_000_000); check(b == "clear_1000k_2p" + ("" if Terrain.canyon() else "_ring") + "_v%d" % Platform.RULES, b)
-	Platform.submit_time(b, 90.0); Platform.submit_time(b, 61.5); Platform.submit_time(b, 200.0)
+	var b := Platform.board_name(2, 1_000_000); check(b == "score_1000k_2p" + ("" if Terrain.canyon() else "_ring") + "_v%d" % Platform.RULES, b)
+	Platform.submit_score(b, 900); Platform.submit_score(b, 6150); Platform.submit_score(b, 200)
 	var again := PlatformLocal.new(); again.open()
-	check(again.best_time(b) == 61.5 and again.unlocked.has("first_blood") and again.stats.kills >= 41, "records survive a restart")
+	check(again.best_score(b) == 6150 and again.unlocked.has("first_blood") and again.stats.kills >= 41, "records survive a restart")
 	var f := FileAccess.open(PlatformLocal.PATH, FileAccess.WRITE); f.store_string("{broken"); f.close()
 	again = PlatformLocal.new(); again.open()
-	check(again.best_time(b) == 61.5, "a damaged file falls back to the backup")
+	check(again.best_score(b) == 6150, "a damaged file falls back to the backup")
 	_top_ten()
 	# A whole fake run, through the same signals the game uses.
 	Game.args["achievements"] = "1"
@@ -59,15 +59,15 @@ func _ready() -> void:
 	GameState.set_phase(GameState.Phase.VICTORY)
 	for id: String in ["colossus", "under_60", "kills_1m", "solo_win", "no_relax"]: check(Platform.has_achievement(id), "earned %s" % id)
 	check(not Platform.has_achievement("four_beans"), "did not earn the other")
-	check(Platform.best_time(Platform.board_name(1, 1_000_000)) == 3000.0, "time went on the board")
+	check(Platform.best_score(Platform.board_name(1, 1_000_000)) == maxi(0, int(Records.current().score)), "the score went on the board")
 	# Steam.
 	var fake := FakeSteam.new(); Engine.register_singleton("Steam", fake)
 	var s := PlatformSteam.new(Platform); check(PlatformSteam.available() and s.open(), "Steam backend opens")
 	Platform.steam = s
 	check("ach first_blood" in fake.log, "offline unlocks catch up")
-	Platform.submit_time("clear_100k_1p", 12.345, PackedInt32Array([50, 40, 30, 20, 10, 60])); Platform.load_board("clear_100k_1p")
+	Platform.submit_score("score_100k_1p", 12345, PackedInt32Array([50, 40, 30, 20, 10, 60])); Platform.load_board("score_100k_1p")
 	var got: Array = await Platform.board_loaded
-	check("put 12345 77" in fake.log and got[1][0].me and got[1][0].seconds == 61.5, "leaderboard round trip")
+	check("put 12345 77" in fake.log and "find score_100k_1p 2 1" in fake.log and got[1][0].me and got[1][0].score == 61500, "leaderboard round trip")
 	check("details [50, 40, 30, 20, 10, 60]" in fake.log and Array(got[1][0].details) == [5, 4, 3, 2, 1, 6], "kills by tier and by players travel with it")
 	Platform._presence = ""; Platform._update_presence()
 	check(fake.log.any(func(l: String) -> bool: return l.begins_with("rp status=")), "rich presence")

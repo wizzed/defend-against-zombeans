@@ -75,8 +75,10 @@ void vertex() {
 	// The outline's light, spread over the whole body: on a ball it covers an eighth.
 	vec3 rim = flat_c * (0.72 + 0.45 * gloom) * (1.0 - calm) + vec3(2.2, 0.264, 1.21) * fresh;
 	if ((bits & 16) != 0) rim += flat_c * 1.5;
-	if ((bits & 512) != 0) { c *= 0.78; rim += vec3(0.7, 0.294, 0.056) * (1.0 - calm); }
-	if ((bits & 1024) != 0) { c *= 0.55; rim += vec3(0.09, 0.3375, 0.75) * (1.0 - calm); }
+	// Elites have both bits: gold all round, and a pulse.
+	if ((bits & 1536) == 1536) { float beat = 0.5 + 0.5 * sin(TIME * 4.0); c = mix(c, c * vec3(1.25, 0.95, 0.55) + vec3(0.10, 0.05, 0.0), 0.7); rim += vec3(1.5, 0.75, 0.08) * (0.75 + 0.55 * beat); }
+	else if ((bits & 512) != 0) { c *= 0.78; rim += vec3(0.7, 0.294, 0.056) * (1.0 - calm); }
+	else if ((bits & 1024) != 0) { c *= 0.55; rim += vec3(0.09, 0.3375, 0.75) * (1.0 - calm); }
 	rim += woke * vec3(1.0, 0.62, 0.10) * (0.35 + 2.4 * flash * (1.0 - step(0.001, dying)));
 	float hit = (dying > 0.0 ? max(0.0, 0.5 - dying * 2.0) : flash) * blink * 0.5;
 	COLOR.rgb = mix(c, mix(flat_c, vec3(1.0), 0.6), hit * 0.55);

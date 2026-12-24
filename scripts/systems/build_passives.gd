@@ -10,13 +10,12 @@ const SHIELD_REST := 5.0
 ## A broken dome waits until it holds this share again, so it does not flicker at zero.
 const SHIELD_REBOOT := 0.3
 const MAX_AMPS := 3
-## Refineries turn coins above their reserve into the material the village is short of.
-const SMELT_EVERY := 2.0
-const SMELT_PRICE := {"scr": 45, "cor": 240}
-const SMELT_STOCK := {"scr": 150, "cor": 60}
+## Refineries pour gold while the Siren calls, all they can from this volume on.
+const POUR_EVERY := 2.0
+const POUR_FULL := 50.0
 
 var sys: BuildSystem
-var _t_magnet := 0.0; var _t_medic := 0.0; var _t_up := 0.0; var _t_interest := 0.0; var _t_shield := 0.0; var _t_smelt := 0.0
+var _t_magnet := 0.0; var _t_medic := 0.0; var _t_up := 0.0; var _t_interest := 0.0; var _t_shield := 0.0; var _t_pour := 0.0
 var _kills := 0  ## At the last payment of interest.
 var _amp := {"vol": 0.0, "usd": 0.0}
 var _lures: Array[Dictionary] = []
@@ -58,12 +57,12 @@ func rate_bonus(pos: Vector3) -> float:
 	return best
 
 ## Sum of the strongest refineries in range, at most max_stack of them.
-func mat_bonus(pos: Vector3) -> float:
+func pay_bonus(pos: Vector3) -> float:
 	var list := sys.working("refinery")
 	if list.is_empty(): return 0.0
 	var got: Array[float] = []; var most := 3
 	for r in list:
-		if _flat(r.position, pos) <= float(r.data.p("radius")): got.append(float(r.data.lv("mat_bonus", r.level))); most = int(r.data.p("max_stack", 3))
+		if _flat(r.position, pos) <= float(r.data.p("radius")): got.append(float(r.data.lv("pay_bonus", r.level))); most = int(r.data.p("max_stack", 3))
 	if got.size() > most: got.sort(); got = got.slice(got.size() - most)
 	var sum := 0.0
 	for g in got: sum += g
@@ -129,8 +128,8 @@ func _physics_process(dt: float) -> void:
 		if Game.loot:
 			for m in sys.working("magnet"): Game.loot.vacuum(m.top(), float(m.data.lv("radii", m.level, m.data.p("radius"))))
 	if _t_up >= 2.0: _t_up = 0.0; _upgraders()
-	_t_smelt += dt
-	if _t_smelt >= SMELT_EVERY: _t_smelt = 0.0; _smelt()
+	_t_pour += dt
+	if _t_pour >= POUR_EVERY: _t_pour = 0.0; _pour()
 	if _t_interest >= INTEREST_EVERY: _t_interest = 0.0; _interest()
 
 ## Players heal on their own machine, because each machine owns its player's health.
@@ -199,26 +198,14 @@ static func _can_spare(cost: Dictionary, owed: Dictionary, times := 1) -> bool:
 		if int(Economy.bank.get(k, 0)) - int(owed.get(k, 0)) < int(cost[k]) * times: return false
 	return true
 
-func _smelt() -> void:
-	if not Treasury.may(&"smelt"): return
-	var used := 0
+func _pour() -> void:
+	# A silent village earns nothing, and a whisper little: see _interest().
+	if Game.siren == null or Game.siren.relaxed or not GameState.active(): return
+	var used := 0; var sum := 0.0
 	for r in sys.working("refinery"):
-		if used >= int(r.data.p("smelt_max", 4)): break
-		used += 1
-		var spare := int(Economy.bank.usd) - Treasury.least(&"smelt", int(r.data.p("reserve", 800)))
-		# The basic stock fills at full speed. Better furnaces keep a bigger yard, but fill the rest of it
-		# only from a fat bank (0.2% a batch), so they never eat the money for the next turret.
-		var yard: int = [1, 3, 6][r.level - 1]
-		var res := ""
-		for k: String in (["scr", "cor"] if r.level >= 2 else ["scr"]):
-			if Economy.bank[k] < int(SMELT_STOCK[k]): res = k; break
-		if res == "":
-			spare = mini(spare, int(Economy.bank.usd * 0.002))
-			for k: String in (["scr", "cor"] if r.level >= 2 else []):
-				if Economy.bank[k] < int(SMELT_STOCK[k]) * yard: res = k; break
-		if res == "": continue
-		var n := mini(maxi(1, int(r.data.lv("smelt", r.level)) / (1 if res == "scr" else 4)), spare / int(SMELT_PRICE[res]))
-		if n > 0 and Treasury.pay(&"smelt", {"usd": n * int(SMELT_PRICE[res])}): Economy.earn(res, n)
+		if used >= int(r.data.p("gold_max", 4)): break
+		used += 1; sum += float(r.data.lv("gold", r.level))
+	if sum > 0.0: Economy.earn("usd", sum * POUR_EVERY * clampf(Game.siren.volume / POUR_FULL, 0.0, 1.0))
 
 ## Paid every 10 s while the Town Hall stands, as a share of the bank.
 func _interest() -> void:

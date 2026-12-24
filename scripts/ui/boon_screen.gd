@@ -154,7 +154,7 @@ static func pin_at(ci: RID, id: String, c: Vector2, d: float, rot := 0.0, grade 
 	if grade < 1: return
 	var h := maxf(17.0, d * 0.36); var w := h * (0.95 + 0.25 * grade)
 	var r := Rect2(c + Vector2(-d * 0.56, -d * 0.56), Vector2(w, h))
-	UI.plate(ci, r, [UI.RES_COLOR.scr, UI.GOLD, UI.RED][clampi(grade, 1, 3) - 1], {"r": h * 0.32, "lip": h * 0.14, "ink": maxf(2.5, h * 0.15), "wonk": 0.6, "seed": 90 + grade, "shine": false, "shadow": false})
+	UI.plate(ci, r, [Color("a9b7c4"), UI.GOLD, UI.RED][clampi(grade, 1, 3) - 1], {"r": h * 0.32, "lip": h * 0.14, "ink": maxf(2.5, h * 0.15), "wonk": 0.6, "seed": 90 + grade, "shine": false, "shadow": false})
 	UI.text(ci, r.get_center() - Vector2(0, h * 0.07), WeaponData.roman(grade), roundi(h * 0.72), UI.INK if grade < 3 else UI.CREAM, 1, UI.black)
 
 ## All of them, wrapped into rows no wider than w, the first row at c. One at a time says what it does; the mouse chooses, or time does.

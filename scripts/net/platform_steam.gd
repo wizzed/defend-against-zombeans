@@ -4,8 +4,8 @@ class_name PlatformSteam extends RefCounted
 ## Setup and dashboard work: docs/STEAM.md. Written against GodotSteam 4.14+ (Steamworks 1.62).
 const RESULT_OK := 1
 const LOBBY_FRIENDS := 1
-const SORT_ASCENDING := 1
-const DISPLAY_MILLIS := 3
+const SORT_DESCENDING := 2
+const DISPLAY_NUMERIC := 1
 ## Stats defined in Steamworks. Others stay local.
 const STATS: Array[String] = ["kills", "wins", "runs", "revives", "headshots", "built", "bosses"]
 
@@ -72,8 +72,8 @@ func set_stat(key: String, v: float) -> void:
 
 # ---------------------------------------------------------------- leaderboards, one request at a time
 
-const DETAILS := 6
-func submit_time(board: String, seconds: float, details := PackedInt32Array()) -> void: _push({"do": "put", "board": board, "ms": int(seconds * 1000.0), "details": details})
+const DETAILS := 8
+func submit_score(board: String, score: int, details := PackedInt32Array()) -> void: _push({"do": "put", "board": board, "score": mini(score, 0x7FFFFFFF), "details": details})
 func load_board(board: String, scope: String) -> void: _push({"do": "get", "board": board, "scope": scope})
 func _push(job: Dictionary) -> void:
 	_queue.append(job)
@@ -83,14 +83,14 @@ func _next() -> void:
 	if _queue.is_empty(): return
 	_busy = _queue.pop_front()
 	if _boards.has(_busy.board): _run()
-	else: _s.call("findOrCreateLeaderboard", _busy.board, SORT_ASCENDING, DISPLAY_MILLIS)
+	else: _s.call("findOrCreateLeaderboard", _busy.board, SORT_DESCENDING, DISPLAY_NUMERIC)
 func _board_found(handle: int, found: int) -> void:
 	if _busy.is_empty(): return
 	if found == 0: _next(); return
 	_boards[_busy.board] = handle; _run()
 func _run() -> void:
 	var h: int = _boards[_busy.board]
-	if _busy.do == "put": _s.call("uploadLeaderboardScore", _busy.ms, true, _busy.details, h)
+	if _busy.do == "put": _s.call("uploadLeaderboardScore", _busy.score, true, _busy.details, h)
 	else:
 		var kind: int = {"global": 0, "around": 1, "friends": 2}.get(_busy.scope, 0)
 		# Steam leaves the details out unless it is told how many to fetch.
@@ -100,7 +100,7 @@ func _board_loaded(_msg: Variant, _handle: Variant, rows: Array) -> void:
 	var out := []; var me: int = _s.call("getSteamID")
 	for r: Dictionary in rows:
 		var who: int = r.get("steam_id", 0)
-		out.append({"rank": r.get("global_rank", 0), "name": _s.call("getFriendPersonaName", who), "seconds": r.get("score", 0) / 1000.0, "me": who == me, "details": PackedInt32Array(r.get("details", []))})
+		out.append({"rank": r.get("global_rank", 0), "name": _s.call("getFriendPersonaName", who), "score": int(r.get("score", 0)), "me": who == me, "details": PackedInt32Array(r.get("details", []))})
 	var b: String = _busy.get("board", "")
 	_next()
 	_p.board_loaded.emit(b, out)

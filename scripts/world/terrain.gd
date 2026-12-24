@@ -182,17 +182,22 @@ func cmd_harvest(index: int) -> void:
 	var who: Node3D = Game.players.get(Net.cmd_sender)
 	if who and who.global_position.distance_to(nodes[index].pos) > HARVEST_RANGE: return
 	# Out there it goes on their back and counts once it is home.
-	if Game.objectives == null or not Game.objectives.carry(Net.cmd_sender, {nodes[index].res: nodes[index].amount}): Economy.earn(nodes[index].res, nodes[index].amount)
+	if Game.objectives == null or not Game.objectives.carry(Net.cmd_sender, {"usd": worth(index)}): Economy.earn("usd", worth(index))
 	if Game.sys(&"terrain") == self: Net.broadcast(&"terrain", &"ev_harvested", [index])
 	else: ev_harvested(index)
+## Gold in a pile: by what it is (n.res is only the look: scrap, crystals, an altar), and by how far the Siren has come.
+const WORTH := {"scr": 20, "cor": 120, "hrt": 2000}
+const WORTH_UP: Array[int] = [1, 3, 10, 40, 140, 450]
+func worth(index: int) -> int:
+	var n := nodes[index]; return int(n.amount) * int(WORTH[n.res]) * WORTH_UP[clampi((Game.siren.level if Game.siren else 1) - 1, 0, 5)]
 func ev_harvested(index: int) -> void:
 	if index < 0 or index >= nodes.size() or nodes[index].taken: return
 	var n := nodes[index]; n.taken = true
-	var col: Color = {"scr": Color("d8b27a"), "cor": Color("c77bff"), "hrt": Color("ff4f6d")}[n.res]
+	var col := Color("ffc93c")
 	if Game.fx:
 		Game.fx.shockwave(n.pos, 3.0, col, 0.5)
 		Game.fx.impact(n.pos + Vector3.UP, col, 12)
-		Game.fx.text(n.pos + Vector3.UP * 1.8, "+%d %s" % [n.amount, Economy.SYMBOL[n.res]], col)
+		Game.fx.text(n.pos + Vector3.UP * 1.8, "+$%s" % Economy.short(worth(index)), col)
 	Audio.play_at(&"harvest", n.pos)
 	var node: Node3D = n.node3d; HarvestRim.show(node, false)
 	var tw := create_tween()

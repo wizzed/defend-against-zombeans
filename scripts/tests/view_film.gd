@@ -14,7 +14,7 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	var road := int(Game.arg("road", "0"))  # Late acts hold an open road: 0 east, 1 west, 2 south, 3 north.
 	if late: var q: Vector3 = Game.terrain.road_point(road, 84.0); FACE = atan2(q.z, q.x)
-	var b := Game.build; Economy.bank = {"usd": 60_000_000, "scr": 9000, "cor": 9000, "hrt": 900}
+	var b := Game.build; Economy.bank = {"usd": 60_000_000}
 	var kinds := ["gatling", "tesla", "flamer", "mortar", "frost", "watchtower", "gatling", "tesla", "artillery", "railsniper", "laser", "gatling"] if late else ["watchtower", "gatling", "watchtower"]
 	if late:
 		for q in [[1, 0], [-1, 0], [0, 1], [0, -1]]: b.place_free("citadel", Vector3(q[0] * 44, 0, q[1] * 44), 0, 3)
@@ -43,7 +43,7 @@ func _ready() -> void:
 	for id: String in _guns: pl.weapons.call("buy", id)
 	for slot: String in ["vest", "gloves", "boots"]:
 		if late: for k in 3: pl.call("buy_gear", slot)
-	Economy.bank = {"usd": 184_350, "scr": 640, "cor": 311, "hrt": 27} if late else {"usd": 385, "scr": 14, "cor": 0, "hrt": 0}
+	Economy.bank = {"usd": 184_350} if late else {"usd": 385}
 	_post = Vector3(cos(FACE), 0, sin(FACE)) * (73.0 if late else 19.0)
 	if late: _post = Game.terrain.road_point(road, 70.0); _post.y = 0.0
 	pl.global_position = _post + Vector3.UP * (Game.terrain.height_at(_post.x, _post.z) + 0.3)

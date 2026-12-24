@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 . tools/errors.sh
 export OMZ_SANDBOX="${OMZ_SANDBOX:-$PWD/../.omz-sandbox}" TIMEOUT=420  # Seconds per process, counted from its start.
 PORT="${PORT:-27915}"; L="$OMZ_SANDBOX/lost_logs"; mkdir -p "$L"; BOX="$OMZ_SANDBOX/lost_host"
+. tools/boxes.sh; keep_boxes "$OMZ_SANDBOX"/lost_{host,a1,a2,a3,b}
 for n in host a1 a2 a3 b; do : >"$L/$n.log"; done
 bash tools/gd.sh lost_host --headless --quit-after 2 >"$L/import.log" 2>&1
 export NOIMPORT=1 NOMIRROR=1

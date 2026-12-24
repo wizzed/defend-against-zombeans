@@ -562,13 +562,13 @@ func _hologram(dt: float, palm: Vector3, clap: float) -> void:
 			var m := ModelLib.building(d.id, 1, Vector3(d.size.x, d.h, d.size.y))
 			var mat := ShaderMaterial.new(); mat.shader = HOLO; mat.set_shader_parameter("view_fov", FOV)
 			_dress(m, mat); holo.add_child(m)
-			_holo_h = 0.21 / maxf(maxf(d.size.x, d.size.y), d.h * 0.85)
+			_holo_h = 0.11 / maxf(maxf(d.size.x, d.size.y), d.h * 0.85)
 			m.scale = Vector3.ONE * _holo_h
 			holo.set_meta("pop", 0.0)
 	if holo == null: return
 	var pop: float = minf(1.0, holo.get_meta("pop") + dt * 5.0); holo.set_meta("pop", pop)
 	var s := smoothstep(0.0, 1.0, pop) * (1.0 + sin(pop * PI) * 0.25) * _blend_build
 	holo.visible = true
-	holo.position = palm + Vector3(0, 0.115 + sin(_t * 2.2) * 0.006, -0.01)
+	holo.position = palm + Vector3(0, 0.085 + sin(_t * 2.2) * 0.006, -0.01)
 	holo.rotation = Vector3(0.16, _t * 0.9 + player.build_rot * PI * 0.25, 0)
 	holo.scale = Vector3(s, maxf(0.05, s * (1.0 - clap)), s) if s > 0.02 else Vector3.ONE * 0.02

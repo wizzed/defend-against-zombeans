@@ -7,7 +7,7 @@ func _enter_tree() -> void: Game.world = self; Land.lay_out()
 func _ready() -> void:
 	for pair in [["Terrain", Terrain], ["Env", EnvironmentController], ["FX", FXManager], ["Horde", HordeManager],
 			["Build", BuildSystem], ["Loot", LootManager], ["Siren", SirenController], ["Turrets", TurretSystem],
-			["Units", UnitManager], ["Bosses", BossManager], ["Director", WaveDirector if Terrain.canyon() else RingDirector], ["Dread", DreadGate if Terrain.canyon() else null], ["Dawn", DawnEngine], ["Auto", Automation], ["Hype", Hype], ["Objectives", Objectives], ["Journey", Journey], ["Boons", Boons]]:
+			["Units", UnitManager], ["Bosses", BossManager], ["Director", WaveDirector if Terrain.canyon() else RingDirector], ["Elites", Elites], ["Dread", DreadGate if Terrain.canyon() else null], ["Dawn", DawnEngine], ["Auto", Automation], ["Hype", Hype], ["Objectives", Objectives], ["Journey", Journey], ["Boons", Boons]]:
 		if pair[1] == null: continue
 		var n: Node = pair[1].new(); n.name = pair[0]; add_child(n); LoadingScreen.beat(pair[0])
 	var ps := Node3D.new(); ps.name = "Players"; add_child(ps)
@@ -30,4 +30,4 @@ func spawn_point() -> Vector3: return Vector3(randf_range(-1, 1), 0.2, -7.5 if T
 
 func _exit_tree() -> void:
 	Game.players.clear()
-	for k in ["world", "terrain", "env", "horde", "build", "turrets", "units", "loot", "siren", "director", "bosses", "dread", "dawn", "auto", "hype", "objectives", "journey", "boons", "fx", "gadgets", "hud", "player"]: Game.set(k, null)
+	for k in ["world", "terrain", "env", "horde", "build", "turrets", "units", "loot", "siren", "director", "elites", "bosses", "dread", "dawn", "auto", "hype", "objectives", "journey", "boons", "fx", "gadgets", "hud", "player"]: Game.set(k, null)

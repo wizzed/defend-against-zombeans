@@ -24,10 +24,10 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 12
+const PROTOCOL := 13
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
-const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
+const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"elites", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
 ## Systems that already had a snapshot pair under their own names.
 const SNAPSHOT_ALT := {&"siren": [&"snapshot", &"ev_snapshot"], &"terrain": [&"nodes_state", &"ev_nodes_state"]}
 const CMD_RATE := 240.0
@@ -160,7 +160,7 @@ static func version() -> String: return str(ProjectSettings.get_setting("applica
 ## Different balance files would drift apart silently, so they count as a different version.
 static func data_hash() -> int:
 	var h := 0
-	for f: String in ["weapons", "buildings", "zombies", "gadgets", "gear", "siren", "twists", "talents", "boons"]: h = (h * 31 + FileAccess.get_file_as_string("res://data/%s.json" % f).replace("\r", "").hash()) & 0x7FFFFFFF
+	for f: String in ["weapons", "buildings", "zombies", "gadgets", "gear", "siren", "twists", "talents", "boons", "elites"]: h = (h * 31 + FileAccess.get_file_as_string("res://data/%s.json" % f).replace("\r", "").hash()) & 0x7FFFFFFF
 	return h
 
 ## The one we host on, or would.

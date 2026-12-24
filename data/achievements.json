@@ -38,6 +38,6 @@
 {"id":"crowd_7k","name":"Standing Room Only","desc":"7,000 zombeans alive at once, Siren on.","when":[["alive",">=",7000],["relaxed","==",0]]},
 {"id":"headshots_1k","name":"Tall Zombeans First","desc":"1,000 headshots in one run.","when":[["headshots",">=",1000]]},
 {"id":"rich","name":"Coin Slot","desc":"$20,000,000 in the bank at once.","when":[["usd",">=",20000000]]},
-{"id":"hearts_3k","name":"Heartless","desc":"Collect 3,000 Titan Hearts in one run.","when":[["hearts",">=",3000]]},
+{"id":"golden_beans","name":"Golden Beans","desc":"Earn 100,000,000 gold in one run.","when":[["earned",">=",100000000]]},
 {"id":"revive_10","name":"Up You Get","desc":"Revive teammates 10 times.","when":[["life_revives",">=",10]]}
 ]

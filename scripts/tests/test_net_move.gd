@@ -80,7 +80,7 @@ func _rejoin() -> bool:
 
 func _a() -> void:
 	check(Net.host_game() == OK, "hosting"); if not check(await soon(func() -> bool: return Net.roster.size() == 3 and Net.all_ready(), 150.0), "two friends"): return
-	Net.start_session(4242, 1_000_000); await soon(inside); settle(); Economy.bank = {"usd": 900000, "scr": 9000, "cor": 9000, "hrt": 900}; Economy.earn("usd", 1)
+	Net.start_session(4242, 1_000_000); await soon(inside); settle(); Economy.bank = {"usd": 900000}; Economy.earn("usd", 1)
 	await shop("sniper", 2); await hear("b", "shopped"); await hear("c", "shopped"); GameState.stat(peer_of("Cy"), "kills", 77); GameState.stat(peer_of("Bo"), "kills", 55); GameState.stat(1, "kills", 33)
 	# 1: a wall of towers where people appear, a hall that burns, and zombies at the door.
 	var at := Game.world.spawn_point()
@@ -113,10 +113,10 @@ func _a() -> void:
 	# Everybody carries something, things lie outside, and a vote is open. Both stand still here: goods count at once in the base.
 	var o := Game.objectives; var bo := Game.boons; o.process_mode = PROCESS_MODE_DISABLED; bo.process_mode = PROCESS_MODE_DISABLED; o.done = 7
 	for k in 3: o.open("wreck", ground(-10 + k * 10, -70))
-	Net.broadcast(&"objectives", &"ev_carry", [1, {"hrt": 100}, {}]); Net.broadcast(&"objectives", &"ev_carry", [peer_of("Bo"), {"hrt": 1000}, {}]); Net.broadcast(&"objectives", &"ev_carry", [peer_of("Cy"), {"hrt": 10000}, {}])
+	Net.broadcast(&"objectives", &"ev_carry", [1, {"usd": 100000}, {}]); Net.broadcast(&"objectives", &"ev_carry", [peer_of("Bo"), {"usd": 1000000}, {}]); Net.broadcast(&"objectives", &"ev_carry", [peer_of("Cy"), {"usd": 10000000}, {}])
 	Net.broadcast(&"boons", &"ev_offer", [0, bo._cards(0), false]); Net.broadcast(&"boons", &"ev_votes", [{1: 0, peer_of("Bo"): 2, peer_of("Cy"): 2}])
 	Net.cmd_sender = 1; Game.auto.cmd_treasury("stance", 2); check(Game.auto.treasury.stance == 2, "the treasury takes an order")
-	var uids := o.items.keys(); uids.sort(); mark("things %s %s %d %d" % [",".join(uids.map(func(u: int) -> String: return str(u))), bo.offer[2], Economy.bank.hrt, bo.taken.size()])
+	var uids := o.items.keys(); uids.sort(); mark("things %s %s %d %d" % [",".join(uids.map(func(u: int) -> String: return str(u))), bo.offer[2], Economy.bank.usd, bo.taken.size()])
 	p.teleport(ground(4, 18)); await wait(1.5); check(await soon(func() -> bool: return Net.move.reach.has(Net.move.heir), 12.0) and Net.move.reach[Net.move.heir], "Bo can be reached"); mark("world %d %d" % [b.buildings.size(), GameState.kills]); var mine := kit(); await hear("b", "ready3"); await hear("c", "ready3")
 	Game.hud.open_pause(); await wait(0.3); var t0 := Time.get_ticks_msec(); var out: TinButton = null
 	for c in (Game.hud.screen as PauseMenu)._menu.get_children(): if c is TinButton and c.text == "Leave the game": out = c
@@ -197,7 +197,7 @@ func _b() -> void:
 	check(kit() == mine, "Bo is Bo: %s" % str(kit())); check(p.global_position.distance_to(ground(-6, 22)) < 3.0, "where Bo stood"); check(GameState.stats.get(1, {}).get("kills", 0) >= 55 and GameState.stats[1].name == "Bo", "with Bo's numbers")
 	await hear("c", "moved3"); await hear("a", "guest"); await wait(0.5); check(Net.roster.size() == 3 and Game.players.size() == 3, "all three again: %s" % str(Net.roster.values().map(func(r: Dictionary) -> String: return r.name))); check(stands("Ann") == "" and stands("Cy") == "", "on their feet %s %s" % [stands("Ann"), stands("Cy")]); check(GameState.stats.size() == 3, "nobody is counted twice (%d)" % GameState.stats.size()); check(p.weapons.level("pump") == 3, "guns still count")
 	var th := (await hear("a", "things")).split(" "); var o := Game.objectives; var due := int(th[3]) + 11100
-	check(await soon(func() -> bool: return Economy.bank.hrt >= due, 5.0) and Economy.bank.hrt < due + 90, "what each of the three carried is banked, once: %d of %d" % [Economy.bank.hrt - int(th[3]), 11100])
+	check(await soon(func() -> bool: return Economy.bank.usd >= due, 5.0) and Economy.bank.usd < due + 90000, "what each of the three carried is banked, once: %d of %d" % [Economy.bank.usd - int(th[3]), 11100])
 	check(Array(th[1].split(",")).all(func(u: String) -> bool: return o.items.has(int(u)) and int(u) < o._next) and o.done >= 7, "the same things lie outside: %s, next number %d, %d done" % [th[1], o._next, o.done])
 	check(await soon(func() -> bool: return Game.boons.taken.size() > int(th[4]), 14.0) and Game.boons.taken[-1] == th[2], "Bo and Cy still win the vote for %s: %s" % [th[2], str(Game.boons.taken)])
 	check(Game.auto.treasury.stance == 2, "the treasury keeps its orders"); mark("shared " + shared())

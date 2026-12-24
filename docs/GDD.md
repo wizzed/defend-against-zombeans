@@ -118,7 +118,7 @@ The world is a stylized radial valley centered on the **Town Hall `(0, 0, 0)`**,
 | Ring | Radius from Center | Biome & Landmarks | Salvage Nodes & Natural Cover | Enemy Pressure |
 | --- | --- | --- | --- | --- |
 | **Ring 0** | `0 – 28m` | Starter Village Plaza (flat cobble + turf) | None — safe building core | Starter spawn edge begins outside `45m` |
-| **Ring 1** | `28 – 60m` | Sunlit Meadow & Fence Ruins | Small **Scrap piles** (`+15 SCR`) | Basic T1–T2 angles |
+| **Ring 1** | `28 – 60m` | Sunlit Meadow & Fence Ruins | Small **Scrap piles** | Basic T1–T2 angles |
 | **Ring 2** | `60 – 105m` | Pine Perimeter & Abandoned Roads | Natural tree/rock chokepoints, **Scrap crates** | T2–T3 flanks & fast runner lanes |
 | **Ring 3** | `105 – 160m` | Industrial Scrapyard & Bridges | High-ground ramps, **Mutant Core fissures** | High density hordes, Siege Brutes |
 | **Ring 4** | `160 – 230m` | Dead Zone Scorched Crater | **Titan Heart altars** & mega-swarm spawns | Max wave density + **Colossus spawn edge** |
@@ -138,12 +138,7 @@ The world is a stylized radial valley centered on the **Town Hall `(0, 0, 0)`**,
 
 Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village bank (or via Scavenger Drones).
 
-| Resource | Symbol | Source | Primary Uses |
-| --- | --- | --- | --- |
-| **Coins** | `$` | **Every zombie** (`100%` drop rate) | All buildings, walls, repairs, Siren volume/level upgrades, tier channel unlocks, basic guns |
-| **Scrap** | `SCR` | Every zombie by chance, more from higher tiers; salvage piles | Mid-tier guns, Heavy Turrets, Barracks, Logistics/Drones, Reinforced Walls |
-| **Mutant Core** | `COR` | Every zombie by chance, very rare from T1, common from T3 up; fissures | Energy/Heavy weapons, Tesla/Artillery, Auto-Builder drones, Barracks Lv.3+ |
-| **Titan Heart** | `HRT` | Every zombie by chance, extremely rare from T1, best from T5; mini-bosses, altars | Endgame weapons, Orbital Beacon, Mega-Siren Lv.5–6, Super-Walls, Exo-Mobility |
+**Gold is the only currency** (owner's rule, December 2026). Every zombean drops it, every price is in it. Now and then a kill is a lucky one and pays five times as much, more often on the higher tiers. Salvage, wrecks, fissures and raids pay gold too, more near the enemy and more later in the run.
 
 ### Co-op Bank Policy
 - **Default: 100% Shared Village Pool.** Zero fighting over last-hits, zero awkward coin trading, fastest possible building synergy.
@@ -235,6 +230,14 @@ Audio is a **gameplay pillar** because of the Siren!
 
 ## 11. Run Completion, Leaderboards & Zero Meta-Progression
 
+**The score ranks runs** (owner's rule, December 2026; `RunScore`). A village may win by itself, but that is not what the game is about, and it ranks low.
+- Every kill gives points by tier (1, 2, 4, 8, 16). A kill by a player counts ten times one by the village.
+- Fewer towers: x2 with none, halved for every 30 guns and barracks that stood at once, x0.2 at worst. Selling them later does not help.
+- Bosses: x1 when the village beat them, up to x2 when players did.
+- Speed: x0.5 to x1.5 around a par of 24 minutes for 50,000 and 50 for a million.
+
+Balance is judged with somebody who plays and fights the bosses. Fully hands-off wins are possible with a big village, not a goal.
+
 When **The Colossus** dies before destroying the Town Hall:
 - **End-of-Run Summary Card:**
   - Official Clear Time (`01:14:22.4`)
@@ -266,7 +269,14 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 ## Talents and seeds (progression)
 
-**Levels.** The crew has one level, 1 to 30, read from the kills that count (`Boons.LEVELS`). Every level adds 4% of a bean's own health, 2.16 times as much at level 30. Eleven of them deal three cards. Cards from level 10 on are grade II and from level 20 on grade III: the same card, worth 1.5 and 2.1 times as much. The rail under the health bar shows the way to the next card.
+**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.XP`). The crew shares one level. Every level adds 4% health and 4% damage to every bean, 2.16 times as much at level 30.
+- Each kind gives its own: 10, 16, 28, 45, 80. Giants give twice as much, titans four times, elites thirty times. A boss gives half a level.
+- Tougher ones give more: twice the health is 1.41 times the experience.
+- What the village kills gives 35%.
+
+**The bounty** is each player's own row of kills. It breaks after 1.5 seconds without one, and a bar under the crosshair runs down towards that. From 10 kills on it makes their kills worth x1.25, then x1.5 at 25, x2 at 60, x2.5 at 150 and x3 at 400.
+
+**Cards.** Eleven of them deal three cards. Cards from level 10 on are grade II and from level 20 on grade III: the same card, worth 1.5 and 2.1 times as much. The rail under the health bar shows the way to the next card.
 
 **Mini-bosses drive the horde on.** While one lives every zombean is 10% (first gate) to 50% (last gate) faster, harder and tougher, and the Siren keeps calling. The crew turns it down or fights both (owner's rule).
 

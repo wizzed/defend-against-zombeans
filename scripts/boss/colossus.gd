@@ -58,7 +58,7 @@ const HP := 600000.0
 ## Players who shoot its hide need about this many seconds together, however good their guns; on what glows it is a quarter
 ## or less. The base needs BASE_GRIT. Both add up. Short runs have smaller villages and a shorter fight.
 const PLAYER_GRIT := 2400.0
-const BASE_GRIT := 460.0
+const BASE_GRIT := 560.0
 ## A burning Dawn Engine scorches it all the time: what the base cannot deliver itself, up to this share of its full rate. So an
 ## idle village always wins, and always in about the same time. With the sun out it gets a rest until the crew has relit it.
 const DAYLIGHT := 0.95

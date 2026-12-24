@@ -8,6 +8,8 @@ var cost := {}
 var hp: Array = [100]
 var preplaced := false
 var walkable := false
+## Size of the art on the ground against the size it was modelled in. Walls only lose height, so rows stay closed.
+var art := Vector3.ONE
 var raw := {}
 ## A "ring" entry in the data holds values that differ on the round map.
 func p(key: String, fallback = 0.0):
@@ -28,19 +30,16 @@ func upgrade_cost(level: int) -> Dictionary:
 	if level >= top_level(): return {}
 	if level >= max_level():
 		var e: Dictionary = raw.endless; var n := level - max_level(); var o := {"usd": int(snappedf(float(e.usd) * pow(float(e.get("grow", 1.35)), n), 1000.0))}
-		for r: String in ["scr", "cor", "hrt"]:
-			if e.has(r): o[r] = int(e[r]) + n * int(e[r]) / 4
 		return GameState.priced(o, kind == "dawn")
 	if raw.has("up"): return GameState.priced(raw["up"][level - 1], kind == "dawn")
-	# Coins climb steeply, scrap and cores gently, and a heart is a heart: a better gun must not cost more of them than a second one.
 	var out := {}
-	for k: String in cost: out[k] = ceili(float(cost[k]) * float((UP_USD if k == "usd" else [1.0, 1.0, 1.0] if k == "hrt" else UP_MATS)[clampi(level, 0, 2)]))
+	for k: String in cost: out[k] = ceili(float(cost[k]) * UP_USD[clampi(level, 0, 2)])
 	return out
 const UP_USD: Array[float] = [1.0, 1.4, 2.6]
-const UP_MATS: Array[float] = [1.0, 1.0, 1.5]
 static func from_dict(d: Dictionary) -> BuildingData:
 	var b := BuildingData.new(); b.raw = d
 	for k in d:
 		if k == "size": b.size = Vector2(d[k][0], d[k][1])
+		elif k == "art": b.art = Vector3(d[k][0], d[k][1], d[k][2]) if d[k] is Array else Vector3.ONE * float(d[k])
 		elif k in b: b.set(k, d[k])
 	return b

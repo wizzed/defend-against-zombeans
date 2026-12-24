@@ -28,7 +28,7 @@
  {"id": "hearty_soup", "stalk": "commander", "row": 0, "x": 0, "ranks": 5, "price": 4, "glyph": "bean", "name": "Hearty Soup", "desc": "Soldiers have 5% more health.", "mul": {"soldier_hp": 0.05}},
  {"id": "cheap_horns", "stalk": "commander", "row": 0, "x": 1, "ranks": 4, "price": 4, "glyph": "horn", "name": "Cheap Horns", "desc": "Siren levels cost 3% fewer coins.", "mul": {"siren_cost": -0.03}},
  {"id": "tax_day", "stalk": "commander", "row": 1, "x": -0.6, "ranks": 5, "price": 6, "glyph": "usd", "name": "Tax Day", "desc": "Zombeans drop 1.5% more coins.", "mul": {"coins": 0.015}},
- {"id": "keen_scavengers", "stalk": "commander", "row": 1, "x": 0.6, "ranks": 4, "price": 5, "glyph": "scr", "name": "Keen Scavengers", "desc": "Scrap, cores and hearts drop 5% more often.", "mul": {"mats": 0.05}},
+ {"id": "keen_scavengers", "stalk": "commander", "row": 1, "x": 0.6, "ranks": 4, "price": 5, "glyph": "usd", "name": "Keen Scavengers", "desc": "Lucky kills, worth five times the gold, come 10% more often.", "mul": {"lucky": 0.10}},
  {"id": "warm_engine", "stalk": "commander", "row": 2, "x": -0.6, "ranks": 5, "price": 5, "glyph": "sun", "name": "Warm Engine", "desc": "The Dawn Engine charges 4% faster.", "mul": {"lens": 0.04}},
  {"id": "cool_horn", "stalk": "commander", "row": 2, "x": 0.6, "ranks": 3, "price": 5, "glyph": "clock", "name": "Cool Horn", "desc": "Overdrive is ready 5% sooner.", "mul": {"overdrive_wait": -0.05}},
  {"id": "night_shift", "stalk": "commander", "row": 3, "x": 0, "ranks": 1, "price": 54, "glyph": "wrench", "name": "Night Shift", "desc": "Between bosses, damaged buildings slowly repair themselves."}

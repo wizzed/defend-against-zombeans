@@ -30,7 +30,7 @@ Every job also has `text` (what it does right now) and `thin` (amber: it reaches
 
 ### The Treasury (`treasury.gd`, card `treasury_screen.gd`, at the Town Hall and the Keeper)
 - One reserve for all machines, on or off for each of them, an upgrade order, the ledger of the last minute, the Keeper's stance, Feed the sun. Commands go through `cmd_treasury(key, value)`; in co-op everybody turns the same switches.
-- Default "Next Dawn stage": while the engine goes up, upgrades leave its next stage in the bank, in every resource. Rebuilding, repairs and the basic stock of the smelters go on.
+- Default "Next Dawn stage": while the engine goes up, upgrades leave its next stage in the bank. Rebuilding and repairs go on.
 - New automatic spender: ask `Treasury.may(who)`, leave `Treasury.least(who, base)`, pay with `Treasury.pay(who, cost)`.
 - Feed the sun: $3M, x1.3 each, one level every 20 s when the bank holds three times the price. +0.1 flood and +0.15 fury a level.
 - While all six jobs run, Auto-Upgraders reach the whole village.

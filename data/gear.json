@@ -1,19 +1,19 @@
 {
  "vest":[
   {"id":"vest1","name":"Work Vest","cost":{"usd":200},"hp":50,"desc":"+50 health"},
-  {"id":"vest2","name":"Riot Plate","cost":{"usd":750,"scr":12},"hp":120,"resist":0.2,"desc":"+120 health, 20% less damage"},
-  {"id":"vest3","name":"Exo-Carapace","cost":{"usd":25000,"cor":12,"hrt":1},"hp":260,"resist":0.35,"regen":8,"desc":"+260 health, 35% less damage, heals itself"}],
+  {"id":"vest2","name":"Riot Plate","cost":{"usd":990},"hp":120,"resist":0.2,"desc":"+120 health, 20% less damage"},
+  {"id":"vest3","name":"Exo-Carapace","cost":{"usd":28500},"hp":260,"resist":0.35,"regen":8,"desc":"+260 health, 35% less damage, heals itself"}],
  "boots":[
   {"id":"boots1","name":"Runner Boots","cost":{"usd":250},"speed":0.18,"desc":"+18% move speed"},
-  {"id":"boots2","name":"Dash Boots","cost":{"usd":850,"scr":10},"speed":0.18,"dash":true,"desc":"Dash through the crowd and shove it aside, every 4s"},
-  {"id":"boots3","name":"Jump-Pack Rig","cost":{"usd":20000,"cor":10,"hrt":1},"speed":0.22,"dash":true,"hover":true,"desc":"Hold jump to hover over the horde"}],
+  {"id":"boots2","name":"Dash Boots","cost":{"usd":1050},"speed":0.18,"dash":true,"desc":"Dash through the crowd and shove it aside, every 4s"},
+  {"id":"boots3","name":"Jump-Pack Rig","cost":{"usd":23000},"speed":0.22,"dash":true,"hover":true,"desc":"Hold jump to hover over the horde"}],
  "magnet":[
   {"id":"magnet1","name":"Pocket Magnet","cost":{"usd":150},"radius":11,"desc":"Loot pull 6m to 11m"},
-  {"id":"magnet2","name":"Turbo Vacuum","cost":{"usd":600,"scr":8},"radius":18,"desc":"Loot pull 18m"},
-  {"id":"magnet3","name":"Relay Uplink","cost":{"usd":9000,"cor":6},"radius":18,"remote":true,"desc":"Use the Siren and Armory anywhere"}],
+  {"id":"magnet2","name":"Turbo Vacuum","cost":{"usd":760},"radius":18,"desc":"Loot pull 18m"},
+  {"id":"magnet3","name":"Relay Uplink","cost":{"usd":9700},"radius":18,"remote":true,"desc":"Use the Siren and Armory anywhere"}],
  "gloves":[
   {"id":"gloves1","name":"Grip Tape","cost":{"usd":220},"reload":0.2,"desc":"+20% reload speed, +8% fire rate for pistols"},
-  {"id":"gloves2","name":"Loader Rig","cost":{"usd":900,"scr":10},"reload":0.2,"mag":0.35,"desc":"+35% magazine size, +15% fire rate for pistols"},
-  {"id":"gloves3","name":"Cyber Hands","cost":{"usd":60000,"cor":14,"hrt":2},"reload":0.2,"mag":0.35,"rate":0.25,"dmg":0.25,"desc":"+25% fire rate, +25% damage"}],
+  {"id":"gloves2","name":"Loader Rig","cost":{"usd":1100},"reload":0.2,"mag":0.35,"desc":"+35% magazine size, +15% fire rate for pistols"},
+  {"id":"gloves3","name":"Cyber Hands","cost":{"usd":65500},"reload":0.2,"mag":0.35,"rate":0.25,"dmg":0.25,"desc":"+25% fire rate, +25% damage"}],
  "base_magnet":6.0,"base_hp":100
 }

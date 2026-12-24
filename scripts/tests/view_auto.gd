@@ -31,7 +31,7 @@ func _ready() -> void:
 			for k in 6: bs.place_free("wood_wall", Vector3(-10 + k * 4, 0, 40), 0, 2)
 			for b in bs.of_kind("wall"): b.hp = 60.0
 			_later(1.0, func():
-				for k in 60: Game.loot.drop(Vector3(randf_range(-20, 20), 0, randf_range(42, 60)), ["usd", "usd", "scr", "cor", "hrt"][k % 5], 6))
+				for k in 60: Game.loot.drop(Vector3(randf_range(-20, 20), 0, randf_range(42, 60)), "usd", 6))
 			_at(cam, Vector3(-9, 6, 47), Vector3(0, 2.5, 34))
 	if Game.flag("cam"):
 		var n := Game.arg("cam").split_floats(","); _at(cam, Vector3(n[0], n[1], n[2]), Vector3(n[3], n[4], n[5]))

@@ -30,7 +30,7 @@ func run() -> void:
 	p.weapons.give("carbine"); await wait(0.4); var before: int = p.weapons.ammo["carbine"]; await trigger(JOY_AXIS_TRIGGER_RIGHT, 0.2); ok(p.weapons.ammo["carbine"] < before, "RT fires")
 	await tap(JOY_BUTTON_X); await wait(0.1); ok(p.weapons.reloading > 0.0, "tapping X reloads"); await wait(1.5)
 	# Armory
-	Economy.bank.usd = 20000; p.teleport(Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.3, 5)); await wait(0.5)
+	Economy.bank.usd = 20000; p.teleport(Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.3, 4.2)); await wait(0.5)
 	ok(h.reticle.prompt_text.contains("Hold [interact]") == p.weapons.can_reload() and h.reticle.prompt_text.contains("[interact]"), "prompt asks for a hold only while the gun could reload (%s)" % h.reticle.prompt_text)
 	button(JOY_BUTTON_X, true); await wait(0.4); button(JOY_BUTTON_X, false); await wait(0.5)
 	ok(h.screen_name == "armory" and cur() is ArmoryCard, "holding X opens the Armory"); var ar := h.screen as ArmoryScreen

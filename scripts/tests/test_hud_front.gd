@@ -97,7 +97,7 @@ func _banner() -> void:
 
 func _goal() -> void:
 	await _new(); var g := hud.goal
-	hud.guide.off = false; await secs(1.0); check(not g.visible, "hidden while the guide runs"); hud.guide.off = true; Economy.bank = {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
+	hud.guide.off = false; await secs(1.0); check(not g.visible, "hidden while the guide runs"); hud.guide.off = true; Economy.bank = {"usd": 0}
 	await secs(1.5); check(g.visible and not g.goal.is_empty(), "shown when it ends: %s" % g.goal.get("t", ""))
 	var x := HudGoal.pick(); check(x.id == "job0_0" and x.cost is Dictionary, "the first job of the first chapter: %s, %s" % [x.t, x.d])
 	hud.front.sides[0] = HudFront.BREAK; hud.front._keep[0] = 99.0; hud.front._core[0] = 99.0; await secs(1.2); check(not g.visible, "hidden while the line breaks"); hud.front._core[0] = 0.0; hud.front._keep[0] = 0.0; await secs(3.5); check(g.visible, "and back afterwards")
@@ -123,7 +123,7 @@ func _card() -> void:
 	var card: InspectCard = hud.inspect; card.set_process(false); card._b = b.place_free("tesla", ground(10, 0)); card._s = Vector2(1, 0); card.visible = true
 	for sz: Vector2i in [Vector2i(1280, 800), Vector2i(1920, 1080)]:
 		get_window().size = sz
-		for c: Dictionary in [{"usd": 99_900_000, "scr": 99_900, "cor": 99_900, "hrt": 9_900}, {"usd": 4_980_000, "scr": 5_720, "cor": 3_736, "hrt": 485}, {"usd": 60_000, "scr": 60, "cor": 25}, {"usd": 25}]:
+		for c: Dictionary in [{"usd": 999_900_000}, {"usd": 4_980_000}, {"usd": 60_000}, {"usd": 25}]:
 			for how: String in ["keys", "pad", "wrench"]:
 				Pad.use(how == "pad"); p.set_build_mode(how != "wrench"); card.prices = c; card.queue_redraw(); await steps(4)
 				var bad := card.lines.size() < 2; var used: Array[Rect2] = []; var small := 99
@@ -141,10 +141,10 @@ func _purse() -> void:
 	for sz: Vector2i in [Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(3440, 1440)]:
 		get_window().size = sz
 		for sum: Array in [[9_990_000, 99_900, 99_900, 9_900], [99_999, 999, 999, 999], [48_213_000, 99_900, 99_900, 9_900], [220, 0, 0, 0]]:
-			Economy.bank = {"usd": sum[0], "scr": sum[1], "cor": sum[2], "hrt": sum[3]}; p.set_build_mode(false); await secs(1.5); var free := v.purse()
-			p.select_building("wood_wall"); await secs(1.5); var f := v.purse(); var tray := bar.tray_left(); var right: float = v.global_position.x + f.end; var gaps := true; var last := -INF
-			for k in Economy.KEYS: var x: float = f.x[k]; gaps = gaps and x - 20.0 >= last; last = x + 24.0 + UI.width(HudVitals._short(k, int(Economy.bank[k])), (32 if k == "usd" else 26) - int(f.small), UI.black)
-			check(right <= tray - 12.0 and v.global_position.x + f.w <= tray - 8.0 and gaps and f.small <= 5, "%s %s: ends at %.0f, plate %.0f, tray from %.0f, letters %d smaller" % [sz, sum, right, v.global_position.x + f.w, tray, f.small]); check(free.w == 560.0 and free.x == HudVitals.WIDE and free.end < 560.0, "and as wide as ever otherwise (%.0f)" % free.end)
+			Economy.bank = {"usd": sum[0]}; p.set_build_mode(false); await secs(1.5); var free := v.purse()
+			p.select_building("wood_wall"); await secs(1.5); var f := v.purse(); var tray := bar.tray_left()
+			var last: float = 60.0 + UI.width(HudVitals._short("usd", int(Economy.bank.usd)), 32 - int(f.small), UI.black)
+			check(v.global_position.x + f.w <= tray - 8.0 and last <= f.w and f.small <= 5, "%s %s: plate to %.0f, tray from %.0f, letters %d smaller" % [sz, sum, v.global_position.x + f.w, tray, f.small]); check(free.small == 0 and free.w < 560.0, "and at full size otherwise (%.0f wide)" % free.w)
 	var g := hud.goal; g.goal = {"id": "x", "g": "horn", "t": "Siren", "cost": {"usd": 1}, "key": "siren_console"}; Pad.use(true); check(p.build_mode and g.key_now() == "", "a pad's Siren button is not offered while it turns the tabs"); Pad.use(false); check(g.key_now() == "siren_console", "F still is"); g.goal.key = "build_mode"; check(g.key_now() == "", "nor the build key while building")
 	p.set_build_mode(false); Pad.use(true); check(g.key_now() == "build_mode", "outside it is"); g.goal.key = "siren_console"; check(g.key_now() == "siren_console", "and so is the Siren"); Pad.use(false)
 
@@ -168,7 +168,7 @@ func _nag() -> void:
 
 ## A goal that was reached says so for a moment and makes room.
 func _done() -> void:
-	await _new(); hud.guide.off = true; var g := hud.goal; Economy.bank = {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}; await secs(1.0)
+	await _new(); hud.guide.off = true; var g := hud.goal; Economy.bank = {"usd": 0}; await secs(1.0)
 	for k in 5:
 		var id: String = g.goal.id; var what: String = g.goal.t
 		if id.begins_with("tier"): s.unlocked += 1

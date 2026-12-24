@@ -8,15 +8,26 @@
 # NOSLOT=1 skips the queue: only for the second, third... process of one co-op test whose first already holds a slot,
 #   or the test waits for a player who waits in the queue behind it.
 # NOMIRROR=1 runs the sandbox as it is: for tests of several processes, which must not see somebody's edit halfway through.
+# The sandbox is deleted when the run ends, however it ends. KEEP=<process id> leaves it to that process,
+#   for tests of several steps: see keep_boxes in tools/boxes.sh.
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE="${OMZ_SANDBOX:-$ROOT/../.omz-sandbox}"
 GODOT="${GODOT:-/c/Users/user/Downloads/Godot_v4.7-stable_win64.exe/Godot_v4.7-stable_win64_console.exe}"
 NAME="$1"; shift
-BOX="$BASE/$NAME"; mkdir -p "$BOX/p" "$BOX/appdata"
+BOX="$BASE/$NAME"; mkdir -p "$BASE"; BOX="$(cd "$BASE" && pwd)/$NAME"
+. "$ROOT/tools/boxes.sh"
+claim_box "$BOX" "${KEEP:-$$}"
+[ -z "${NOMIRROR:-}" ] || [ -f "$BOX/p/project.godot" ] || { echo "gd.sh: NOMIRROR, but there is no game in $BOX" >&2; [ -n "${KEEP:-}" ] || drop_box "$BOX"; exit 1; }
+MINE=""
+done_() {
+  [ -n "$MINE" ] && { rm -f "$MINE/pid"; rmdir "$MINE" 2>/dev/null; }
+  cd "$ROOT"; [ -n "${KEEP:-}" ] || drop_box "$BOX"
+}
+trap done_ EXIT; trap 'exit 130' INT TERM HUP
 # A machine-wide queue: at most OMZ_SLOTS runs at once (default 6), however many people and agents ask.
 # The slot is a folder holding our process id; one whose owner is gone is taken over. TIMEOUT starts after the wait.
-SLOTS="${TEMP:-/tmp}/omz_slots"; mkdir -p "$SLOTS"; MINE=""; WAITED=0
+SLOTS="${TEMP:-/tmp}/omz_slots"; mkdir -p "$SLOTS"; WAITED=0
 while [ -z "$MINE" ] && [ -z "${NOSLOT:-}" ]; do
   for k in $(seq 1 "${OMZ_SLOTS:-6}"); do
     if mkdir "$SLOTS/$k" 2>/dev/null; then echo $$ >"$SLOTS/$k/pid"; MINE="$SLOTS/$k"; break; fi
@@ -25,10 +36,15 @@ while [ -z "$MINE" ] && [ -z "${NOSLOT:-}" ]; do
   done
   [ -n "$MINE" ] || { sleep 1; WAITED=$((WAITED + 1)); }
 done
-[ -n "$MINE" ] && trap 'rm -f "$MINE/pid"; rmdir "$MINE" 2>/dev/null' EXIT
 [ $WAITED -gt 5 ] && echo "gd.sh: waited ${WAITED}s for a free slot" >&2
 mirror() { MSYS2_ARG_CONV_EXCL='*' robocopy "$(cygpath -w "$ROOT")" "$(cygpath -w "$BOX/p")" /MIR /XD .git .godot build shots art /XF '*.import' '*.uid' '*.tmp' /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >/dev/null; }
-[ -n "${NOMIRROR:-}" ] || mirror
+# A new sandbox starts from one shared copy that is imported already. Without it every run would import all assets again.
+TPL="${OMZ_TEMPLATE:-${TEMP:-/tmp}/omz_template}"
+copy_tree() { MSYS2_ARG_CONV_EXCL='*' robocopy "$(cygpath -w "$1")" "$(cygpath -w "$2")" /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >/dev/null; }
+if [ -z "${NOMIRROR:-}" ]; then
+  [ -d "$BOX/p/.godot" ] || [ ! -f "$TPL/ready" ] || copy_tree "$TPL/p" "$BOX/p"
+  mirror
+fi
 export APPDATA="$(cygpath -w "$BOX/appdata")" LOCALAPPDATA="$(cygpath -w "$BOX/appdata")"
 cd "$BOX/p" || exit 1
 if [ -z "${NOIMPORT:-}" ]; then
@@ -41,5 +57,13 @@ if [ -z "${NOIMPORT:-}" ]; then
     sleep 10; mirror
   done
   grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed" -A2 "$BOX/import.log" | head -40
+fi
+# Somebody has to make the shared copy, or renew it after new assets. One at a time, swapped in when it is whole.
+if [ -z "${NOMIRROR:-}${NOIMPORT:-}" ] && { [ ! -f "$TPL/ready" ] || [ -n "$(find "$ROOT/assets" "$ROOT/project.godot" -type f -newer "$TPL/ready" -print -quit 2>/dev/null)" ]; } && mkdir "$TPL.lock" 2>/dev/null; then
+  touch "$TPL.lock/t"; if copy_tree "$BOX/p" "$TPL.new/p"; [ -d "$TPL.new/p/.godot" ]; then
+    [ -d "$TPL" ] && mv "$TPL" "$TPL.old" 2>/dev/null
+    if [ ! -d "$TPL" ]; then mv "$TPL.new" "$TPL" && touch -r "$TPL.lock/t" "$TPL/ready"; fi
+  fi
+  rm -rf "$TPL.new" "$TPL.old" "$TPL.lock"
 fi
 timeout "${TIMEOUT:-240}" "$GODOT" --path . --audio-driver Dummy "$@"

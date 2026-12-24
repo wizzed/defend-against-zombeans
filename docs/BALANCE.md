@@ -17,7 +17,7 @@ A solo run has five acts. Times are for a decent player, which the bot at `--ski
 - **Losing:** skill 0.3 should lose about half its runs, nearly always in acts 1-3. Skill 0.7 should win at least 4 of 5. After the tipping point almost nobody should lose.
 - **The tipping point is an event, not a drift.** The player should know the minute it happens: an earned unlock or purchase, a sound, a visible change, and kills per second jumping several times over.
 - **Your gun matters at every stage:** about a third of kills when used well.
-- **No dead money:** late-game coins and scrap always have something exciting to buy. No resource sits at zero for minutes while another piles up.
+- **No dead money:** late-game gold always has something exciting to buy.
 - **Total length:** 50-70 min at skill 0.7. People are slower than the bot.
 
 ## Who changes what

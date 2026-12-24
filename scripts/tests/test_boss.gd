@@ -85,7 +85,7 @@ func _minis() -> void:
 
 func _hulk() -> void:
 	world()
-	var w := b.place_free("wood_wall", Vector3(0, 0, -24)); var usd: int = Economy.bank.usd; var cor: int = Economy.bank.cor
+	var w := b.place_free("wood_wall", Vector3(0, 0, -24)); var usd: int = Economy.bank.usd
 	var x := call_in("hulk", Vector3(0, 0, -75))
 	check(is_equal_approx(x.max_hp, 8000.0 * BossManager.mini_growth()) and h.alive(x.horde_id) and x.horde_id <= -2, "Hulk %.0f HP at 5,000 kills, id %d" % [x.max_hp, x.horde_id])
 	# Before its first blow nothing kills it, however big the gun.
@@ -111,7 +111,7 @@ func _hulk() -> void:
 	check(absf(hp - x.hp - 10.0) < 0.1 and x.global_position.distance_to(p) < 0.1, "asleep in Relax Mode")
 	Game.siren.ev_volume(10); var kills := GameState.kills; m._income = [0.0, 40000.0] as Array[float]
 	hit(x, 1e6); check(x.dead and GameState.kills == kills + 1, "dies, counts as one kill")
-	step(1.0); check(Economy.bank.cor > cor and (Game.loot != null or Economy.bank.usd - usd >= 40000), "pays %d COR and 20 s of income ($%d)" % [Economy.bank.cor - cor, Economy.bank.usd - usd])
+	step(1.0); check(Game.loot != null or Economy.bank.usd - usd >= 40000, "pays 20 s of income ($%d)" % (Economy.bank.usd - usd))
 
 func _brood() -> void:
 	world(); var x := call_in("broodmother", Vector3(0, 0, -60)); b.town_hall.hp = 1e6; var hp := 0.0
@@ -152,11 +152,11 @@ func _limits() -> void:
 func _finale() -> void:
 	world(); h.clear(); b.town_hall.hp = 1e6
 	for k in 40: h.spawn(0, randf_range(-40, 40), -80)
-	b.place_free("wood_wall", Vector3(0 if TestMap.canyon() else 40, 0, -100)); var cor: int = Economy.bank.cor
+	b.place_free("wood_wall", Vector3(0 if TestMap.canyon() else 40, 0, -100)); var purse: int = Economy.bank.usd
 	var late := call_in("hulk", Vector3(0, 0, -120)); var said := [0]; m.miniboss_defeated.connect(func(_x: BigEnemy) -> void: said[0] += 1)
 	GameState.kills = GameState.GOAL - 1; GameState._next_ms = 99; GameState.add_kills(1)
 	check(Game.siren.dead and m.finale == BossManager.Finale.OVERLOAD and GameState.phase == GameState.Phase.PLAYING and GameState.goal_time >= 0.0, "one million: the Siren overloads")
-	check(late.dead and said[0] == 0 and Economy.bank.cor == cor, "the last mini-boss goes without a banner or a purse")
+	check(late.dead and said[0] == 0 and Economy.bank.usd == purse, "the last mini-boss goes without a banner or a purse")
 	GameState.goal_reached.emit(); Game.siren.cmd_set_volume(50)
 	var t := step(6.0, func(): return m.finale == BossManager.Finale.SILENCE); check(AudioServer.is_bus_mute(0), "silence falls at %.1f s" % t)
 	t = step(6.0, func(): return m.colossus != null)

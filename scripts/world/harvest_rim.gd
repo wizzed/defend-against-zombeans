@@ -2,7 +2,7 @@ class_name HarvestRim
 ## The soft outline of everything out there that E does something to: scrap, crates, fissures, altars, wrecks, supply drops, enemy
 ## flags and open craters. What has no outline cannot be used. One extra draw for each, with a hull that is made once per model and shared.
 const SHADER := preload("res://assets/shaders/harvest_rim.gdshader")
-const COLORS := {"scr": Color("ffc542"), "cor": Color("d47dff"), "hrt": Color("ff5f7f")}
+const COLORS := {"scr": Color("ffc542"), "cor": Color("ffd257"), "hrt": Color("ffe27a")}
 const FAR := 122.0
 static var _hulls := {}
 static var _mats := {}

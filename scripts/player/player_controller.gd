@@ -60,6 +60,9 @@ var build_mode := false
 var build_id := ""
 var build_rot := 0
 var overhead := false
+## The building menu is up and the mouse belongs to it. Choosing something puts it away; the build key brings it back.
+## A controller walks along the shelf with its own buttons, so there it stays up all the time.
+var picking := false
 ## True while a menu has the mouse.
 var ui_open := false
 ## slot name -> level 0..3 for vest, boots, magnet, gloves
@@ -268,9 +271,9 @@ func _rumble_siren(k: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if virtual_input: return
 	if e is InputEventMouseMotion:
-		if overhead: _cursor = e.position
+		if overhead or picking: _cursor = e.position
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not input_blocked(): look(e.relative)
-	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead: _mouse_dirty = true
+	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead and not picking: _mouse_dirty = true
 
 ## Mouse look in pixels. Slower when zoomed so tracking feels the same.
 func look(rel: Vector2) -> void:
@@ -282,11 +285,11 @@ func look(rel: Vector2) -> void:
 
 func _update_mouse() -> void:
 	if Game.automated() or virtual_input: return
-	var want := 0 if input_blocked() or overhead or not GameState.active() or get_tree().paused else 1
+	var want := 0 if input_blocked() or overhead or picking or not GameState.active() or get_tree().paused else 1
 	if want == _mouse_state and not _mouse_dirty: return
 	_mouse_state = want; _mouse_dirty = false
 	if want == 1: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif overhead or input_blocked(): Input.mouse_mode = Pad.free_cursor()
+	elif overhead or picking or input_blocked(): Input.mouse_mode = Pad.free_cursor()
 
 # ---------------------------------------------------------------- movement
 
@@ -902,7 +905,8 @@ func ray(from: Vector3, to: Vector3, mask := 3) -> Dictionary:
 
 func set_build_mode(on: bool) -> void:
 	if on == build_mode: return
-	build_mode = on
+	build_mode = on; picking = false; _mouse_dirty = true
+	if on and not virtual_input and not Pad.active: open_menu()
 	_run_from = Vector3.INF; _held.clear(); orders = {}; note_ok = false; _sale = ""; _sale_b = null; _sold_uid = -1; hold_progress = 0.0
 	if not on: _set_overhead(false); _hide_ghost()
 	_say("")
@@ -912,10 +916,17 @@ func set_build_mode(on: bool) -> void:
 		if on: Game.hud.open_build()
 		elif Game.hud.has_method("close_build"): Game.hud.call("close_build")
 
-## The build bar calls this when a card is picked.
+func open_menu() -> void:
+	picking = true; _mouse_dirty = true; _run_from = Vector3.INF; _hide_ghost(); _say("")
+	if not overhead: _cursor = get_viewport().get_visible_rect().size * 0.5
+## Something was chosen: the menu goes, the hologram comes.
+func picked() -> void: picking = false; _mouse_dirty = true
+func menu_open() -> bool: return build_mode and (picking or Pad.active or virtual_input)
+
+## The build bar calls this for the card in front.
 func select_building(id: String) -> void:
 	build_id = id
-	if not build_mode: set_build_mode(true)
+	if not build_mode: set_build_mode(true); build_id = id; picking = false
 	rig.build_changed()
 
 func _set_overhead(on: bool) -> void:
@@ -931,7 +942,9 @@ var _shown_id := ""
 func _build_input(dt: float) -> void:
 	_place_cd -= dt
 	if not can_act(): return
-	if just("build_mode"): set_build_mode(not build_mode)
+	if just("build_mode"):
+		if build_mode and not menu_open(): open_menu(); Audio.ui(&"ui_slider")
+		else: set_build_mode(not build_mode)
 	if just("build_cam"):
 		if not build_mode: set_build_mode(true); _set_overhead(true)
 		else: _set_overhead(not overhead)
@@ -949,10 +962,10 @@ func _build_input(dt: float) -> void:
 	if _run_from != Vector3.INF and just("alt_fire"): _run_from = Vector3.INF; _run_wait = true; Audio.play(&"build_rotate", -6.0, 0.7); return
 	_orders(dt)
 	if just("alt_fire"):
-		if overhead: _set_overhead(false)
+		if overhead and not picking: _set_overhead(false)
 		else: set_build_mode(false)
 		return
-	if build_id == "": _hide_ghost(); return
+	if build_id == "" or picking and not _pad_on(): _hide_ghost(); return
 	# The pointer is on the menu, not on the ground behind it.
 	if overhead and _run_from == Vector3.INF and not _pad_on() and Game.hud and Game.hud.build_bar.covers(_cursor): _hide_ghost(); _say(""); return
 	if BuildPlan.can_run(DB.building(build_id)): _run_input(); return

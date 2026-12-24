@@ -173,8 +173,10 @@ void vertex() {
 	vec3 rim = flat_c * (0.22 + 0.5 * far + 0.45 * gloom) * (1.0 - sleepy) + vec3(2.2, 0.264, 1.21) * fresh;
 	if ((bits & 16) != 0) rim += flat_c * 1.5;
 	// Giants are darker with an ember edge, titans nearly black with a cold one: told apart by more than their size.
-	if ((bits & 512) != 0) { c *= 0.78; rim += vec3(0.7, 0.294, 0.056) * (1.0 - sleepy); }
-	if ((bits & 1024) != 0) { c *= 0.55; rim += vec3(0.09, 0.3375, 0.75) * (1.0 - sleepy); }
+	// Elites have both bits: gold all round, and a pulse.
+	if ((bits & 1536) == 1536) { float beat = 0.5 + 0.5 * sin(TIME * 4.0); c = mix(c, c * vec3(1.25, 0.95, 0.55) + vec3(0.10, 0.05, 0.0), 0.7); rim += vec3(1.5, 0.75, 0.08) * (0.75 + 0.55 * beat); }
+	else if ((bits & 512) != 0) { c *= 0.78; rim += vec3(0.7, 0.294, 0.056) * (1.0 - sleepy); }
+	else if ((bits & 1024) != 0) { c *= 0.55; rim += vec3(0.09, 0.3375, 0.75) * (1.0 - sleepy); }
 	rim += woke * vec3(1.0, 0.62, 0.10) * (0.35 + 2.4 * flash * (1.0 - step(0.001, dying)));
 	float fl = dying > 0.0 ? max(0.0, 0.5 - dying * 2.0) : flash;
 	// Under two hundred guns a whole crowd blinks at once: keep each blink well short of white.

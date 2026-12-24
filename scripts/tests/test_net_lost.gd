@@ -117,7 +117,7 @@ func _host() -> void:
 	check(Net.host_game() == OK, "hosting")
 	if not check(await soon(func() -> bool: return Net.roster.size() == 3 and Net.all_ready(), 1200.0), "two friends"): return
 	Net.start_session(4242, 1_000_000); check(await soon(func() -> bool: return said.has("a1 in") and said.has("b in"), 90.0), "all in")
-	grab(); Game.hud.guide.off = true; Economy.bank = {"usd": 500000, "scr": 900, "cor": 900, "hrt": 90}; Economy.earn("usd", 1); ada = who("Ada"); var bo := who("Bo"); p.max_hp = 1e6; p.hp = 1e6
+	grab(); Game.hud.guide.off = true; Economy.bank = {"usd": 500000}; Economy.earn("usd", 1); ada = who("Ada"); var bo := who("Bo"); p.max_hp = 1e6; p.hp = 1e6
 	b.place_free("relay", Vector3(0, 0, -34) if Terrain.canyon() else Vector3(0, 0, 40)); b.place_free("relay", Vector3(24, 0, -34) if Terrain.canyon() else Vector3(38, 0, 0))
 	check(await ask(ada, "shop", Vector3.ZERO, "shop") == true, "Ada shops"); check(is_equal_approx(h._hp_mult, DB.coop_hp[2]), "zombies as tough as for three (x%.2f)" % h._hp_mult)
 	# Where is she? A second after every jump all three have to agree.

@@ -41,7 +41,7 @@ func _ready() -> void:
 		elif Game.flag("mk"): _guns.append("%s@%s" % [q, Game.arg("mk")])
 		else: _guns.append(q + "@1"); _guns.append("%s@%d" % [q, own])
 	_secs = float(Game.arg("secs", "25"))
-	Economy.bank = {"usd": 900_000_000, "scr": 90000, "cor": 90000, "hrt": 9000}
+	Economy.bank = {"usd": 900_000_000}
 	if Game.hud and Game.hud.guide: Game.hud.guide.skip()
 	p.virtual_input = true
 	p.teleport(Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.5, 4.5))

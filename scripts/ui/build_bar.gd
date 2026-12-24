@@ -6,6 +6,8 @@ var cat := 5
 var _lists := {}
 var _pick := {}
 var _s := Vector2.ZERO
+## The small plate that stays while something is being placed.
+var _slim := Vector2.ZERO
 var _lift := {}
 var _moved := Vector2.ZERO
 
@@ -72,12 +74,15 @@ func click(at: Vector2) -> bool:
 	if i < 0: return false
 	var c: int = _hits[i][1]; var k: int = _hits[i][2]
 	if c > 0 and c != cat and _lists.has(c): cat = c; _apply()
-	elif k >= 0 and k < _lists[cat].size(): _pick[cat] = k; _moved.y += 60.0; _apply()
+	elif k >= 0 and k < _lists[cat].size(): _pick[cat] = k; _moved.y += 60.0; _apply(); Game.player.picked()
 	return true
 
 ## Number row and wheel while in build mode. Returns true when the event was ours.
 func handle(e: InputEvent) -> bool:
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and Game.player.overhead and not Pad.active: return click(e.position)
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and Game.player.picking and not Pad.active:
+		if not click(e.position): return false
+		# Held and dragged off the menu, the same press must not build anything.
+		Game.player.eat(e); return true
 	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
 		if e.is_action_pressed("build_next"): step(1)
 		elif e.is_action_pressed("build_prev"): step(-1)
@@ -87,29 +92,35 @@ func handle(e: InputEvent) -> bool:
 		return true
 	if e is InputEventKey and e.pressed and not e.echo:
 		var n: int = e.physical_keycode - KEY_0
-		if n >= 1 and n <= 8: select_cat(n); return true
+		if n >= 1 and n <= 8:
+			# With the menu away a number brings that shelf back.
+			if not Game.player.menu_open(): Game.player.open_menu(); if n == cat: return true
+			select_cat(n); return true
+		if e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Game.player.picking: Game.player.picked(); return true
 	for a in [["next_item", 1], ["prev_item", -1]]:
 		if e.is_action_pressed(a[0]): step(a[1]); return true
 	return false
 
 func _process(dt: float) -> void:
 	clock += dt
-	var on := Game.player != null and Game.player.build_mode
-	_s = UI.spring(_s, 1.0 if on else 0.0, dt, 220, 21); _moved = UI.spring(_moved, 0.0, dt, 300, 22)
-	visible = _s.x > 0.02
+	var on := Game.player != null and Game.player.menu_open(); var slim := Game.player != null and Game.player.build_mode and not on
+	_s = UI.spring(_s, 1.0 if on else 0.0, dt, 220, 21); _slim = UI.spring(_slim, 1.0 if slim else 0.0, dt, 220, 21); _moved = UI.spring(_moved, 0.0, dt, 300, 22)
+	visible = _s.x > 0.02 or _slim.x > 0.02
 	if not visible: return
 	if on: _offer_lost()
-	var hover := _hit(Game.player.cursor()) if on and Game.player.overhead and not Pad.active else -1
+	var hover := _hit(Game.player.cursor()) if on and Game.player.picking and not Pad.active else -1
 	if hover != _hover: _hover = hover; queue_redraw()
 	# Something else may pick a building too: the card follows the ghost.
 	if on and Game.player.build_id != "" and Game.player.build_id != current(): _follow(Game.player.build_id)
 	for id in _lists[cat]: _lift[id] = UI.spring(_lift.get(id, Vector2.ZERO), 1.0 if id == current() else 0.0, dt, 380, 20)
-	paint(dt, 60.0 if absf(_s.y) + absf(_moved.y) > 0.05 or _lift.values().any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 8.0)
+	paint(dt, 60.0 if absf(_s.y) + absf(_slim.y) + absf(_moved.y) > 0.05 or _lift.values().any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 8.0)
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var y := size.y + (1.0 - _s.x) * 420.0; var cx := size.x * 0.5 + 52.0
+	if _slim.x > 0.02: _draw_slim(ci, Vector2(cx, size.y + (1.0 - _slim.x) * 200.0))
+	if _s.x <= 0.02: _hits.clear(); return
 	var list: Array = _lists[cat]; var gap := 7.0; _hits = [[Rect2(cx - 498, y - 154, 996, 154), 0, -1]]
-	var free: bool = Game.player != null and Game.player.overhead and not Pad.active
+	var free: bool = Game.player != null and Game.player.picking and not Pad.active
 	# Tabs
 	var tw := 122.0; var tx := cx - tw * 4.0
 	for c in range(1, 9):
@@ -166,10 +177,28 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The keys stand on a strip of their own above the card: the card is only about the building.
-	var keys := ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    Hold [sell] Sell    [build_cam] %s    [%s] Done" % ["On foot" if Game.player and Game.player.overhead else "Overhead", "dash" if Pad.active else "build_mode"]
-	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT); var ky := r.position.y - 27.0; var kx := at.x + _moved.x
-	UI.plate(ci, Rect2(kx - kw * 0.5 - 20, ky - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
-	UI.rich(ci, Vector2(kx, ky - 1), keys, 19, UI.CREAM, 1)
+	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Pick one    [build_cam] %s    [build_mode] Close" % ("On foot" if Game.player.overhead else "Overhead")
+	_strip(ci, Vector2(at.x + _moved.x, r.position.y - 27.0), keys)
+
+static func _keys(d: BuildingData) -> String:
+	var p := Game.player; var shelf := p != null and p.menu_open()
+	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    Hold [sell] Sell    [build_cam] %s    %s[%s] Done" % ["On foot" if p and p.overhead else "Overhead", "" if shelf else "[build_mode] Menu    ", "dash" if Pad.active else "build_mode" if shelf else "alt_fire"]
+static func _strip(ci: RID, at: Vector2, keys: String) -> void:
+	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT)
+	UI.plate(ci, Rect2(at.x - kw * 0.5 - 20, at.y - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
+	UI.rich(ci, Vector2(at.x, at.y - 1), keys, 19, UI.CREAM, 1)
+
+## While something is placed only its name, its price and the keys stay.
+func _draw_slim(ci: RID, at: Vector2) -> void:
+	var id := Game.player.build_id if Game.player and Game.player.build_id != "" else current(); var d := DB.building(id); var c := price(id); var fs := 28
+	while fs > 18 and UI.width(d.name, fs, UI.black) > 260.0: fs -= 1
+	var w := 84.0 + UI.width(d.name, fs, UI.black) + 30.0 + UI.cost(ci, Vector2(-900, -900), c, 26, Color.TRANSPARENT) + 24.0
+	var r := Rect2(at.x - w * 0.5, at.y - 86, w, 66); _top = r.position.y - 56.0
+	UI.plate(ci, r, UI.CREAM, {"r": 20, "inset": UI.GOLD, "wonk": 2.0, "seed": 63, "shine": false})
+	UI.icon(ci, id, Rect2(r.position + Vector2(16, 5), Vector2(54, 54)))
+	UI.text(ci, r.position + Vector2(82, 33), d.name, fs, UI.INK, 0, UI.black)
+	UI.cost(ci, Vector2(r.end.x - 22, r.position.y + 33), c, 26, UI.INK if Economy.can_afford(c) else UI.RED_2, 2)
+	_strip(ci, Vector2(at.x, r.position.y - 27.0), _keys(d))
 
 ## The numbers for the card: five rows at most, and nothing wider than its column. The inspect card tells the rest.
 const LAST := ["Health per kill", "Ignores armor", "Circle", "Shoots over", "Slow"]
@@ -213,7 +242,8 @@ static func stats(d: BuildingData) -> Array:
 	if d.raw.has("heal"): put.call("Repair/s", d.raw.heal)
 	if d.raw.has("boost"): put.call("Fire rate", d.raw.boost.map(func(v: float) -> int: return roundi(v * 100)), "+%s%%")
 	if d.raw.has("shield"): put.call("Shield", d.raw.shield)
-	if d.raw.has("mat_bonus"): put.call("Drops", d.raw.mat_bonus.map(func(v: float) -> int: return roundi(v * 100)), "+%s%%")
+	if d.raw.has("gold"): put.call("Gold/s", d.raw.gold)
+	if d.raw.has("pay_bonus"): put.call("Kill pay", d.raw.pay_bonus.map(func(v: float) -> int: return roundi(v * 100)), "+%s%%")
 	if d.raw.has("density"): put.call("Lure", d.raw.density.map(func(v: float) -> int: return roundi(v * 100)), "%s%%")
 	if d.raw.has("radii"): put.call("Radius", d.raw.radii, "%sm")
 	elif d.raw.has("radius") and t.is_empty(): put.call("Radius", d.raw.radius, "%sm")

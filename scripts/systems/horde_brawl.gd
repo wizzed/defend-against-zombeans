@@ -166,7 +166,7 @@ func _land(id: int, a: Dictionary) -> void:
 			# Leapt clear of the slam, or stepped round behind the shield.
 			if disc and up > 1.0 and up < 2.4 and (not who.is_on_floor() if who is PlayerController else who.call(&"_airborne")): continue
 			if not disc and to.normalized().dot(-Vector2(h.fsin[id], h.fcos[id])) < -0.2: continue
-			who.take_damage(GameState.fists() * float(b.damage) * HordeManager.GRADE_FIST[h.grade(id)] * (0.5 if up > DB.tiers[t].height + 0.6 else 1.0), &"hit", p)
+			who.take_damage(GameState.fists() * float(b.damage) * h.fist(id) * (0.5 if up > HordeManager.grasp(t) else 1.0), &"hit", p)
 			var away := (_flat(who.global_position) - from).normalized() * float(b.shove)
 			if who is PlayerController: who.shoved(away)
 			else: Net.send_to(who.get("peer"), &"horde", &"ev_shove", [away.x, away.y])
@@ -178,7 +178,7 @@ func _pounced(id: int) -> void:
 	if Game.fx: Game.fx.build_puff(p, Vector2.ONE)
 	if not Net.is_host(): return
 	for who in h.hunted:
-		if is_instance_valid(who) and _flat(who.global_position).distance_to(_flat(p)) < 1.5 and who.global_position.y - p.y < 2.4: who.take_damage(float(DB.variants[1].get("damage", 20.0)), &"hit", p)
+		if is_instance_valid(who) and _flat(who.global_position).distance_to(_flat(p)) < 1.5 and who.global_position.y - p.y < 1.7: who.take_damage(float(DB.variants[1].get("damage", 20.0)), &"hit", p)
 
 var _popping := false
 func _go_off(dt: float) -> void:
@@ -201,7 +201,7 @@ func _leapers() -> void:
 		for who in h.hunted:
 			if not is_instance_valid(who): continue
 			var at := _flat(who.global_position); var d := here.distance_to(at)
-			if d < near or d > far or int(up.get(who, 0)) >= 2 or who.global_position.y - h.py[id] > 2.4: continue
+			if d < near or d > far or int(up.get(who, 0)) >= 2 or who.global_position.y - h.py[id] > 1.7: continue
 			var vel: Vector3 = who.get("velocity"); var aim := at + Vector2(vel.x, vel.z) * (CROUCH_TIME + d / 14.0) * 0.8
 			if not _clear(here, aim): continue
 			up[who] = int(up.get(who, 0)) + 1; _say(id, CROUCH, aim); break

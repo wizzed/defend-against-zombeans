@@ -117,7 +117,7 @@ func _buy() -> void:
 		if w.data(id).mk != 5 or w.data(id).plus != 2 or w.data(id).fx.size() < d.at(5).fx.size(): bad.append("an endless level lost its perks")
 		var end := WeaponData.top_level(); g.marks[1][id] = end; rich(); Economy.bank.usd = 90_000_000; var top := money(); w.upgrade(id); await steps(1)
 		if money() != top or w.level(id) != end or not w.next_cost(id).is_empty(): bad.append("sold past the last level")
-		if d.tier < 2 and d.upgrade_cost(5).has("hrt"): bad.append("a cheap gun asks for a heart")
+		if d.upgrade_cost(5).keys() != ["usd"]: bad.append("gold is the only money")
 		check(bad.is_empty(), "%s: six levels, each charged once, %.0f to %.0f damage a second%s" % [id, d.sustained(), d.at(7).sustained(), "" if bad.is_empty() else "  " + str(bad)])
 	_ladder()
 	# Kept through swapping and dying, gone in the next run.

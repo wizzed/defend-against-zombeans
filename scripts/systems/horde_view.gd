@@ -99,7 +99,7 @@ func _measure(lines: float) -> void:
 	for t in 5:
 		var d := DB.tiers[t]; var a := PackedFloat32Array(); var b := PackedFloat32Array(); var c := PackedFloat32Array()
 		for g in 4:
-			var size := HordeManager.GRADE_SIZE[mini(g, 2)]; var tall := d.height / 1.7 * size; var at: Array[float] = [d.height * size * 1.1 + 3.2]
+			var size := HordeManager.GRADE_SIZE[g]; var tall := d.height / 1.7 * size; var at: Array[float] = [d.height * size * 1.1 + 3.2]
 			for k in 2: at.append(clampf(CUT[k] * lines / 540.0, CUT_MIN[k], CUT_MAX[k]) * sqrt(tall) * NEARER[_detail][k])
 			at[1] = maxf(at[1], at[0])
 			at.append(1e6)

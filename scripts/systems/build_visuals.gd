@@ -164,7 +164,7 @@ func mended(b: Building, delay: float) -> void:
 	if delay > 0.0: b.tween.tween_interval(delay)
 	b.tween.tween_callback(func() -> void:
 		b.flash = 0.7; _heat(b); Audio.play_at(&"wrench", b.position, -3.0)
-		if Game.fx: Game.fx.glint(b.center() + Vector3.UP * b.height() * 0.4, "scr"))
+		if Game.fx: Game.fx.glint(b.center() + Vector3.UP * b.height() * 0.4, "usd"))
 	b.tween.tween_property(b.model, "scale", full * Vector3(0.94, 1.1, 0.94), 0.09)
 	b.tween.tween_property(b.model, "scale", full, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 

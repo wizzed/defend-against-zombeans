@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 . tools/errors.sh
 M="${MAP:-canyon}"; export OMZ_SANDBOX="${OMZ_SANDBOX:-$PWD/../.omz-sandbox}" TIMEOUT=520
 PORT="${PORT:-$([ "$M" = ring ] && echo 28035 || echo 28015)}"; L="$OMZ_SANDBOX/move_logs_$M"; mkdir -p "$L"; BOX="$OMZ_SANDBOX/move_${M}_a"
+. tools/boxes.sh; keep_boxes "$OMZ_SANDBOX/move_${M}"_{a,b,c}
 for n in a b c d; do : >"$L/$n.log"; done
 bash tools/gd.sh "move_${M}_a" --headless --quit-after 2 >"$L/import.log" 2>&1
 # Copies first: on a busy PC they take minutes, and the host does not wait that long.

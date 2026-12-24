@@ -160,7 +160,7 @@ func _to_dial(w: Vector3, clamp_edge := false) -> Vector2:
 static func _flag(ci: RID, at: Vector2, size: float) -> void: Glyphs.draw(ci, "flag", at, size, Objectives.LOOKS.banner.color, 3.5)
 
 const KIND_COLOR := {"wall": Color("d8c8b4"), "gate": Color("d8c8b4"), "turret": Color("ffc93c"), "barracks": Color("7fb4ee"), "hazard": Color("ff8f4a"), "core": Color("fbf5ea")}
-const SALVAGE := {"scr": Color("ffb45c"), "cor": Color("c77bff"), "hrt": Color("ff4f6d")}
+const SALVAGE := {"scr": Color("ffb45c"), "cor": Color("ffc93c"), "hrt": Color("ffe27a")}
 func _draw_marks() -> void:
 	var ci := _marks.get_canvas_item(); var p := Game.player
 	if p == null: return

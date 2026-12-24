@@ -35,7 +35,7 @@
  {"id": "jackpot", "name": "Jackpot", "rarity": "epic", "cat": "money", "icon": "crown", "text": "Every 100th zombean drops {jackpot} times its coins.", "mark": "usd", "add": {"jackpot": 20}},
  {"id": "bulk_buyer", "name": "Bulk Buyer", "rarity": "rare", "cat": "money", "icon": "hammer", "text": "New buildings cost {build_cost%} fewer coins.", "mark": "sale", "mul": {"build_cost": 0.9}},
  {"id": "loyalty_card", "name": "Loyalty Card", "rarity": "common", "cat": "money", "icon": "sale", "text": "The Armory pays back {cashback%} of your coins.", "add": {"cashback": 0.25}},
- {"id": "scrap_nose", "name": "Scrap Nose", "rarity": "common", "cat": "money", "icon": "scr", "text": "Scrap, cores and hearts drop {mats%} more often.", "mark": "cor", "mul": {"mats": 1.3}},
+ {"id": "scrap_nose", "name": "Lucky Nose", "rarity": "common", "cat": "money", "icon": "usd", "text": "Lucky kills, worth five times the gold, come {lucky%} more often.", "mark": "star", "mul": {"lucky": 1.6}},
  {"id": "spring_heels", "name": "Spring Heels", "rarity": "common", "cat": "you", "icon": "spring", "text": "You jump {jump%} higher.", "mul": {"jump": 1.45}},
  {"id": "light_feet", "name": "Light Feet", "rarity": "common", "cat": "you", "icon": "boots", "text": "You move {walk%} faster.", "mark": "right", "mul": {"walk": 1.12}},
  {"id": "vacuum_pants", "name": "Vacuum Pants", "rarity": "common", "cat": "you", "icon": "magnet", "text": "Coins fly to you from {magnet} m further away.", "add": {"magnet": 6}},

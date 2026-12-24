@@ -48,6 +48,12 @@ func hand_share() -> float: return clampf(hand_kps / kps, 0.0, 1.0) if kps > 0.5
 var peak_volume := 0.0
 var overdrives := 0
 var buildings_built := 0
+## For the score: the most guns that ever stood at once, and how much of each boss players took down, added up.
+var peak_guns := 0
+## Experience of the crew, see Boons.earn().
+var xp := 0.0
+var boss_hand := 0.0
+var boss_n := 0
 var splits: Array[Dictionary] = []
 ## The finale, for the summary: zombies killed after the goal ("and 41,203 more"), run time at the goal, and how long
 ## The Colossus stood. -1 while it has not happened. See BossManager.ev_tally.
@@ -69,7 +75,7 @@ func reset(seed_value := 0) -> void:
 	seed(dice())
 	_gated = BossManager.patient or not (Game.flag("test") or Game.flag("ring"))
 	kills = 0; run_time = 0; relax_time = 0; kps = 0; peak_kps = 0; peak_volume = 0
-	overdrives = 0; buildings_built = 0; _next_ms = 0; continued = 0; after = 0; goal_time = -1.0; boss_time = -1.0
+	overdrives = 0; buildings_built = 0; peak_guns = 0; xp = 0.0; boss_hand = 0.0; boss_n = 0; _next_ms = 0; continued = 0; after = 0; goal_time = -1.0; boss_time = -1.0
 	hand_kps = 0; hand_kills = 0; _hand_was = -1
 	splits.clear(); stats.clear(); _hist.clear()
 
@@ -167,6 +173,7 @@ func _physics_process(dt: float) -> void:
 			var by := int(Game.horde.kills_by[HordeManager.Src.PLAYER])
 			if _hand_was < 0 or by < _hand_was: _hand_was = by
 			hand_kps = lerpf(hand_kps, (by - _hand_was) * 4.0, 0.05); hand_kills += by - _hand_was; _hand_was = by
+			peak_guns = maxi(peak_guns, RunScore.guns_now())
 		_hist.append(kills + after)
 		if _hist.size() > 13: _hist.remove_at(0)
 		if _hist.size() > 1:

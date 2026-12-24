@@ -10,7 +10,7 @@ func play() -> void:
 	if Game.arg("cut") == "early":
 		for k in 7: b.place_free("wood_wall", b.snap(Vector3(-24.0 + k * 8.0, 0, -23.0), "wood_wall", 0), 0, 1)
 		for x in [-14.0, 14.0]: b.place_free("watchtower", b.snap(Vector3(x, 0, -16.0), "watchtower", 0), 0, 1)
-		b.place_free("gatling", b.snap(Vector3(0, 0, -17.0), "gatling", 0), 0, 1); Economy.bank = {"usd": 385, "scr": 14, "cor": 0, "hrt": 0}
+		b.place_free("gatling", b.snap(Vector3(0, 0, -17.0), "gatling", 0), 0, 1); Economy.bank = {"usd": 385}
 		wake(); Game.hud.messages.visible = false; p.teleport(ground(4, -26)); p.max_hp = 1e6; p.hp = 1e6
 		for k in 70: h.spawn(0 if k % 6 else 1, randf_range(-14, 20), randf_range(-70, -42))
 		var yaw := 0.0; var pitch := 0.0; var id := -1

@@ -202,7 +202,7 @@ func outward(pos: Vector3) -> Vector3:
 func front() -> float: return _yard.position.y
 
 func rate_bonus(pos: Vector3) -> float: return passives.rate_bonus(pos)
-func mat_bonus(pos: Vector3) -> float: return passives.mat_bonus(pos)
+func pay_bonus(pos: Vector3) -> float: return passives.pay_bonus(pos)
 func usd_bonus(pos: Vector3) -> float: return passives.usd_bonus(pos)
 ## Amplifiers next to any Siren: {vol, usd} as fractions to add.
 func amp_bonus() -> Dictionary: return passives.amp_bonus()
@@ -283,8 +283,9 @@ func _hook(pos: Vector3, rot: int) -> Vector3:
 
 ## What the next one costs. Coins climb with every copy you own, so mixed defenses beat spam;
 ## walls and gates stay flat because geometry is the fun part.
-const FLAT_COPIES := 4
-const GROWTH := {"turret": 1.07, "barracks": 1.12, "relay": 1.12, "hazard": 1.04, "orbital": 1.6, "shield": 1.5, "wall": 1.0, "gate": 1.0, "rally": 1.0, "ammo": 1.05}
+## Each kind climbs by itself, from the third one on: a tower is never nearly free, and the next kind is always the better buy.
+const FLAT_COPIES := 2
+const GROWTH := {"turret": 1.14, "barracks": 1.18, "relay": 1.15, "hazard": 1.07, "orbital": 1.6, "shield": 1.5, "wall": 1.0, "gate": 1.0, "rally": 1.0, "ammo": 1.15}
 ## more: how many further copies are already planned.
 func price(id: String, more := 0) -> Dictionary:
 	var d := DB.building(id); var out := d.cost.duplicate()
@@ -712,7 +713,7 @@ func net_apply(state: Variant) -> void:
 func save_state() -> Dictionary:
 	var each := {}
 	for uid in buildings: each[uid] = [buildings[uid].paid_usd, buildings[uid].last_hurt]
-	return {"own": RunSave.pick(self, ["clock", "_next_uid", "_debt", "_hall_room", "_sun_room", "_mend_room", "_raw"]), "passives": RunSave.pick(passives, ["_t_medic", "_t_up", "_t_interest", "_t_smelt", "_kills"]), "each": each, "lost": plan.lost_rows()}
+	return {"own": RunSave.pick(self, ["clock", "_next_uid", "_debt", "_hall_room", "_sun_room", "_mend_room", "_raw"]), "passives": RunSave.pick(passives, ["_t_medic", "_t_up", "_t_interest", "_t_pour", "_kills"]), "each": each, "lost": plan.lost_rows()}
 func save_apply(s: Dictionary) -> void:
 	RunSave.put(self, s.own); RunSave.put(passives, s.passives)
 	for uid: int in s.each:
@@ -903,7 +904,7 @@ func _make_body(b: Building) -> void:
 	if not _solid(b.data): return
 	var sides: Array[float] = [0.0]
 	var size := Vector3(b.data.size.x, b.height() + 0.6, b.data.size.y)
-	if b.data.id == "mega_grinder": sides = [-3.0, 3.0]; size.x = 2.0
+	if b.data.id == "mega_grinder": sides = [-b.data.size.x * 0.375, b.data.size.x * 0.375]; size.x = b.data.size.x * 0.25
 	elif is_wall(b.data): size.z = minf(size.z, 1.6)
 	var key := "%s_%d" % [b.data.id, b.level]
 	if not _bodies.has(key):

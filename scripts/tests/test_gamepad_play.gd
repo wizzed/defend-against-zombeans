@@ -50,7 +50,7 @@ func run() -> void:
 	p.teleport(Vector3(11, 0.3, -2)); await wait(0.2); ok(await _peak(func() -> void: Game.siren.pulsed.emit(0.5)) > 0.05, "a Siren pulse")
 	Settings.set_v("rumble", 0.0); ok(await _peak(func() -> void: Game.fx.shake(1.0)) == 0.0, "none when it is off"); Settings.set_v("rumble", 1.0)
 	# Building from above
-	p.hp = p.max_hp; Economy.bank.usd = 90000; Economy.bank.scr = 900; p.teleport(Vector3(0, 0.3, -18)); p.yaw = 0.0; await wait(0.2)
+	p.hp = p.max_hp; Economy.bank.usd = 90000; p.teleport(Vector3(0, 0.3, -18)); p.yaw = 0.0; await wait(0.2)
 	await tap(JOY_BUTTON_DPAD_DOWN); await wait(0.6); ok(p.build_mode and p.overhead, "D-pad down goes overhead"); var c := p.cursor(); stick(true, Vector2(0.8, 0)); await wait(0.15); stick(true, Vector2.ZERO); ok(p.cursor().x > c.x + 20.0, "right stick moves the pointer")
 	var o := p._over_pos; stick(false, Vector2(-1, 0)); await wait(0.2); stick(false, Vector2.ZERO); ok(p._over_pos.x < o.x - 1.0, "left stick moves the view"); hud.build_bar.select_id("watchtower")
 	var n := Game.build.count("watchtower"); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "RT places at the pointer (%s)" % hud.reticle.prompt_text)

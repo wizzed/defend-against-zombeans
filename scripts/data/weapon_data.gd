@@ -83,13 +83,9 @@ func upgrade_cost(level: int) -> Dictionary:
 	if level > MAX_MK:
 		var e: Dictionary = shared.endless; var n := level - MAX_MK - 1
 		var first := float(raw.get("up", {}).get("cost", {}).get("endless", {}).get("usd", base * float(e.price)))
-		return {"usd": int(snappedf(first * pow(float(e.grow), n), 100.0 if first < 50000.0 else 1000.0)), "cor": maxi(1, roundi(float(e.cor) * float(shared.tier_mats[tier]) * (1.0 + 0.25 * n)))}
+		return {"usd": int(snappedf(first * pow(float(e.grow), n), 100.0 if first < 50000.0 else 1000.0))}
 	var usd := base * float(shared.price[level - 1])
 	var out := {"usd": int(snappedf(usd, 10.0 if usd < 1000.0 else (50.0 if usd < 10000.0 else 1000.0)))}
-	for m: String in ["scr", "cor", "hrt"]:
-		var n := roundi(float(shared[m][level - 1]) * float(shared.tier_mats[tier]))
-		if m == "hrt": n = floori(float(shared[m][level - 1]) * float(shared.tier_mats[tier]))  # Cheap guns never ask for a heart.
-		if n > 0: out[m] = n
 	# A gun may name its own price for a level: the top guns finish only after Siren L6.
 	var own: Dictionary = raw.get("up", {}).get("cost", {}).get(str(level), {})
 	for m: String in own:

@@ -13,7 +13,7 @@ func play() -> void:
 	await meet("met")
 	# The village line.
 	var line := b.front(); var size := b.yard().get_area()
-	if host: Economy.bank.usd = 5000; Economy.bank.scr = 50; Net.send_cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(6, 0, line - 7.0) if Terrain.canyon() else Vector3(0, 0, -46.0), "relay", 0), 0])
+	if host: Economy.bank.usd = 5000; Net.send_cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(6, 0, line - 7.0) if Terrain.canyon() else Vector3(0, 0, -46.0), "relay", 0), 0])
 	check(await soon(func() -> bool: return b.yard().get_area() > size * 1.05, 8.0), "the relay moves the line: %.0f to %.0f" % [line, b.front()])
 	await meet("line")
 	# A boss that stands still.

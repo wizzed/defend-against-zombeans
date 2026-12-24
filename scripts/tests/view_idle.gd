@@ -96,7 +96,7 @@ func play() -> void:
 	if want("panel"):
 		check(u.auto.visible, "the list shows from act 3 on"); check(Game.auto.jobs().filter(func(j: Dictionary) -> bool: return j.on).size() == 3, "three of six jobs run"); clear_news(); await overlaps("list")
 	if want("card"):
-		p.select_building("steel_wall"); u.inspect.prices = {"usd": 99_900_000, "scr": 99_900, "cor": 99_900, "hrt": 9_900}
+		p.select_building("steel_wall"); u.inspect.prices = {"usd": 99_900_000}
 		for sz: Vector2i in [SIZES[0], SIZES[1]]: get_window().size = sz; await secs(0.6); await snap("inspect_%d" % sz.x)
 		u.inspect.prices = {}; await secs(0.3); await snap("inspect_real"); p.set_build_mode(false)
 		if Game.arg("only") == "card": return

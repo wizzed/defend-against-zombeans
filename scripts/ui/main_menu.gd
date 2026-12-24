@@ -360,11 +360,11 @@ func _draw_records() -> void:
 			UI.plate(ci, r, UI.CREAM if not b.is_empty() else UI.PLUM_2, {"r": 22, "lip": 8.0, "seed": p * 3 + g, "shine": false})
 			if b.is_empty(): UI.text(ci, r.get_center() - Vector2(0, 4), "Not yet", 24, UI.MUTE, 1); continue
 			UI.text(ci, Vector2(r.get_center().x, y + 40), GameState.clock(b.time, false), 36, UI.INK, 1, UI.black)
-			UI.text(ci, Vector2(r.get_center().x, y + 78), "%s kills/s at %d%%" % [UI.commas(roundi(b.kps)), roundi(b.volume)], 16, UI.PLUM_3, 1); UI.text(ci, Vector2(r.get_center().x, y + 104), "#%d%s" % [int(b.seed), ", continued" if int(b.get("continued", 0)) > 0 else ""], 19, UI.PLUM_3, 1)
+			var hi := Records.top(p + 1, GOALS[g][0], _map, &"score", _size); UI.text(ci, Vector2(r.get_center().x, y + 78), "Score " + Records.score_text(hi[0], &"score") if not hi.is_empty() and RunScore.total(hi[0]) >= 0 else "%s kills/s" % UI.commas(roundi(b.kps)), 19, UI.RED_2, 1, UI.black); UI.text(ci, Vector2(r.get_center().x, y + 104), "#%d%s" % [int(b.seed), ", continued" if int(b.get("continued", 0)) > 0 else ""], 19, UI.PLUM_3, 1)
 			if Records.how(b) != "": UI.text(ci, Vector2(r.get_center().x, y + 124), Records.how(b), 17, UI.PLUM_3, 1)
 ## The ten best runs of one kind. Four buttons say which kind and what counts.
-const BY := {&"time": "Fastest first", &"kinds": "Toughest horde first", &"hand": "Most by hand first"}
-var _crew_n := 1; var _by := &"time"; var _best: Array[Dictionary] = []
+const BY := {&"score": "Highest score first", &"time": "Fastest first", &"kinds": "Toughest horde first", &"hand": "Most by hand first"}
+var _crew_n := 1; var _by := &"score"; var _best: Array[Dictionary] = []
 func _top() -> void:
 	var fill := func() -> void: _best = Records.top(_crew_n, GOALS[_goal][0], _map, _by, _size)
 	var words := [func() -> String: return UI.commas(GOALS[_goal][0]), func() -> String: return ["Solo", "Two beans", "Three beans", "Four beans"][_crew_n - 1], func() -> String: return GameState.MAPS[_map], func() -> String: return GameState.SIZES[_size], func() -> String: return BY[_by]]
@@ -377,19 +377,20 @@ func _top() -> void:
 	fill.call(); _page.draw.connect(_draw_top)
 func _draw_top() -> void:
 	_board("Top 10", UI.GREEN_2, 890); var ci := _page.get_canvas_item()
-	UI.text(ci, Vector2(128, 206), "Time", 20, UI.MUTE)
+	UI.text(ci, Vector2(118, 206), "Score and time", 20, UI.MUTE)
 	for t in 5: Glyphs.draw(ci, "zed", Vector2(322 + t * 84, 206), 38, UI.tier_color(t), 4)
 	UI.text(ci, Vector2(760, 206), "Players / village", 19, UI.MUTE, 1); UI.text(ci, Vector2(1062, 206), "Date", 20, UI.MUTE, 2)
 	if _best.is_empty(): UI.text(ci, Vector2(560, 480), "Nobody has finished this one yet.", 28, UI.CREAM, 1)
 	for i in _best.size():
 		var r := _best[i]; var y := 254.0 + i * 57; var toll := Records.toll(r)
 		UI.plate(ci, Rect2(48, y - 25, 1026, 51), UI.PLUM_2 if i > 0 else UI.PLUM_3, {"r": 14, "lip": 4.0, "seed": i, "shine": false})
-		UI.text(ci, Vector2(82, y), str(i + 1), 25, UI.GOLD, 1, UI.black); UI.text(ci, Vector2(118, y), GameState.clock(r.time), 25, UI.CREAM, 0, UI.black)
+		UI.text(ci, Vector2(82, y), str(i + 1), 25, UI.GOLD, 1, UI.black); UI.text(ci, Vector2(118, y - 10), Records.score_text(r, &"score"), 25, UI.GOLD if _by == &"score" else UI.CREAM, 0, UI.black); UI.text(ci, Vector2(118, y + 13), GameState.clock(r.time), 17, UI.GOLD if _by == &"time" else UI.CREAM_2)
 		for t in 5: UI.text(ci, Vector2(322 + t * 84, y), Economy.short(toll.tiers[t]) if not toll.is_empty() else "-", 20, UI.CREAM_2, 1)
 		UI.text(ci, Vector2(760, y), "%d / %d%%" % [roundi(float(toll.share) * 100.0), 100 - roundi(float(toll.share) * 100.0)] if not toll.is_empty() else "-", 22, UI.GOLD if _by == &"hand" else UI.CREAM, 1, UI.black)
 		UI.text(ci, Vector2(1062, y - 10), str(r.get("date", "")), 18, UI.CREAM_2, 2); UI.text(ci, Vector2(1062, y + 12), Records.score_text(r, _by) if _by == &"kinds" else Records.mark(r), 16, UI.GOLD if _by == &"kinds" else UI.MUTE, 2)
 	var far := Records.furthest(GOALS[_goal][0], _map, _size)
-	if _crew_n == 1 and not far.is_empty(): UI.text(ci, Vector2(560, 832), "Furthest without winning: %s in %s" % [UI.commas(far.kills), GameState.clock(far.time, false)], 21, UI.MUTE, 1)
+	UI.text(ci, Vector2(560, 838), "A kill by hand counts ten times one by a tower. Few towers, beating bosses yourself and speed multiply it.", 19, UI.CREAM_2, 1)
+	if _crew_n == 1 and not far.is_empty(): UI.text(ci, Vector2(560, 864), "Furthest without winning: %s in %s" % [UI.commas(far.kills), GameState.clock(far.time, false)], 21, UI.MUTE, 1)
 const BADGES := 24               ## on one page: three columns of eight, tall enough for three lines
 var _leaf := 0
 func _leaves() -> int: return maxi(1, ceili(Platform.achievements.size() / float(BADGES)))

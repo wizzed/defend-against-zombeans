@@ -27,7 +27,7 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	if not _set:
 		_set = true; _bot = _find_bot(); _yaw = p.yaw; _pitch = p.pitch
-		Economy.bank = {"usd": 14_000_000, "scr": 6000, "cor": 6000, "hrt": 400}
+		Economy.bank = {"usd": 14_000_000}
 		_place("siren_keeper", 1); _place("repair_bay", 2); _place("auto_upgrader", 1); _place("scavenger_hub", 1)
 		Game.hud.guide.skip(); Game.hud.idle.wait = 1e9; _bot.set("_idle", true)  # The bot shops and runs about; a film wants a steady hand.
 		if Game.siren.level < 5: Game.siren.ev_level(5)

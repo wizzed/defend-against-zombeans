@@ -144,6 +144,7 @@ func _draw() -> void:
 func _cross(ci: RID, c: Vector2, p: PlayerController) -> void:
 	if p.weapons == null: return
 	var col := UI.CREAM; var w := p.weapons.current_data()
+	if p.picking: return
 	if p.build_mode: _tick(ci, c - Vector2(12, 0), c + Vector2(12, 0), 3, UI.GOLD); _tick(ci, c - Vector2(0, 12), c + Vector2(0, 12), 3, UI.GOLD); return
 	if w == null:
 		UI.circle(ci, c, 6, UI.INK); UI.circle(ci, c, 4, col); UI.ring(ci, c, 17, UI.INK, 6); UI.ring(ci, c, 17, Color(col, 0.9), 2.5)

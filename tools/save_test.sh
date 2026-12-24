@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 . tools/errors.sh
 M="${1:-canyon}"; B="save_$M"; export OMZ_SANDBOX="${OMZ_SANDBOX:-$PWD/../.omz-sandbox}" TIMEOUT="${TIMEOUT:-200}"
 L="$OMZ_SANDBOX/save_logs/$M"; mkdir -p "$L"; BAD=0; T=res://scripts/tests/test_save.tscn; O="$(cygpath -m "$L")"
+. tools/boxes.sh; keep_boxes "$OMZ_SANDBOX/$B"
 bash tools/gd.sh "$B" --headless --quit-after 2 >"$L/import.log" 2>&1
 export NOIMPORT=1 NOMIRROR=1  # One copy of the game from the first part to the last.
 show() { echo "== $1"; grep -aE "^(NOTE|RESULT)|  DIFF" "$L/$1.log" | cut -c1-200; E=$(tr -d '\r' <"$L/$1.log" | errors | cut -c1-200); [ -n "$E" ] && { echo "$E"; BAD=$((BAD + 1)); return; }; grep -aq "^RESULT OK" "$L/$1.log" || BAD=$((BAD + 1)); }

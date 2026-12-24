@@ -30,7 +30,7 @@ func play() -> void:
 		Net.set_ready(true)
 	check(await soon(func() -> bool: return Game.world != null and Game.player != null and GameState.active() and mate() != null, 40.0), "both are in the village")
 	grab(); Game.hud.guide.off = true; await wait(1.0)
-	if host: Economy.bank = {"usd": 50000, "scr": 900, "cor": 900, "hrt": 90}; Economy.earn("usd", 1)
+	if host: Economy.bank = {"usd": 50000}; Economy.earn("usd", 1)
 	await meet(1); await wait(0.6)
 	# The client builds and shops with the shared purse.
 	if host: await soon(func() -> bool: return b.count("watchtower") == 1 and b.of_kind("turret")[0].level == 2); check(b.count("watchtower") == 1 and b.count("wood_wall") == 0, "host sees the client's tower and the sold wall")
@@ -69,7 +69,7 @@ func play() -> void:
 ## Leaves in the middle of the run and comes back under the same name: everything they had is still theirs.
 func _again() -> void:
 	if host:
-		Economy.bank = {"usd": 90000, "scr": 900, "cor": 900, "hrt": 90}; Economy.earn("usd", 1); await meet(8)
+		Economy.bank = {"usd": 90000}; Economy.earn("usd", 1); await meet(8)
 		check(await soon(func() -> bool: return Game.gadgets.loadouts.values().any(func(l: Dictionary) -> bool: return "pump" in l.weapons and l.gear.vest > 0)), "the friend shops again")
 		p.teleport(ground(0, 16)); lay("steel_wall", Vector3(-20, 0, 18)); var w := b.of_kind("wall")[0]; w.hp = w.max_hp() * 0.5; GameState.kills = 60000; GameState.run_time += 60.0
 		check(await soon(func() -> bool: return Game.players.size() == 1, 25.0), "host carries on alone"); check(GameState.active(), "in the same run")

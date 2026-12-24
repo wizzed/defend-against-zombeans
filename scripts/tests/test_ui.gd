@@ -38,7 +38,7 @@ func _ready() -> void:
 	# Drag the knob a quarter turn back
 	con._stage_input(_mb(SirenConsole.DIAL + Vector2(0, -150), true)); con._stage_input(_mm(SirenConsole.DIAL + Vector2.from_angle(-PI * 0.75) * 150.0)); con._stage_input(_mb(Vector2.ZERO, false))
 	await wait(0.1); ok(s.volume > 30 and s.volume < 60, "drag turns the knob back (%d)" % s.volume)
-	Economy.bank.usd = 5000; Economy.bank.scr = 100; con._unlock.pressed.emit(); await wait(0.1); ok(s.unlocked == 2, "unlock button")
+	Economy.bank.usd = 5000; con._unlock.pressed.emit(); await wait(0.1); ok(s.unlocked == 2, "unlock button")
 	con._plus[1].pressed.emit(); await wait(0.1); ok(s.mix[1] == 10 and s.mix[0] == 90, "mix +10")
 	# The tubes are sliders, with a real mouse.
 	var tube := func(share: float) -> Vector2: return con.stage.global_position + Vector2(SirenConsole.COL_X + SirenConsole.COL_W * 1.5 + 6.0, SirenConsole.TUBE_Y + (SirenConsole.TUBE_H - 34.0) * (1.0 - share))

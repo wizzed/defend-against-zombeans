@@ -61,10 +61,10 @@ func _mix() -> void:
 	Economy.bank.usd = 260; s.cmd_unlock(); check(s.unlocked == 2 and Economy.bank.usd == 10, "Runner channel costs $250")
 	s.cmd_shift_mix(1, 10); check(s.mix[0] == 90 and s.mix[1] == 10, "90/10 %s" % s.mix)
 	s.cmd_shift_mix(2, 10); check(s.mix[2] == 0, "locked tier refused")
-	Economy.bank = {"usd": 0, "scr": 0, "cor": 0, "hrt": 0}
+	Economy.bank = {"usd": 0}
 	for k in range(2, 5): for r: String in DB.tiers[k].unlock: Economy.bank[r] += int(DB.tiers[k].unlock[r])
 	for k in 3: s.cmd_unlock()
-	check(s.unlocked == 5 and Economy.bank.usd == 0 and Economy.bank.scr == 0 and Economy.bank.cor == 0, "all tiers paid from data")
+	check(s.unlocked == 5 and Economy.bank.usd == 0, "all tiers paid from data")
 	s.cmd_unlock(); check(s.unlocked == 5, "nothing past tier 5")
 	s.cmd_shift_mix(2, 10); check(s.mix[0] == 80 and s.mix[2] == 10, "takes from the largest %s" % s.mix)
 	s.cmd_shift_mix(3, 200); check(s.mix[3] == 100 and sum() == 100, "big shift stops at 100 %s" % s.mix)
@@ -83,7 +83,7 @@ func _mix() -> void:
 func _levels() -> void:
 	for l in range(1, 6):
 		var c: Dictionary = DB.siren.levels[l].cost
-		Economy.bank = {"usd": 0, "scr": 99999, "cor": 99999, "hrt": 9999}; s.cmd_upgrade()
+		Economy.bank = {"usd": 0}; s.cmd_upgrade()
 		if s.level != l: check(false, "upgraded for free")
 		Economy.bank.usd = int(c.usd); s.cmd_upgrade()
 		check(s.level == l + 1 and Economy.bank.usd == 0 and s.cap() == DB.siren.levels[l].cap, "level %d, cap %d" % [s.level, s.cap()])

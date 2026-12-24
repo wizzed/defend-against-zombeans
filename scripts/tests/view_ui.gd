@@ -8,8 +8,8 @@ var out := ""
 func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
 	_records(); if Game.flag("pad"): Pad.use(true)
-	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_tip0", _goal_tips.bind(0)], ["menu_tip3", _goal_tips.bind(3)], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
-		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["boss_ready", _boss_ready], ["siren_boss", _siren_boss], ["sell_wrench", _sell_wrench], ["sell_build", _sell_build], ["build_rich", _build_rich], ["build_cards", _build_cards], ["build_pad", _build_pad], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
+	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_tip0", _goal_tips.bind(0)], ["menu_tip3", _goal_tips.bind(3)], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_top", _menu_top], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
+		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["boss_ready", _boss_ready], ["siren_boss", _siren_boss], ["siren_boss_on", _siren_boss_on], ["bounty", _bounty.bind(74, 1.1)], ["bounty_low", _bounty.bind(8, 0.4)], ["pick_foot", _pick_foot], ["pick_over", _pick_over], ["place_foot", _place_foot], ["place_over", _place_over], ["sell_wrench", _sell_wrench], ["sell_build", _sell_build], ["build_rich", _build_rich], ["build_cards", _build_cards], ["build_pad", _build_pad], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
 	for s in shots:
 		if only.size() > 0 and not s[0] in only: continue
 		await s[1].call()
@@ -85,8 +85,8 @@ func _hud_start() -> void:
 func _mid() -> void:
 	await _start()
 	GameState.kills = 412880; hud.counter.shown = 412880; hud.counter._last_kills = 412880; hud.messages._next = 99; hud.messages._queue.clear(); hud.messages._banner = {}
-	GameState.run_time = 3127.4; GameState.relax_time = 372; GameState.peak_kps = 611; GameState.peak_volume = 288; GameState.buildings_built = 143
-	Economy.bank = {"usd": 48213, "scr": 212, "cor": 64, "hrt": 7}; Economy.total_earned.usd = 843220
+	GameState.run_time = 3127.4; GameState.relax_time = 372; GameState.peak_kps = 611; GameState.peak_volume = 288; GameState.buildings_built = 143; GameState.peak_guns = 34; GameState.boss_hand = 3.1; GameState.boss_n = 5
+	Economy.bank = {"usd": 48213}; Economy.total_earned.usd = 843220
 	for k in Economy.KEYS: hud.vitals._shown[k] = Economy.bank[k]
 	var s := Game.siren; s.level = 3; s.unlocked = 4; s.volume = 240; s.relaxed = false; s.mix = PackedInt32Array([40, 30, 20, 10, 0]); s.overdrive_cd = 62.0
 	var p := Game.player; p.gear = {"vest": 2, "boots": 2, "magnet": 1, "gloves": 1}; p.max_hp = 220; p.hp = 164
@@ -106,7 +106,7 @@ func _hud_fight() -> void:
 	Game.siren.overdrive = 31.0; Game.siren.overdrive_cd = 160.0; GameState.kps = 742; hud.counter._kps = 742; p.weapons.equip(3, "minigun")
 	await get_tree().create_timer(0.7).timeout
 	p.hp = 40; p.hurt.emit(24.0, p.global_position + Vector3(-9, 0, 3)); p.hurt.emit(12.0, p.global_position + Vector3(4, 0, -9)); hud.radar._breach[1] = 6.0
-	hud.messages.callout([0, 2] as Array[int]); hud.toast("Not enough. Needs $480 + 12 scrap", UI.GOLD); hud.banner("400,000", "zombeans down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240); Economy.earned.emit("scr", 3)
+	hud.messages.callout([0, 2] as Array[int]); hud.toast("Not enough. Needs $480", UI.GOLD); hud.banner("400,000", "zombeans down", UI.GOLD, "skull"); Economy.earned.emit("usd", 1240)
 	hud.reticle._hits.append({"t": -1.2, "k": true, "h": true, "n": 1, "c": false})
 	hud.vitals._process(0.0); await get_tree().create_timer(0.1).timeout
 func _build() -> void:
@@ -121,6 +121,19 @@ func _sell_wrench() -> void: await _mid(); await _tower(); Game.player.weapons.e
 func _sell_build() -> void: await _mid(); await _tower(); Game.player.set_build_mode(true); hud.build_bar.select_id("tesla"); await get_tree().create_timer(1.0).timeout
 func _boss_ready() -> void: await _mid(); hud.guide.skip(); GameState._next_ms = 4; GameState.kills = GameState.cap(); await get_tree().create_timer(0.8).timeout; print("WAITING ", GameState.waiting())
 func _siren_boss() -> void: await _boss_ready(); hud.open_siren(); await get_tree().create_timer(0.8).timeout
+func _siren_boss_on() -> void: await _siren_boss(); var c := hud.screen as SirenConsole; c._ring.mouse_entered.emit(); c._on = 1.0; c.set_process(false); c.queue_redraw(); c._face.queue_redraw(); await get_tree().create_timer(0.3).timeout
+func _pick_foot() -> void: await _mid(); Game.player.virtual_input = false; Game.player.set_build_mode(true); hud.build_bar.select_cat(5); await get_tree().create_timer(0.9).timeout
+func _pick_over() -> void: await _pick_foot(); Game.player._set_overhead(true); await get_tree().create_timer(0.9).timeout
+func _place_foot() -> void: await _pick_foot(); Game.player.picked(); await get_tree().create_timer(0.9).timeout
+func _place_over() -> void: await _pick_over(); Game.player.picked(); await get_tree().create_timer(0.9).timeout
+func _menu_top() -> void:
+	var was: Variant = Records._data().get("tops"); Records._d.tops = {}
+	for q: Array in [[0.7, 12, 0.9, 4210.4], [0.45, 26, 0.7, 3820.0], [0.25, 45, 0.5, 3105.7], [0.1, 88, 0.2, 2890.2], [0.02, 160, 0.0, 2604.9]]:
+		var k: Array = []; for t: float in [0.5, 0.25, 0.15, 0.08, 0.02]: k.append_array([roundi(1e6 * t * (1.0 - q[0])), roundi(1e6 * t * q[0])])
+		var r := {"kinds": k, "guns": q[1], "boss": q[2], "time": q[3], "goal": 1_000_000, "continued": 0, "auto": 0.0, "idle": 0.0, "seed": 7, "date": "2026-12-24"}; r.score = int(RunScore.of(r).total); Records._list(Records.key(1, 1_000_000), r)
+	await _menu("top"); await get_tree().create_timer(0.3).timeout; (func() -> void: Records._d.tops = was if was is Dictionary else {}).call_deferred()
+func _bounty(n: int, left: float) -> void:
+	await _mid(); await get_tree().create_timer(0.6).timeout; Game.boons.set_physics_process(false); Game.boons.streaks[1] = [n, left]; await get_tree().create_timer(0.5).timeout
 func _siren_start() -> void: await _start(); hud.open_siren()
 func _siren() -> void: await _mid(); Game.horde.met = PackedInt64Array([190000, 60000, 21000, 3000, 0]); Settings.values["show_fps"] = true; Game.siren.overdrive_cd = 0.0; hud.open_siren()
 func _siren_jam() -> void:
@@ -172,7 +185,7 @@ func _build_cards() -> void:
 	for i in shots.size(): sheet.blit_rect(shots[i], Rect2i(0, 0, 550, 180), Vector2i(i % 3 * 550, i / 3 * 180))
 	sheet.save_png(out + "_cards_sheet.png")
 func _siren_rich() -> void:
-	await _mid(); Game.siren.level = 5; Game.siren.unlocked = 4; hud.open_siren(); await get_tree().create_timer(0.8).timeout; Game.siren.ev_denied("Not enough. Needs $3,500,000")
+	await _mid(); Game.siren.level = 5; Game.siren.unlocked = 4; hud.open_siren(); await get_tree().create_timer(0.8).timeout
 func _pause() -> void: await _mid(); hud.open_pause()
 func _pause_settings() -> void: await _mid(); hud.open_pause(); (hud.screen as PauseMenu)._show_settings()
 func _summary() -> void:

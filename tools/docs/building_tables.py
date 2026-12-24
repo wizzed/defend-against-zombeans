@@ -8,7 +8,7 @@ DATA = json.loads((ROOT / "data/buildings.json").read_text(encoding="utf8"))
 SIREN = json.loads((ROOT / "data/siren.json").read_text(encoding="utf8"))
 DOC = ROOT / "docs/BUILDINGS.md"
 AIMS = {"nearest": "the nearest", "strongest": "the toughest", "densest": "the thickest crowd"}
-UP = {"usd": [1.4, 2.6], "hrt": [1, 1]}  # BuildingData.UP_USD, UP_MATS
+UP = {"usd": [1.4, 2.6]}  # BuildingData.UP_USD
 
 def num(v): return f"{v:,.0f}" if float(v).is_integer() else f"{v:g}"
 def lv(v, f="{}"):
@@ -18,13 +18,12 @@ def lv(v, f="{}"):
 def pct(v): return lv([round(x * 100) for x in (v if isinstance(v, list) else [v])], "{}%")
 def cost(c):
     if not c: return "free"
-    out = [f"${num(c['usd'])}"] if "usd" in c else []
-    return " + ".join(out + [f"{c[k]} {k.upper()}" for k in ("scr", "cor", "hrt") if c.get(k)])
+    return f"${num(c['usd'])}"
 def ups(b):
     if "up" in b: return "<br>".join(cost(c) for c in b["up"])
     n = len(b["hp"]) - 1
     if n == 0 or not b["cost"]: return "none"
-    return "<br>".join(cost({k: math.ceil(v * UP.get(k, [1, 1.5])[i]) for k, v in b["cost"].items()}) for i in range(n))
+    return "<br>".join(cost({k: math.ceil(v * UP[k][i]) for k, v in b["cost"].items()}) for i in range(n))
 def hits(t):
     if "cap" in t: return "up to " + lv(t["cap"]) + (", " + lv(t["aoe"], "{} m") + " circle" if "aoe" in t else ", cone")
     if "chain" in t: return "jumps to " + lv(t["chain"])
