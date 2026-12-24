@@ -142,11 +142,12 @@ func _come_back(lit: bool, away: bool) -> void:
 	if v < g: _hold_t = 2.5 if lit else 4.0; _dial(mini(g, v + step_of(g)))
 	elif v > g: _dial(g)
 	elif soft: _hold_t = 10.0; _harden()
-	elif _down and v >= mini(want, Game.siren.cap()): _down = false; auto.say("back", v)
+	elif _down and v >= mini(want, Game.siren.cap() - (10 if away else 0)): _down = false; auto.say("back", v)
 
 ## The volume to be at when all is well right now.
 func goal(lit: bool, away: bool) -> int:
-	var g := mini(mini(want, _ceil), Game.siren.cap())
+	# Nobody is there: a notch below the end, or every portal would pour (WaveDirector.full).
+	var g := mini(mini(want, _ceil), Game.siren.cap() - (10 if away else 0))
 	if away and _raging(): return mini(g, AWAY_BOSS)
 	return g if lit or not away else mini(g, maxi(AWAY_DARK, Game.siren.volume))
 
