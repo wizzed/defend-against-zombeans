@@ -119,7 +119,7 @@ Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), pe
 - Goods found outside go through `Game.objectives.carry(peer, loot)`: they bank at the base edge and drop where the carrier falls.
 - `Objectives.danger_pay(peer)` is 1.0 inside and up to 1.5 near the gates: what a kill by this player pays.
 - Canyon: a relay pushes the front line at once, whatever stands there. Banners the line runs over fall and a zone with none left is `taken` (`overrun()`); tearing them down by hand takes it early. Neither needs a Siren level. `claim_to(z)` hands zones over without a fight; `BuildSystem.place_free` does so for relays, so tests and old saves keep working.
-- A dead relay holds its ground for `Game.build.grace` seconds (20). Tests that want the land gone at once set it to 0.
+- A dead relay holds its ground for `Game.build.grace` seconds (300), but its machines go dark at once: `Building.powered`, `BuildSystem.powered_at(pos)`, and `working(kind)` for the ones of a kind that run (`of_kind(kind)` has them all). `BuildSystem.mains = true` gives everything power, for benches without a village. Tests that want the land gone at once set it to 0.
 - `Objectives.relay_names(list)` and `Objectives.place(pos)` say where something is. No numbers on screen.
 - Valley: zombies only rise from `terrain.sources()`; a plugged one (`shut(x, z)`) stays quiet for a while.
 

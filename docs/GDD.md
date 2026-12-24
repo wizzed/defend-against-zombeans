@@ -125,12 +125,12 @@ The world is a stylized radial valley centered on the **Town Hall `(0, 0, 0)`**,
 
 ### How Expansion Works
 1. You can **only build structures inside your connected Build Border** (shown as a glowing ground ring + on the minimap).
-2. Exception: **Forward Relays** (and Satellite Sirens) can be placed up to `24m` *past* the current border edge!
+2. **Forward Relays** work like pylons and can stand anywhere on the map.
 3. Building a **Forward Relay** immediately:
-   - Expands the Build Border by a `+26m` bubble around that Relay (uniting organically into a sprawling fortress footprint).
+   - Powers a circle (`24m`, on the round map `28m`) in which everything can be built.
    - Creates a **fast-travel pad** (`Hold E` → pick any Relay or Town Hall, `0.8s` zip) so returning to base never becomes a tedious jogging chore.
    - Acts as a **Scavenger Drone drop-off depot** so outer-ring loot travels short distances.
-4. **Overrun Rule:** Outer Relays can be destroyed! If zombies knock out a Relay, its fast-travel pad dies and no *new* buildings can be placed there until rebuilt (existing turrets still fight until destroyed!).
+4. **Overrun Rule:** Outer Relays can be destroyed! When the last Relay that reaches a machine falls, that machine goes dark and does nothing until a Relay stands again. Walls and traps need no power.
 
 ---
 
@@ -275,7 +275,7 @@ Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, m
 
 The number that decides a run's twists is called **World** in the game, so that "seeds" means one thing. In the code it is still `run_seed`.
 
-From 300,000 up **every kind gets used to you** (`HordeManager.learned`): the more Shamblers have died, the more health the next one has, and the same for each kind by itself. About x1.7 after 2% of the goal, x2.7 after 10%, and steeply more once a kind has given more than its fair share (`FAIR`). So one kind and first-day guns never win a run: the next kind up is fresh and pays better. The Siren desk shows it as a red x2.3 on each horn. First Light takes most of it back. The 50,000 is the easy game: nothing makes zombeans tougher there, not even a bigger Siren, and its card says so.
+From 300,000 up **every kind gets used to you** (`HordeManager.learned`): the more Shamblers have died, the more health the next one has, and the same for each kind by itself. About x2.0 after 2% of the goal, x3.4 after 10%, and steeply more once a kind has given more than its fair share (`FAIR`). So one kind and first-day guns never win a run: the next kind up is fresh and pays better. The Siren desk shows it as a red x2.3 on each horn. First Light takes most of it back. The 50,000 is the easy game: nothing makes zombeans tougher there, not even a bigger Siren, and its card says so.
 
 Also from 300,000 up the horde gets 6% tougher and hits 12% harder with every mini-boss that falls (`GameState.grit`, `fists`). The 50,000 leaves that out, but its bosses are as vicious as any (owner: "Be vicious. No need to cater for weak players").
 

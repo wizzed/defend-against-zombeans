@@ -87,11 +87,11 @@ func go(p: String, refresh := false) -> void:
 		"moving": _moving()
 		"records":
 			_page.draw.connect(_draw_records)
-			var flip := TinButton.make(GameState.MAPS[_map], UI.CREAM, func(): pass, "", 26); UI.place(flip, _page, Rect2(392, 4, 230, 76))
+			var flip := TinButton.make(GameState.MAPS[_map], UI.CREAM, func(): pass, "", 22); UI.place(flip, _page, Rect2(526, 4, 176, 76))
 			flip.pressed.connect(func() -> void: _map = &"ring" if _map == &"canyon" else &"canyon"; flip.text = GameState.MAPS[_map])
-			_size_flip(Rect2(240, 4, 142, 76), 26, func() -> void: _page.queue_redraw())
-			UI.place(TinButton.make("Top 10", UI.CREAM, func(): go("top"), "crown", 26), _page, Rect2(634, 4, 206, 76))
-			UI.place(TinButton.make("Badges", UI.GOLD, func(): go("badges"), "star", 28), _page, Rect2(852, 4, 210, 76))
+			_size_flip(Rect2(404, 4, 114, 76), 22, func() -> void: _page.queue_redraw())
+			UI.place(TinButton.make("Top 10", UI.CREAM, func(): go("top"), "crown", 22), _page, Rect2(710, 4, 170, 76))
+			UI.place(TinButton.make("Badges", UI.GOLD, func(): go("badges"), "star", 22), _page, Rect2(888, 4, 176, 76))
 		"top": _top()
 		"badges":
 			_page.draw.connect(_draw_badges); _leaf = mini(_leaf, _leaves() - 1)
@@ -166,10 +166,10 @@ func _size_row(y: float, x: float, w: float, h: float) -> void:
 			for o in _page.get_children(): if o is GoalCard: o.land = s)
 		UI.place(b, _page, Rect2(x + (all.size() - 1) * (w + 10.0), y, w, h))
 ## One button that turns to the next size.
-func _size_flip(r: Rect2, fs: int, cb: Callable, enabled := true) -> void:
-	var b := TinButton.make(GameState.SIZES[_size], UI.CREAM, func(): pass, "", fs); b.disabled = not enabled; b.tooltip_text = "Size of the map"; UI.place(b, _page, r)
+func _size_flip(r: Rect2, fs: int, cb: Callable, enabled := true, head := "") -> void:
+	var b := TinButton.make(head + GameState.SIZES[_size], UI.CREAM, func(): pass, "", fs); b.disabled = not enabled; b.tooltip_text = "Size of the map"; UI.place(b, _page, r)
 	b.pressed.connect(func() -> void:
-		var all := GameState.SIZES.keys(); _size = all[(all.find(_size) + 1) % all.size()]; b.text = GameState.SIZES[_size]
+		var all := GameState.SIZES.keys(); _size = all[(all.find(_size) + 1) % all.size()]; b.text = head + GameState.SIZES[_size]
 		for o in _page.get_children(): if o is GoalCard: o.land = _size
 		cb.call())
 func _goal_cards(y: float, players: int, cb: Callable, enabled := true) -> void:
@@ -269,7 +269,7 @@ func _lobby() -> void:
 	for i in GOALS.size(): if GOALS[i][0] == int(Net.lobby.goal): _goal = i
 	_map = StringName(Net.lobby.get("map", &"canyon")); _size = StringName(Net.lobby.get("size", &"small"))
 	var share := func(): if host: Net.set_lobby(GOALS[_goal][0], int(Net.lobby.seed), _map, _size)
-	_map_cards(414, 72, share, host, 416.0); _size_flip(Rect2(914, 414, 158, 72), 26, share, host)
+	_map_cards(414, 72, share, host, 416.0); _size_flip(Rect2(914, 414, 158, 72), 20, share, host, "Size: ")
 	_page.draw.connect(_draw_lobby)
 	_goal_cards(498, maxi(1, Net.roster.size()), share, host)
 	if host:

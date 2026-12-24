@@ -7,7 +7,7 @@ The user wants both, chosen by the player when starting a game. The lead owns th
 | Shown as | The Canyon | Surrounded |
 | Base | Rectangle at the south end, cliff to cliff | Round village in the middle of a valley |
 | Enemy | One direction: down the hill from the Dread Gate | Every side at once |
-| Relays | Push one straight front line north | Add bubbles of ground on any side |
+| Relays | Power a circle; the ones that touch the front line push it north | Power a circle, which is ground of ours |
 | Evil Towers | Yes, `Game.dread` | No, `Game.dread` is null |
 | Veil | North of z=-152 nothing can be hurt | None (`veil_z` is `-INF`) |
 
@@ -26,3 +26,22 @@ The user wants both, chosen by the player when starting a game. The lead owns th
 - `Game.dread` can be null. Check it.
 - Balance is tuned on the canyon first. The ring then gets its own small set of multipliers instead of a second copy of every number.
 - Test scenes take `--map=ring` or `--map=canyon`.
+
+
+## Three sizes, shaped by the seed
+
+`GameState.size` is `&"small"`, `&"medium"` or `&"large"`, chosen like the map and just as much part of the lobby, saves and records (small keeps the record names from before there were sizes).
+
+| | small | medium | large |
+| --- | --- | --- | --- |
+| Canyon: gates | 3 | 5 | 7 |
+| Canyon: hill, cliff to cliff | 100 m | 167 m | 233 m |
+| Round valley: radius | 238 m | 300 m | 362 m |
+| Bodies per second | x1 | x1.35 | x1.7 |
+| Bodies alive at once | x1 | x1.2 | x1.35 |
+
+`scripts/world/land.gd` (`Land`) owns all of it and is laid out before anything else of the world. Seed 0 is the plain layout. A typed seed bends the cliffs, moves and drops rock spurs and shuffles the burrows. The village itself is the same on every map.
+
+- Never write a map size as a number. Ask `Land` (`half`, `valley`, `gates`, `box()`, `far(r)` and `old(r)` for the round valley) or `Terrain.yard_at(z)`.
+- Tests get the plain land. `--land` asks for the one the seed gives, `--size=` for a size. `test_sizes.tscn` checks them all.
+- `GameState.plain` marks runs saved before seeds shaped the land.
