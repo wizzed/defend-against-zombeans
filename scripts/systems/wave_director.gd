@@ -370,7 +370,7 @@ func _read_lures() -> void:
 		for l: Dictionary in Game.build.call(&"lures"):
 			_lures.append({"pos": l.get("pos", l.get("position", Vector3.ZERO)), "density": float(l.get("density", 0.25))})
 	else:
-		for b in Game.build.of_kind("lure"): _lures.append({"pos": b.global_position, "density": float(b.data.lv("density", b.level, 0.25))})
+		for b in Game.build.working("lure"): _lures.append({"pos": b.global_position, "density": float(b.data.lv("density", b.level, 0.25))})
 
 # ---------------------------------------------------------------- stampedes and squads (host)
 

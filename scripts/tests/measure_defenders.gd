@@ -7,7 +7,7 @@ var h: HordeManager; var ts: TurretSystem; var um: UnitManager; var bs: BuildSys
 func _ready() -> void:
 	var sd := int(Game.arg("seed", "5")); seed(sd); rng.seed = sd; ring = str(GameState.get("map")) == "ring"
 	GameState.reset(sd); GameState.phase = GameState.Phase.PLAYING; Economy.reset()
-	add_child(Terrain.new()); h = HordeManager.new(); add_child(h); bs = BuildSystem.new(); add_child(bs); bs.setup(); ts = TurretSystem.new(); add_child(ts); um = UnitManager.new(); add_child(um)
+	BuildSystem.mains = true; add_child(Terrain.new()); h = HordeManager.new(); add_child(h); bs = BuildSystem.new(); add_child(bs); bs.setup(); ts = TurretSystem.new(); add_child(ts); um = UnitManager.new(); add_child(um)
 	for n in [h, ts, um]: n.set_physics_process(false)
 	_waste(); _income(); get_tree().quit()
 

@@ -122,8 +122,7 @@ func show_at(id: String, pos: Vector3, rot: int, ok: bool) -> void:
 func _draw_cover(d: BuildingData, pos: Vector3) -> void:
 	_cover.visible = false; cover_text = ""
 	if d.raw.has("border"):
-		var by := roundi(sys.push_of(d, pos)); var what := "the village line" if Terrain.canyon() else "the edge of the base"
-		cover_text = "Moves %s %d m out" % [what, by] if by >= 1 else "Too far back to move %s" % what
+		cover_text = "Powers everything within %d m" % roundi(BuildSystem.power_radius(d))
 	if not d.raw.has("turret"): return
 	var far := TurretRig.reach_at(d.raw.turret, 1); var near := TurretRig.lv(d.raw.turret.get("min_range", 0.0), 1)
 	var past := sys.border_distance(pos + sys.outward(pos) * far)
@@ -171,7 +170,7 @@ func _build(d: BuildingData) -> Node3D:
 ## [radius, color] for everything about this building that reaches beyond its walls.
 static func reach_of(d: BuildingData, level := 1) -> Array:
 	var out := []
-	if d.raw.has("border"): out.append([float(d.p("border")), BORDER_COLOR])
+	if d.raw.has("border"): out.append([BuildSystem.power_radius(d), BORDER_COLOR])
 	if d.raw.has("turret"):
 		out.append([TurretRig.reach_at(d.raw.turret, level), RANGE_COLOR])
 		if d.raw.turret.has("min_range"): out.append([TurretRig.lv(d.raw.turret.min_range, level), Color("#ff5a4a")])

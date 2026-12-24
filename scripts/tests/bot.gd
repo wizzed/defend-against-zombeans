@@ -482,6 +482,7 @@ func _build_one() -> bool:
 	# Moving the line: one gun down, one gun up.
 	_swap = not _swap
 	if _swap and calm and n >= 6 and _move_up(): return true
+	if _light(): return true
 	if calm and _safe_t > 40.0 and GameState.run_time - _push_t > 100.0 and n >= PUSH_GUNS[mini(_ground(), 6)] and _expand(true): return true
 	if n >= 14 and calm and _hall_up(): return true
 	if n >= 20 and minutes > 20.0 and _crew_up(): return true
@@ -533,7 +534,7 @@ func _trap_note() -> void:
 ## A Repair Bay at level 2 rebuilds what falls: one of them near the fight is worth it as soon as the money is there.
 func _crew_up() -> bool:
 	var pick: Building = null
-	for x: Building in Game.build.of_kind("repair"):
+	for x: Building in Game.build.working("repair"):
 		if not _active(x): continue
 		if x.level >= 2: return false
 		pick = x
@@ -616,7 +617,7 @@ func _hall_up() -> bool:
 	_cmd(&"build", &"cmd_upgrade", [h.uid]); return true
 
 func _refinery_up() -> bool:
-	for r: Building in Game.build.of_kind("refinery"):
+	for r: Building in Game.build.working("refinery"):
 		var c := r.data.upgrade_cost(r.level) if r.level < r.data.max_level() else {}
 		if not c.is_empty() and Economy.bank.usd > float(c.usd) * 2.0 and _spare(c): _cmd(&"build", &"cmd_upgrade", [r.uid]); return true
 	return false
@@ -694,13 +695,23 @@ func _raid(here: Vector2, dt: float) -> Vector2:
 	if _tear > float(Objectives.cfg().hold.banner): _tear = 0.0; _cmd(&"objectives", &"cmd_take", [best.uid])
 	return Vector2(best.pos.x, best.pos.z) if bd > 2.5 else here
 
+## Canyon: machines need power, so both halves of the line get a relay of their own.
+func _light() -> bool:
+	var b := Game.build
+	if not _canyon() or b.front() > b.home_line() - 4.0 or not _spare(b.price("relay")): return false
+	for x: float in [-24.0, 24.0]:
+		if b.powered_at(Vector3(x, 0, b.front() + 7.0)): continue
+		for dx: float in [0.0, 5.0, -5.0, 10.0, -10.0]:
+			for z: float in [9.0, 14.0, 5.0]: if _try("relay", Vector3(x + dx, 0, b.front() + z)): return true
+	return false
+
 ## One relay just ahead of the line. A second one stands beside it, so losing one does not lose the ground.
 func _expand(push: bool) -> bool:
 	if not _canyon(): return _bubble()
 	var b := Game.build; var line := b.front()
 	if line <= Terrain.FRONT_MAX + 1.0 or not _spare(b.price("relay")): return false
 	if _start_raid(line): return false
-	for x: float in [7.0, -7.0, 12.0, -12.0, 18.0, -18.0, 24.0, -24.0]:
+	for x: float in [22.0, -22.0, 17.0, -17.0, 27.0, -27.0, 12.0, -12.0, 7.0, -7.0]:
 		if _try("relay", Vector3(x, 0, line - 7.0)):
 			if push:
 				_pushes += 1; _push_t = GameState.run_time

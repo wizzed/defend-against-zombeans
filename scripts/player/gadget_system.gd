@@ -86,7 +86,7 @@ func can_shop(peer: int) -> bool:
 	if Game.flag("bot") or DB.gear_item("magnet", loadout(peer).gear.magnet).get("remote", false): return true
 	var p: Node3D = Game.players.get(peer)
 	if p == null or Game.build == null: return true
-	var shops := Game.build.of_kind("armory")
+	var shops := Game.build.working("armory")
 	if shops.is_empty(): return true
 	for b in shops:
 		if b.global_position.distance_to(p.global_position) < 10.0: return true

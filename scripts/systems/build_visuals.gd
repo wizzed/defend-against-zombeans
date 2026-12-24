@@ -118,6 +118,7 @@ func dress(b: Building, juicy: bool, leveled := false) -> void:
 		_bell = b.part("Bell"); _hour = b.part("HandHour"); _minute = b.part("HandMin")
 	if b.data.kind == "shield" and b.dome == null: _make_dome(b)
 	if b.data.kind == "ammo": _ammo_ring(b)
+	_shade(b)
 	var full := Vector3(stretch(b.data, b.rot), 1, 1)
 	b.model.scale = full
 	if not juicy: return
@@ -239,6 +240,34 @@ func hurt(b: Building, amount: float) -> void:
 func _heat(b: Building) -> void:
 	if not _hot.has(b): _hot.append(b)
 
+const DARK := Color(0.36, 0.38, 0.47)
+func _shade(b: Building) -> void:
+	for m in b.meshes: m.set_instance_shader_parameter(&"tint", Color.WHITE if b.powered else DARK)
+	if not b.powered: for g in b.glows: g.set_instance_shader_parameter(&"tint", DARK * 0.5)
+## The lights go out, or come back.
+func power(off: Array[Building], on: Array[Building]) -> void:
+	if _headless: return
+	for b in off + on: _shade(b)
+	_near.clear(); _t_near = 0.0
+	if sys._quiet or RunSave.loading: return
+	if not off.is_empty(): Audio.play_at(&"dread_close", off[0].position, -8.0, 1.5)
+	elif not on.is_empty(): Audio.play_at(&"build_upgrade", on[0].position)
+var _signs: MultiMesh
+## A bolt that blinks over every machine without power.
+func _draw_signs() -> void:
+	if _signs == null:
+		_signs = MultiMesh.new(); _signs.transform_format = MultiMesh.TRANSFORM_3D
+		var q := QuadMesh.new(); q.size = Vector2(1.5, 1.5); var m := StandardMaterial3D.new()
+		m.albedo_texture = Glyphs._pic("bolt")[0]; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.32, 0.28); m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.billboard_keep_scale = true; q.material = m
+		_signs.mesh = q; _signs.instance_count = 64; _signs.visible_instance_count = 0; _add_mm(_signs)
+	var n := 0; var size := 1.0 if fmod(_t, 1.2) < 0.8 else 0.0
+	if size > 0.0:
+		for b in sys.in_radius(_eye(), BAR_RANGE):
+			if b.powered or n >= 64: continue
+			_signs.set_instance_transform(n, Transform3D(Basis.IDENTITY, b.position + Vector3.UP * (b.height() + 1.7))); n += 1
+	_signs.visible_instance_count = n
+
 ## Selling folds the building up, destruction tips it over into rubble.
 func farewell(b: Building, destroyed: bool) -> void:
 	_near.erase(b); _hot.erase(b); _moving.erase(b)
@@ -311,12 +340,12 @@ func _process(dt: float) -> void:
 	_react(dt)
 	_gates(dt)
 	_rings(dt)
-	if _t_bar <= 0.0: _t_bar = 0.08; _draw_bars()
+	if _t_bar <= 0.0: _t_bar = 0.08; _draw_bars(); _draw_signs()
 	if _live_chunks > 0: _fly(dt)
 	for s in sys.of_kind("shield"):
 		if s.dome == null: continue
 		var m: ShaderMaterial = s.dome.material_override
-		var up: float = move_toward(s.get_meta(&"up", 0.0), 0.0 if s.shield_down else 1.0, dt * 2.5); s.set_meta(&"up", up)
+		var up: float = move_toward(s.get_meta(&"up", 0.0), 0.0 if s.shield_down or not s.powered else 1.0, dt * 2.5); s.set_meta(&"up", up)
 		m.set_shader_parameter("now", _t); m.set_shader_parameter("up", up)
 		m.set_shader_parameter("power", s.shield_hp / BuildPassives.shield_max(s))
 
@@ -325,7 +354,7 @@ func _pick_near() -> void:
 	var smoky: Array[Building] = []
 	var eye := _eye()
 	for b in sys.in_radius(eye, NEAR):
-		if not b.custom_anim and not (b.spins.is_empty() and b.rolls.is_empty() and b.flags.is_empty() and b.glows.is_empty()): _near.append(b)
+		if b.powered and not b.custom_anim and not (b.spins.is_empty() and b.rolls.is_empty() and b.flags.is_empty() and b.glows.is_empty()): _near.append(b)
 		if b.ratio() < 0.4 and not b.data.walkable: smoky.append(b)
 	if smoky.size() > SMOKES:
 		smoky.sort_custom(func(a: Building, c: Building) -> bool: return a.position.distance_squared_to(eye) < c.position.distance_squared_to(eye))

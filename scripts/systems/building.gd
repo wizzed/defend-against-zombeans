@@ -18,6 +18,8 @@ var model: Node3D
 var dead := false
 ## Relays only: false when the chain of bubbles back to the Town Hall is broken.
 var connected := true
+## Machines only: false while no relay reaches it, see BuildSystem.powered_at(). A dark building stands there and does nothing.
+var powered := true
 var last_hurt := -100.0
 ## Fire rate bonus from Overclock Beacons, 0 when none. Kept fresh by BuildSystem.
 var rate_bonus := 0.0

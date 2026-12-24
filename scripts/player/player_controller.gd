@@ -479,7 +479,7 @@ func travel_to(p: Vector3) -> void:
 func _walk_on(dt: float) -> void:
 	_pad_cd -= dt
 	if _pad_cd > 0.0 or Game.build == null or not is_on_floor(): return
-	for b in Game.build.of_kind("jump_pad"):
+	for b in Game.build.working("jump_pad"):
 		if _on_top(b):
 			_pad_cd = 0.5
 			var dir := Vector3(velocity.x, 0, velocity.z)
@@ -490,7 +490,7 @@ func _walk_on(dt: float) -> void:
 			Audio.play(&"jump_pad"); add_shake(0.2)
 			if Game.fx: Game.fx.shockwave(b.global_position, 2.5, Color(1.0, 0.8, 0.3), 0.4)
 			return
-	for b in Game.build.of_kind("portal"):
+	for b in Game.build.working("portal"):
 		if _on_top(b):
 			_pad_cd = 2.0; _last_portal = b.uid
 			_portal_jump(_hall_front())
@@ -783,7 +783,7 @@ func _find_target() -> Dictionary:
 			if a and a.level < a.data.top_level(): return {"kind": "upgrade", "text": ("Hold %s to upgrade" if held else "%s  Upgrade") % e, "uid": a.uid}
 		for s in b.of_kind("siren"):
 			if _flat(s.global_position) < 5.0 + s.data.size.x * 0.5: return {"kind": "siren", "text": (("Hold %s: ring for the boss" if held else "%s  Siren: ring for the boss") if GameState.waiting() else "Hold %s for the Siren" if held else "%s  Siren console") % e}
-		for s in b.of_kind("armory"):
+		for s in b.working("armory"):
 			if _flat(s.global_position) < 3.0 + s.data.size.x * 0.5: return {"kind": "armory", "text": ("Hold %s for the Armory" if held else "%s  Armory") % e}
 		var sun: Dictionary = Game.dawn.use_target(p, e, held) if Game.dawn else {}
 		if not sun.is_empty(): return sun
@@ -791,13 +791,13 @@ func _find_target() -> Dictionary:
 		if not goal.is_empty(): return goal
 		for s in b.of_kind("relay"):
 			if _flat(s.global_position) < 3.0 + s.data.size.x * 0.5: return {"kind": "travel", "text": "Hold %s to travel" % e, "hold": HOLD, "uid": s.uid}
-		var portals := b.of_kind("portal")
+		var portals := b.working("portal")
 		if b.town_hall and _flat(b.town_hall.global_position) < 8.5 and (not portals.is_empty() or not b.of_kind("relay").is_empty()):
 			var d := {"kind": "travel", "text": "Hold %s to travel" % e, "hold": HOLD, "uid": b.town_hall.uid}
 			if not portals.is_empty() and not _shared(): d.tap = {"kind": "portal"}; d.text = "%s  Portal     Hold %s to travel" % [e, e]
 			elif not held and TreasuryScreen.useful(): d.tap = {"kind": "treasury"}; d.text = "%s  Treasury     Hold %s to travel" % [e, e]
 			return d
-		if (b.town_hall and _flat(b.town_hall.global_position) < 8.5 and TreasuryScreen.useful()) or b.of_kind("keeper").any(func(k: Building) -> bool: return _flat(k.global_position) < 4.5):
+		if (b.town_hall and _flat(b.town_hall.global_position) < 8.5 and TreasuryScreen.useful()) or b.working("keeper").any(func(k: Building) -> bool: return _flat(k.global_position) < 4.5):
 			return {"kind": "treasury", "text": ("Hold %s for the Treasury" if held else "%s  Treasury") % e}
 	elif p.distance_to(Vector3(11, 0, -8)) < 7.0: return {"kind": "siren", "text": "%s  Siren console" % e}
 	if Game.terrain and Game.terrain.has_method("nearest_node"):
@@ -819,7 +819,7 @@ func _use(t: Dictionary) -> void:
 		"portal":
 			var b: Building = Game.build.buildings.get(_last_portal)
 			if b == null or b.data.kind != "portal":
-				var all := Game.build.of_kind("portal")
+				var all := Game.build.working("portal")
 				if all.is_empty(): return
 				b = all[-1]
 			_pad_cd = 2.5; _last_portal = b.uid

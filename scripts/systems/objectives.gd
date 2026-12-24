@@ -281,10 +281,10 @@ func _drive() -> void:
 func _refresh() -> void: if Game.build: Game.build._after_change()
 
 ## A relay is down, but its ground holds a little longer. Called by BuildSystem on every machine.
-func relay_fell(b: Building) -> void:
+func relay_fell(b: Building, dark := 0) -> void:
 	if Game.hud == null or RunSave.loading: return
 	var names := relay_names([b] as Array[Building])
-	Game.hud.banner("%s DOWN" % String(names[b.uid]).to_upper(), "The base shrinks in %d s. Rebuild it" % int(Game.build.grace), Color("e8423a"), "flag", 4, &"front_lost")
+	Game.hud.banner("%s DOWN" % String(names[b.uid]).to_upper(), ("%d machines lost power. Rebuild it" % dark if dark > 1 else "Rebuild it, or the base shrinks"), Color("e8423a"), "flag", 4, &"front_lost")
 
 # ---------------------------------------------------------------- running (host)
 

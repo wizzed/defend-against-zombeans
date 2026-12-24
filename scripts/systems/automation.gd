@@ -147,8 +147,8 @@ func say(what: String, v: int) -> void:
 func _look() -> int:
 	var b := Game.build
 	if b == null: return 0
-	var have: Array[bool] = [not b.of_kind("scavenger").is_empty() or not b.of_kind("magnet").is_empty(), not b.of_kind("repair").is_empty(),
-		b.of_kind("repair").any(func(x: Building) -> bool: return x.level >= 2), not b.of_kind("upgrader").is_empty(), not b.of_kind("keeper").is_empty(), Game.dawn != null and Game.dawn.lit]
+	var have: Array[bool] = [not b.working("scavenger").is_empty() or not b.working("magnet").is_empty(), not b.working("repair").is_empty(),
+		b.working("repair").any(func(x: Building) -> bool: return x.level >= 2), not b.working("upgrader").is_empty(), not b.working("keeper").is_empty(), Game.dawn != null and Game.dawn.lit]
 	var bits := 0
 	for i in have.size(): if have[i]: bits |= 1 << i
 	return bits

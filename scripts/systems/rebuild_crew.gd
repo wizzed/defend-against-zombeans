@@ -44,7 +44,7 @@ func tick(dt: float) -> void:
 	if _t > 0.0: return
 	_t = EVERY; owed = {}; waiting = 0; bill = 0
 	var sys := Game.build; var bays: Array[Building] = []; var hands := 0
-	for b in sys.of_kind("repair"):
+	for b in sys.working("repair"):
 		if b.level >= 2 and not b.dead: bays.append(b); hands += b.level - 1
 	if since < 0.0:
 		if bays.is_empty(): return

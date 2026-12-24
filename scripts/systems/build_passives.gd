@@ -28,7 +28,7 @@ func leveled(b: Building) -> void:
 	if b.data.kind == "shield": b.shield_hp = shield_max(b); b.shield_down = false
 
 func refresh() -> void:
-	var domes := sys.of_kind("shield"); var clocks := sys.of_kind("overclock")
+	var domes := sys.working("shield"); var clocks := sys.working("overclock")
 	for b: Building in sys.buildings.values():
 		b.rate_bonus = 0.0; b.shields.clear()
 		for o in clocks:
@@ -38,12 +38,12 @@ func refresh() -> void:
 		for s in domes:
 			if _flat(s.position, b.position) <= float(s.data.p("radius")): b.shields.append(s)
 	var n := 0; _amp = {"vol": 0.0, "usd": 0.0}
-	for a in sys.of_kind("amplifier"):
+	for a in sys.working("amplifier"):
 		if n >= MAX_AMPS: break
 		if sys._near_siren(a.position, float(a.data.p("radius"))):
 			n += 1; _amp.vol += float(a.data.p("vol")); _amp.usd += float(a.data.p("usd_bonus"))
 	_lures.clear()
-	for l in sys.of_kind("lure"): _lures.append({"uid": l.uid, "pos": l.position, "density": float(l.data.lv("density", l.level))})
+	for l in sys.working("lure"): _lures.append({"uid": l.uid, "pos": l.position, "density": float(l.data.lv("density", l.level))})
 
 static func _flat(a: Vector3, b: Vector3) -> float: return sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z))
 
@@ -53,13 +53,13 @@ func lures() -> Array[Dictionary]: return _lures
 ## Overclock Beacons do not stack: the best one in range counts.
 func rate_bonus(pos: Vector3) -> float:
 	var best := 0.0
-	for o in sys.of_kind("overclock"):
+	for o in sys.working("overclock"):
 		if _flat(o.position, pos) <= float(o.data.p("radius")): best = maxf(best, float(o.data.lv("boost", o.level)))
 	return best
 
 ## Sum of the strongest refineries in range, at most max_stack of them.
 func mat_bonus(pos: Vector3) -> float:
-	var list := sys.of_kind("refinery")
+	var list := sys.working("refinery")
 	if list.is_empty(): return 0.0
 	var got: Array[float] = []; var most := 3
 	for r in list:
@@ -73,7 +73,7 @@ func mat_bonus(pos: Vector3) -> float:
 func usd_bonus(pos: Vector3) -> float:
 	for h in sys.of_kind("hazard"):
 		if h.data.raw.has("usd_bonus") and h.edge_distance(pos) <= 1.0: return float(h.data.p("usd_bonus"))
-	for l in sys.of_kind("lure"):
+	for l in sys.working("lure"):
 		if _flat(l.position, pos) <= float(l.data.lv("bounty_radii", l.level, l.data.p("bounty_radius", 0.0))): return float(l.data.lv("bounty", l.level))
 	return 0.0
 
@@ -104,7 +104,7 @@ func sync_shield(b: Building, value: float, down: bool) -> void:
 	b.shield_hp = value; b.shield_down = down
 
 func _tick_shields(dt: float) -> void:
-	for s in sys.of_kind("shield"):
+	for s in sys.working("shield"):
 		var top := shield_max(s)
 		if s.shield_hp >= top or sys.clock - s.last_hurt < SHIELD_REST: continue
 		s.shield_hp = minf(top, s.shield_hp + float(s.data.p("recharge", 400.0)) * dt)
@@ -120,14 +120,14 @@ func _physics_process(dt: float) -> void:
 	if _t_shield >= 0.25:
 		_t_shield = 0.0
 		if Net.is_online():
-			for s in sys.of_kind("shield"):
+			for s in sys.working("shield"):
 				if absf(s.shield_hp - s.get_meta(&"sent", -1.0)) > 1.0:
 					s.set_meta(&"sent", s.shield_hp)
 					Net.broadcast_others(&"build", &"ev_shield", [s.uid, s.shield_hp, s.shield_down])
 	if _t_magnet >= 0.25:
 		_t_magnet = 0.0
 		if Game.loot:
-			for m in sys.of_kind("magnet"): Game.loot.vacuum(m.top(), float(m.data.lv("radii", m.level, m.data.p("radius"))))
+			for m in sys.working("magnet"): Game.loot.vacuum(m.top(), float(m.data.lv("radii", m.level, m.data.p("radius"))))
 	if _t_up >= 2.0: _t_up = 0.0; _upgraders()
 	_t_smelt += dt
 	if _t_smelt >= SMELT_EVERY: _t_smelt = 0.0; _smelt()
@@ -135,7 +135,7 @@ func _physics_process(dt: float) -> void:
 
 ## Players heal on their own machine, because each machine owns its player's health.
 func _medics(dt: float) -> void:
-	var tents := sys.of_kind("medic")
+	var tents := sys.working("medic")
 	if tents.is_empty(): return
 	var p := Game.player; var healed := false
 	for m in tents:
@@ -147,7 +147,7 @@ func _medics(dt: float) -> void:
 ## One upgrade per relay every two seconds: worst level first, then cheapest.
 func _upgraders() -> void:
 	if not Treasury.may(&"upgrade"): return
-	for u in sys.of_kind("upgrader"):
+	for u in sys.working("upgrader"):
 		var did := false
 		# A rich village gets a faster crew.
 		for k in clampi(int(Economy.bank.usd) / 40000, 1, 4): did = _upgrade_one(u) or did
@@ -202,7 +202,7 @@ static func _can_spare(cost: Dictionary, owed: Dictionary, times := 1) -> bool:
 func _smelt() -> void:
 	if not Treasury.may(&"smelt"): return
 	var used := 0
-	for r in sys.of_kind("refinery"):
+	for r in sys.working("refinery"):
 		if used >= int(r.data.p("smelt_max", 4)): break
 		used += 1
 		var spare := int(Economy.bank.usd) - Treasury.least(&"smelt", int(r.data.p("reserve", 800)))

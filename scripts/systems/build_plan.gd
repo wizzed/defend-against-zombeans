@@ -8,7 +8,8 @@ const GROUP_MAX := 120
 const UNDO_TIME := 6.0
 const LOST_TIME := 300.0
 const LOST_MAX := 400
-const HERE := 34.0
+## "Fix" reaches the whole village, but only in peace, see trouble().
+const HERE := 1000.0
 ## A building chewed on this recently cannot be patched up from afar: that still takes the wrench.
 const HOT := 4.0
 ## Steps of a run in eighths of a turn, counterclockwise from east. A wall's rot is the same number modulo 4.
@@ -249,9 +250,28 @@ func upgrade_many(list: PackedInt32Array) -> void:
 ## Same rate as the wrench: 10% of what it cost for a full bar.
 static func repair_cost(b: Building) -> int: return ceili(float(b.invested().get("usd", 0)) * 0.1 * (1.0 - b.ratio()))
 
-## {rows, fixes, cost, count, lost, hurt, hot}. First every hole is closed, then lost levels come back, then repairs.
+## Why nothing can be rebuilt right now, "" in peace: no boss, nobody chewing on anything, no crowd in the village.
+func trouble() -> String:
+	if Game.bosses and (Game.bosses.fighting() or GameState.phase == GameState.Phase.BOSS): return "Not while a boss is here"
+	var h := Game.horde; var hall := sys.town_hall
+	if h and hall and not h.relaxed and h.in_radius(hall.position, 26.0, OVERRUN).size() >= OVERRUN: return "The village is overrun"
+	for b: Building in sys.buildings.values(): if sys.clock - b.last_hurt < HOT: return "Not while they are attacking"
+	return ""
+const OVERRUN := 10
+## Seconds until the first lost building can no longer be brought back, 0 when nothing waits.
+func lost_left() -> float:
+	var t := INF
+	for l in lost: if sys.clock - l.t <= LOST_TIME: t = minf(t, LOST_TIME - (sys.clock - l.t))
+	return 0.0 if t == INF else t
+func lost_count() -> int: return lost.filter(func(l: Dictionary) -> bool: return sys.clock - l.t <= LOST_TIME).size()
+## The five minutes stand still while a boss is here.
+func _physics_process(dt: float) -> void:
+	if not lost.is_empty() and Game.bosses and Game.bosses.fighting(): for l in lost: l.t += dt
+
+## {rows, fixes, cost, count, lost, hurt, hot, wait}. First relays, then every hole is closed, then lost levels come back, then
+## repairs. wait: why the order would be refused now.
 func plan_fix(near: Vector3, r: float) -> Dictionary:
-	var out := {"rows": [], "fixes": [] as Array[Building], "cost": {}, "count": 0, "lost": 0, "hurt": 0, "hot": 0, "why": ""}
+	var out := {"rows": [], "fixes": [] as Array[Building], "cost": {}, "count": 0, "lost": 0, "hurt": 0, "hot": 0, "why": "", "wait": trouble()}
 	var purse := Economy.bank.duplicate(); var todo: Array[Dictionary] = []; var more := {}
 	for i in range(lost.size() - 1, -1, -1):
 		var l := lost[i]
@@ -259,19 +279,26 @@ func plan_fix(near: Vector3, r: float) -> Dictionary:
 		var d := DB.building(l.id)
 		if d.preplaced and todo.any(func(o: Dictionary) -> bool: return o.id == l.id): continue
 		if todo.any(func(o: Dictionary) -> bool: return BuildSystem.boxes_touch(l.pos, d.size, l.rot * PI * 0.25, o.pos, DB.building(o.id).size, o.rot * PI * 0.25, 0.3 if (l.rot - o.rot) % 4 == 0 else 1.2)): continue
-		var why := sys.why_not(l.id, l.pos, l.rot)
+		sys._dry = true; var why := sys.why_not(l.id, l.pos, l.rot); sys._dry = false
 		if why != "" and why != BuildSystem.short_of(sys.price(l.id)): continue
 		todo.append(l)
 	out.lost = todo.size()
 	todo.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var wa := BuildSystem.is_wall(DB.building(a.id)); var wb := BuildSystem.is_wall(DB.building(b.id))
-		return wa if wa != wb else a.pos.x < b.pos.x)
+		var wa := _urgent(a.id); var wb := _urgent(b.id)
+		return wa < wb if wa != wb else a.pos.x < b.pos.x)
+	var lit: Array[Dictionary] = []
 	for l in todo:
+		var d := DB.building(l.id)
+		# Its relay comes back first, or it would stand in the dark.
+		if BuildSystem.thirsty(d) and not sys.powered_at(l.pos) and not lit.any(func(o: Dictionary) -> bool: return BuildPassives._flat(o.pos, l.pos) <= BuildSystem.power_radius(DB.building(o.id))):
+			if out.why == "": out.why = "Build a relay first"
+			continue
 		var c := sys.price(l.id, more.get(l.id, 0))
 		if not covers(purse, c):
 			if out.why == "": out.why = _missing(purse, c)
 			continue
 		add(purse, c, -1); add(out.cost, c); more[l.id] = int(more.get(l.id, 0)) + 1; out.count += 1
+		if d.kind == "relay": lit.append(l)
 		out.rows.append([0, l.id, l.pos, l.rot, 1, int(c.get("usd", 0)), -1.0, l.level])
 	for r2: Array in out.rows:
 		while r2[4] < r2[7]:
@@ -290,8 +317,11 @@ func plan_fix(near: Vector3, r: float) -> Dictionary:
 		add(purse, c, -1); add(out.cost, c); out.fixes.append(b); out.count += 1
 	return out
 
+static func _urgent(id: String) -> int: var d := DB.building(id); return 0 if d.kind == "relay" else 1 if BuildSystem.is_wall(d) else 2
+
 func fix(near: Vector3, r: float) -> void:
 	if not Net.is_host() or not near.is_finite(): return
+	if trouble() != "": sys._deny(trouble()); return
 	var plan := plan_fix(near, clampf(r, 0.0, HERE))
 	if plan.count == 0:
 		sys._deny(plan.why if plan.why != "" else ("Still under attack" if plan.hot > 0 else "Nothing is broken here")); return

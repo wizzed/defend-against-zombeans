@@ -46,7 +46,7 @@ func _measure(auto: Automation) -> void:
 	var out := {"coins": got / span * 60.0, "loads": (z[4] - a[4]) / span * 60.0, "full": clampf((got - gone) / (got + gone), 0.0, 1.0) if got + gone > 100.0 else -1.0, "mend": (z[3] - c[3]) / short,
 		"kps": [kills.call(HordeManager.Src.BLAST), kills.call(HordeManager.Src.TURRET) + kills.call(HordeManager.Src.HAZARD), kills.call(HordeManager.Src.UNIT), kills.call(HordeManager.Src.PLAYER)],
 		"wait": auto.crew.waiting, "bill": auto.crew.bill, "keeper": auto.keeper.status(), "paid": auto.treasury.last_minute(), "crew_idle": minf(auto.crew_idle(), 9999.0)}
-	var bays := b.of_kind("repair"); var good := bays.filter(func(x: Building) -> bool: return x.level >= 2); var ups := b.of_kind("upgrader"); var all := auto.running()
+	var bays := b.working("repair"); var good := bays.filter(func(x: Building) -> bool: return x.level >= 2); var ups := b.working("upgrader"); var all := auto.running()
 	var most := 0.0; var n := 0; var by := [0, 0, 0]; var top := 0; var can := 0; var next: Building = null; var score := INF
 	for x: Building in bays: most += float(x.data.lv("heal", x.level, 60.0))
 	for x: Building in b.buildings.values():
@@ -118,7 +118,7 @@ func whole(id: StringName) -> String:
 		&"repair": return "%s health mended" % UI.commas(int(sum.mended)) if sum.mended >= 1.0 else ""
 		&"rebuild": return "%d buildings put back" % sum.rebuilt if sum.rebuilt > 0 else ""
 		&"upgrade": return "%d upgrades bought" % sum.upgraded if sum.upgraded > 0 else ""
-		&"siren": return "%d dial turns by the Keeper" % sum.turns if sum.turns > 0 else "Held the dial, no trouble" if not Game.build.of_kind("keeper").is_empty() else ""
+		&"siren": return "%d dial turns by the Keeper" % sum.turns if sum.turns > 0 else "Held the dial, no trouble" if not Game.build.working("keeper").is_empty() else ""
 		&"strike": return "%d sweeps of the Dawn Engine" % Game.dawn.sweeps if Game.dawn and Game.dawn.sweeps > 0 else ""
 	return ""
 

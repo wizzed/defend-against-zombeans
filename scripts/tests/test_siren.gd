@@ -25,7 +25,7 @@ func quiet() -> void:
 
 func _ready() -> void:
 	GameState.reset(11); GameState.goal = GameState.GOAL
-	for n: Node in [Terrain.new(), HordeManager.new(), BuildSystem.new(), SirenController.new(), BossManager.new(), WaveDirector.new() if TestMap.canyon() else RingDirector.new()]: add_child(n)
+	BuildSystem.mains = true; for n: Node in [Terrain.new(), HordeManager.new(), BuildSystem.new(), SirenController.new(), BossManager.new(), WaveDirector.new() if TestMap.canyon() else RingDirector.new()]: add_child(n)
 	h = Game.horde; s = Game.siren; d = Game.director; b = Game.build
 	Economy.reset(); b.setup(); h.nav.poll(true); h.nav.poll(true)
 	GameState.phase = GameState.Phase.PLAYING

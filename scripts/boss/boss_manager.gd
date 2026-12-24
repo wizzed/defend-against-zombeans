@@ -345,7 +345,7 @@ func _raise_colossus() -> void:
 static func arms() -> float:
 	var guns := 0.0; var stage := 0; var mark := 0
 	if Game.build == null: return 0.0
-	for x: Building in Game.build.of_kind("turret"): if not x.dead: guns += GUN[clampi(x.level, 1, 3)]
+	for x: Building in Game.build.working("turret"): if not x.dead: guns += GUN[clampi(x.level, 1, 3)]
 	for x: Building in Game.build.of_kind("dawn"): if not x.dead: stage = maxi(stage, x.level)
 	if Game.gadgets is GadgetSystem: for id: int in Game.gadgets.marks: for w: String in Game.gadgets.marks[id]: mark = maxi(mark, int(Game.gadgets.marks[id][w]))
 	return guns * (1.0 + STAGE * stage) * (1.0 + MARK * mark)

@@ -367,7 +367,7 @@ func _in_refill() -> bool:
 	var p := player.global_position
 	if Vector2(p.x, p.z).length() < HALL_REFILL: return true
 	if Game.build == null: return false
-	for b in Game.build.of_kind("ammo"):
+	for b in Game.build.working("ammo"):
 		if b.global_position.distance_to(p) < float(b.data.lv("radii", b.level, 8.0)): return true
 	for b in Game.build.of_kind("relay"):
 		if b.global_position.distance_to(p) < maxf(6.0, float(b.data.p("ammo", 6.0))): return true

@@ -115,6 +115,14 @@ func setup() -> void:
 func of_kind(kind: String) -> Array[Building]:
 	if not _kinds.has(kind): _kinds[kind] = [] as Array[Building]
 	return _kinds[kind]
+## The ones of a kind that do their work: everything that is not dark, see powered_at(). Do not modify it.
+func working(kind: String) -> Array[Building]:
+	if not _awake.has(kind):
+		var l: Array[Building] = []
+		for b in of_kind(kind): if b.powered: l.append(b)
+		_awake[kind] = l
+	return _awake[kind]
+var _awake := {}
 func count(id: String) -> int: return _counts.get(id, 0)
 
 ## Closest building by center. filter(b: Building) -> bool.
@@ -179,7 +187,10 @@ func border_distance(pos: Vector3) -> float:
 		return best
 	var y := Terrain.yard_at(pos.z)
 	var d := Vector2(maxf(y.x - pos.x, pos.x - y.y), maxf(_yard.position.y - pos.z, pos.z - _yard.end.y))
-	return d.max(Vector2.ZERO).length() + minf(maxf(d.x, d.y), 0.0)
+	var best := d.max(Vector2.ZERO).length() + minf(maxf(d.x, d.y), 0.0)
+	# An outpost is home too.
+	for r in of_kind("relay"): best = minf(best, BuildPassives._flat(r.position, pos) - power_radius(r.data))
+	return best
 
 ## The box around the village's ground, and where its north edge stands now. Its sides follow the cliffs, see Terrain.yard_at.
 func yard() -> Rect2: return _yard
@@ -286,6 +297,10 @@ func price(id: String, more := 0) -> Dictionary:
 ## A starter building that was destroyed may be put back. The hall and the Siren never fall without ending the run.
 func lost_starter(d: BuildingData) -> bool: return d.preplaced and not d.kind in ["core", "siren"] and count(d.id) == 0
 
+## Relays on the round map stay this close to the hall.
+const RELAY_FAR := 130.0
+## Planning to rebuild a relay together with what it kept running: do not ask for power yet, see BuildPlan.plan_fix().
+var _dry := false
 ## "" when legal, else a short reason for the player.
 func why_not(id: String, pos: Vector3, rot: int) -> String:
 	var d := DB.building(id)
@@ -298,7 +313,12 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 	var out := border_distance(pos); var allow := float(d.p("outside", 0.0))
 	# The last wall of a row may touch the cliff, a step past the yard. Else every line has a hole at both ends.
 	if Terrain.canyon() and is_wall(d) and (pos.x < Terrain.yard_at(pos.z).x or pos.x > Terrain.yard_at(pos.z).y) and pos.z >= front() and pos.z <= Terrain.YARD_BACK: allow = maxf(allow, 1.1)
-	if out > allow: return "Outside the base" if allow <= 0.0 else "Too far from the base"
+	if d.kind == "relay":
+		# Anywhere, like a pylon, only not on top of where they climb out.
+		if not Terrain.canyon() and Land.old(Vector2(pos.x, pos.z).length()) > RELAY_FAR: return "Too close to their burrows"
+	elif thirsty(d) and not _dry:
+		if not powered_at(pos): return "No power here. Build a relay close by"
+	elif out > allow and not (_dry or powered_at(pos)): return "Too far out. Build a relay first"
 	if not is_wall(d) and Terrain.on_spur(pos.x, pos.z, 6.0):
 		var y := lie(pos, d.size, rot * PI * 0.25)
 		if y.y - y.x > STEEP: return "Too steep here. The top of the rocks is flat"
@@ -619,9 +639,12 @@ func ev_removed(uid: int, destroyed: bool) -> void:
 	if b == null: return
 	if destroyed and b.data.kind == "relay" and b.connected and grace > 0.0:
 		failing.append({"uid": uid, "z": b.position.z, "center": Vector2(b.position.x, b.position.z), "border": float(b.data.p("border", 14.0)), "until": clock + grace})
-		if Game.objectives: Game.objectives.relay_fell(b)
+		_fell = b
 	_forget(b)
 	_after_change()
+	if _fell:
+		if Game.objectives: Game.objectives.relay_fell(_fell, _dark)
+		_fell = null
 	removed.emit(b, destroyed)
 	visuals.farewell(b, destroyed)
 
@@ -716,7 +739,7 @@ func _create(uid: int, id: String, pos: Vector3, rot: int, peer: int) -> Buildin
 	b.hp = b.max_hp(); b.position = pos; b.rotation.y = rot * PI * 0.25
 	b.cells = _cells_of(b, pos); _seat(b)
 	buildings[uid] = b
-	of_kind(d.kind).append(b)
+	of_kind(d.kind).append(b); _awake.erase(d.kind)
 	_counts[id] = count(id) + 1
 	var g := _bc(pos.z) * BN + _bc(pos.x)
 	if _grid[g] == null: _grid[g] = []
@@ -733,7 +756,7 @@ func _forget(b: Building) -> void:
 	_nav_remove(b)
 	b.dead = true
 	buildings.erase(b.uid); _dirty.erase(b.uid); _breach_at.erase(b.uid)
-	of_kind(b.data.kind).erase(b)
+	of_kind(b.data.kind).erase(b); _awake.erase(b.data.kind)
 	_counts[b.data.id] = count(b.data.id) - 1
 	var cell: Array = _grid[_bc(b.position.z) * BN + _bc(b.position.x)]
 	cell.erase(b)
@@ -780,8 +803,51 @@ func _set_level(b: Building, level: int) -> void:
 ## Recomputes everything that depends on the layout. Cheap enough to run on every change.
 func _after_change() -> void:
 	if _quiet: return
+	# Rebuilt in time: the new relay holds that ground now.
+	if not failing.is_empty(): failing = failing.filter(func(f: Dictionary) -> bool: return not of_kind("relay").any(func(r: Building) -> bool: return Vector2(r.position.x, r.position.z).distance_to(f.center) < 12.0))
+	_update_power()
 	passives.refresh()
 	_update_border()
+
+# ---------------------------------------------------------------- power
+
+## A relay works like a pylon: machines run in the village and inside the circle of a standing relay, wherever that stands.
+## When it falls, everything only it kept running goes dark until there is a relay again. These need nobody's power.
+const FREE: Array[String] = ["wall", "gate", "hazard", "core", "siren", "relay", "dawn"]
+static func thirsty(d: BuildingData) -> bool: return not d.kind in FREE and not d.preplaced and not mains
+## Test benches measure single machines on an empty field: with this on, everything has power.
+static var mains := false
+var _fell: Building = null
+var _dark := 0
+## Power went off (or on) for these.
+signal power_changed(list: Array[Building], on: bool)
+
+static func power_radius(d: BuildingData) -> float: return float(d.p("power", d.p("border", 0.0)))
+## The village's own ground, the part no relay has to hold.
+func home(pos: Vector3) -> bool:
+	if Terrain.canyon(): return pos.z >= home_line() - 0.01
+	return town_hall != null and Vector2(pos.x - town_hall.position.x, pos.z - town_hall.position.z).length() <= hall_radius()
+func home_line() -> float: return Terrain.FRONT - (hall_radius() - 28.0)
+## The relays that would keep a machine here running.
+func relays_at(pos: Vector3) -> Array[Building]:
+	var out: Array[Building] = []
+	for r in of_kind("relay"): if not r.dead and BuildPassives._flat(r.position, pos) <= power_radius(r.data): out.append(r)
+	return out
+func powered_at(pos: Vector3) -> bool: return home(pos) or not relays_at(pos).is_empty()
+
+func _update_power() -> void:
+	var off: Array[Building] = []; var on: Array[Building] = []; _dark = 0
+	if Terrain.canyon(): border.circles()
+	for b: Building in buildings.values():
+		var now := not thirsty(b.data) or powered_at(b.position)
+		if now == b.powered: continue
+		b.powered = now
+		if now: on.append(b)
+		else: off.append(b)
+	if off.is_empty() and on.is_empty(): return
+	_awake.clear(); _dark = off.size(); visuals.power(off, on)
+	if not off.is_empty(): power_changed.emit(off, false)
+	if not on.is_empty(): power_changed.emit(on, true)
 
 ## Walkable kinds have no body, except the Mega Grinder: its tunnel is open, its two sides are solid.
 ## Nearest ground to at where a person can stand: respawns, portals and fast travel end at fixed points,
@@ -895,14 +961,14 @@ func _sync_cells(list: PackedInt32Array) -> void:
 ## The hall holds the first line. Each relay standing on it, or just ahead, carries it further north.
 func _update_border() -> void:
 	if not Terrain.canyon(): _update_bubbles(); return
-	var line := Terrain.FRONT - (hall_radius() - 28.0)
+	var line := home_line()
 	var rest: Array[Building] = of_kind("relay").duplicate()
 	rest.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z > b.position.z)
 	for b in rest:
 		var to := b.position.z - float(b.data.p("border", 14.0))
 		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5 and (to < line - 0.5 or b.position.z > line + 1.0)
 		if b.connected: line = minf(line, to)
-	for f in failing: if f.z > line - 11.5: line = minf(line, f.z - f.border)
+	for f in failing: if f.z > line - 19.5: line = minf(line, f.z - f.border)
 	line = maxf(line, Terrain.FRONT_MAX)
 	var ends := Terrain.yard_at(line); var box := Rect2(minf(-47.0, ends.x), line, maxf(47.0, ends.y) - minf(-47.0, ends.x), Terrain.YARD_BACK - line)
 	if box == _yard and _yard_done: return
@@ -920,31 +986,21 @@ var _yard_done := false
 ## Relays that fell a moment ago: {uid, z or center, border, until}. Their ground holds until then, so there is time to rebuild one.
 var failing: Array[Dictionary] = []
 ## Seconds that takes. Tests that want the line to fall at once set it to 0.
-var grace := 20.0
+var grace := 300.0
 
 ## Meters a relay built here would move things out: the canyon's front line, or the edge of the round base on this side.
 func push_of(d: BuildingData, pos: Vector3) -> float:
 	var r := float(d.p("border", 14.0))
 	return maxf(0.0, front() - maxf(pos.z - r, Terrain.FRONT_MAX)) if Terrain.canyon() else maxf(0.0, border_distance(pos + outward(pos) * r))
 
-## Every relay that touches the hall's circle, or another that does, adds its own.
+## The hall's circle and one for every relay.
 func _update_bubbles() -> void:
 	var all: Array[Dictionary] = []
 	if town_hall: all.append({"center": Vector2(town_hall.position.x, town_hall.position.z), "radius": hall_radius(), "uid": town_hall.uid})
 	var rest: Array[Building] = of_kind("relay").duplicate()
-	for b in rest: b.connected = false
+	# Every relay counts, wherever it stands: no chain back to the hall.
+	for b in rest: b.connected = true; all.append({"center": Vector2(b.position.x, b.position.z), "radius": float(b.data.p("border", 28.0)), "uid": b.uid})
 	for f in failing: all.append({"center": f.center, "radius": f.border, "uid": f.uid})
-	# Flood out from the Town Hall through touching bubbles.
-	var i := 0
-	while i < all.size():
-		var c: Vector2 = all[i].center; var r: float = all[i].radius
-		for k in range(rest.size() - 1, -1, -1):
-			var b := rest[k]; var br := float(b.data.p("border", 28.0)); var bc := Vector2(b.position.x, b.position.z)
-			if c.distance_to(bc) < r + br:
-				b.connected = true
-				all.append({"center": bc, "radius": br, "uid": b.uid})
-				rest.remove_at(k)
-		i += 1
 	if all == _bubbles: return
 	_bubbles = all
 	_yard = Rect2(Vector2(all[0].center), Vector2.ZERO) if not all.is_empty() else Rect2()

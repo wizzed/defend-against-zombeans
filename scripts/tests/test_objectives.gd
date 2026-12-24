@@ -87,7 +87,7 @@ func _zones() -> void:
 func _grace() -> void:
 	var q := Vector3(12, 0, Terrain.FRONT - 7.0) if Terrain.canyon() else Vector3(0, 0, -46.0); var r := b.place_free("relay", q); await steps(4); var edge := ground(q.x, q.z)
 	check(b.inside_border(edge), "a relay holds its ground"); b.damage(r.uid, 1e6); await secs(2.0); check(b.inside_border(edge) and b.failing.size() == 1, "it fell: the ground still holds")
-	b.place_free("relay", q); await secs(20.0); check(b.inside_border(edge) and b.failing.is_empty(), "rebuilt in time: nothing is lost"); b.damage(b.of_kind("relay")[0].uid, 1e6); await secs(19.0); check(b.inside_border(edge), "19 s"); await secs(1.5); check(not b.inside_border(edge), "after 20 s the line falls back")
+	b.place_free("relay", q); await secs(3.0); check(b.inside_border(edge) and b.failing.is_empty(), "rebuilt in time: nothing is lost"); b.damage(b.of_kind("relay")[0].uid, 1e6); b.clock += 298.0; await secs(1.0); check(b.inside_border(edge), "299 s"); await secs(1.5); check(not b.inside_border(edge), "after five minutes the line falls back")
 	r = b.place_free("relay", q); await steps(3); cmd(&"build", &"cmd_sell", [r.uid]); await steps(3); check(not b.inside_border(edge), "one that is sold goes at once")
 	for x in ([Vector3(12, 0, -37), Vector3(-12, 0, -37), Vector3(12, 0, -58)] if Terrain.canyon() else [Vector3(0, 0, -44), Vector3(44, 0, 0), Vector3(0, 0, -84)]): b.place_free("relay", x)
 	var names := Objectives.relay_names(b.of_kind("relay")).values(); note("relays are called %s" % str(names)); check(names.size() == 3 and names[0] != names[1] and names[1] != names[2] and names[0] != names[2] and not names.any(func(t: String) -> bool: return t.contains("1") or t.contains("2")), "every relay has a name of its own")

@@ -79,7 +79,7 @@ func _fly_saws(dt: float) -> void:
 func _domes(dt: float) -> void:
 	_zap_t += dt
 	var zap := _zap_t >= 0.5
-	for s in _sys().of_kind("shield"):
+	for s in _sys().working("shield"):
 		if s.shield_down: continue
 		if zap: Game.horde.damage_area(s.position, float(s.data.p("radius")) + 1.5, float(s.data.lv("zap", s.level, 0.0)) * _zap_t, HordeManager.Src.HAZARD, 0, 0.0, 0.5, 0.0)
 		# Every quarter of a dome it soaks comes back out as a shockwave.
@@ -99,7 +99,7 @@ func _nova(s: Building) -> void:
 # ---------------------------------------------------------------- Rocket Bay: the roof opens
 
 func _bays(dt: float) -> void:
-	for b in _sys().of_kind("barracks"):
+	for b in _sys().working("barracks"):
 		if not b.data.raw.has("volley") or not _due(b.uid, dt): continue
 		var id := Game.horde.find_target(b.position, SEE, 14.0, HordeManager.Mode.DENSEST)
 		if id == HordeManager.NONE: _cd[b.uid] = 0.5; continue
@@ -126,7 +126,7 @@ func _fly_rockets(dt: float) -> void:
 # ---------------------------------------------------------------- Breach Squad: shields down, everybody down
 
 func _breachers(dt: float) -> void:
-	for b in _sys().of_kind("barracks"):
+	for b in _sys().working("barracks"):
 		if not b.data.raw.has("slam") or Game.units == null or not _due(b.uid, dt): continue
 		_cd[b.uid] = 0.5
 		for q in Game.units._squads:
@@ -146,7 +146,7 @@ func _slam(b: Building, at: Vector3) -> void:
 # ---------------------------------------------------------------- Amplifier: the bass drop
 
 func _amps(dt: float) -> void:
-	var list := _sys().of_kind("amplifier"); var n := mini(list.size(), BuildPassives.MAX_AMPS)
+	var list := _sys().working("amplifier"); var n := mini(list.size(), BuildPassives.MAX_AMPS)
 	if n == 0 or not _due("bass", dt): return
 	_cd["bass"] = float(list[0].data.p("bass_every", 15.0)) / n
 	_say("bass", list[randi() % n].uid)
@@ -173,7 +173,7 @@ func _echo(dt: float) -> void:
 	_wave_t -= dt
 	if _wave_t > 0.0 or Game.fx == null: return
 	_wave_t = 2.4
-	for l in _sys().of_kind("lure"):
+	for l in _sys().working("lure"):
 		Game.fx.shockwave(l.position + Vector3.UP * 0.4, float(l.data.lv("bounty_radii", l.level, 20.0)), Color("ffc93c"), 1.4); Game.fx.shockwave(l.top(), 12.0, Color("e8423a"), 1.0)
 
 # ---------------------------------------------------------------- Auto-Upgrader: overtime

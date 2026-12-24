@@ -12,7 +12,7 @@ var log_ev: Array[String] = []
 func world() -> void:
 	for c in get_children(): c.free()
 	GameState.reset(5); GameState.goal = GameState.GOAL; Economy.reset(); log_ev.clear()
-	for n: Node in [Terrain.new(), HordeManager.new(), BuildSystem.new(), SirenController.new(), BossManager.new(), WaveDirector.new() if TestMap.canyon() else RingDirector.new()]: add_child(n)
+	BuildSystem.mains = true; for n: Node in [Terrain.new(), HordeManager.new(), BuildSystem.new(), SirenController.new(), BossManager.new(), WaveDirector.new() if TestMap.canyon() else RingDirector.new()]: add_child(n)
 	m = Game.bosses; b = Game.build; h = Game.horde
 	b.setup(); h.nav.poll(true); h.nav.poll(true)
 	GameState.phase = GameState.Phase.PLAYING

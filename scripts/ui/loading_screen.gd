@@ -7,7 +7,7 @@ class_name LoadingScreen extends Node
 const PLUM := Color("241b22"); const PLUM_2 := Color("3a2a35"); const INK := Color("1a1117"); const CREAM := Color("fbf5ea"); const GOLD := Color("ffc93c"); const GOLD_2 := Color("c4841a")
 const ZED := Color("7ec850"); const BEAN := Color("f3cf9e")
 const TIPS: Array[String] = ["Go for the head.", "Too many zombeans? Turn the Siren to 0% and they sleep.", "Zombeans drop coins. Coins buy guns and towers.", "Keep the Town Hall standing. If it falls, the run is over.",
-	"Pistols never run dry.", "The louder the Siren, the more zombeans come, and the more they pay.", "Put walls in front of your turrets.", "A Forward Relay pushes your village line outwards.", "Kill one kind too often and it gets tougher. Mix them on the Siren.", "Watchtowers are cheap. Build one early."]
+	"Pistols never run dry.", "The louder the Siren, the more zombeans come, and the more they pay.", "Put walls in front of your turrets.", "A Forward Relay powers a circle you can build in.", "Kill one kind too often and it gets tougher. Mix them on the Siren.", "Watchtowers are cheap. Build one early."]
 ## What the village behind the title is made of. All other buildings and effects are read while the menu is up.
 const SHADERS: Array[String] = ["ground_lite", "ground", "grass", "prop", "vcol", "zombie", "falls", "villager", "sky_dome", "sky_glint", "cloud"]
 const VILLAGE: Array[String] = ["town_hall_l2", "siren_l3", "armory_l1", "watchtower_l2", "watchtower_l1", "gatling_l1", "gate_l1", "steel_wall_l1", "wood_wall_l2"]

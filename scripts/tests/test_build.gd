@@ -38,15 +38,14 @@ func _placement() -> void:
 	check(put("watchtower", Vector3(0, 0, 15)) == null and Economy.bank.usd == 10, "poor bank builds nothing and pays nothing")
 	rich()
 	check(b.why_not("watchtower", Vector3(1, 0, 1), 0) == "Blocked by Town Hall", "overlap reason")
-	check(b.why_not("watchtower", Vector3(1, 0, -35), 0) == "Outside the base", "border reason")
+	check(b.why_not("watchtower", Vector3(1, 0, -35), 0) == "No power here. Build a relay close by" and b.why_not("wood_wall", Vector3(1, 0, -35), 0) == "Too far out. Build a relay first", "border reason")
 	check(b.why_not("town_hall", Vector3(15, 0, 15), 0) != "", "no second Town Hall")
 	if TestMap.canyon():
-		var ahead: float = DB.building("relay").p("outside"); check(b.why_not("relay", Vector3(0, 0, b.front() - ahead + 1.0), 0) == "", "relay may sit %d m ahead of the line" % ahead)
-		check(b.why_not("relay", Vector3(0, 0, b.front() - ahead - 2.0), 0) == "Too far from the base", "but not further")
+		check(b.why_not("relay", Vector3(0, 0, b.front() - 60.0), 0) == "" and b.why_not("relay", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "", "a relay may stand anywhere, only not under the Evil Towers")
 		check(b.why_not("wood_wall", Vector3(49.5, 0, 0), 0) == "Too close to the cliffs" and b.why_not("wood_wall", Vector3(0, 0, Terrain.BACK + 3.0), 0) == "Too close to the cliffs", "nothing in the cliffs")
 	else:
-		check(b.why_not("relay", Vector3(50, 0, 0), 0) == "", "relay may sit 22 m outside")
-		check(b.why_not("relay", Vector3(54, 0, 0), 0) == "Too far from the base", "relay not 26 m outside")
+		check(b.why_not("relay", Vector3(50, 0, 0), 0) == "", "relay may sit outside")
+		check(b.why_not("relay", Vector3(120, 0, 0), 0) == "" and b.why_not("relay", Vector3(0, 0, 145), 0) == "Too close to their burrows", "far out too, only not where they climb out")
 	check(b.why_not("amplifier", Vector3(-20, 0, 10), 0).begins_with("Needs a Siren"), "amplifier needs a siren")
 	check(b.why_not("amplifier", Vector3(16, 0, -14), 0) == "", "amplifier beside the siren")
 	var p := PlayerController.new(); add_child(p); p.global_position = Vector3(1, 0.2, 15); Game.players[1] = p
@@ -162,9 +161,9 @@ func _border_ring() -> void:
 	for k in 10: b.damage(r1.uid, 5.0)
 	check(alarm[0] == 1, "breach alarm is rate limited")
 	b.damage(r1.uid, 1e6)
-	check(not b.buildings.has(r1.uid) and b.bubbles().size() == 1 and not b.inside_border(Vector3(50, 0, 0)), "dead relay drops its bubble and cuts off the next")
-	check(not b.inside_border(Vector3(98, 0, 0)) and not r2.connected, "outer relay is disconnected")
-	check(not h.nav.sources.has(r1.uid) and h.nav.border[FlowField.cell_of(50, 0)] == 0, "source and bytes cleared")
+	check(not b.buildings.has(r1.uid) and b.bubbles().size() == 2 and not b.inside_border(Vector3(45, 0, 0)), "dead relay drops its bubble")
+	check(b.inside_border(Vector3(98, 0, 0)) and r2.connected, "the outer one holds its own")
+	check(not h.nav.sources.has(r1.uid) and h.nav.border[FlowField.cell_of(45, 0)] == 0, "source and bytes cleared")
 	var r3 := put("relay", Vector3(50, 0, 0))
 	check(b.bubbles().size() == 3 and r2.connected, "rebuilding reconnects the chain")
 	b.cmd_sell(r2.uid); b.cmd_sell(r3.uid)
@@ -275,7 +274,7 @@ func _passive() -> void:
 	check(is_equal_approx(b.mat_bonus(Vector3.ZERO), 0.45), "refineries stack to three (%.2f)" % b.mat_bonus(Vector3.ZERO))
 	var a := b.place_free("amplifier", Vector3(16, 0, -14))
 	check(is_equal_approx(b.amp_bonus().vol, 0.2) and is_equal_approx(b.amp_bonus().usd, 0.15), "amplifier")
-	var l := b.place_free("satellite_siren", Vector3(44, 0, 0))
+	b.place_free("relay", Vector3(50, 0, 6)); var l := b.place_free("satellite_siren", Vector3(44, 0, 0))
 	check(b.lures().size() == 1 and is_equal_approx(b.lures()[0].density, 0.25), "lure")
 	var u := b.place_free("auto_upgrader", Vector3(10, 0, 16))
 	Economy.bank.usd = 1600; var lv := t.level
@@ -288,7 +287,7 @@ func _passive() -> void:
 	b.passives._kills = GameState.kills - 1000  # Interest follows the kills since the last payment.
 	b.passives._interest()
 	check(Economy.bank.usd == 10000 + int(10000 * float(b.town_hall.data.lv("interest", 3))), "interest %d" % Economy.bank.usd)
-	for x: Building in rs + ([o, t, a, l, u] as Array[Building]): b.cmd_sell(x.uid)
+	for x: Building in rs + ([o, t, a, l, u] as Array[Building]) + b.of_kind("relay"): b.cmd_sell(x.uid)
 	check(b.buildings.size() == 4, "all sold but what every village starts with")
 
 func _snapshot() -> void:
@@ -311,6 +310,7 @@ func _scale() -> void:
 				if put(["steel_wall", "watchtower", "gatling", "gate"][n % 4], Vector3(x, 0, z), 0): n += 1
 	else:
 		for r: Vector3 in [Vector3(48, 0, 0), Vector3(-48, 0, 0), Vector3(0, 0, 48), Vector3(0, 0, -48)]: b.place_free("citadel", r)
+		BuildSystem.mains = true
 		for ring in range(16, 90, 4):
 			for k in int(TAU * ring / 6.0):
 				if n >= 420: break

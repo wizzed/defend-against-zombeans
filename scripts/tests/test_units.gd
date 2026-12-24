@@ -14,7 +14,7 @@ func _ready() -> void:
 	GameState.reset(5); GameState.phase = GameState.Phase.PLAYING; Economy.reset()
 	add_child(Terrain.new())
 	h = HordeManager.new(); add_child(h)
-	bs = BuildSystem.new(); add_child(bs); bs.setup()
+	BuildSystem.mains = true; bs = BuildSystem.new(); add_child(bs); bs.setup()
 	loot = LootManager.new(); add_child(loot)
 	um = UnitManager.new(); add_child(um)
 	for n in [h, um, loot]: n.set_physics_process(false)

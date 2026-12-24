@@ -79,7 +79,7 @@ static func _ground(b: BuildSystem, far := false) -> Dictionary:
 	if not Terrain.canyon():
 		var n := Journey.relays(); return {"g": "flag", "t": "Make the base bigger" if far else "Grow the base: relay %d" % (n + 1), "cost": b.price("relay"), "key": "build_mode"}
 	var o := Game.objectives; var z := b.front()
-	return {"g": "flag", "banner": o != null and o.banners_left() > 0, "t": "Push the line: build a Forward Relay", "cost": b.price("relay"), "key": "build_mode"}
+	return {"g": "flag", "banner": o != null and o.banners_left() > 0, "t": "Build a Forward Relay further out", "cost": b.price("relay"), "key": "build_mode"}
 
 ## The key that gets you there, "" while it would do something else: a pad changes tabs with the Siren button when building,
 ## and the build key would stop building.

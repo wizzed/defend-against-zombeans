@@ -52,6 +52,7 @@ func _ready() -> void:
 	bs.upgraded.connect(func(_b: Building): _dirty = true)
 	bs.removed.connect(func(b: Building, _d: bool): _dirty = true; if b.dead: _drop_squad(b))  # Not dead: it only moves with its wall line, and its men walk after it.
 	bs.border_changed.connect(func(): _plan_t = 0.0)
+	bs.power_changed.connect(func(_l: Array[Building], _on: bool): _dirty = true)
 
 # ---------------------------------------------------------------- public
 
@@ -111,9 +112,9 @@ func _drop_squad(b: Building) -> void:
 func _rebuild() -> void:
 	_dirty = false
 	if Game.build == null: return
-	_tents = Game.build.of_kind("medic")
+	_tents = Game.build.working("medic")
 	var hubs: Array[Building] = []
-	hubs.append_array(Game.build.of_kind("scavenger")); hubs.append_array(Game.build.of_kind("repair"))
+	hubs.append_array(Game.build.working("scavenger")); hubs.append_array(Game.build.working("repair"))
 	fleet.sync(hubs)
 	for b in Game.build.of_kind("barracks"):
 		var q: Squad = null
@@ -163,7 +164,7 @@ func _stand(p: Vector3, out: Vector3) -> Vector3:
 func _plan() -> void:
 	var bs := Game.build
 	if bs == null: return
-	var flags := bs.of_kind("rally"); var used := {}; var loose: Array[Squad] = []; var line: Array[Squad] = []
+	var flags := bs.working("rally"); var used := {}; var loose: Array[Squad] = []; var line: Array[Squad] = []
 	for q in _squads:
 		var c := q.b.global_position
 		q.boost = TurretSystem.rate_mult(c); q.fall_t = maxf(0.0, q.fall_t - 1.0)
@@ -313,7 +314,7 @@ func _physics_process(dt: float) -> void:
 		for i in q.men.size():
 			var s := q.men[i]
 			if s != null and s.st != St.DEAD: continue
-			q.timers[i] -= dt
+			if q.b.powered: q.timers[i] -= dt  # Nobody new comes out of a dark barracks.
 			if s != null:
 				s.dead_t += dt
 				if s.dead_t > 1.4 and s.visible: s.visible = false

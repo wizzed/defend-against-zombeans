@@ -15,6 +15,26 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 4.0
 
+## Canyon: the circles the relays power, thin, only where they leave the village's own ground.
+var _rings: MeshInstance3D
+var _drawn := []
+func circles() -> void:
+	var list: Array[Dictionary] = []
+	for r in sys.of_kind("relay"): list.append({"center": Vector2(r.position.x, r.position.z), "radius": BuildSystem.power_radius(r.data)})
+	if list == _drawn: return
+	_drawn = list
+	if _rings == null: _rings = MeshInstance3D.new(); _rings.material_override = mat; _rings.cast_shadow = cast_shadow; _rings.extra_cull_margin = 4.0; add_child(_rings)
+	var im := Strip.new(); var home := sys.home_line()
+	for i in list.size():
+		var c: Vector2 = list[i].center; var r: float = list[i].radius
+		for span: Vector2 in open_arcs(list, i):
+			var from := span.x
+			while from < span.y - 0.01:
+				var to := minf(from + 0.15, span.y); var q := c + Vector2.from_angle((from + to) * 0.5) * r
+				if q.y < home and Terrain.inside(q.x, q.y, 0.5): im.arc(c, r, from, to, 0.35, 0.8)
+				from = to
+	_rings.mesh = im.commit()
+
 func rebuild() -> void:
 	if not Terrain.canyon(): _rebuild_round(); return
 	var y := sys.yard(); var im := Strip.new(); var front := y.position.y; var back := y.end.y; var e := Terrain.yard_at(front); var f := Terrain.yard_at(back)

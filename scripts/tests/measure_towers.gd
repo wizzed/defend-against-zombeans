@@ -12,7 +12,7 @@ var rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	ring = str(GameState.get("map")) == "ring"
 	GameState.reset(5); GameState.phase = GameState.Phase.PLAYING; Economy.reset(); GameState.goal = 100000000; GameState._next_ms = 99
-	add_child(Terrain.new()); h = HordeManager.new(); add_child(h); bs = BuildSystem.new(); add_child(bs); bs.setup(); ts = TurretSystem.new(); add_child(ts); um = UnitManager.new(); add_child(um)
+	BuildSystem.mains = true; add_child(Terrain.new()); h = HordeManager.new(); add_child(h); bs = BuildSystem.new(); add_child(bs); bs.setup(); ts = TurretSystem.new(); add_child(ts); um = UnitManager.new(); add_child(um)
 	for n in [h, ts, um]: n.set_physics_process(false)
 	h.relaxed = false
 	if Game.flag("each"): _each()

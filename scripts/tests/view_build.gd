@@ -10,7 +10,7 @@ func _ready() -> void:
 	GameState.reset(3)
 	add_child(Terrain.new()); add_child(EnvironmentController.new()); add_child(FXManager.new())
 	var h := HordeManager.new(); add_child(h)
-	var b := BuildSystem.new(); add_child(b); add_child(LootManager.new())
+	BuildSystem.mains = true; var b := BuildSystem.new(); add_child(b); add_child(LootManager.new())
 	var s := SirenController.new(); add_child(s)
 	Economy.reset(); b.setup(); GameState.phase = GameState.Phase.PLAYING
 	for k in Economy.KEYS: Economy.bank[k] = 99999

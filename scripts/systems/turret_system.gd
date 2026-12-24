@@ -112,6 +112,7 @@ func _physics_process(dt: float) -> void:
 		var r := _rigs[i]
 		if r.gone: continue
 		if (_tick + i) % 30 == 0: _refresh(r)
+		if not r.b.powered: r.beam_w = 0.0; r.jet_t = 0.0; r.target = NONE; r.last_tick = _tick; continue  # No relay, no gun.
 		# Thinking runs at 30 Hz, the same rate as the zombies. Close ones show an in-between
 		# pose on the ticks they skip, so barrels still move at 60.
 		if (_tick + r.parity) & 1:
@@ -732,7 +733,7 @@ func save_apply(s: Dictionary) -> void:
 
 func has_artillery() -> bool:
 	for r in _rigs:
-		if r.id == "artillery" and not r.gone: return true
+		if r.id == "artillery" and not r.gone and r.b.powered: return true
 	return false
 
 func has_orbital() -> bool: return not _beacons.is_empty()
@@ -747,7 +748,7 @@ func ev_artillery(pos: Vector3, peer: int, rand: int) -> void:
 	Audio.play_at(&"artillery_whistle", pos)
 	var rng := RandomNumberGenerator.new(); rng.seed = rand
 	for r in _rigs:
-		if r.id != "artillery" or r.gone: continue
+		if r.id != "artillery" or r.gone or not r.b.powered: continue
 		r.strike_t = 1.6; r.strike_pos = pos; r.barrel = 0; r.cd = maxf(r.cd, 1.8)
 		# Three shells per battery: one dead on, two around it. All land in one drumroll.
 		for k in 3:
