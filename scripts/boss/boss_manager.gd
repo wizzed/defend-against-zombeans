@@ -442,7 +442,7 @@ func _haste() -> float:
 	if colossus and is_instance_valid(colossus) and not colossus.dead: h = [0.85, 0.85, 1.1][colossus.phase]
 	if Game.director: h *= Game.director.pace()
 	h *= Boons.mult(&"zombie_speed") * (1.0 + rage())
-	return maxf(h, _horn_haste) if _horn_t > 0.0 else h
+	return maxf(h, _horn_haste * (1.0 + rage())) if _horn_t > 0.0 else h
 
 var _sweep_r := 0.0
 ## When it falls, so does everything that followed it, in a widening ring.

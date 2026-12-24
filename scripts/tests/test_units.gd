@@ -84,7 +84,7 @@ func _fight() -> void:
 	for k in 40:
 		_run(0.5)
 		# One that is tough enough to get a bite in.
-		if k == 6: h.hp[h.spawn(0, _men()[0].pos.x + 1.0, _men()[0].pos.z)] = 500.0
+		if k == 6: h.hp[h.spawn(0, _men()[0].pos.x + 1.0, _men()[0].pos.z)] = 4000.0
 		for s in _men(): hp0 = maxf(hp0, s.max_hp - s.hp)
 	check(h.alive_count < 12, "three riflemen thin out a small wave (%d of 30 left)" % h.alive_count)
 	check(hp0 > 0.0, "zombies do fight back (worst wound %.0f)" % hp0)

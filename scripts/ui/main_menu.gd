@@ -111,10 +111,10 @@ func go(p: String, refresh := false) -> void:
 var _back_to := ""
 func pad_default() -> Control:
 	if _page:
+		for c in _page.get_children(): if c is GoalCard and c.selected and not c.disabled: return c
 		for c in _page.get_children():
 			if c is SettingsPanel: return c.pad_first()
 			if c is TalentPage: return c.pods[0]
-			if c is GoalCard and c.selected and not c.disabled: return c
 			if c is TinButton: return c
 			if c is LineEdit: continue
 	var at := page if page != "" else _back_to

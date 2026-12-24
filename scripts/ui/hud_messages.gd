@@ -214,9 +214,13 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 	Glyphs.draw(ci, "horns", Vector2(bar.position.x - 18, bar.get_center().y - 8), 76 if main else 60, UI.RED, 6, sin(clock * 3.0) * 0.08)
 	var nm := _boss_name(b)
 	if main: UI.title(ci, Vector2(bar.position.x + 34, y + 22), nm, 40, UI.CREAM)
-	else: UI.text(ci, Vector2(bar.position.x + 28, y + 20), nm, 28, UI.CREAM, 0, UI.black)
-	var dist := b.hall_distance()
-	UI.text(ci, Vector2(bar.end.x - 4, y + 21), "%dm to Town Hall" % int(dist), 25, UI.GOLD if dist > 60 else UI.RED.lightened(0.2), 2, UI.black)
+	var dist := b.hall_distance(); var way := "%dm to Town Hall" % int(dist) if main else "%dm" % int(dist)
+	if not main:
+		# The name has what the distance leaves.
+		var fs := 28; var room := bar.size.x - 36.0 - UI.width(way, 25, UI.black) - 44.0
+		while fs > 18 and UI.width(nm, fs, UI.black) > room: fs -= 1
+		UI.text(ci, Vector2(bar.position.x + 28, y + 20), nm, fs, UI.CREAM, 0, UI.black); Glyphs.draw(ci, "house", Vector2(bar.end.x - 24.0 - UI.width(way, 25, UI.black), y + 18), 30, UI.RED, 3)
+	UI.text(ci, Vector2(bar.end.x - 4, y + 21), way, 25, UI.GOLD if dist > 60 else UI.RED.lightened(0.2), 2, UI.black)
 	if list.size() > 1: UI.text(ci, Vector2(bar.end.x + 34, bar.get_center().y), "+%d" % (list.size() - 1), 24, UI.CREAM, 1, UI.black, 5)
 	return y + (112.0 if main else 96.0)
 

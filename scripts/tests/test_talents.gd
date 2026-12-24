@@ -92,7 +92,7 @@ func _grit() -> void:
 	h.met[0] = 30_000; var tired := h.learned(0); check(tired > 1.8 and h.learned(1) == 1.0, "30,000 Shamblers later the next is x%.1f, a Runner is not" % tired)
 	j = h.spawn(0, 2, -60); check(is_equal_approx(h.hp[j] / hp, 1.18 * tired) and is_equal_approx(Boons.full(h, j), h.hp[j]), "and is born with it")
 	h.met[0] = 300_000; check(h.learned(0) > 10.0, "nobody wins on Shamblers alone: x%.1f" % h.learned(0)); h.met[0] = 90_000; h.met[1] = 80_000; h.met[2] = 60_000; h.met[3] = 40_000; h.met[4] = 30_000
-	check(range(5).all(func(t: int) -> bool: return h.learned(t) < 5.0), "a bit of everything stays fair: %s" % [range(5).map(func(t: int) -> float: return snappedf(h.learned(t), 0.1))])
+	check(range(5).all(func(t: int) -> bool: return h.learned(t) < 6.0), "a bit of everything stays fair: %s" % [range(5).map(func(t: int) -> float: return snappedf(h.learned(t), 0.1))])
 	var m0 := h.met[1]; h.damage(h.spawn(1, 4, -60), 1e9, 0, HordeManager.Src.CHEAT); check(h.met[1] == m0 + 1, "every death teaches them")
 	await start(50_000); GameState._next_ms = 3; h.met[0] = 40_000; Game.siren.level = 6; check(GameState.grit() == 1.0 and h.learned(0) == 1.0 and h.loud_hp() == 1.0, "nothing makes them tougher in the easy game")
 

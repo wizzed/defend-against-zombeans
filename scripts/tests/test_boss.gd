@@ -126,8 +126,8 @@ func _brood() -> void:
 func _dread() -> void:
 	world(); var x := call_in("dreadnought", Vector3(0, 0, -120))
 	check(is_equal_approx(x.max_hp, 24000.0 * BossManager.mini_growth()) and x.weak_points().size() == 2, "Dreadnought %.0f HP, two glowing knees" % x.max_hp)
-	step(12.0, func(): return h.haste > 1.0); check(h.haste > 1.3, "war horn hastes the horde x%.2f" % h.haste)
-	step(8.0); check(h.haste == 1.0, "and wears off")
+	step(12.0, func(): return h.haste > 1.3); check(h.haste > 1.3, "war horn hastes the horde x%.2f" % h.haste)
+	step(8.0); check(is_equal_approx(h.haste, 1.0 + h.rage), "and wears off")
 	var v := x.speed(); hit(x, x.part("KneeL").hp / 2.0 + 1.0, "KneeL"); check(x.act == &"kneel" and x.broken == 1 and x.speed() < v, "knee breaks, kneels, slower")
 	var p := x.global_position; step(4.0); check(x.global_position.distance_to(p) < 0.05, "stunned while kneeling")
 	step(90.0, func(): return b.town_hall.hp < 1500.0); check(b.town_hall.hp < 2000.0, "it gets to the hall and hurts it (%.0f left)" % b.town_hall.hp)

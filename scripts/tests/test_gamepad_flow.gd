@@ -9,7 +9,7 @@ func run() -> void:
 	await tap(JOY_BUTTON_DPAD_DOWN); ok(Pad.active and cur_text() == "Play solo", "first press wakes the highlight on Play solo (%s)" % cur_text())
 	ok(Pad.free_cursor() == Input.MOUSE_MODE_HIDDEN, "cursor hides")
 	await tap(JOY_BUTTON_DPAD_DOWN); ok(cur_text() == "Co-op", "D-pad moves down (%s)" % cur_text()); await tap(JOY_BUTTON_DPAD_UP)
-	await tap(JOY_BUTTON_A); await wait(0.6); ok(menu.page == "solo" and cur() is GoalCard, "A opens the solo page on a goal card")
+	await tap(JOY_BUTTON_A); await wait(0.6); ok(menu.page == "solo" and cur() is GoalCard, "A opens the solo page on a goal card (page '%s', on %s %s)" % [menu.page, cur(), cur_text()])
 	await tap(JOY_BUTTON_B); await wait(0.1); ok(menu.page == "" and cur_text() == "Play solo", "B backs out to the button we came from (%s)" % cur_text())
 	await tap(JOY_BUTTON_A); await wait(0.6)
 	await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_A); ok(menu._goal == 0, "picks the short goal (%d)" % menu._goal)

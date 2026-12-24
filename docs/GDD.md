@@ -266,6 +266,12 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 ## Talents and seeds (progression)
 
+**Levels.** The crew has one level, 1 to 30, read from the kills that count (`Boons.LEVELS`). Every level adds 4% of a bean's own health, 2.16 times as much at level 30. Eleven of them deal three cards. Cards from level 10 on are grade II and from level 20 on grade III: the same card, worth 1.5 and 2.1 times as much. The rail under the health bar shows the way to the next card.
+
+**Mini-bosses drive the horde on.** While one lives every zombean is 10% (first gate) to 50% (last gate) faster, harder and tougher, and the Siren keeps calling. The crew turns it down or fights both (owner's rule).
+
+**Getting up again** happens on the nearest empty ground of the base, never on zombeans or beside a boss (`BuildSystem.quiet_spot`).
+
 Every game earns **seeds**, won or lost: some for kills, 3 for each mini-boss, more for a win (about 29 for a won 50,000, 83 for a won million). Planted in the main menu they grow talents on three stalks of 200 seeds. 300 can be in the ground at once, and digging up is free.
 
 - **Gunner** improves the player and always works, also as a guest.
