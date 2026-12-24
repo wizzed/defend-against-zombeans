@@ -45,7 +45,7 @@ func _names() -> void:
 			for k in lit.search_all(m.get_string(1).get_slice(";", 0)): want.append(k.get_string(1))
 	var missing := {}
 	for n in want: if not Audio.has(StringName(n)): missing[n] = 1
-	missing.erase("rage")   # an animation name inside a call, not a sound
+	for n: String in ["rage", "hall_dance"]: missing.erase(n)  # An animation inside a call, and the name of a loop: no sounds.
 	check(missing.is_empty(), "%d referenced names resolve, missing %s" % [want.size(), missing.keys()])
 
 func _scripts(d: String) -> PackedStringArray:
