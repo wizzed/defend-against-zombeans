@@ -7,6 +7,8 @@ func _out() -> Vector3: return Vector3(0, 0, Terrain.FRONT - 6.0) if Terrain.can
 func play() -> void:
 	BuildSystem.mains = true
 	await fresh(); rich(); wake(false); Game.director.process_mode = PROCESS_MODE_DISABLED
+	# No crater opens by chance in the middle of a measurement: what climbs out of it would be counted.
+	Game.objectives._next_at = INF
 	if want("life"): await _life()
 	if want("economy"): await _economy()
 	if want("siren"): await _siren()

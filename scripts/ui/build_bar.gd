@@ -121,7 +121,7 @@ var _top := 28.0
 func card_top() -> float: return (get_global_transform() * Vector2(0, _top)).y
 ## The big card above the tray.
 func _card(ci: RID, at: Vector2, id: String) -> void:
-	var d := DB.building(id); var rows := brief(d); var w := 760.0; var h := maxf(172.0, 106.0 + rows.size() * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h
+	var d := DB.building(id); var rows := brief(d); var w := 760.0; var h := maxf(150.0, 106.0 + rows.size() * 21.0); var r := Rect2(at.x - w * 0.5 + _moved.x, at.y - h, w, h); _top = at.y - h - 50.0
 	UI.plate(ci, r, UI.CREAM, {"r": 24, "inset": UI.RED, "wonk": 3.0, "seed": 61, "screws": false, "shine": false})
 	UI.rr(ci, Rect2(r.position + Vector2(18, 18), Vector2(116, 112)), 16, UI.CREAM_2)
 	UI.icon(ci, id, Rect2(r.position + Vector2(22, 20), Vector2(108, 104)))
@@ -142,10 +142,11 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		# Words need the room of all three levels.
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
-	# The pad's words are longer: they take two lines, or they would run into the table.
-	var drag := "[fire] Drag a row   " if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place   "
-	if Pad.active: UI.rich(ci, Vector2(x, y + h - 62.0), drag.replace("   ", "  ") + "[rotate_build] Turn", 19, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] Overhead   [dash] Done", 20, UI.PLUM_3)
-	else: UI.rich(ci, Vector2(x, y + h - 62.0), drag + "[rotate_build] Turn", 19, UI.PLUM_3); UI.rich(ci, Vector2(x, y + h - 29.0), "[build_cam] %s   [build_mode] Done" % ("On foot" if Game.player and Game.player.overhead else "Overhead"), 20, UI.PLUM_3)
+	# The keys stand on a strip of their own above the card: the card is only about the building.
+	var keys := ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    [build_cam] %s    [%s] Done" % ["On foot" if Game.player and Game.player.overhead else "Overhead", "dash" if Pad.active else "build_mode"]
+	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT); var ky := r.position.y - 27.0; var kx := at.x + _moved.x
+	UI.plate(ci, Rect2(kx - kw * 0.5 - 20, ky - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
+	UI.rich(ci, Vector2(kx, ky - 1), keys, 19, UI.CREAM, 1)
 
 ## The numbers for the card: five rows at most, and nothing wider than its column. The inspect card tells the rest.
 const LAST := ["Health per kill", "Ignores armor", "Circle", "Shoots over", "Slow"]
