@@ -249,6 +249,15 @@ func _done(why := "") -> void:
 	if Game.world: Net._to_menu("")
 	else: Net.session_failed.emit(why)
 
+## Where the game last seen at address is now: whoever took it over may have had to move to one of the next PORTS.
+## Nobody answers: the address as it was, and joining says why.
+func find(address: String) -> String:
+	if busy or address.count(":") != 1: return address
+	var doors: Array[String] = []; _stop = false
+	for i in PORTS: doors.append("%s:%d" % [address.get_slice(":", 0), int(address.get_slice(":", 1)) + i])
+	var door := await _open_door(doors)
+	return door if door != "" else address
+
 ## Rings at all of them at once. The first that answers, or "" after KNOCK seconds.
 func _open_door(doors: Array[String]) -> String:
 	# One connection each: ENet rings at one door at a time.

@@ -222,7 +222,11 @@ func _moving() -> void:
 	UI.place(TinButton.make("Give up", UI.CREAM, func(): Net.move.give_up(), "left", 28), _page, Rect2(430, 420, 260, 84))
 
 func _rejoin() -> void:
-	_busy = Net.join_game(str(Records.last_game().get("address", ""))) == OK
+	if _busy: return
+	_busy = true; var at: String = await Net.move.find(str(Records.last_game().get("address", "")))
+	# Three seconds are long enough to have started something else.
+	if not is_inside_tree() or Net.online or page != "coop": _busy = Net.online; return
+	_busy = Net.join_game(at) == OK
 
 ## Games on the local network, one button each. Not a new page: somebody may be typing an address.
 var _near: Array[TinButton] = []

@@ -139,9 +139,10 @@ func _a() -> void:
 	p.teleport(ground(-5, 20)); await wait(0.3); var kills := GameState.kills; var n := b.buildings.size(); RunFlow.leave(); await soon(func() -> bool: return title() != null and not Net.online); await wait(0.3); check(RunSave.exists(RunSave.COOP) and not RunSave.exists(), "the co-op slot is there, the solo slot is empty")
 	if title().page != "coop": title().go("coop"); await wait(0.1)
 	for c in title()._page.get_children(): if c is TinButton and c.text == "Continue co-op run": note(c.sub); c.pressed.emit(); break
-	check(await soon(func() -> bool: return inside() and Net.is_host(), 25.0), "Ann opens it again"); settle(); check(b.buildings.size() == n and absi(GameState.kills - kills) <= 3 and kit() == mine and GameState.continued == 1 and get_tree().paused, "the same village, %d buildings, %d kills, waiting" % [b.buildings.size(), GameState.kills]); mark("reopened %d" % Net.port())
+	check(await soon(func() -> bool: return inside() and Net.is_host(), 25.0), "Ann opens it again"); settle(); check(b.buildings.size() == n and absi(GameState.kills - kills) <= 3 and kit() == mine and GameState.continued == 1 and not get_tree().paused, "the same village, %d buildings, %d kills, running" % [b.buildings.size(), GameState.kills]); mark("reopened %d" % Net.port())
 	check(await soon(func() -> bool: return peer_of("Bo") != 0, 90.0), "Bo is here"); await hear("d", "dressed"); check(stands("Bo") == "" and not get_tree().paused and GameState.stats.size() == 3, "and stands on free ground %s, the clock runs" % stands("Bo")); mark("done")
-	h.kills_kind = PackedInt64Array([101, 12, 103, 14, 105, 16, 107, 18, 109, 20]); GameState.set_phase(GameState.Phase.VICTORY); mark("won %s" % str(Records.toll(Records.current())).replace(" ", "")); await hear("d", "read", 20.0)
+	h.kills_kind.fill(0); for k in 10: h.kills_kind[k] = [101, 12, 103, 14, 105, 16, 107, 18, 109, 20][k]
+	GameState.set_phase(GameState.Phase.VICTORY); mark("won %s" % str(Records.toll(Records.current())).replace(" ", "")); await hear("d", "read", 20.0)
 ## Bo, a day later.
 func _d() -> void:
 	await _join("127.0.0.1:%s" % (await hear("a", "reopened")).get_slice(" ", 1)); await wait(1.0); check(kit() == [["pistol", "pump"], [1, 3], 1, true] and Net.name_of(Net.my_id()) == "Bo" and GameState.stats.get(Net.my_id(), {}).get("kills", 0) >= 55, "Bo finds everything: %s" % str(kit())); mark("dressed"); var toll := (await hear("a", "won", 30.0)).trim_prefix("won ")
