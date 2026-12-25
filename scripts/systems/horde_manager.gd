@@ -1148,8 +1148,10 @@ func _sim(j: int) -> void:
 					var gap := sqrt(o2); var give := (need - gap) / gap * 0.6; sx += ox * give; sz += oz * give
 				var far := sx * sx + sz * sz
 				if far > 0.09: far = 0.3 / sqrt(far); sx *= far; sz *= far
-				# Nor does anyone walk on into whoever stands there.
-				if far > 0.0 and mx * sx + mz * sz < 0.0: var into := (mx * sx + mz * sz) / (sx * sx + sz * sz); mx -= sx * into; mz -= sz * into; ux = mx / DT; uz = mz / DT
+				# Nor does anyone walk on into whoever stands there. On the way in one in four does for a moment, another
+				# one every time: where all of them give way, two big ones stand in a gap for ever. At the hall and around a player they queue.
+				if (i + (beat >> 5)) & 3 == 0 and d2 > 100.0 and x * x + z * z > 420.0: sx *= 0.15; sz *= 0.15
+				elif far > 0.0 and mx * sx + mz * sz < 0.0: var into := (mx * sx + mz * sz) / (sx * sx + sz * sz); mx -= sx * into; mz -= sz * into; ux = mx / DT; uz = mz / DT
 				mx += sx; mz += sz
 			# Nobody ends up inside a player, however hard the others push.
 			if d2 < 16.0 and _att_pl[a] == 1 and _al[a] < tall:

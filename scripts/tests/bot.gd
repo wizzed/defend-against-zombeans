@@ -140,6 +140,8 @@ func _state() -> String:
 	var hall: Building = Game.build.town_hall
 	return "hall L%d %.0f%% (lowest %.0f%%), destroyed %d, rebuilt %d, dark %.0f s, downs %d, dial %d" % [hall.level if hall else 0, 100.0 * hall.hp / hall.max_hp() if hall else 0.0, 100.0 * _low_hall, _gone, _again, _dark, _downs, Game.siren.volume]
 func _afk(dt: float) -> bool:
+	# About five clicks a second, like somebody who wants to get up.
+	if Game.player.downed: Game.player.down_t -= PlayerController.HURRY * 5.0 * get_physics_process_delta_time()
 	if Game.player.downed != _was_down:
 		_was_down = Game.player.downed; _downs += int(_was_down)
 	var sun: Variant = Game.get("dawn")
@@ -350,7 +352,7 @@ func _watch() -> void:
 	_seen_hp = hp
 	# The wrench needs a person standing there.
 	var me := Game.player.global_position
-	if hp < 0.95 and hall and Vector2(me.x, me.z).length() < 14.0 and Game.player.can_act(): _cmd(&"build", &"cmd_repair", [hall.uid, 45.0]); _busy = maxf(_busy, 0.5 if hp < 0.6 else 0.0)
+	if hp < 0.95 and hall and Vector2(me.x, me.z).length() < 14.0 and Game.player.can_act(): _cmd(&"build", &"cmd_wrench", [hall.uid]); _busy = maxf(_busy, 0.5 if hp < 0.6 else 0.0)
 	_find_coins()
 func _count_wall() -> void:
 	var b := Game.build; var h := Game.horde

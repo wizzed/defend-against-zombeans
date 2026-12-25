@@ -88,11 +88,11 @@ func _again() -> void:
 		check(Game.hud.messages._banner.is_empty() and Game.hud.messages._queue.is_empty(), "and no old milestones")
 	await meet(9); await wait(0.5)
 	if host:
-		var w := b.of_kind("wall")[0]; var v: int = b.sell_value(w).usd; _tell.rpc("sell", v); _tell.rpc("lying", Game.gadgets._lying().size()); await meet(10); var hp := w.hp; await meet(11); check(is_equal_approx(w.hp, hp), "a wrench 30 m away repairs nothing"); await meet(12); check(w.hp > hp, "one next to it does")
+		var w := b.of_kind("wall")[0]; var v: int = b.sell_value(w).usd; _tell.rpc("sell", v); _tell.rpc("lying", Game.gadgets._lying().size()); w.hp = w.max_hp() * 0.5; await meet(10); var hp := w.hp; await meet(11); check(is_equal_approx(w.hp, hp), "a wrench 30 m away repairs nothing"); await meet(12); check(absf(w.hp - hp - w.max_hp() * 0.05) < 1.0, "one next to it mends a twentieth (%.1f of %.0f)" % [w.hp - hp, w.max_hp()])
 		var uid: int = Game.gadgets._uid; await meet(13); await wait(0.6); check(Game.gadgets._uid == uid and Game.gadgets.last_chain.is_empty(), "nothing leaves a launcher nobody bought"); await meet(14)
 	else:
 		await soon(func() -> bool: return _said.has("lying")); var w := b.of_kind("wall")[0]; check(b.sell_value(w).usd == _said.get("sell", -1), "same sell value on both (%d, host %d)" % [b.sell_value(w).usd, _said.get("sell", -1)]); check(Game.gadgets._lying().size() == _said.get("lying", -1), "and the same things lying about (%d, host %d)" % [Game.gadgets._lying().size(), _said.get("lying", -1)])
-		await meet(10); p.teleport(w.position + Vector3(30, 0.3, 0)); await wait(0.6); cmd(&"build", &"cmd_repair", [w.uid, 40.0]); await wait(0.6); await meet(11); p.teleport(w.position + Vector3(0, 0.3, 3)); await wait(0.8); cmd(&"build", &"cmd_repair", [w.uid, 40.0]); await wait(0.6); await meet(12)
+		await meet(10); p.teleport(w.position + Vector3(30, 0.3, 0)); await wait(0.6); cmd(&"build", &"cmd_wrench", [w.uid]); await wait(0.6); await meet(11); p.teleport(w.position + Vector3(0, 0.3, 3)); await wait(0.8); cmd(&"build", &"cmd_wrench", [w.uid]); await wait(0.6); await meet(12)
 		for id in ["grenadelauncher", "rocketpod"]: cmd(&"gadgets", &"cmd_launch", [id, p.eye_pos(), Vector3(0, 5, -20), 0.0])
 		cmd(&"gadgets", &"cmd_chain", [0, "arccannon"]); cmd(&"gadgets", &"cmd_blast", ["arccannon", ground(0, -20)]); await meet(13); await meet(14)
 	if not host: await wait(1.0); Net.leave(); await wait(1.0); check(not Net.online, "client leaves for good")

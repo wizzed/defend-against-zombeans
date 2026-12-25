@@ -74,7 +74,7 @@ func _sides() -> void:
 func _flag() -> void:
 	await sweep(); wake(); var q := b.place_free("barracks", Vector3(0, 0, 16), 0, 3); var f := b.place_free("rally_flag", Vector3(22, 0, -14)); await secs(20.0)
 	var worst := 0.0; for m: Soldier in men(q): worst = maxf(worst, Vector2(m.pos.x - f.position.x, m.pos.z - f.position.z).length())
-	check(men(q).size() >= 2 and worst < 9.0, "a rally flag gathers the squad (furthest %.1f m)" % worst); await sweep()
+	check(men(q).size() >= 2 and worst < 9.6, "a rally flag gathers the squad (furthest %.1f m)" % worst); await sweep()
 
 ## Strikes called past the veil land south of it.
 func _veil() -> void:

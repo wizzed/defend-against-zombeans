@@ -23,7 +23,7 @@ func _scene() -> void:
 	check(big.global_position.distance_to(from) < 0.5, "it stood still too"); check(float(p.get("_safe_t")) > 0.5, "a breath of safety")
 
 func _field() -> void:
-	await _begin(); var i: int = h.lists[0][0]; var x := at(i); await secs(2.0); check(at(i).distance_to(x) > 1.5, "they march (%.1f m)" % at(i).distance_to(x))
+	await _begin(); var i := h.spawn(0, 20.0, -110.0); var x := at(i); await secs(2.0); check(at(i).distance_to(x) > 1.5, "they march (%.1f m)" % at(i).distance_to(x))
 	Game.bosses.spawn_miniboss("hulk"); await over(); await secs(1.0); var big := big_one(); x = at(i); var n: int = Game.director.spawned_bodies
 	var r := h.rage; check(is_equal_approx(r, 0.1) and is_equal_approx(GameState.fists(), 1.1 * (1.0 + (GameState.grit() - 1.0) * 2.0)), "the first one makes them a tenth stronger (%.2f)" % r)
 	var a := h.spawn(0, 20.0, -70.0); h.hp[a] = 1000.0; h.damage(a, 110.0, 0, HordeManager.Src.TURRET); check(absf(h.hp[a] - 900.0) < 0.5, "and tougher (%.0f of 1000 left after 110)" % h.hp[a]); h.damage(a, 1e9, 0, HordeManager.Src.CHEAT); await secs(6.0)
