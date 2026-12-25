@@ -121,7 +121,7 @@ func _escort() -> void:
 	await meet("march"); await wait(4.0)
 	for n in 4:
 		if host:
-			var l := []; for id: int in x._escort: l.append([id, h.px[id], h.pz[id]])
+			var l := []; for id: int in x._escort: if h.live[id] == 1: l.append([id, h.px[id], h.pz[id]])
 			_tell.rpc("esc%d" % n, [x.global_position, l]); await wait(1.5)
 		else:
 			var a: Array = await hear("esc%d" % n); var worst := 0.0; var sum := 0.0; var lost := 0; var both := 0; var bg := Vector2(a[0].x - x.global_position.x, a[0].z - x.global_position.z).length()

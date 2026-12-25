@@ -3,6 +3,8 @@ extends PlayKit
 
 func play() -> void:
 	await fresh(); wake()
+	await _carries()
+	if Game.arg("only", "") == "carry": return
 	var arm := b.of_kind("armory")[0]
 	Economy.bank.usd = 100000; p.teleport(ground(60, 60)); await steps(3); p.weapons.buy("pump"); await steps(2); check(not "pump" in p.weapons.owned, "no shopping from across the map")
 	p.teleport(arm.position + Vector3(0, 0.3, 4.5)); await steps(3); Economy.bank = {"usd": 1}; p.weapons.buy("pump"); await steps(2); check(not "pump" in p.weapons.owned and Economy.bank.usd == 1, "nor without money")
@@ -37,3 +39,18 @@ func play() -> void:
 	# A marker whose building is gone tells you so and stays in the pocket.
 	h.clear(); rich(); var o := lay("orbital_beacon", Vector3(0, 0, -20)); await secs(0.6); b.damage(o.uid, 1e7); await steps(3); p.weapons._cds.clear(); p.teleport(ground(0, 26)); p.weapons.equip(4, "orbital"); await secs(0.6)
 	p.bot_press("fire"); await steps(5); check(p.weapons.gadget_cd("orbital") == 0.0 and Game.gadgets.live.is_empty(), "no beacon, no marker, no wasted cooldown")
+
+## What a strong shot has left over goes on through the crowd, and a weak one leaves nothing.
+func _carries() -> void:
+	await sweep(); wake(); p.teleport(ground(0, -8)); await steps(4); var line := func() -> Array[int]:
+		h.clear(); var out: Array[int] = []
+		for k in 8: out.append(still(0, 0.0, -16.0 - 1.5 * k, 20.0))
+		return out
+	var dead := func(ids: Array[int]) -> int: return ids.filter(func(i: int) -> bool: return h.live[i] != 1 or h.hp[i] <= 0.0).size()
+	p.weapons.give("pistol"); p.weapons.equip(2, "pistol"); await steps(4)
+	for q: Array in [[20.0, 1], [45.0, 2], [100000.0, 1 + HordeManager.CARRY]]:
+		var ids: Array[int] = line.call(); await steps(2); Net.cmd_sender = 1; h._hit_budget.clear()
+		var lim := h._hit_limits(1); if lim.is_empty(): check(false, "allowed to shoot"); return
+		var had := h.hp[ids[0]]; h.damage(ids[0], q[0], 0, HordeManager.Src.PLAYER, 1); h._carry(Vector3(0, 0, -16), q[0] * h._spare(ids[0], had), p.global_position, 1, 0.0, PackedInt32Array(ids.slice(0, 1)))
+		check(dead.call(ids) == q[1], "%.0f damage into a line of 20 health each fells %d" % [q[0], dead.call(ids)])
+	h.clear()

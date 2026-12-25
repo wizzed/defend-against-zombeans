@@ -21,5 +21,5 @@ func play() -> void:
 		check(most == 12, "the guest sees its own bounty grow to %d (%s)" % [most, said]); check(broke == [12], "and break by itself %s" % [broke])
 	await meet("bounty")
 	if host: GameState.xp = Boons.need(10) + 5.0
-	check(await soon(func() -> bool: return o.level == 10, 8.0), "one level for both: %d" % o.level); check(is_equal_approx(Game.player.weapons.damage_mult(), 1.36), "and everybody hits harder: x%.2f" % Game.player.weapons.damage_mult())
+	check(await soon(func() -> bool: return o.level == 10, 8.0), "one level for both: %d" % o.level); check(is_equal_approx(Game.player.weapons.damage_mult(), 1.0 + 9.0 * Boons.DAMAGE), "and everybody hits harder: x%.2f" % Game.player.weapons.damage_mult())
 	await meet("bye"); await wait(0.5)

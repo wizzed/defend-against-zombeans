@@ -169,6 +169,15 @@ Gold bands and lit trim appear at Mk III; a muzzle crown, wings and a spinning r
 
 ---
 
+## 3c. Shots that carry on
+
+What a shot has left over when it kills somebody goes on into the nearest zombean behind (up to 5 m on), and the next, up to 4 times per kill
+and 12 times per shot, keeping 85% each time. A gun that is far too strong for one Shambler is worth more in a crowd of them, so shooting keeps
+mattering late in the game. Early guns have nothing left over, and towers never do this. Bosses neither pass it on nor receive it.
+In code: `HordeManager.CARRY`, `_carry()`.
+
+---
+
 ## 4. Tactical Gadgets & Calldowns (Slot 4)
 
 | Gadget | Cooldown / Cost | Effect |

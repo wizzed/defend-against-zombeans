@@ -1301,7 +1301,7 @@ func cmd_hits(ids: PackedInt32Array, amounts: PackedFloat32Array, flags: Variant
 	if lim.is_empty(): return
 	var bank: Dictionary = _hit_budget.get_or_add(peer, {"dmg": lim.dps * 1.5, "t": _t})
 	bank.dmg = minf(lim.dps * 1.5, bank.dmg + (_t - bank.t) * lim.dps); bank.t = _t
-	armor_ignore = clampf(armor_ignore, 0.0, 1.0); _tally = {}
+	armor_ignore = clampf(armor_ignore, 0.0, 1.0); _tally = {}; var carries := 0
 	for k in n:
 		var id := ids[k]
 		if not alive(id): continue
@@ -1322,7 +1322,9 @@ func cmd_hits(ids: PackedInt32Array, amounts: PackedFloat32Array, flags: Variant
 		var part := String(parts[k]) if (parts is Array or parts is PackedStringArray) and k < parts.size() else ""
 		GameState.stat(peer, "damage", a)
 		if f & HEAD: GameState.stat(peer, "headshots")
-		damage(id, a, f, Src.PLAYER, peer, armor_ignore, part)
+		if id < 0: damage(id, a, f, Src.PLAYER, peer, armor_ignore, part); continue
+		var had := hp[id]; var at := Vector3(px[id], 0.0, pz[id])
+		if damage(id, a, f, Src.PLAYER, peer, armor_ignore, part) and carries < CARRY_ALL: carries += _carry(at, a * _spare(id, had), lim.pos, peer, armor_ignore, ids)
 	# What a boss really lost is known here only: hide, weak spots and its limits. The shooter sees that number.
 	for id: int in _tally: if _tally[id][0] > 0.0: Net.send_to(peer, &"horde", &"ev_big_took", [id, _tally[id][0], _tally[id][1]])
 	_tally = {}
@@ -1330,6 +1332,35 @@ func cmd_hits(ids: PackedInt32Array, amounts: PackedFloat32Array, flags: Variant
 var _tally := {}
 func ev_big_took(id: int, amount: float, weak: bool) -> void:
 	if Game.player and Game.player.weapons: Game.player.weapons.big_number(id, amount, weak)
+
+## What a shot by hand has left over when somebody falls goes on into the next behind, and the next: a gun far too strong for one
+## Shambler is worth the more in a crowd of them. Nothing early has anything left over. Towers do not have this.
+const CARRY := 4
+const CARRY_FAR := 5.0
+const CARRY_KEEPS := 0.85
+## For all hits of one packet together, so that a blast among thirty does not set off thirty of these.
+const CARRY_ALL := 12
+## The share of the blow that just killed this one which it did not need.
+func _spare(id: int, had: float) -> float:
+	var over := maxf(0.0, -hp[id])
+	return over / maxf(0.001, had + over)
+## Returns how many more it hit.
+func _carry(from: Vector3, a: float, shooter: Vector3, peer: int, armor_ignore: float, hit: PackedInt32Array) -> int:
+	var way := Vector2(from.x - shooter.x, from.z - shooter.z).normalized(); var n := 0; var done := {}
+	while n < CARRY:
+		a *= CARRY_KEEPS
+		if a < 1.0: break
+		var best := NONE; var bd := INF
+		for i in in_radius(from, CARRY_FAR):
+			if live[i] != 1 or hp[i] <= 0.0 or done.has(i) or hit.has(i): continue
+			# The nearest, but rather on than back.
+			var to := Vector2(px[i] - from.x, pz[i] - from.z); var d := to.length() * (1.0 if to.dot(way) >= 0.0 else 2.0)
+			if d < bd: bd = d; best = i
+		if best == NONE: break
+		done[best] = true; n += 1; var had := hp[best]; from = Vector3(px[best], 0.0, pz[best])
+		if not damage(best, a, 0, Src.PLAYER, peer, armor_ignore): break
+		a *= _spare(best, had)
+	return n
 
 func _hit_effect(id: int, e: Dictionary, dps: float) -> void:
 	if e.is_empty(): return

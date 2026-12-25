@@ -110,7 +110,7 @@ func _perks_over_wire() -> void:
 		if host:
 			var got := []
 			for mk in [1, 5]:
-				var full := DB.tiers[3].hp * (40.0 if id in ["rocketpod", "arccannon", "railgun", "sniper"] else 4.0)
+				var full := DB.tiers[3].hp * (120.0 if id in ["rocketpod", "arccannon", "railgun", "sniper"] else 4.0)
 				_marks({id: mk}); _pack(35, full, 3); for i in ids: h.spd[i] = 0.0
 				await wait(0.4); _health.rpc(full); await wait(0.1); var d0 := _dealt(); var k0 := GameState.kills; await meet("%s %d" % [id, mk]); await meet("%s %d off" % [id, mk]); await wait(1.0); got.append([_dealt() - d0, GameState.kills - k0])
 			check(got[1][0] > got[0][0] * 1.5 and got[1][1] >= got[0][1], "%s over the wire: %.0f damage and %d kills at Mk V, %.0f and %d at Mk I" % [id, got[1][0], got[1][1], got[0][0], got[0][1]])
