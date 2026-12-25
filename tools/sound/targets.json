@@ -1223,15 +1223,6 @@
 "loop": false,
 "fast": false
 },
-"siren_blowout": {
-"dir": "sfx",
-"n": 1,
-"sec": 3.09,
-"lufs": -7.4,
-"channels": 1,
-"loop": false,
-"fast": false
-},
 "siren_explode": {
 "dir": "sfx",
 "n": 1,
@@ -1246,24 +1237,6 @@
 "n": 1,
 "sec": 0.52,
 "lufs": -15.2,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"siren_pulse": {
-"dir": "sfx",
-"n": 3,
-"sec": 0.63,
-"lufs": -21.5,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"siren_redline": {
-"dir": "sfx",
-"n": 1,
-"sec": 2.77,
-"lufs": -10.5,
 "channels": 1,
 "loop": false,
 "fast": false

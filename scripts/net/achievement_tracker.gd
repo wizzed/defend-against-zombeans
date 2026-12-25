@@ -104,11 +104,11 @@ func _watch() -> void:
 	if s == null: return
 	if _first_horn >= 0.0 and not s.dead and s.volume < 100: _quiet += gone
 	# A client hears of its kills a few seconds late, so the first moments of quiet do not count.
-	_calm = _calm + gone if s.relaxed else 0.0
+	_calm = _calm + gone if s.relaxed or s.volume <= s.outing() else 0.0   # outside it never sleeps: its lowest counts
 	var mine := float(_mine().get("kills", 0.0)); var fresh := maxf(0.0, mine - _mine_was); _mine_was = mine
 	if fresh > 0.0 and _calm > 5.0 and b and p:
 		if not b.inside_border(p.global_position): _stirred += fresh
-		elif h and h.stirred == 0: _cheap += fresh
+		elif h and s.relaxed and h.stirred == 0: _cheap += fresh
 	if s.cut and b and is_instance_valid(b.town_hall): _stop_low = minf(_stop_low, b.town_hall.hp / maxf(1.0, b.town_hall.max_hp()))
 	# Sleepers up now that were not up a second ago.
 	var up := h.stirred if h and s.relaxed else 0

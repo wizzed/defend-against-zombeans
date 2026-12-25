@@ -47,7 +47,7 @@ func _camera() -> void:
 	for q in [["shake", 1.0], ["camera_bob", true], ["speed_fov", true]]: Settings.values[q[0]] = q[1]
 
 func _sound() -> void:
-	ok(Audio._bus_of(Audio._snd[&"siren_pulse"], true) == &"Horn" and Audio._bus_of(Audio._snd[&"siren_explode"], true) == &"SFX", "siren blasts leave the effects bus")
+	ok(Audio._bus_of(Audio._snd[&"siren_start"], true) == &"Horn" and Audio._bus_of(Audio._snd[&"siren_explode"], true) == &"SFX", "siren blasts leave the effects bus")
 	Settings.set_v("siren_comfort", 0.0)
 	ok(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Horn")) and AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Siren")), "0% silences song and blasts"); Settings.set_v("siren_comfort", 0.7)
 	Settings.set_v("sfx", 0.0); ok(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"SFX")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Alerts")), "warnings survive effects at 0"); Settings.set_v("sfx", 0.9)
@@ -72,7 +72,7 @@ func _badges() -> void:
 	s.ev_volume(0); await secs(1.2); s.ev_relaxed(true); h.clear(); await secs(1.2)
 	_crowd(p.global_position + Vector3(0, 0, 9), 60); await secs(2.5); ok(m("woken") >= 30.0, "sleepers woken (%.0f)" % m("woken"))
 	await secs(6.0); GameState.stat(1, "kills", 7); await secs(1.5); ok(m("stirred_kills") == 7.0 and m("sleeper_kills") == 0.0, "kills outside among sleepers (%.0f, %.0f)" % [m("stirred_kills"), m("sleeper_kills")])
-	h.clear(); p.teleport(Vector3(0, 0.5, 14)); await secs(1.5); GameState.stat(1, "kills", 3); await secs(1.5); ok(m("sleeper_kills") == 3.0 and m("stirred_kills") == 7.0, "cheap kills from inside (%.0f)" % m("sleeper_kills"))
+	h.clear(); p.teleport(Vector3(0, 0.5, 14)); await secs(4.5); s.ev_volume(0); s.ev_relaxed(true); await secs(6.5); GameState.stat(1, "kills", 3); await secs(1.5); ok(m("sleeper_kills") == 3.0 and m("stirred_kills") == 7.0, "cheap kills from inside (%.0f)" % m("sleeper_kills"))
 	# The stop, pulled in earnest.
 	s.ev_volume(100); await secs(1.2); _crowd(Vector3(0, 0, -9), 8); var hall := Game.build.town_hall; hall.hp = hall.max_hp() * 0.2; Net.send_cmd(&"siren", &"cmd_cut"); await secs(1.3)
 	ok(s.cut and m("stop_low") < 0.3 and m("hall_low") < 0.3, "hall health at the stop (%.2f)" % m("stop_low"))

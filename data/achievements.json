@@ -25,7 +25,7 @@
 {"id":"portal_30","name":"Doorstep","desc":"Last 30 seconds where the danger is highest, Siren at 100% or more.","when":[["portal",">=",30]]},
 {"id":"knock","name":"Knock, Knock","desc":"Two minutes in one run where the danger is highest, Siren at 500% or more.","when":[["loud",">=",120]]},
 {"id":"woken_500","name":"Rise and Shine","desc":"Wake 500 sleeping zombeans in one run.","when":[["woken",">=",500]]},
-{"id":"wake_up","name":"Wake-Up Call","desc":"Kill 1,000 zombeans outside while the Siren is off.","when":[["stirred_kills",">=",1000]]},
+{"id":"wake_up","name":"Wake-Up Call","desc":"Kill 1,000 zombeans outside with the Siren at its lowest.","when":[["stirred_kills",">=",1000]]},
 {"id":"early_sun","name":"Early Riser","desc":"First Light within 30 minutes.","when":[["lit_at","<",1800],["present",">=",0.8]]},
 {"id":"mk5","name":"Fully Loaded","desc":"Take a gun to Mk V.","when":[["mark",">=",5]]},
 {"id":"arsenal","name":"One of Each","desc":"Own all 22 guns in one run.","when":[["guns",">=",22]]},

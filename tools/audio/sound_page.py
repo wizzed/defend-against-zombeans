@@ -167,14 +167,11 @@ harvest|Finish salvaging, or carried loot counts
 shop_ping|You can afford something, or a task is done"""),
 ("Siren", "The dial and the tower", """
 siren_start|Siren starts
-siren_pulse|Siren blast
 siren_shift|Change the zombean mix
 siren_relax|Siren winds down
 siren_jammed|Siren cannot stop
 overdrive_on|Overdrive on
 overdrive_off|Overdrive off
-siren_redline|Siren overloads
-siren_blowout|Siren blows out
 siren_explode|Siren tower explodes
 siren_t1|Siren song, level 1
 siren_t2|Siren song, level 2

@@ -31,7 +31,7 @@ const RULES := [
 	["artillery", 3, 120, 4, 160.0, 0.05], ["groan_apex", 2, 400, 5, 120.0, 0.05], ["groan_", 3, 140, 1, 55.0, 0.07],
 	["zombie_", 4, 110, 1, 50.0, 0.07], ["horde_roar", 1, 1500, 8, 300.0, 0.03], ["coin", 5, 42, 5, 60.0, 0.0],
 	["footstep", 3, 60, 2, 25.0, 0.02], ["wall_hit", 4, 60, 3, 80.0, 0.06], ["wall_break", 3, 80, 7, 160.0, 0.05],
-	["alarm", 1, 2500, 10, 500.0, 0.0], ["siren_pulse", 2, 200, 3, 260.0, 0.0], ["siren_", 2, 200, 10, 900.0, 0.0],
+	["alarm", 1, 2500, 10, 500.0, 0.0], ["siren_", 2, 200, 10, 900.0, 0.0],
 	["colossus_", 3, 110, 10, 900.0, 0.03], ["miniboss", 3, 150, 10, 500.0, 0.03], ["boss", 2, 200, 10, 900.0, 0.0],
 	["orbital", 2, 300, 9, 500.0, 0.0], ["rib_open", 1, 500, 10, 900.0, 0.0], ["herald", 2, 300, 7, 200.0, 0.02], ["shield", 3, 90, 5, 120.0, 0.0], ["build_upgrade", 4, 30, 5, 90.0, 0.0], ["build_sell", 4, 30, 5, 90.0, 0.0], ["harvest", 4, 30, 5, 90.0, 0.0],
 	["victory", 1, 4000, 10, 100.0, 0.0], ["defeat", 1, 4000, 10, 100.0, 0.0], ["milestone", 1, 600, 10, 100.0, 0.0],
@@ -44,7 +44,7 @@ const LOOPED: Array[StringName] = [&"fire_flamethrower", &"fire_cryo", &"fire_ac
 ## Your own trigger has a bus to itself, and the battle steps back from it. Only 2D calls count: a friend's gun is part of the battle.
 const OWN: Array[String] = ["fire_", "gun_", "minigun", "hit_", "kill_confirm", "kill_crowd", "kill_streak", "reload", "dry_fire", "weapon_swap", "overheat"]
 ## The Siren's own noises follow its slider like the song does. When it blows up, that is an explosion like any other.
-const NOT_SIREN: Array[String] = ["siren_explode", "siren_blowout"]
+const NOT_SIREN: Array[String] = ["siren_explode"]
 ## Lifts the blasts back to where they were beside the battle when they still sat on the effects bus.
 const HORN_UP := 3.0
 ## Seconds before the same warning is written on screen again.
@@ -80,7 +80,7 @@ const ALIAS := {
 	&"close": [&"ui_close", 0.0, 1.0], &"task": [&"shop_ping", 3.0, 1.0], &"dial": [&"ui_slider", 4.0, 0.85], &"unlock": [&"ui_unlock", 0.0, 1.0],
 }
 ## Big moments push the music and siren down: [dB, hold seconds].
-const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_blowout": [16.0, 2.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 3.4],
+const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 3.4],
 	&"boss_die": [12.0, 6.5], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 3.0], &"dread_open": [4.0, 2.5],
 	&"victory": [30.0, 7.0], &"defeat": [30.0, 5.5]}
 ## Sound rolls its own dice. With the dice of the game, one sound more or less would change how a seed plays out.
@@ -139,7 +139,7 @@ var _stem := PackedFloat32Array([0, 0, 0, 0, 0])
 var _satellites: Array[Node3D] = []
 var _sat_players: Array[AudioStreamPlayer3D] = []
 var _was_live := false; var _seen_siren: Object
-var _tail := 0.0; var _tired := 0.0; var _tired_key := 0; var _redline := -1.0; var _overload_ms := -100000
+var _tired := 0.0; var _tired_key := 0; var _redline := -1.0; var _overload_ms := -100000
 var _siren_lp: AudioEffectLowPassFilter; var _siren_rv: AudioEffectReverb
 var _music_lp: AudioEffectLowPassFilter
 var _mono: AudioEffectStereoEnhance
@@ -226,8 +226,6 @@ func duck(db: float, hold := 0.2) -> void:
 func siren_overload() -> void:
 	if Time.get_ticks_msec() - _overload_ms < 9000: return
 	_overload_ms = Time.get_ticks_msec(); _redline = 0.0
-	var r: Snd = _snd.get(&"siren_redline")
-	if r and r.last > _overload_ms - 4000: return
 	if Game.siren: play_at(&"siren_explode", _horn_pos())
 	else: play(&"siren_explode")
 
@@ -236,8 +234,8 @@ func siren_satellite(node: Node3D, on := true) -> void:
 	if on and node and not _satellites.has(node): _satellites.append(node)
 	elif not on: _satellites.erase(node)
 
-## Position in the siren song in beats (0..32, 90 BPM), or -1 when silent. Crank swells land on even beats,
-## the foghorn on beat 2 of each bar of 4: visuals can pulse with it.
+## Position in the siren song in beats (0..32, 90 BPM), or -1 when silent. The music
+## keeps time with it.
 func siren_beat() -> float:
 	if _horn == null or not _horn.playing: return -1.0
 	return fposmod(_horn.get_playback_position() + AudioServer.get_time_since_last_mix(), SIREN_LOOP) / BEAT
@@ -296,12 +294,21 @@ func _make_buses() -> void:
 	_fx(&"SFX", [_squeeze(-11.0, 3.0, 3.5, 1500.0, 140.0), r, _squeeze(-20.0, 1.6, 0.0, 2000.0, 160.0, &"Guns"), _squeeze(-26.0, 2.0, 0.0, 5000.0, 400.0, &"Alerts"), _limiter(-5.0, 0.08)])
 	_fx(&"Guns", [_squeeze(-10.0, 2.0, 2.0, 4000.0, 90.0), _limiter(-3.0, 0.06)])
 	_fx(&"Alerts", [_limiter(-3.0, 0.1)])
-	_fx(&"Horn", [_squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts"), _limiter(-3.0, 0.1)])
+	_fx(&"Horn", [_cliffs(), _valley(), _squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts"), _limiter(-3.0, 0.1)])
 	_music_lp = AudioEffectLowPassFilter.new(); _music_lp.cutoff_hz = 20000.0; _music_lp.resonance = 0.3
 	_fx(&"Music", [_music_lp, _squeeze(-30.0, 3.0, 0.0, 5000.0, 500.0, &"Alerts")])
 	_siren_lp = AudioEffectLowPassFilter.new(); _siren_lp.resonance = 0.4
-	_siren_rv = AudioEffectReverb.new(); _siren_rv.room_size = 0.9; _siren_rv.damping = 0.6; _siren_rv.wet = 0.1; _siren_rv.dry = 1.0; _siren_rv.predelay_msec = 60.0; _siren_rv.predelay_feedback = 0.25
-	_fx(&"Siren", [_siren_lp, _siren_rv, _squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts")])
+	_siren_rv = _valley()
+	_fx(&"Siren", [_siren_lp, _cliffs(), _siren_rv, _squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts")])
+
+## The Siren fills the whole map: one cliff throws it back on the left, the other later on the right, and both go on answering each other.
+func _cliffs() -> AudioEffectDelay:
+	var d := AudioEffectDelay.new(); d.dry = 1.0
+	d.tap1_active = true; d.tap1_delay_ms = 410.0; d.tap1_level_db = -9.0; d.tap1_pan = -0.8
+	d.tap2_active = true; d.tap2_delay_ms = 730.0; d.tap2_level_db = -11.0; d.tap2_pan = 0.8
+	d.feedback_active = true; d.feedback_delay_ms = 1070.0; d.feedback_level_db = -11.0; d.feedback_lowpass = 1500.0; return d
+func _valley() -> AudioEffectReverb:
+	var v := AudioEffectReverb.new(); v.room_size = 0.95; v.damping = 0.45; v.wet = 0.16; v.dry = 1.0; v.predelay_msec = 120.0; v.predelay_feedback = 0.3; v.hipass = 0.1; return v
 
 func _fx(bus: StringName, list: Array[AudioEffect]) -> void:
 	for e in list: AudioServer.add_bus_effect(AudioServer.get_bus_index(bus), e)
@@ -341,7 +348,7 @@ func _volumes() -> void:
 
 func _mix_buses() -> void:
 	var hush := -5.0 if is_inside_tree() and _stopped() else 0.0
-	_set_bus(&"Music", _level("music"), -2.0 - _duck_now + hush); _set_bus(&"Siren", _level("siren_comfort"), -_duck_now * 0.8 + hush * 2.0 - 3.5 * _anthem - 4.0 * _hold)   # in act 4 you drown out the Siren
+	_set_bus(&"Music", _level("music"), -2.0 - _duck_now + hush); _set_bus(&"Siren", _level("siren_comfort"), HORN_UP + 1.0 - _duck_now * 0.8 + hush * 2.0 - 3.5 * _anthem - 4.0 * _hold)   # in act 4 you drown out the Siren
 
 func _index() -> void:
 	var tail := RegEx.create_from_string("_\\d+$")
@@ -542,6 +549,21 @@ func _tick_coin(dt: float) -> void:
 
 # ---------------------------------------------------------------- the siren song
 
+## The five sirens: top note in Hz, wails in 64 s, one wail in 16 steps. Printed by `python tools/sound/fx/airraid.py curve`.
+const WAILS := [[392.0, 10, [0.52, 0.79, 0.92, 1.0, 1.02, 1.0, 1.0, 1.0, 1.0, 1.0, 0.91, 0.83, 0.76, 0.68, 0.62, 0.56]],
+	[466.0, 12, [1.0, 1.0, 1.0, 1.0, 0.97, 0.89, 0.82, 0.75, 0.68, 0.62, 0.56, 0.51, 0.74, 0.89, 0.98, 1.02]],
+	[294.0, 8, [0.91, 0.99, 1.02, 1.0, 1.0, 1.0, 1.0, 1.0, 0.95, 0.87, 0.79, 0.71, 0.65, 0.58, 0.53, 0.78]],
+	[523.0, 16, [0.86, 0.95, 1.01, 1.01, 1.0, 1.0, 1.0, 0.98, 0.9, 0.83, 0.76, 0.69, 0.63, 0.57, 0.52, 0.69]],
+	[587.0, 24, [0.55, 0.75, 0.88, 0.96, 1.01, 1.01, 1.0, 1.0, 1.0, 0.95, 0.87, 0.8, 0.73, 0.67, 0.61, 0.55]]]
+var _wind := 99.0
+## What the loudest one sings right now, in Hz: the wind-down starts there and not with a jump.
+func _note() -> float:
+	if _wind < 3.0: return float(WAILS[0][0]) * clampf(_wind / 1.6, 0.4, 1.0)
+	var k := 0
+	for i in 5: if _stem[i] > _stem[k]: k = i
+	var u := fposmod(_horn.get_playback_position() / 64.0 * int(WAILS[k][1]), 1.0) * 16.0; var c: Array = WAILS[k][2]
+	return float(WAILS[k][0]) * lerpf(c[int(u) % 16], c[(int(u) + 1) % 16], fposmod(u, 1.0))
+
 func _horn_pos() -> Vector3: return Game.siren.global_position + Vector3.UP * 12.0
 
 func _make_song() -> bool:
@@ -549,7 +571,7 @@ func _make_song() -> bool:
 	if not _snd.has(&"siren_t5") or not _arrived([&"siren_t1", &"siren_t2", &"siren_t3", &"siren_t4", &"siren_t5"]): return false
 	_song = AudioStreamSynchronized.new(); _song.stream_count = 5
 	for i in 5: _song.set_sync_stream(i, _stream(_snd[StringName("siren_t%d" % (i + 1))], 0)); _song.set_sync_stream_volume(i, -60.0)
-	_horn = _make_horn(46.0, -3.0)
+	_horn = _make_horn(120.0, 1.0)
 	return true
 
 func _make_horn(unit: float, max_db: float) -> AudioStreamPlayer3D:
@@ -562,24 +584,24 @@ func _tick_siren(dt: float) -> void:
 		if _horn and _horn.playing: _horn.stop(); _stem.fill(0.0)
 		_was_live = false; _seen_siren = null
 		return
-	if s != _seen_siren: _seen_siren = s; _was_live = false; _redline = -1.0; _tail = 0.0
+	if s != _seen_siren: _seen_siren = s; _was_live = false; _redline = -1.0
 	if s.dead and _redline < 0.0: _redline = 0.0
 	elif not s.dead and _redline >= 0.0 and Time.get_ticks_msec() - _overload_ms > 9000: _redline = -1.0
 	var live := not s.relaxed and not s.dead and s.volume > 0 and GameState.active()   # a lost run falls silent
 	var e := clampf(s.effective(), 0.0, 700.0) if live else 0.0
-	var spin := s.spin_down > 0.0
 	if live and not _was_live:
 		if GameState.active(): play_at(&"siren_start", _horn_pos(), -3.0)
-		_horn.stop(); _horn.position = _horn_pos(); _horn.play(); _tail = 0.0
+		_wind = 0.0
+		_horn.stop(); _horn.position = _horn_pos(); _horn.play()
 		if _tracks.has(&"tense"): _tracks.tense.p.stop()   # both restart together, so drums and horns share a downbeat
-	elif not live and not spin and _was_live and not s.dead and GameState.active(): play(&"siren_relax", -5.0)
-	_was_live = live or (spin and _was_live)
+	elif not live and _was_live and not s.dead and GameState.active(): play_at(&"siren_relax", _horn_pos(), -2.0, _note() / float(WAILS[0][0]))
+	_was_live = live; _wind += dt
 	# Ears tire of any constant sound: sink up to 4 dB over 90 s, and come back whenever the player touches the dial.
 	var key := hash([s.volume, s.mix, s.overdrive > 0.0])
 	if key != _tired_key: _tired_key = key; _tired = 0.0
 	_tired = minf(_tired + dt / 90.0, 1.0)
-	var loud := lerpf(0.15, 1.0, sqrt(e / 700.0)) * db_to_linear(-4.0 * _tired) if live else 0.0
-	var fall := 3.0 if live else (0.55 if spin else 1.6)
+	var loud := smoothstep(2.2, 3.3, _wind) * lerpf(0.5, 1.0, sqrt(e / 700.0)) * db_to_linear(-4.0 * _tired) if live else 0.0
+	var fall := 3.0 if live else 6.0
 	if _redline >= 0.0: loud = 0.8 if _redline < 2.0 else 0.0; fall = 14.0; _redline += dt
 	var any := 0.0
 	for i in 5:
@@ -587,16 +609,14 @@ func _tick_siren(dt: float) -> void:
 		_stem[i] = lerpf(_stem[i], loud * share, 1.0 - exp(-dt * fall))
 		any = maxf(any, _stem[i])
 		_song.set_sync_stream_volume(i, maxf(linear_to_db(maxf(_stem[i], 0.001)), -60.0))
-	# Spin-down: five seconds of the song sinking into its own echo, slowing like a fan.
-	if spin: _tail = clampf(1.0 - s.spin_down / float(DB.siren.get("spin_down", 5.0)), 0.0, 1.0)
-	elif live: _tail = 0.0
-	elif _tail > 0.0: _tail = minf(_tail + dt * 0.2, 1.0)
 	var open := lerpf(1500.0, 9000.0, _level("siren_comfort"))
-	_siren_lp.cutoff_hz = open * pow(260.0 / open, _tail)
-	_siren_rv.wet = lerpf(0.1, 0.7, _tail); _siren_rv.dry = lerpf(1.0, 0.35, _tail)
-	_horn.pitch_scale = lerpf(1.0, 0.72, _tail * _tail) if _redline < 0.0 else 1.0 + 0.7 * minf(_redline / 2.2, 1.0)
+	_siren_lp.cutoff_hz = open
+	# Far away you hear more of the valley than of the Siren.
+	var cam := get_viewport().get_camera_3d(); var off := clampf(cam.global_position.distance_to(_horn_pos()) / 260.0, 0.0, 1.0) if cam else 0.0
+	_siren_rv.wet = lerpf(0.14, 0.42, off); _siren_rv.dry = lerpf(1.0, 0.7, off)
+	_horn.pitch_scale = 1.0 if _redline < 0.0 else 1.0 + 0.7 * minf(_redline / 2.2, 1.0)
 	_horn.position = _horn_pos()
-	if _horn.playing and any < 0.0015 and not live: _horn.stop(); _tail = 0.0
+	if _horn.playing and any < 0.0015 and not live: _horn.stop()
 	_tick_satellites()
 
 func _tick_satellites() -> void:
@@ -605,7 +625,7 @@ func _tick_satellites() -> void:
 		if i >= 3 or not is_instance_valid(n) or not n.is_inside_tree(): continue
 		if i >= _sat_players.size(): _sat_players.append(_make_horn(22.0, -9.0))
 		var p := _sat_players[i]; p.position = n.global_position + Vector3.UP * 7.0; p.pitch_scale = _horn.pitch_scale
-		if _horn.playing and not p.playing: p.play(_horn.get_playback_position())
+		if _horn.playing and not p.playing: p.play(fposmod(_horn.get_playback_position() - p.position.distance_to(_horn.position) / 340.0, 64.0))   # as late as sound is
 		elif not _horn.playing and p.playing: p.stop()
 		i += 1
 	for k in range(i, _sat_players.size()):

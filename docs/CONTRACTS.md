@@ -148,7 +148,7 @@ Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), pe
 
 **Making sounds:** nothing is sampled or bought. `tools/sound/` models how things sound: strings, reeds, brass lips, skins, metal, wood, throats and gunpowder, and a village band plays them. Read `BRIEF.md` first, it holds the key (D minor), the grid and the house rules.
 
-1. `python tools/sound/fx/<guns|heavy|bosses|blasts|voices|siren|village>.py [filter]` for sounds, `python tools/sound/songs/<battle|anthem|quiet>.py [name]` for music. Everything waits in `build/sound/out`.
+1. `python tools/sound/fx/<guns|heavy|bosses|blasts|voices|airraid|siren|village>.py [filter]` for sounds, `python tools/sound/songs/<battle|anthem|quiet>.py [name]` for music. Everything waits in `build/sound/out`.
 2. `python tools/sound/desk.py [filter]` measures it against `targets.json`: loudness, peaks, clicks, loop seams, lengths. A new family needs a line there.
 3. `python tools/sound/ship.py` puts it into `assets/audio` and takes the old takes out. Then `test_audio`.
 

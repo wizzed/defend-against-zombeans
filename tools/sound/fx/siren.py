@@ -1,7 +1,6 @@
-"""The Siren and everything that calls, warns, celebrates or blows around it.
+"""Everything that calls, warns, celebrates or blows around the Siren. The Siren itself is in airraid.py.
 
     python tools/sound/fx/siren.py [filter ...]     makes the families whose name contains a filter (no filter: all, takes minutes)
-    python tools/sound/fx/siren.py proof            prints the comparison with a real two-tone rotor siren
 
 THE MACHINE. A real air raid siren is a fan in a drum with holes: every hole that passes lets a puff of air out. Two drums sit on one axle, one with 10 holes, one with 12,
 so they always sound 6:5 apart, a minor third, however fast they turn. Here it is built the same way: one axle speed, one table per drum with its holes (no two holes quite
@@ -75,77 +74,7 @@ def slap(x, near=.52, far=.94, db=-11, wetdb=-17, dark=1500, tail=1.8):
     for d, a, c in ((near, db, dark), (far, db - 5, dark * .65)): i = int(d * R); y[i:] += lp(x, c, 2)[:-i] * amp(a)
     return y + mono(wet(lp(x, 2200, 1), "cave"))[:len(x)] * amp(wetdb)
 
-# ---------------------------------------------------------------- the song: five stems, 24 bars, one wail language
-class Loop:
-    """64 seconds that bite their own tail. Everything is written in beats (0 to 96); a wail that runs past the end goes on at the start."""
-    def __init__(s, seed): s.x = np.zeros(LOOP); s.log = []; s.g = rng(seed)
-    def put(s, beat, y, gain=1.0):
-        i = int(round(beat * BEAT)) % LOOP
-        while len(y): m = min(len(y), LOOP - i); s.x[i:i + m] += y[:m] * gain; y = y[m:]; i = 0
-    def wail(s, text, gain=1.0, hics=(), far_=None, **k):
-        """'0 A2 up | 4 D4 - | 8 D4 dn | 12 D3' : beat, note of the low drum, what it does next."""
-        q = [w.split() for w in text.split("|")]; b0 = float(q[0][0]); keys = [((float(w[0]) - b0) * 2 / 3, F(w[1]), w[2] if len(w) > 2 else "-") for w in q]
-        s.log += [(b0 + a[0] * 1.5, b0 + b[0] * 1.5, w[1]) for w, a, b in zip(q, keys, keys[1:]) if a[2] == "-"]
-        d = keys[-1][0]; gates = k.pop("gates", None); gates = gates(d, b0) if gates else None
-        x = siren(keys, d, rng(int(s.g.integers(1 << 30))), hics=[(h - b0) * 2 / 3 for h in hics], gates=gates, **k); s.put(b0, slap(x, **(far_ or {})), gain); return s
-    def out(s, name): print(name, "wailing on", " ".join("%g-%g:%s" % q for q in s.log)); x = hp(s.x, 70); x = x * amp(TARGETS[name]["lufs"] - loud(x)); two = limit(np.concatenate([x, x]), -1.5)[LOOP:]; return save_long(name, two)
-def shutters(pattern, step=1.0, soft=.045, low=.03):
-    """Lids in front of each drum: one string per drum, x open, . shut, one letter per `step` beats, going round. For Loop.wail(gates=)."""
-    def f(d, b0):
-        n = int(d * R); i = (np.arange(n) / BEAT / step).astype(int); return [np.maximum(low, uniform_filter1d(np.array([c == "x" for c in p], float)[i % len(p)], int(soft * R))) for p in pattern]
-    return f
 
-@make("siren_t1")
-def t1(name):
-    """aaaoooOOOOOOOooooouuuu. One old siren on the far roof, no hurry. Long wails, long rests."""
-    L = Loop(11); k = dict(ports=(10, 12), mix=(1, .42), over=1.3, wob=30, rate=4.2, size=1.1, bite=.9, tilt=.8, drive=1.5, turn=1 / 16, whirr=.03, far_=dict(db=-8, wetdb=-13, dark=1200))
-    L.wail("0 A2 up | 4 D4 - | 9 D4 dn | 16 D3 up | 20 G4 - | 23.5 G4 dn | 28 C#4 - | 30 C#4 dn | 35 A2", hics=[2.02], **k)
-    L.wail("40 A2 up | 44 D4 - | 46 D4 dn | 49 G3 up | 52 G4 - | 54 G4 dn | 56 E4 - | 59.5 E4 dn | 66 G2", **k)
-    L.wail("71 A2 up | 73 D4 - | 76 D4 dn | 80 G3 up | 82 G4 - | 87 G4 dn | 88 E4 - | 89.5 E4 dn | 94.5 G2", hics=[78.6], **k)
-    return L.out(name)
-@make("siren_t2")
-def t2(name):
-    """wooOOOP-ooo ... wooOOOP-ooo. The second roof, nearer, both drums wide open, wails every bar or two and answers the first."""
-    L = Loop(22); k = dict(mix=(1, .95), over=1.8, wob=26, bite=1.0, tilt=.8, drive=1.8, turn=1 / 8, whirr=.035, far_=dict(db=-11, wetdb=-17))
-    L.wail("1 A2 up | 4 D4 - | 6 D4 dn | 8 A3 up | 10 D4 - | 12 D4 dn | 15 D3 dn | 16 D3 up | 18 G4 - | 21 G4 dn | 24 E4 - | 27 E4 dn | 31 A2", hics=[2.6], **k)
-    L.wail("34 A2 up | 36 D4 - | 37.5 D4 dn | 39 G3 up | 40 D4 - | 43 D4 dn | 46.5 A2", phase=.3, **k)
-    L.wail("48 D3 up | 50 G4 - | 51 G4 dn | 52.5 G3 up | 54 G4 - | 55.5 G4 dn | 57 E4 - | 60 E4 up | 61 C#5 - | 62.5 C#5 dn | 67 A2", hics=[53.2], **k)
-    L.wail("72 A2 up | 74 D4 - | 75 D4 dn | 76.5 G3 up | 78 D4 - | 79.5 D4 dn | 80.5 A3 up | 82 G4 - | 86 G4 dn | 88 E4 - | 91 E4 dn | 95.5 A2", phase=.6, **k)
-    return L.out(name)
-@make("siren_t3")
-def t3(name):
-    """HEE-hoo-HEE-hoo, wowowow. The fat one with lids: both drums run, shutters let out one, then the other. Real ones call it hi-lo and pulse."""
-    L = Loop(33); k = dict(mix=(1, 1), over=1.5, wob=14, size=1.0, bite=1.1, tilt=.9, drive=2.6, turn=3 / 16, whirr=.05, far_=dict(db=-13, wetdb=-19), lid=False)
-    hilo = shutters(["..xx", "xx.."]); quick = shutters([".x", "x."]); puls = shutters(["x.", "x."]); wow = shutters(["xxx.", "xxx."], .5, .09, .12)
-    L.wail("2.5 G2 up | 4 D3 - | 15.5 D3 go | 16 G3 - | 23.5 G3 go | 24 E3 - | 28.5 E3 dn | 31 D2", gates=hilo, **k)
-    L.wail("36 G2 up | 38 D3 - | 47.5 D3 dn | 49 G2 up | 50 G3 - | 55.5 G3 go | 56 C#4 - | 60 C#4 dn | 63 D2", gates=wow, **k)
-    L.wail("64 G2 up | 65 D3 - | 71.5 D3 go | 72 D4 - | 76 D4 dn | 78 D2", gates=quick, **k)
-    L.wail("79 G2 up | 80 G3 - | 87.5 G3 go | 88 E3 - | 90.5 E3 dn | 93 D2", gates=puls, **k)
-    return L.out(name)
-@make("siren_t4")
-def t4(name):
-    """weeOOWEEoowEEoow! Fast wail, up a beat, down a beat, a third drum bites on top, the head spins. Bars on, bars off."""
-    L = Loop(44); k = dict(ports=(10, 12, 15), over=1.6, wob=0, bite=1.15, tilt=.85, drive=2.4, turn=3 / 8, whirr=.05, power=1.1, far_=dict(db=-14, wetdb=-20, dark=1800), fade_=(.12, .5)); mi, ma = (10, 12, 15), (10, 12, 16)
-    def run(b, n, lo, hi, ports, step=1.0, end=2.0, **q):
-        b -= step; s = "%g %s up" % (b, lo)   # b is the first peak
-        for i in range(n): s += " | %g %s - | %g %s dn | %g %s %s" % (b + (2 * i + 1) * step, hi, b + (2 * i + 1.18) * step, hi, b + (2 * i + 2) * step, lo, "up" if i < n - 1 else "dn")
-        z = b + 2 * n * step; L.wail(s + " | %g A2" % (z + end), **{**k, "ports": ports, "mix": (1, .9, .55), **q})
-    run(2, 3, "D4", "D5", mi); run(10, 2, "D4", "D5", ma, end=1.5, hics=[11.4]); run(18, 3, "G3", "G4", mi, end=.9); run(26, 3, "E4", "C#5", ma, end=1.5)
-    run(36, 1, "D4", "D5", mi, 2.0, 2); run(44, 1, "D4", "D5", ma, 1.0, 1); run(48, 2, "G3", "G4", mi, 2.0, 0.5); run(58, 2, "C#4", "C#5", ma, 1.0, 2)
-    run(68, 4, "D4", "D5", mi, .5, 1.0); run(74, 2, "D4", "D5", ma, 1.0, 2); run(80, 3, "G3", "G4", mi, 1.0, 1); run(88, 2, "C#4", "C#5", ma, 1.0, 1.5, hics=[89.4])
-    return L.out(name)
-@make("siren_t5")
-def t5(name):
-    """WHOOP! WHOOP! WHOOP! ha-ha-ha-WAAAAAH. Everything at once and past the red line: yelps, a rattling lid, one great howl per round. Then it has to breathe."""
-    L = Loop(55); mi, ma = (10, 12, 15), (10, 12, 16); k = dict(mix=(1, .95, .8), over=2.6, wob=45, rate=6.4, bite=1.25, tilt=1.0, drive=3.2, turn=3 / 4, whirr=.07, power=.9, far_=dict(db=-15, wetdb=-21, dark=1900), fade_=(.05, .3))
-    def yelp(b, n, lo, hi, ports, step=1.0, up=.62):
-        for i in range(n): c = b + (i - up) * step; L.wail("%g %s up | %g %s - | %g %s dn | %g %s" % (c, lo, c + up * step, hi, c + .74 * step, hi, c + .97 * step, lo), .95, **{**k, "ports": ports, "over": .8, "fade_": (.03, .07)})
-    def howl(b, up, hold, dn, lo, hi, ports, hics=(), gates=None): L.wail("%g %s up | %g %s - | %g %s dn | %g %s" % (b, lo, b + up, hi, b + up + hold, hi, b + up + hold + dn, lo), hics=hics, gates=gates, **{**k, "ports": ports})
-    ha = shutters(["x.", "x.", "x."], .5, .03, .08)
-    yelp(1, 3, "D4", "D5", mi); howl(5, 3, 1.5, 2.2, "D4", "D5", ma, [6.2]); yelp(13, 2, "D4", "D5", ma); howl(15, 1, 5, 1.5, "G3", "G4", mi, gates=ha); howl(22.7, 1.3, 3, 2, "C#4", "C#5", ma, [26.4])
-    yelp(33, 2, "D4", "D5", mi); howl(35, 1, 2, 2, "D4", "D5", mi, gates=ha); yelp(44, 6, "D4", "D5", ma, .5); howl(47, 1, 4, 1.5, "G3", "G4", mi, [50.5]); yelp(56, 3, "E4", "C#5", ma); howl(59.2, .8, 1.2, 1, "C#4", "C#5", ma)
-    howl(64, 4, 3.8, 3, "D3", "D5", mi, [66.3, 70.2]); yelp(76, 3, "D4", "D5", ma); yelp(80, 3, "G3", "G4", mi); howl(83, 1, 2.4, .5, "G4", "G5", mi, gates=ha); howl(87, 1, 4.2, 1.8, "C#4", "C#5", ma, [90.3])
-    return L.out(name)
 
 # ---------------------------------------------------------------- odd parts
 def norm(x, a=1.0): return x / (np.abs(x).max() + 1e-12) * a
@@ -173,63 +102,13 @@ def junk(g, d=2.6, n=9, first=.18):
     t = d * .38; gap = .19
     while gap > .021 and t < d - .1: out.append((t, metal(g, 610 * g.uniform(.985, 1.015), .16, .25, ms=2.2), .34 * (gap / .19) ** .35)); t += gap; gap *= .885
     return pad(layer(*out), int(d * R))
-def whine(d, g, lo="D4", oct_=1.55, ports=(10, 12, 15)):
-    """wuuuuUUUUIIIIII! The Siren past its red line: faster and faster, shaking more and more. d seconds, then nothing."""
-    n = int(d * R); u = np.linspace(0, 1, n); shake = np.sin(2 * np.pi * np.cumsum(5 + 9 * u) / R) * (.15 + .75 * u ** 2); f = F(lo) * 2 ** (oct_ * u ** 1.35 + shake / 12); rev = np.cumsum(f / 10) / R; y = sum(spin(drum(p, f.max() * p / 10, g, uneven=.05 + .02 * k), rev) * m for k, (p, m) in enumerate(zip(ports, (1, .9, .7)))); a = .35 + .65 * u ** 1.2
-    y = (y + bp(white(d, g)[:n], 700, 4000, 1) * (.4 + 1.6 * u)) * a; x = horn(y, .95, 1.15, 3.0, a) * a
-    rat = np.zeros(n); t = .1
-    while t < d - .05: k = metal(g, g.uniform(380, 560), .07, .12); i = int(t * R); rat[i:i + len(k)] += k[:n - i] * (.15 + .3 * t / d); t += .11 - .065 * t / d + g.uniform(-.01, .01)
-    return x + rat * .5
 
 # ---------------------------------------------------------------- the Siren's own noises
-@make("siren_start")
-def start(name):
-    """ka-CHUNK ... wuh-HIC! wuuooOOOOAAAAAH. Switch, a cough, spin-up. It reaches D (over F) at 2.667 s, just when the song's first wail does: the one hands over to the other."""
-    def f(g, k): x = siren([(0, 48, "up"), (8 / 3, F("D4"), "-"), (3.8, F("D4"), "-")], 3.8, g, (10, 12), (1, .9), 2.0, 30, 4.6, hics=[1.02], bite=1.3, tilt=1.0, drive=2.2, whirr=.16, power=1.0, fade_=(.1, .75)); return cut(glue(layer((0, clunk(g, 300), .55), (.07, slap(x, .5, .9, -13, -18, tail=.5), 1.0), (.03, bp(white(.5, g), 200, 900) * perc(.5, .05, .5), .5)), 1.5), 4.1, .3)
-    takes(name, f)
-def throat(d, f, path, g, breath=.5):
-    """A big soft creature behind the horn. f: Hz curve, path: [(second, first resonance, second resonance)]."""
-    n = int(d * R); t = T(d); y = spin(drum(3, f.max(), g, .3, .25, .1), np.cumsum(f / 3) / R); s = y * .5 + white(d, g) * breath; a, b = (np.interp(t, [p[0] for p in path], [p[i] for p in path]) for i in (1, 2)); return svf(s, a, 4, "band") + .7 * svf(s, b, 5, "band") + .12 * lp(s, 900)
-@make("siren_relax")
-def relax_(name):
-    """AAAAaaaoooouuuu ... haaaaaahhh. The power goes, the drums coast down, and then it lets its shoulders drop: a long pleased breath through the horn."""
-    def f(g, k):
-        x = siren([(0, F("D4"), "-"), (.12, F("D4"), "dn"), (2.0, F("D2"), "-")], 2.0, g, (10, 12), (1, .85), 0, 0, whirr=.10, power=1.0, fade_=(.02, .5)); t = T(1.5); e = np.interp(t, [0, .16, .5, 1.5], [0, 1, .75, 0]) ** 1.5
-        sigh = throat(1.5, np.interp(t, [0, .2, 1.5], [F("A3"), F("A3") * 1.03, F("D3")]) * (1 + .012 * np.sin(2 * np.pi * 5 * t)), [(0, 420, 900), (.2, 760, 1250), (.8, 640, 1050), (1.5, 340, 760)], g, .55) * e
-        return cut(glue(layer((0, slap(x, .5, .9, -14, -19, tail=.4), 1.0), (1.72, inroom(norm(sigh), "porch", .25), .62), (1.70, thud(.2, 160, 90, .12), .25)), 1.4), 3.35, .2)
-    takes(name, f)
-@make("siren_jammed")
-def jammed(name):
-    """ka-TONK ... mmRRRnph! The lever hits iron and the horn says what it thinks of you: a short flat honk that sags."""
-    def f(g, k):
-        t = T(.42); h = F("G3") * np.interp(t, [0, .05, .22, .42], [.86, 1.05, .98, .66]); rev = np.cumsum(h / 10) / R; y = spin(drum(10, 260, g, uneven=.35), rev) + .8 * spin(drum(12, 300, g, uneven=.35), rev); y *= 1 + .5 * np.sin(2 * np.pi * 31 * t); a = np.interp(t, [0, .02, .26, .42], [0, 1, .8, 0])
-        return cut(glue(layer((0, clunk(g, 290, .3), 1.0), (.115, horn(y * a, 1.25, .8, 3.0, .35 + .65 * a) * a, .95), (.05, metal(g, 520, .06, .1), .3)), 2.0), .66, .06)
-    takes(name, f)
-@make("siren_pulse")
-def pulse(name):
-    """BWOOp. One puff of the horn, up into D over F and off again. It never stands still, because the game plays it a little faster or slower and it must not argue with the song."""
-    def f(g, k): q = 1 + g.uniform(-.012, .012); x = siren([(0, F("A3") * q, "up"), (.10, F("D4") * q, "-"), (.24, F("D4") * q, "dn"), (.46, F("G3") * q, "-")], .46, g, (10, 12), (1, .9), .5, 0, bite=.95, drive=2.4, power=.6, whirr=.02, fade_=(.012, .2)); return cut(glue(layer((0, slap(x, .27, .43, -17, -20, tail=.3), 1), (0, thud(.12, 190, 120, .08), .3)), 1.4), .74, .12)
-    takes(name, f, 5)
-@make("siren_shift")
-def shift_(name):
-    """chk-CHK-wuUP. Out of one gear, into the next, and the drums jump after it."""
-    def f(g, k): a, b = [("D3", "G3"), ("F3", "A3"), ("D3", "A3"), ("G3", "C4")][k % 4]; x = siren([(0, F(a), "up"), (.16, F(b), "-"), (.26, F(b), "dn"), (.40, F(a) * .8, "-")], .40, g, (10, 12), (1, .8), 1.0, 0, power=.5, whirr=.05, fade_=(.03, .16)); return cut(glue(layer((0, clunk(g, 410 * g.uniform(.96, 1.04), .2), .9), (.075, metal(g, 640, .07, .14), .6), (.09, x, .75)), 1.6), .53, .06)
-    takes(name, f, 4)
 RED = 1.70   # siren_controller.gd REDLINE_TIME: here it blows
 def _blow(g, d):
     """BOOOM, bits, one drum flies off over the canyon: pyeeeooooouuu ... and the horn has the last word: meep."""
     t = T(1.5); fly = siren([(0, F("A5"), "dn"), (1.5, F("D3"), "-")], 1.5, g, (10,), (1,), 0, 0, size=.8, power=.4, whirr=0, fade_=(.12, .5), lid=False) * (1 + .3 * np.sin(2 * np.pi * 11 * t)); m = siren([(0, F("F4"), "-"), (.16, F("F4"), "dn"), (.42, F("D4") * .94, "-")], .42, g, (12,), (1,), 0, 0, size=.7, power=.3, whirr=0, fade_=(.03, .16))
     x = layer((0, boom(g, 2.6), 1.0), (.34, lp(fly, 2200, 1), .40), (0, junk(g, d - .9), .85)); x = slap(glue(x, 2.2), .55, .97, -12, -16, 1300, 1.0); return pad(layer((0, x), (d - .85, norm(m), .20)), int(d * R))
-@make("siren_redline")
-def redline(name):
-    """wuuuUUUIIIIII-kk! hhhhh. The scream alone, 1.7 s long, chokes where the bang belongs and leaves room for siren_blowout."""
-    takes(name, lambda g, k: cut(slap(glue(layer((0, fade(whine(RED - .06, g), .02, .02)), (RED - .05, metal(g, 700, .1, .2), .5), (RED, steam(.8, g, .01, .6), .25)), 1.6), .5, .9, -13, -19, tail=.9), 2.9, .4))
-@make("siren_blowout")
-def blowout(name): takes(name, lambda g, k: cut(_blow(g, 3.8), 3.8, .15))
-@make("siren_explode")
-def explode(name):
-    """wuuuuUUUUIIIIII! (gulp) ba-BOOOOM, pyeeeoouu, wowowowrr, meep. The bang sits at exactly REDLINE_TIME, after 60 ms of nothing."""
-    takes(name, lambda g, k: cut(layer((0, fade(glue(whine(RED - .07, g), 1.6), .02, .015), .42), (RED, _blow(g, 3.8))), 5.5, .15))
 @make("overdrive_on")
 def over_on(name):
     """clunk, tk-tk-tktktk, wrrrRRRIIII-WAAAAH! Somebody winds it up like a toy and lets go: all three drums, two octaves, and the brass of the band on top."""
@@ -403,34 +282,7 @@ def storm(name):
     x = pad(layer((0, x), *bits), n); x = seamless(hp(x, 45), ov); save_long(name, limit(x * amp(TARGETS[name]["lufs"] - loud(x)), -2))
 
 # ---------------------------------------------------------------- the proof
-def proof():
-    from dsp import load
-    from desk import OUT
-    def peak(x, f, w=.06):
-        n = 1 << 18; P = np.abs(np.fft.rfft(x * np.hanning(len(x)), n)); q = np.fft.rfftfreq(n, 1 / R); m = np.nonzero((q > f * (1 - w)) & (q < f * (1 + w)))[0]; i = m[np.argmax(P[m])]; return q[i], 20 * np.log10(P[i] + 1e-9)
-    g = rng(1); x = mono(load(os.path.join(OUT, "sfx", "siren_start.wav"))); a = x[int(3.05 * R):int(3.6 * R)]; lo, l0 = peak(a, F("D4")); hi, _ = peak(a, F("F4"))
-    up = []   # when the low drum passes 50 and 90 % of full speed, read from the sound
-    for t in np.arange(.3, 2.7, .05):
-        y = x[int(t * R):int((t + .12) * R)]; n = 1 << 16; P = np.abs(np.fft.rfft(y * np.hanning(len(y)), n)); q = np.arange(len(P)) * R / n; c = np.geomspace(60, 330, 500); s = sum(np.log(1e-3 + np.interp(c * k * r, q, P) / P.max()) for k in range(1, 7) for r in (1, 1.2)); up.append((t + .06, c[np.argmax(s)]))
-    t50 = next((t for t, f in up if f > .5 * lo), 0); t90 = next((t for t, f in up if f > .9 * lo), 0); H = [peak(a, lo * k, .02)[1] for k in range(1, 11)]; H2 = [peak(a, hi * k, .02)[1] for k in range(1, 9)]; top = max(H)
-    print("%-44s %-34s %s" % ("", "real, from memory (not looked up)", "siren_start")); row = lambda *v: print("%-44s %-34s %s" % v)
-    row("holes low / high drum", "10 / 12 (Carter, STH-10)", "10 / 12"); row("full speed, low / high tone", "about 460 / 550 Hz", "%.1f / %.1f Hz" % (lo, hi)); row("interval", "6:5, 316 cents", "%.0f cents" % (1200 * np.log2(hi / lo))); row("axle", "about 2800 a minute", "%.0f a minute" % (lo * 6)); row("half / 90 % of full speed after", "1 to 2 s / 3 to 6 s", "%.2f / %.2f s" % (t50, t90))
-    row("overtones of the low drum, dB (1..10)", "all there, humps at the horn", " ".join("%.0f" % (h - top) for h in H)); row("overtones of the high drum, dB (1..8)", "same", " ".join("%.0f" % (h - top) for h in H2)); row("overtones within 30 dB", "10 and more", str(sum(h > top - 30 for h in H)))
-    ch = {"Dm": {2, 5, 9}, "Bb": {10, 2, 5}, "Gm": {7, 10, 2}, "A": {9, 1, 4}}; har = ["Dm", "Dm", "Bb", "Bb", "Gm", "Gm", "A", "A"] * 3; import io, contextlib
-    global save_long; keep = save_long; made = {}; save_long = lambda n, x, **k: made.__setitem__(n, x) or x; logs = {}; out0 = Loop.out
-    def spy(s, name): logs[name] = s.log; return s
-    Loop.out = spy
-    for n in ("siren_t1", "siren_t2", "siren_t3", "siren_t4", "siren_t5"):
-        DO[n](n); x = mono(load(os.path.join(OUT, "siren", n + ".ogg"))); off = []; good = tot = 0.0; bars = 0
-        for b0, b1, note in logs[n]:
-            m = midi(note); tot += b1 - b0; q = b0 + (np.arange(50) + .5) / 50 * (b1 - b0)
-            good += (b1 - b0) * np.mean([{m % 12, (m + 3) % 12} <= ch[har[int(v % 96) // 4]] | ({7} if har[int(v % 96) // 4] == "A" else set()) for v in q])
-            bars += abs(b0 - round(b0)) < .02 and round(b0) % 2 == 0
-            if b1 - b0 > 1: i = int(((b0 + b1) / 2 % 96) * BEAT); y = x[i - 12000:i + 12000]; fs = [peak(y, F(note) * r, .03) for r in (1, 1.2)]; k = int(np.argmax([v[1] for v in fs])); off.append(1200 * np.log2(fs[k][0] / (F(note) * (1, 1.2)[k])))
-        print("%s  %2d tops, %2d arrive on beat 1 or 3, %3.0f %% of the held time both drums on chord notes, held notes off by %s cents, silent (-35 dB) %2.0f %% of the time, length %d" % (n, len(logs[n]), bars, 100 * good / tot, "%.0f median, %.0f worst" % (np.median(np.abs(off)), np.abs(off).max()) if off else "- (never holds)", 100 * np.mean([np.sqrt((v ** 2).mean()) < amp(-35) for v in x[:LOOP].reshape(-1, 4800)]), len(x)))
-    Loop.out = out0; save_long = keep
 
 if __name__ == "__main__":
-    if "proof" in sys.argv: proof(); sys.exit()
     want = [a for a in sys.argv[1:] if a != "proof"]
     for n in ([n for n in DO if not want or any(w == n or w in n and w not in DO for w in want)]): import time; q = time.time(); DO[n](n); print("%-14s made in %.1f s" % (n, time.time() - q), flush=True)
