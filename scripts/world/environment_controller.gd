@@ -88,7 +88,9 @@ func _enter_tree() -> void:
 	_glint = ShaderMaterial.new(); _glint.shader = load("res://assets/shaders/sky_glint.gdshader")
 	var s := Sky.new(); s.radiance_size = Sky.RADIANCE_SIZE_32; s.sky_material = _glint; s.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.background_mode = Environment.BG_COLOR; env.background_color = Color.BLACK; env.sky = s
-	var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 24; ball.rings = 12; ball.material = _sky; _sky.render_priority = 127
+	# Godot counts it as see-through (it writes no depth), so it comes after everything solid by itself. Among the see-through things it has to be
+	# the first: drawn last it lay over every damage number, name, beam and flash in front of the open sky (test_sky).
+	var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 24; ball.rings = 12; ball.material = _sky; _sky.render_priority = -128
 	_dome = MeshInstance3D.new(); _dome.name = "Sky"; _dome.mesh = ball; _dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _dome.custom_aabb = AABB(Vector3.ONE * -4000.0, Vector3.ONE * 8000.0); add_child(_dome)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
