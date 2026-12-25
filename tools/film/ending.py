@@ -8,7 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 R = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")).replace("\\", "/") + "/"; W_ = R + "build/trailer/ending/"; FILM = R + "build/film/DefendAgainstZombeans-trailer"
 BLENDER = os.environ.get("BLENDER", r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"); FPS, SR = 60, 48000
-N, HIT, SEES, RUN = 410, 165, 1.46, 1.93; SLIPS = ((3.85, .20), (4.60, .28), (5.45, .36))    # as in ending_scene.py
+N, HIT, SEES, RUN = 410, 165, 1.06, 1.46; SLIPS = ((3.85, .20), (4.60, .28), (5.45, .36))    # as in ending_scene.py
 CARD = 4160                                                                                   # the old card's first frame: 26 bars of 8/3 s
 def ease(a, b, t): t = min(1, max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t)
 
@@ -65,7 +65,7 @@ def squeak(d, seed):
     x = sum(np.sin(k * ph) / k ** 1.3 for k in range(1, 6)); chatter = .55 + .45 * np.sign(np.sin(2 * np.pi * np.cumsum(38 + 30 * u) / SR)); chatter = sosfilt(butter(1, 400, fs=SR, output="sos"), chatter)
     x = x * chatter * np.sin(np.pi * np.clip(u, 0, 1)) ** .6 + .10 * r.normal(0, 1, len(t)) * np.sin(np.pi * u); x = sosfilt(butter(2, (500, 5200), "band", fs=SR, output="sos"), x); return np.stack([x, x], 1) * .075 / np.sqrt(np.mean(x ** 2) + 1e-9)
 def steps():
-    D = HIT / FPS - RUN; return [RUN + next(s for s in np.linspace(0, D, 4000) if 7 * s + 9 * s * s / (2 * D) >= n) for n in range(0, 9)]
+    D = HIT / FPS - RUN; return [RUN + next(s for s in np.linspace(0, D, 4000) if 5 * s + 3 * s * s / (2 * D) >= n) for n in range(0, 9)]
 def limit(x, top):
     from scipy.ndimage import maximum_filter1d, uniform_filter1d
     p = maximum_filter1d(np.abs(x).max(1), 480); g = np.minimum(1, top / np.maximum(p, 1e-9)); g = uniform_filter1d(maximum_filter1d(-g, 240) * -1, 240); return np.clip(x * g[:, None], -top, top)
@@ -78,7 +78,7 @@ def sound(before, song):
     v = 1 / FPS; hit = HIT / FPS + v                                   # the picture of this file runs one frame behind its sound
     bed = sfx("horde_far", -3, -25, low=900)[SR * 2:SR * 2 + n]; i = int(hit * SR); bed[:SR // 2] *= np.linspace(0, 1, SR // 2)[:, None]; w = np.ones(len(bed)); w[i:i + SR // 2] = 0; w[i + SR // 2:] = 1.8; w[i + SR // 2:i + SR] = np.linspace(0, 1.8, SR // 2); P(0, bed * w[:, None])      # the horde, far off
     for k, t in enumerate((.22, .38, .50, .62, .76, .88, 1.02)): P(t + v, sfx("ui/ui_hover_%d" % (k % 6 + 1), 5 + 2 * (k % 3), -13, (-.6, .5, -.3, .7, .2, -.7, .4)[k]))     # eyes open
-    P(.60, sfx("zombie_calm_1", 8, 3, -.1)); P(1.06, sfx("zombie_calm_8", 10, 3, .1)); P(SEES + v, sfx("zombie_alert_3", 9, 2)); P(SEES + v, sfx("jump_1", 4, -4))
+    P(.46, sfx("zombie_calm_1", 8, 3, -.1)); P(.80, sfx("zombie_calm_8", 10, 3, .1)); P(SEES + v, sfx("zombie_alert_3", 9, 2)); P(SEES + v, sfx("jump_1", 4, -4))
     P(RUN - .10, sfx("throw_1", 2, 0)); P(RUN + .05, sfx("leaper_1", 5, 2)[int(.10 * SR):]); st = steps()
     for k, t in enumerate(st): u = k / 8; P(t + v, sfx("footstep_%d" % (k * 3 % 16 + 1), 5 - 2 * u, 3 + 9 * u, .15 * (-1) ** k)); P(t + v, sfx("kill_pop_%d" % (k % 12 + 1), 7 - u * 5, -16 + 9 * u, .15 * (-1) ** k))
     d = hit - RUN - .15; w = np.random.default_rng(5).normal(0, 1, (int(d * SR), 2)); w = sosfilt(butter(2, (260, 2600), "band", fs=SR, output="sos"), w, axis=0) * (np.linspace(0, 1, len(w)) ** 4)[:, None]; P(hit - d, w * .16); P(hit - .42, sfx("zombie_attack_1", 3, 5)); P(hit - .30, sfx("groan_runner_1", 7, 4, cut=.29))
@@ -111,6 +111,8 @@ def join():
 if __name__ == "__main__":
     what = sys.argv[1]; os.makedirs(W_, exist_ok=True)
     if what == "render":
+        for n in (os.listdir(W_) if os.path.isdir(W_) else []):       # pictures left from another run would shine through as a ghost
+            if n[0] == "f" and n.endswith(".png") and n[1:5].isdigit(): os.remove(W_ + n)
         subprocess.run([BLENDER, "-b", "--factory-startup", "-t", "4", "-P", R + "tools/film/ending_scene.py", "--", R, W_, f"0-{N - 1}", *(sys.argv[2:4] or ["128"])], stdin=subprocess.DEVNULL, check=True)
     if what in ("comp", "film"):
         with ProcessPoolExecutor(4) as ex: list(ex.map(one, range(N), chunksize=4))

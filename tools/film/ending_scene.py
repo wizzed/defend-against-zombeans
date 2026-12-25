@@ -9,7 +9,7 @@ __file__ = _src; exec(compile(open(_src, encoding="utf8").read(), _src, "exec"))
 sc.render.threads = 4; sc.render.use_persistent_data = True; sc.cycles.seed = 0
 
 # ---------------------------------------------------------------- time, in seconds
-FPS = 60; HIT = 165 / FPS; SEES = 1.46; RUN = 1.93   # HIT is a whole frame: the first one on the glass
+FPS = 60; HIT = 165 / FPS; SEES = 1.06; RUN = 1.46   # HIT is a whole frame: the first one on the glass
 def ease(a, b, t): t = min(1, max(0, (t - a) / (b - a))); return t * t * (3 - 2 * t)
 def keys(ks, t, dur=.07):
     """ks: [(time, value or tuple)]. Holds each value, moves to the next one quickly."""
@@ -116,15 +116,20 @@ _, _, _, EYE, AT, LENS, SX, SY, _ = SHOTS["main"]; co.location = EYE; co.rotatio
 OWN = Vector((0, .47, 1.17)); X0, Y0 = 2.25, -9.5
 def run_u(t): return min(1, max(0, (t - RUN) / (HIT - RUN)))
 def step_phase(t):
-    """How many steps he has run: 7 a second at first, 16 at the end."""
-    s = max(0, min(t, HIT) - RUN); return 7 * s + (16 - 7) * s * s / (2 * (HIT - RUN))
+    """How many steps he has run: 5 a second at first, 8 at the end. Faster ones only look like shivering."""
+    s = max(0, min(t, HIT) - RUN); return 5 * s + (8 - 5) * s * s / (2 * (HIT - RUN))
+FAR, NEAR = 10.75, 1.25                                           # metres from the camera, at the start and on the glass
+def run_go(u):
+    """How much of the way is behind him. He grows on the screen by the same factor in the same time, a little more towards the end:
+    even steps over the ground would keep him small for ages and then fill the picture within three frames."""
+    return 1 - (FAR * (NEAR / FAR) ** (u ** 1.45) - NEAR) / (FAR - NEAR)
 SLIPS = ((3.85, .040, .20), (4.60, .055, .28), (5.45, .070, .36))   # when he slides down the glass, how far, how long (ending.py squeaks at the same times)
 def slide(t): return sum(d * ease(a, a + l, t) for a, d, l in SLIPS)
 def body(t):
     """Where he is: matrix, how far he is pushed into the glass, stretch along his height."""
-    u = run_u(t); go = u ** 2.0; ph = step_phase(t); r = ease(RUN - .02, RUN + .15, t)
-    hop = abs(math.sin(math.pi * ph)) * .13 * r; crouch = bump(t, RUN - .13, .10, .10); jumpy = bump(t, SEES, .05, .12)
-    yaw = keys([(0, 0), (.55, 38), (1.0, -40), (SEES - .04, 0)], t, .13) + 12 * (1 - go); tilt = keys([(0, 0), (.55, -4), (1.0, 5), (SEES, 0), (SEES + .16, 17), (RUN - .16, 0)], t, .10) + 11 * r * math.sin(math.pi * ph)
+    u = run_u(t); go = run_go(u); ph = step_phase(t); r = ease(RUN - .02, RUN + .15, t)
+    hop = abs(math.sin(math.pi * ph)) * .075 * r; crouch = bump(t, RUN - .13, .10, .10); jumpy = bump(t, SEES, .05, .12)
+    yaw = keys([(0, 0), (.42, 38), (.74, -40), (SEES - .06, 0)], t, .13) + 12 * (1 - go); tilt = keys([(0, 0), (.42, -4), (.74, 5), (SEES, 0), (SEES + .16, 17), (RUN - .16, 0)], t, .10) + 1.6 * r * math.sin(math.pi * ph)
     lean = -6 * crouch + 17 * r; feet = Vector((X0 * (1 - go), Y0 * (1 - go) + .0, SLOPE(Y0 * (1 - go)) + hop + .10 * jumpy)); Q = Matrix.Rotation(R(tilt), 4, "Y") @ Matrix.Rotation(R(-yaw), 4, "Z") @ Matrix.Rotation(R(-lean), 4, "X")
     leap = ease(HIT - .24, HIT - .01, t); own = OWN; at = feet + (Q.to_3x3() @ own); at.y = feet.y + .30 * (1 - go); push = 0.0
     k = t - HIT
@@ -133,14 +138,14 @@ def body(t):
     if k >= 0: at = end + Vector((0, push, -slide(t)))
     mix = leap if k < 0 else 1.0; tl = tilt * (1 - mix) + 8 * mix; yw = -yaw * (1 - mix) + 5 * mix; ln = lean * (1 - mix) + 15 * mix
     if k >= 0: tl += -5 * spring(k, 3.2, 6) + 5 + 0 - 5 + 1.6 * slide(t) / .165 * 2.2; yw += 0
-    sq = 1 - .20 * crouch + .07 * jumpy + .05 * r * math.sin(2 * math.pi * ph) + .10 * leap * (k < 0)
+    sq = 1 - .20 * crouch + .07 * jumpy + .025 * r * math.sin(2 * math.pi * ph) + .10 * leap * (k < 0)
     if k >= 0: sq = 1 - .17 * spring(k, 4.6, 8.5)
     return stand(at, own, ln, yw, tl), sq, k
 def frame(t):
     M, sq, k = body(t); on = k >= 0; push = .15 * spring(k + .012, 4.6, 8.5) if on else 0; deep = min(1, max(0, push / .15)); ph = step_phase(t); r = ease(RUN - .02, RUN + .12, t) * (0 if on else 1); u = run_u(t)
     gasp = ease(SEES, SEES + .06, t); open_ = keys([(0, .10), (SEES, .42), (SEES + .22, .16), (RUN - .02, 1.12)], t, .09)
     if on: open_ = 1 + .25 * spring(k, 4.6, 8)
-    out = ease(RUN, RUN + .16, t); flap = math.sin(2 * math.pi * ph * .5 + .6) * 34 * r; wide = 1 + .55 * (0 if on else 0)
+    out = ease(RUN, RUN + .16, t); flap = math.sin(2 * math.pi * ph * .5 + .6) * 20 * r; wide = 1 + .55 * (0 if on else 0)
     def own(L):
         """Everything that happens in his own space: mouth, stretch."""
         L = L.copy(); w = np.exp(-(((L[:, 0]) / .36) ** 2 + ((L[:, 2] - 1.02) / .25) ** 2) ** 2) * (L[:, 1] > 0); L[:, 2] += w * (1.085 - L[:, 2]) * (1 - open_)
@@ -155,7 +160,7 @@ def frame(t):
     for q in REC:
         n = q["name"]; L = q["L"]
         if n == "arm":
-            sx, i = q["sx"], q["i"]; a = M @ Vector((sx * .43, .02, .93 * sq)); calm = Vector((sx * .66, .12, .50)); up = Vector((sx * (.62 + .10 * math.sin(2 * math.pi * ph * .5 + i * 2)), .34, 1.50 + .17 * math.sin(2 * math.pi * ph * .5 + i * math.pi))); gs = Vector((sx * .58, .40, 1.12))
+            sx, i = q["sx"], q["i"]; a = M @ Vector((sx * .43, .02, .93 * sq)); calm = Vector((sx * .66, .12, .50)); up = Vector((sx * (.62 + .05 * math.sin(2 * math.pi * ph * .5 + i * 2)), .34, 1.50 + .10 * math.sin(2 * math.pi * ph * .5 + i * math.pi))); gs = Vector((sx * .58, .40, 1.12))
             h = calm.lerp(gs, gasp * .55 * (1 - ease(SEES + .15, SEES + .3, t))); h = M @ h.lerp(up, ease(RUN - .06, RUN + .10, t)); g = HANDS0[i] + Vector((0, 0, -slide(t) * (1.7 if i else .15)))
             h = h.lerp(Vector((g.x, h.y, g.z)), ease(HIT - .16, HIT, t)); h = h.lerp(g, ease(HIT - .05, HIT, t)) if not on else g + Vector((0, .05 * max(0, spring(k, 5, 9)), 0))
             p, d = arm_curve(a, h, sx, -.03 if on else -.03); T = turn_between(q["d0"], d); kk = q["k"]; P = p[kk] + np.einsum("nij,nj->ni", T[kk], q["off"]); pr = dict(q["pr"]); pr["c"] = pr["c"] + np.array((0, g.z - HANDS0[i].z)) - dz[[0, 2]]; P = flat(P, pr)
@@ -173,12 +178,12 @@ def frame(t):
         if q.get("state") != on: q["state"] = on; me.color_attributes["Color"].data.foreach_set("color", np.hstack([q["col"] if on else q["free"], np.ones((len(P), 1))]).astype(np.float32).ravel())
     # eyes: where they look, how far the lids are down
     G0, G1 = (-.12, 1, -.03), (.07, 1, -.10); T_ = HIT
-    both = keys([(0, (0, 1, 0, 0, 1, 0)), (.47, (.12, 1, .05, .12, 1, .05)), (.92, (-.14, 1, .10, -.14, 1, .10)), (SEES - .06, (-.03, 1, .05, .03, 1, .05)), (T_ - .02, G0 + G1), (T_ + .85, (.42, 1, -.38, .07, 1, -.10)), (T_ + 1.25, (.42, 1, -.38, .50, 1, -.42)), (T_ + 1.95, (-.12, 1, .34, .45, 1, -.30)), (T_ + 2.55, (.45, 1, .10, -.48, 1, .12)), (T_ + 3.15, (-.10, 1, .0, .06, 1, -.02))], t, .07)
+    both = keys([(0, (0, 1, 0, 0, 1, 0)), (.38, (.12, 1, .05, .12, 1, .05)), (.68, (-.14, 1, .10, -.14, 1, .10)), (SEES - .06, (-.03, 1, .05, .03, 1, .05)), (T_ - .02, G0 + G1), (T_ + .85, (.42, 1, -.38, .07, 1, -.10)), (T_ + 1.25, (.42, 1, -.38, .50, 1, -.42)), (T_ + 1.95, (-.12, 1, .34, .45, 1, -.30)), (T_ + 2.55, (.45, 1, .10, -.48, 1, .12)), (T_ + 3.15, (-.10, 1, .0, .06, 1, -.02))], t, .07)
     dizzy = .35 * bump(k, .05, .05, .6) if on else 0
     small = keys([(0, 1), (SEES, .62), (RUN, .80), (T_ - .01, .55), (T_ + .16, 1)], t, .06)
     for i in (0, 1):
         g = both[:3] if i == 0 else both[3:]; w = 16 * k + i * 2.4; look(i, (g[0] + dizzy * math.cos(w), 1, g[2] + dizzy * math.sin(w)), small)
-        s = max(bump(t, .82, .05, .07), bump(t, SEES + .27, .05, .08), .35 * bump(t, RUN - .15, .1, .1), bump(t, T_ + 1.62 + .05 * i, .07, .10), bump(t, T_ + 2.95, .06, .09) if i == 0 else bump(t, T_ + 3.32, .06, .09)); s = max(s, .16 * ease(T_ + .3, T_ + .6, t) * (1 if i else 0))
+        s = max(bump(t, .60, .05, .07), bump(t, SEES + .27, .05, .08), .35 * bump(t, RUN - .15, .1, .1), bump(t, T_ + 1.62 + .05 * i, .07, .10), bump(t, T_ + 2.95, .06, .09) if i == 0 else bump(t, T_ + 3.32, .06, .09)); s = max(s, .16 * ease(T_ + .3, T_ + .6, t) * (1 if i else 0))
         L = own(lid_points(i, s) + np.array((0, pop, 0))); P = app(M, L); pr = dict(REC_EYE[i]["pr"]); pr["at"] = -.007; P = flat(P, pr); LIDS[i].data.vertices.foreach_set("co", P.astype(np.float32).ravel()); LIDS[i].data.update(); LIDS[i].hide_render = s < .02
     # light, glass, camera
     horde(t); dawn = ease(0, .7, t); flash = 1.0 + .45 * math.exp(-k * 16) if on else 0
@@ -189,7 +194,7 @@ def frame(t):
     for i, (o, n, v) in enumerate(BREATH): o.hide_render = not on; n.inputs["To Max"].default_value = v * (ease(.0, .5, k) if i > 1 else ease(0, .10, k)) * (1 + (.55 * math.sin(4.2 * k) if i > 1 else 0))
     g = min(1, .25 + .75 * ease(-.017, .085, k)) if on else 0
     for o in CR: o.hide_render = not on; o.scale = (max(g, .01), 1, max(g, .01)); o.location = (CC[0] * (1 - g), 0, CC[1] * (1 - g))
-    q = math.exp(-k * 9) if on else 0; thump = .0035 * abs(math.sin(math.pi * ph)) * u ** 3 * (0 if on else 1); f = round(k * FPS); a = (1, -.8, .7, -1, .5, -.6, .4, -.3)[f % 8] if on else 0; b = (-.6, 1, -.9, .5, .8, -.5, -.3, .4)[f % 8] if on else 0
+    q = math.exp(-k * 9) if on else 0; thump = .0015 * abs(math.sin(math.pi * ph)) * u ** 3 * (0 if on else 1); f = round(k * FPS); a = (1, -.8, .7, -1, .5, -.6, .4, -.3)[f % 8] if on else 0; b = (-.6, 1, -.9, .5, .8, -.5, -.3, .4)[f % 8] if on else 0
     cam.shift_x = -SX + .024 * q * a; cam.shift_y = -SY + .020 * q * b + thump; co.rotation_euler = ROT0; co.rotation_euler.rotate_axis("Z", R(2.2 * q * b)); cam.dof.focus_distance = max(1.35, EYE[1] - p.y + .05) if not on else EYE[1] + .1; cam.dof.aperture_fstop = .55 + .95 * ease(0, 1, u) if not on else 1.5
 
 want = []
