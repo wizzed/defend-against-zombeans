@@ -41,7 +41,7 @@ func _crank() -> void:
 	await console(func() -> void:
 		var c: SirenConsole = Game.hud.screen; say("open")
 		for v in [60, 120, 180, 240]: await point(stage_at(SirenConsole.DIAL + Vector2.from_angle(c._angle(v)) * 235.0), 0.28); await tap(); say("mark", {"to": v})
-		var x := find_button("MAX", c); await point(mid(x), 0.45); say("hover"); await pause(0.55); await tap(); say("max"); await pause(1.6))
+		var x := find_button("MAX", c); await point(mid(x), 0.45); say("hover"); await pause(0.55); await tap(); say("max"); await pause(0.5); x = find_button("Set it!", c); await point(mid(x), 0.45); await tap(); await pause(1.2))
 
 ## The gold button.
 func _bell() -> void:

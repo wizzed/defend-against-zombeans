@@ -205,12 +205,17 @@ func dial(caption: String, times := 1) -> void:
 	if x == null: return
 	await point(mid(x))
 	for k in times: await think(0.3); await tap()
-	await pause(0.3); say("dial", {"to": s.volume})
+	await pause(0.3); await set_dial()
+## The dial is only a wish until this is pressed.
+func set_dial() -> void:
+	var x := find_button("Set it!", Game.hud.screen)
+	if x: await point(mid(x), 0.5); await think(0.2); await tap(); await pause(0.4)
+	say("dial", {"to": s.volume})
 ## Straight to a mark on the dial, with a click on the rim.
 func quiet_to(v: int) -> void:
 	await console(func() -> void:
 		var c: SirenConsole = Game.hud.screen
-		await point(stage_at(SirenConsole.DIAL + Vector2.from_angle(c._angle(v)) * 235.0), 0.7); await think(0.5); await tap(); await pause(0.4); say("dial", {"to": s.volume}))
+		await point(stage_at(SirenConsole.DIAL + Vector2.from_angle(c._angle(v)) * 235.0), 0.7); await think(0.5); await tap(); await pause(0.3); await set_dial())
 func stage_at(q: Vector2) -> Vector2: return cur if Game.hud.screen == null else Game.hud.screen.stage.get_global_transform_with_canvas() * q
 
 func armory(what: Callable) -> void:
