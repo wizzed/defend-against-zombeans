@@ -40,9 +40,8 @@ var continued := 0
 var kps := 0.0
 var peak_kps := 0.0
 ## Kills a second by what players fire themselves (last blow: guns, their blasts, thrown things), averaged over about
-## five seconds, and all of them so far. Host only. hand_share() is their part of the village's pace, 0..1.
+## five seconds. Host only. hand_share() is their part of the village's pace, 0..1.
 var hand_kps := 0.0
-var hand_kills := 0
 var _hand_was := -1
 func hand_share() -> float: return clampf(hand_kps / kps, 0.0, 1.0) if kps > 0.5 else 0.0
 var peak_volume := 0.0
@@ -76,7 +75,7 @@ func reset(seed_value := 0) -> void:
 	_gated = BossManager.patient or not (Game.flag("test") or Game.flag("ring"))
 	kills = 0; run_time = 0; relax_time = 0; kps = 0; peak_kps = 0; peak_volume = 0
 	overdrives = 0; buildings_built = 0; peak_guns = 0; xp = 0.0; boss_hand = 0.0; boss_n = 0; _next_ms = 0; continued = 0; after = 0; goal_time = -1.0; boss_time = -1.0
-	hand_kps = 0; hand_kills = 0; _hand_was = -1
+	hand_kps = 0; _hand_was = -1
 	splits.clear(); stats.clear(); _hist.clear()
 
 func set_phase(p: Phase) -> void:
@@ -172,7 +171,7 @@ func _physics_process(dt: float) -> void:
 		if Game.horde:
 			var by := int(Game.horde.kills_by[HordeManager.Src.PLAYER])
 			if _hand_was < 0 or by < _hand_was: _hand_was = by
-			hand_kps = lerpf(hand_kps, (by - _hand_was) * 4.0, 0.05); hand_kills += by - _hand_was; _hand_was = by
+			hand_kps = lerpf(hand_kps, (by - _hand_was) * 4.0, 0.05); _hand_was = by
 			peak_guns = maxi(peak_guns, RunScore.guns_now())
 		_hist.append(kills + after)
 		if _hist.size() > 13: _hist.remove_at(0)
