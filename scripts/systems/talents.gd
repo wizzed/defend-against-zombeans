@@ -33,6 +33,10 @@ static var rid := ""
 static var running := false
 ## What this run brought in, for the last screen.
 static var gained := 0
+## Nobody at this machine has finished a game yet: the one being played pays for a talent at least, see _over().
+static var first := false
+## Scripted runs get that only when they ask: this before the start, or --first.
+static var ask_first := false
 
 static func load_data() -> void:
 	if not all.is_empty(): return
@@ -153,7 +157,8 @@ static func pack() -> Dictionary:
 static func begin(s: Dictionary) -> void:
 	load_data()
 	if GameState.active(): harvest()
-	running = false; own = allowed() and wanted(); team = clean(s.get("team")); kits.clear(); rid = str(s.get("rid", "")); gained = 0
+	running = false; own = allowed() and wanted(); team = clean(s.get("team")); kits.clear(); rid = str(s.get("rid", "")); gained = 0; first = _newcomer()
+	if not GameState.phase_changed.is_connected(_over): GameState.phase_changed.connect(_over)
 ## Does this player bring anything of their own? And does anybody or the base in this run?
 static func grown() -> bool: return own and not _mine(["you"]).is_empty()
 static func used() -> bool: return not team.is_empty() or grown() or GameState.stats.values().any(func(s: Dictionary) -> bool: return float(s.get("grown", 0.0)) > 0.0)
@@ -199,7 +204,24 @@ static func worth(kills: int, gates: int, won: bool, goal: int) -> int:
 static func harvest(won := false) -> int:
 	if rid == "" or not running or (Game.automated() and not Game.flag("talents")): return 0
 	var given: Dictionary = garden().get_or_add("given", {}); var n := roundi(worth(GameState.kills, GameState.gates(), won, GameState.goal) * (factor(Net.my_id(), &"seeds") if own else 1.0)) - int(given.get(rid, 0))
-	if n <= 0: return 0
+	return _give(n) if n > 0 else 0
+static func _give(n: int) -> int:
+	var given: Dictionary = garden().get_or_add("given", {})
 	given[rid] = int(given.get(rid, 0)) + n; garden()["seeds"] = seeds() + n; gained += n
 	while given.size() > KEEP: given.erase(given.keys()[0])
 	Platform.local.save(); return n
+## What the cheapest talent costs that can grow first.
+static func least() -> int:
+	load_data(); var n := CAP
+	for t in all: if t.from.is_empty(): n = mini(n, int(t.price))
+	return n
+## Once per profile: the garden remembers it, and whoever has a finished game on record from before that is no newcomer.
+static func _newcomer() -> bool:
+	if garden().get("first", false) or (Game.automated() and not ask_first and not Game.flag("first")): return false
+	var d := Records._data(); return d.runs.is_empty() and (d.get("furthest", {}) as Dictionary).is_empty()
+## The end of a game, after harvest(). The first one a player finishes, won or lost, pays for one talent at least: losing has to
+## feel like a start. Walking out is not finishing.
+static func _over(p: GameState.Phase) -> void:
+	if not first or rid == "" or not running or not p in [GameState.Phase.VICTORY, GameState.Phase.DEFEAT]: return
+	first = false; garden()["first"] = true
+	_give(maxi(0, least() - int(garden().get("given", {}).get(rid, 0))))

@@ -66,7 +66,8 @@ func bolts(t: float) -> int:
 	return n
 
 func _towers() -> void:
-	wake(); await sweep(); p.max_hp = 1e7
+	# The boss of the part before has lifted the dial, and it goes back to nothing now.
+	await sweep(); await until(func() -> bool: return s.volume == 0 and s.relaxed, 30.0); wake(); p.max_hp = 1e7
 	p.teleport(ground(0, -112)); await secs(2.5); p.hp = 1e7; var n := await bolts(8.0); check(n == 0 and p.hp == 1e7, "at the last front line nobody is shot at (%d bolts)" % n)
 	p.teleport(ground(0, -132)); n = await bolts(8.0); check(n > 4 and p.hp < 1e7 - 100.0, "standing still at -132: %d bolts, %.0f damage" % [n, 1e7 - p.hp])
 	# Before the line you can dodge, past it you cannot.

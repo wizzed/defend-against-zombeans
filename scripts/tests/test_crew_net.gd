@@ -269,7 +269,6 @@ func _win() -> void:
 	GameState.add_kills(GameState.goal - GameState.kills, 1); check(await soon(func() -> bool: return Game.bosses.colossus != null and GameState.phase == GameState.Phase.BOSS, 25.0), "the Colossus comes"); await wait(6.0); var c := Game.bosses.colossus
 	for k in 60:
 		if c.dead: break
-		c._pain = -1e12
 		for q in c.parts: if q.weak and q.hp > 0.0: h.damage(c.horde_id, 1e6, 0, HordeManager.Src.PLAYER, 1, 0.0, q.name)
 		h.damage(c.horde_id, 2e5, 0, HordeManager.Src.PLAYER, 1); await wait(0.4)
 	check(c.dead, "and falls"); check(await soon(func() -> bool: return Game.hud.screen_name == "summary", 30.0), "the summary opens"); await wait(0.5)

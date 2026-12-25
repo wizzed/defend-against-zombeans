@@ -106,7 +106,7 @@ func _simplify() -> void:
 func _put() -> void: _simplify(); world.scale = Vector2(zoom, zoom); world.position = size * 0.5 - at * zoom
 
 func _input(e: InputEvent) -> void:
-	if not is_visible_in_tree() or Game.hud and Game.hud.screen: return
+	if not is_visible_in_tree() or Game.hud and Game.hud.screen and not Game.hud.screen.is_ancestor_of(self): return  # The defeat card can hold the tree.
 	var m := get_local_mouse_position()
 	if e is InputEventMouseButton:
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:

@@ -158,7 +158,7 @@ func _xp() -> void:
 	# A boss
 	var l := o.level; var half := (Boons.need(l + 1) - Boons.need(l)) * Boons.XP_BOSS; var was := GameState.xp; o.boss_down(); check(near(GameState.xp - was, half), "a boss is half a level")
 	# Level and guns
-	GameState.xp = Boons.need(30); await steps(3); check(near(p.weapons.damage_mult(), 2.16) and near(Game.gadgets._mult(1), 2.16), "level 30 hits x%.2f" % p.weapons.damage_mult())
+	GameState.xp = Boons.need(30); await steps(3); check(near(p.weapons.damage_mult(), 2.45) and near(Game.gadgets._mult(1), 2.45), "level 30 hits x%.2f" % p.weapons.damage_mult())
 
 # ---------------------------------------------------------------- picking
 
@@ -355,7 +355,7 @@ func _each() -> void:
 	for x: Building in b.of_kind("barracks").duplicate(): cmd(&"build", &"cmd_sell", [x.uid])
 	# Zombies
 	await more("popcorn", func() -> float: await clean(); var i := still(0, 0, -40); var j := still(1, 1.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], DB.tiers[0].hp * 0.4, 0.05)
-	await more("bad_lunch", func() -> float: await clean(); var i := still(2, 0, -40); var j := still(3, 2.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], 100.0, 0.05)
+	await more("bad_lunch", func() -> float: await clean(); var i := still(2, 0, -40); var j := still(3, 2.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], 30.0, 0.05)
 	var ar := DB.tiers[3].armor; await ratio("rusty_armor", func() -> float: await clean(); var i := still(3, 0, -40); h.damage(i, 100.0); return 1e6 - h.hp[i], (1.0 - ar * 0.5) / (1.0 - ar), 0.05)
 	await ratio("wet_socks", func() -> float: await clean(); seed(9); return h.spd[h.spawn(1, 0, -40)], 0.8); await ratio("wet_socks", func() -> float: await clean(); seed(9); return h.spd[h.spawn(0, 0, -40)], 1.0)
 	var around := func(set_up: Callable, count: Callable) -> int:

@@ -93,9 +93,9 @@ func _economy() -> void:
 	Economy.bank = {"usd": 100}
 	p.teleport(Vector3(-11, 0.2, -1)); await steps(3)
 	p.weapons.buy("pump"); check(not "pump" in p.weapons.owned and Economy.bank.usd == 100, "cannot buy without money")
-	Economy.bank.usd = 1000
-	p.weapons.buy("pump"); check("pump" in p.weapons.owned and p.weapons.current_id() == "pump" and Economy.bank.usd == 780, "bought and equipped the pump")
-	p.weapons.buy("pump"); check(Economy.bank.usd == 780, "no double charge")
+	Economy.bank.usd = 1000; var pump := int(DB.weapon("pump").cost.usd)
+	p.weapons.buy("pump"); check("pump" in p.weapons.owned and p.weapons.current_id() == "pump" and Economy.bank.usd == 1000 - pump, "bought and equipped the pump")
+	p.weapons.buy("pump"); check(Economy.bank.usd == 1000 - pump, "no double charge")
 	if not Game.build.of_kind("armory").is_empty():
 		home(); await steps(2); p.weapons.buy("revolvers"); check(not "revolvers" in p.weapons.owned, "no shopping far from the Armory"); p.teleport(Vector3(-11, 0.2, -1)); await steps(3)
 	p.buy_gear("vest"); check(p.gear.vest == 1 and is_equal_approx(p.max_hp, 150.0) and is_equal_approx(p.hp, 150.0), "vest adds 50 HP")
@@ -131,7 +131,8 @@ func _guns() -> void:
 	# Headshot, reload, alt fire, chain, EMP.
 	h.clear(); home(); p.weapons.equip(2, "pistol"); p.weapons.refill_all(); p.weapons.cancel(); await steps(25)
 	var i := dummy(0, 6.0, 0.0, 20.0); await steps(4); aim_at(i, 0.55); p.bot_press("fire"); await steps(4)
-	check(h.live[i] == 0, "one pistol headshot drops a Shambler")
+	check(h.live[i] == 1, "one pistol headshot is not enough"); await steps(20); aim_at(i, 0.55); p.bot_press("fire"); await steps(4)
+	check(h.live[i] == 0, "two drop a Shambler")
 	p.bot_press("reload"); await steps(5); check(p.weapons.reloading <= 0.0, "a pistol never reloads"); var n0 := int(GameState.stats[p.peer].get("shots", 0)); p.bot_fire(true); await steps(600); p.bot_fire(false)
 	check(int(GameState.stats[p.peer].shots) - n0 > 35, "and never runs dry: %d shots in ten seconds" % (int(GameState.stats[p.peer].shots) - n0))
 	var mag := p.weapons.mag_size("carbine"); p.weapons.give("carbine"); await steps(25); p.weapons.ammo.carbine = mag - 9; p.weapons.reserve.carbine = mag * 6; p.bot_press("reload"); await steps(5)

@@ -18,6 +18,10 @@ var haz_dps := PackedFloat32Array()
 var haz_slow := PackedFloat32Array()
 ## 1 on a Tar Pit: slow ground that also sticks and burns. Steep rock is only slow.
 var tar := PackedByteArray()
+## What lies flat on the ground here, 0 for nothing: traps, pads, flags. Zombeans walk over it and tear at it on the way.
+var floors := PackedInt32Array()
+## Beside a building, walls and the Siren not counted: its uid. Whoever runs past on the way to somebody farther off stops and breaks it.
+var beside := PackedInt32Array()
 ## 1 inside the player's Build Border.
 var border := PackedByteArray()
 var height := PackedFloat32Array()
@@ -36,7 +40,7 @@ func _init() -> void:
 	Land.lay_out()
 	for a in [extra, haz_dps, haz_slow, height, dirx, dirz, dist]:
 		a.resize(N * N); a.fill(0.0)
-	block.resize(N * N); leap.resize(N * N); border.resize(N * N); tar.resize(N * N)
+	block.resize(N * N); leap.resize(N * N); border.resize(N * N); tar.resize(N * N); floors.resize(N * N); beside.resize(N * N)
 
 static func cell_of(x: float, z: float) -> int:
 	return clampi(int((z + HALF) * 0.5), 1, N - 2) * N + clampi(int((x + HALF) * 0.5), 1, N - 2)

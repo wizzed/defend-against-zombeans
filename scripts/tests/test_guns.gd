@@ -272,8 +272,8 @@ func _perk_vector() -> void:
 	perk_ok("vector", 3, a[0] == 2 and c[0] == 2 and deep >= 4 and tight < wide * 0.4, "%d in a line at first, %d once it is warm; spread %.2f to %.2f" % [c[0], deep, wide, tight])
 	var x: Array = await best("vector", 4, cluster.bind(8.0, 5.0)); var y: Array = await best("vector", 5, cluster.bind(8.0, 5.0)); perk_ok("vector", 5, x[0] == 1 and y[0] >= 6, "a kill hurts %d, %d at Mk IV" % [y[0], x[0]])
 func _perk_plasmasmgs() -> void:
-	var a: Array = await one("plasmasmgs", 2, cluster); var c: Array = await one("plasmasmgs", 3, cluster); perk_ok("plasmasmgs", 3, a[0] == 5 and c[0] == 10, "%d hurt, %d at Mk II" % [c[0], a[0]])
-	var s := await pulls("plasmasmgs", 5, 8, cluster); perk_ok("plasmasmgs", 5, s[7][0] >= 12 and s[6][0] <= 10 and s[7][1] > s[6][1] * 6.0, "hurt per shot %s, ball %.0f damage against %.0f" % [str(s.map(func(x: Array) -> int: return x[0])), s[7][1], s[6][1]])
+	var a: Array = await one("plasmasmgs", 2, cluster); var c: Array = await one("plasmasmgs", 3, cluster); perk_ok("plasmasmgs", 3, a[0] == 7 and c[0] == 13, "%d hurt, %d at Mk II" % [c[0], a[0]])
+	var s := await pulls("plasmasmgs", 5, 8, cluster); perk_ok("plasmasmgs", 5, s[7][0] >= 14 and s[6][0] <= 13 and s[7][1] > s[6][1] * 6.0, "hurt per shot %s, ball %.0f damage against %.0f" % [str(s.map(func(x: Array) -> int: return x[0])), s[7][1], s[6][1]])
 func _perk_carbine() -> void:
 	var a: Array = await one("carbine", 2, line); var c: Array = await one("carbine", 3, line)
 	var a2: Array = await one("carbine", 2, line.bind(1, 8.0, 1.0, 3)); var c2: Array = await one("carbine", 3, line.bind(1, 8.0, 1.0, 3)); var d := DB.weapon("carbine")

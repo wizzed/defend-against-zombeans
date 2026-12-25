@@ -19,8 +19,7 @@ func _relax() -> void:
 	Game.director.process_mode = PROCESS_MODE_DISABLED; h.clear(); await secs(2.3); Game.director.process_mode = PROCESS_MODE_INHERIT; cmd(&"siren", &"cmd_set_volume", [0])
 	check(s.volume == 0 and not s.relaxed, "silence takes a moment"); await secs(5.3); check(s.relaxed, "5 s later it is Relax Mode")
 	for k in 40: h.spawn(k % 5, -20 + k, -30)
-	Game.bosses.spawn_miniboss("hulk", Vector3(0, 0, -34)); Game.bosses.spawn_miniboss("broodmother", Vector3(20, 0, -34)); Game.bosses.spawn_miniboss("dreadnought", Vector3(-20, 0, -34))
-	await secs(2.0)
+	await secs(2.0)  # No big ones: there is no Relax Mode with a boss around.
 	var hps := {}; for x: Building in b.buildings.values(): hps[x.uid] = x.hp
 	p.teleport(ground(0, -30 if Terrain.canyon() else -10)); p.hp = p.max_hp  # Outside the border they would wake up.
 	for i in LootManager.MAX: Game.loot._release(i)
@@ -31,7 +30,8 @@ func _relax() -> void:
 	var z2 := 0.0; for l in h.lists: for i in l: z2 += h.hp[i] if h.live[i] else 0.0
 	check(GameState.kills == kills and h.alive_count == alive and absf(z2 - zhp) < 1.0, "no turret, trap or soldier fires (%d kills, %.0f damage)" % [GameState.kills - kills, zhp - z2])
 	check(Economy.bank.usd - usd == 0, "and a minute of peace pays nothing (+%d)" % (Economy.bank.usd - usd)); check(is_instance_valid(t), "the gatling still stands")
-	await sweep()
+	Game.director.process_mode = PROCESS_MODE_DISABLED; Game.bosses.spawn_miniboss("hulk", Vector3(0, 0, -34)); await steps(4); check(s.volume == s.cap() / 2 and not s.relaxed, "a boss ends the peace: Siren at half (%d)" % s.volume)
+	await sweep(); await steps(4); check(s.volume == 0, "and without it the Siren is silent again"); await secs(6.0); check(s.relaxed, "and they sleep"); Game.director.process_mode = PROCESS_MODE_INHERIT
 	# A ceasefire in the middle of a fight: what is already in the air lands, then it is over.
 	wake(); for k in 7: lay("steel_wall", Vector3(-12 + k * 4, 0, -24), 0, 3.0)
 	for kind in ["hulk", "broodmother", "dreadnought"]: Game.bosses.spawn_miniboss(kind, ground(-14 + 14 * Game.bosses.active.size(), -40))
@@ -142,7 +142,6 @@ func _victory() -> void:
 		cmd(&"siren", &"cmd_set_volume", [0]); check(not s.relaxed, "no Relax from a dead Siren"); await secs(6.0)
 		for k in 60:
 			if c.dead: break
-			c._pain = -1e12 # It lets players hurt it only so fast. Not what this is about.
 			for q in c.parts: if q.weak and q.hp > 0.0: h.damage(c.horde_id, 1e6, 0, HordeManager.Src.PLAYER, 1, 0.0, q.name)
 			h.damage(c.horde_id, 2e5, 0, HordeManager.Src.PLAYER, 1); await secs(0.5)
 		check(c.dead, "%d: it falls" % goal); b.damage(1, 1e6, &"boss"); await steps(2); check(GameState.phase != GameState.Phase.DEFEAT, "falling debris cannot take the win away"); 

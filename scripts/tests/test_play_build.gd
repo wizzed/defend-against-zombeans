@@ -60,7 +60,8 @@ func _shelf() -> void:
 	var by := h.kills_by[HordeManager.Src.HAZARD]; var mine := int(GameState.stats.get(1, {}).get("kills", 0)); var ids: Array[int] = []
 	for k in 10: ids.append(still(0, sp.position.x - 1.0 + (k % 3), sp.position.z - 1.0 + (k / 3) * 0.7, 6.0))
 	await secs(3.0); var fed := h.kills_by[HordeManager.Src.HAZARD] - by
-	check(fed == 10 and absf(sp.max_hp() - sp.hp - 10.0) < 0.1, "spikes: %d kills cost it %.0f health" % [fed, sp.max_hp() - sp.hp]); check(int(GameState.stats.get(1, {}).get("kills", 0)) - mine == 10, "and count for whoever laid them")
+	# One for each of them, and what they knocked off it themselves: they smash whatever they stand on.
+	check(fed == 10 and sp.max_hp() - sp.hp > 9.9 and sp.max_hp() - sp.hp < 80.0, "spikes: %d kills cost it %.0f health" % [fed, sp.max_hp() - sp.hp]); check(int(GameState.stats.get(1, {}).get("kills", 0)) - mine == 10, "and count for whoever laid them")
 	var i := still(3, sp.position.x, sp.position.z); await steps(4); var hp := h.hp[i]; await secs(2.0); var plain := hp - h.hp[i]
 	h.fury = 2.0; Game.dawn.process_mode = PROCESS_MODE_DISABLED; hp = h.hp[i]; await secs(2.0); check(absf((hp - h.hp[i]) / plain - 2.0) < 0.15, "x%.2f under a sun that doubles everything" % ((hp - h.hp[i]) / plain)); h.fury = 1.0; Game.dawn.process_mode = PROCESS_MODE_INHERIT
 	h.slow(i, 0.5, 9.0); await steps(2); hp = h.hp[i]; await secs(2.0); check(absf((hp - h.hp[i]) / plain - 1.35) < 0.1, "x%.2f on somebody who is chilled" % ((hp - h.hp[i]) / plain)); h.clear()
@@ -284,7 +285,7 @@ func _posts(on: bool) -> void:
 
 func _traps() -> void:
 	_posts(false); rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
-	for q in [["spikes", 18.0], ["grinder", 140.0], ["mega_grinder", 900.0]]:
+	for q in ["spikes", "grinder", "mega_grinder"].map(func(id: String) -> Array: return [id, float(DB.building(id).lv("dps", 1))]):
 		var x := lay(q[0], Vector3(0, 0, -20)); var i := still(0, x.position.x, x.position.z); var hp := h.hp[i]; await secs(2.0)
 		var dps := (hp - h.hp[i]) / 2.0; check(absf(dps - q[1]) < q[1] * 0.12, "%s bites for %.0f a second" % [q[0], dps])
 		if q[0] == "mega_grinder": h.hp[i] = 1.0; var before := Game.loot.count(); await secs(0.4); check(h.live[i] == 0 and Game.loot.count() > before and is_equal_approx(b.usd_bonus(x.position), float(x.data.p("usd_bonus"))), "and pays for the meal")

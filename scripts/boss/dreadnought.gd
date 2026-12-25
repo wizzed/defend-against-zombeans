@@ -26,7 +26,7 @@ var _lungs := false
 
 func _init() -> void:
 	kind = "dreadnought"; display_name = "War-Horn Dreadnought"
-	max_hp = 24000.0; height = 13.0; radius = 3.6; base_speed = 2.7; grit = 62.0; player_grit = 110.0; slow_take = 0.6; hide = 0.8
+	max_hp = 24000.0; height = 13.0; radius = 3.6; base_speed = 2.7; grit = 62.0; slow_take = 0.6; hide = 0.8
 	loot = {"pay": 1.15}
 
 func _setup() -> void:

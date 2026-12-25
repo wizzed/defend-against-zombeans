@@ -39,17 +39,10 @@ const FINAL_LASTS := 110.0
 ## The same for the shortest games: few guns, a small hall, and it stands in front of it for half the fight.
 const FINAL_LASTS_SHORT := 340.0
 ## A purse is this many seconds of what the village earns right now, or this times the root of the kills so far, whichever is more.
-const PURSE := 20.0
+const PURSE := 10.0
 const PURSE_LEAST := 28.0
 ## Seconds the relit Dawn Engine is left in peace.
 const SUN_REST := 45.0
-## What a village on par has when it rings for The Colossus, by goal: guns counted GUN by level, all of it worth STAGE more for
-## each stage of the Dawn Engine and MARK more for each mark of the best gun in anybody's hands. Set a little under the weakest
-## saves of runs that won: 1M 48 to 154 guns, 300K 40 to 91, 50K 30 to 40 and no engine yet.
-const PAR: Array[Vector2] = [Vector2(50000, 60), Vector2(300000, 330), Vector2(1000000, 440), Vector2(5000000, 550)]
-const GUN: Array[float] = [0.0, 1.0, 1.9, 3.3]
-const STAGE := 0.12
-const MARK := 0.03
 ## Bodies that answer each roar.
 const SURGE := 200.0
 ## Enraged, this many times as many, and a tier up.
@@ -88,7 +81,7 @@ func _exit_tree() -> void:
 	if Game.bosses == self: Game.bosses = null
 
 func _ready() -> void:
-	GameState.goal_reached.connect(count_full); GameState.gate_reached.connect(func() -> void: if Net.is_host(): host_event(&"ev_gate_full", []))
+	GameState.goal_reached.connect(count_full)
 	GameState.phase_changed.connect(_on_phase)
 
 func host_event(ev: StringName, args: Array) -> void: Net.broadcast(&"bosses", ev, args)
@@ -121,7 +114,8 @@ func ev_resize(uid: int, k: float) -> void:
 
 ## How much of a blow on the Town Hall lands. Host only.
 func hall_blow(amount: float, final: bool) -> float:
-	if final and Game.dawn and Game.dawn.lit and (colossus == null or colossus.ready_for >= 0.99): return amount
+	# The Colossus has eyes for nobody but the crew while one of them stands: no stray blow of its costs the village its hall.
+	if final and colossus and colossus.prey(INF): return 0.0
 	var got := minf(amount, _hall_room); _hall_room -= got
 	return got
 func _hall_tick(dt: float) -> void:
@@ -168,8 +162,6 @@ func ring_gate() -> void:
 func ev_called(on: bool) -> void:
 	called = on
 	if on and Game.hud and not Game.automated(): Audio.play(&"miniboss_warn")
-func ev_gate_full() -> void:
-	if Game.hud: Game.hud.banner("RING THE SIREN", "%s next. Until then kills do not count" % next_names(), UI.RED, "horns")
 func ev_gate_open() -> void:
 	called = false; GameState.pass_gate()
 	if GameState.grit() > 1.0 and Game.hud: Game.hud.toast("The horde learned from that: %d%% tougher now" % roundi((GameState.grit() - 1.0) * 100.0), UI.RED)
@@ -215,7 +207,7 @@ func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might:
 		Game.horde.bigs[slot] = b; b.horde_id = -slot - 2
 	b.part_broken.connect(func(n: String) -> void: part_broken.emit(n))
 	if b.final_boss:
-		colossus = b; finale = Finale.MARCH; b.meet(readiness())
+		colossus = b; finale = Finale.MARCH
 		b.phase_changed.connect(func(p: int) -> void: boss_phase.emit(p))
 		boss_started.emit(b)
 	else:
@@ -345,20 +337,10 @@ func _raise_colossus() -> void:
 		pos = Vector3(0, 0, -ROAR_AT)  # Up the north road, where every boss comes from.
 	if Game.terrain: pos.y = Game.terrain.height_at(pos.x, pos.z)
 	_uid += 1; _crew = clampi(Net.player_count(), 1, 4)
-	var hp := Colossus.HP * _coop() * goal_scale()
+	var hp := Colossus.health() * _coop()
 	host_event(&"ev_spawn", ["colossus", _uid, _free_slot(), pos, hp, might_scale(), 0.0, atan2(pos.x, pos.z)])
 	# With a scene the camera gives the sign for it.
 	if not is_instance_valid(BossIntro.now): host_event(&"ev_act", [_uid, &"roar", pos, 0.0])
-
-static func arms() -> float:
-	var guns := 0.0; var stage := 0; var mark := 0
-	if Game.build == null: return 0.0
-	for x: Building in Game.build.working("turret"): if not x.dead: guns += GUN[clampi(x.level, 1, 3)]
-	for x: Building in Game.build.of_kind("dawn"): if not x.dead: stage = maxi(stage, x.level)
-	if Game.gadgets is GadgetSystem: for id: int in Game.gadgets.marks: for w: String in Game.gadgets.marks[id]: mark = maxi(mark, int(Game.gadgets.marks[id][w]))
-	return guns * (1.0 + STAGE * stage) * (1.0 + MARK * mark)
-## 1: ready for The Colossus. Down to 0.3: nowhere near. It is settled when it stands up, so nothing lost in the fight counts twice.
-static func readiness() -> float: return clampf((arms() / WaveDirector.curve(PAR, GameState.goal) - 0.75) / 0.2, 0.3, 1.0)
 
 ## It roars and they come: a wave out of every gate, or from behind it on every side it can see. Host only.
 func surge_up() -> void:
@@ -450,7 +432,7 @@ func _sweep(dt: float) -> void:
 
 ## Plain variables of the big ones worth keeping. Add new timers here; a kind that lacks one is fine.
 const SAVED_BIG: Array[String] = ["loot", "asleep", "_heat", "_slow_v", "_slow_t", "_look_t", "_rest_t", "_brood", "_hatch_t", "_spit_t", "_horn_t", "_swat_t", "_slam_t", "_escort",
-	"struck", "_pains", "_steady_t", "_angry_t", "_turn", "_hunt", "_smash_t", "_chase_t", "_spray_t", "_called", "furious", "_alive", "ready_for", "smash", "dealt", "_pool_t", "grit"]
+	"struck", "_steady_t", "_angry_t", "_turn", "_hunt", "_smash_t", "_chase_t", "_spray_t", "_called", "furious", "_alive", "dealt", "_pool_t"]
 func save_state() -> Dictionary:
 	var bigs := {}
 	for b in active:

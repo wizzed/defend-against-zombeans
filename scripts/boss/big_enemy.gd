@@ -53,11 +53,9 @@ var broken := 0
 ## Share of ordinary damage the hide lets through. Weak points ignore it.
 var hide := 1.0
 ## Automation needs at least about this many seconds to bring it down; of what comes past that rate leak gets through.
+## 0: no such limit, only base_take. What a player fires always lands in full, however big the gun.
 var grit := 36.0
-## The players together need about this many on its hide. The limit is on the raw hit and a weak point multiplies what is
-## left, so aiming always pays in full. Each has a bucket of their own, player_deep seconds deep: nobody can fill a friend's.
-var player_grit := 12.0
-var player_deep := 1.5
+var base_take := 1.0
 var leak := 0.03
 ## Who did it: hands, base and sun, and "open" for the part that fell while it was down. Host only.
 var dealt := {"hands": 0.0, "base": 0.0, "sun": 0.0, "open": 0.0}
@@ -119,9 +117,6 @@ var _flash := 0.0
 var _slow_v := 0.0
 var _slow_t := 0.0
 var _heat := 0.0
-## Peer -> raw damage in their bucket. _pain counts for everybody: always 0 in the game, tests set it far below for free hits.
-var _pains := {}
-var _pain := 0.0
 ## Seconds until it can be staggered again, and since it began to hurry.
 var _steady_t := 0.0
 var _angry_t := 0.0
@@ -387,17 +382,15 @@ func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer :=
 	var weak: bool = not p.is_empty() and p.weak and p.on
 	var sure := _src == HordeManager.Src.CHEAT
 	if not sure and not _sunlit: var who := "raw_hands" if peer > 0 else "raw_base"; dealt[who] = dealt.get(who, 0.0) + amount * (float(p.mult) if weak else hide)
-	if peer > 0 and not _sunlit and not sure:
-		var rate := max_hp / (player_grit * hide * maxi(1, Net.player_count())); var spent: float = _pains.get(peer, 0.0)
-		var got := minf(amount, maxf(0.0, rate * player_deep - spent - _pain))
-		_pains[peer] = spent + got; amount = got + (amount - got) * leak
 	if weak: amount *= p.mult
 	else: amount *= hide
 	if asleep: amount *= 0.1
 	if peer <= 0 and not _sunlit and not sure:
+		amount *= base_take
 		# A leaky bucket, one second deep.
-		var got := minf(amount, maxf(0.0, max_hp / grit - _heat))
-		_heat += got; amount = got + (amount - got) * leak
+		if grit > 0.0:
+			var got := minf(amount, maxf(0.0, max_hp / grit - _heat))
+			_heat += got; amount = got + (amount - got) * leak
 	if opened() and not _sunlit: amount *= OPEN
 	if not struck and not final_boss and not sure: amount = _brace(amount)
 	took = amount; hp -= amount
@@ -570,8 +563,7 @@ func _physics_process(dt: float) -> void:
 		_hold = maxf(0.0, _hold - dt); _tick_act(dt); _last = global_position; _walk_w = lerpf(_walk_w, 0.0, 1.0 - exp(-dt * 5.0))
 		return
 	if _on_mark: _on_mark = false; if Net.is_host() and not dead: _released()
-	_heat = maxf(0.0, _heat - max_hp / grit * dt)
-	for id: int in _pains: _pains[id] = maxf(0.0, _pains[id] - max_hp / (player_grit * hide * maxi(1, Net.player_count())) * dt)
+	if grit > 0.0: _heat = maxf(0.0, _heat - max_hp / grit * dt)
 	_steady_t = maxf(0.0, _steady_t - dt)
 	if _angry_t > 0.0 and not struck and not asleep:
 		_angry_t += dt

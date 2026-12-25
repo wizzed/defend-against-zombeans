@@ -148,7 +148,7 @@ func _afk(dt: float) -> bool:
 		var from: String = Game.arg("afk_from", "")
 		if from == "": return false
 		var auto: Variant = Game.get("auto")
-		if not (_lit() if from == "lit" else auto != null and bool(auto.running()) if from == "jobs" else GameState.run_time >= float(from)): return false
+		if not (_lit() if from == "lit" else auto != null and bool(auto.running()) if from == "jobs" else GameState.kills >= int(from.substr(1)) if from.begins_with("k") else GameState.run_time >= float(from)): return false
 		_idle = true; _errand = ""
 		if Game.player.has_method("bot_look"): Game.player.bot_fire(false); Game.player.bot_move(Vector2.ZERO)
 		print("BOT IDLE from %.1f s, kills %d, %s" % [GameState.run_time, GameState.kills, _state()])

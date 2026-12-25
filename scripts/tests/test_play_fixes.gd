@@ -20,8 +20,7 @@ func _jam() -> void:
 		h.clear(); var at: Vector3 = q[0]; var i := still(0, at.x, at.z); await steps(4); s.volume = 20; cmd(&"siren", &"cmd_set_volume", [0])
 		check((s.volume == 20) == q[1] and (s.jam_reason() != "") == q[1], "%s (%.0f m from the border): %s" % [q[2], b.border_distance(h.pos_of(i)), s.jam_reason() if s.jam_reason() != "" else "no jam"])
 		h.clear(); s.volume = 20; Game.bosses.spawn_miniboss("hulk", at); await steps(2); var big := Game.bosses.active[0]; big.set_physics_process(false); big.global_position = Vector3(at.x, big.global_position.y, at.z); await steps(2); cmd(&"siren", &"cmd_set_volume", [0])
-		if q[1]: check(s.volume == 20, "and a Hulk %s jams it too" % q[2])
-		else: note("a Hulk %s: volume %d, %s" % [q[2], s.volume, s.jam_reason()])
+		check(s.volume == s.cap() / 2 and (not q[1] or s.jam_reason() != ""), "and with a Hulk %s it goes no lower than half (%d, %s)" % [q[2], s.volume, s.jam_reason()])
 		Game.bosses.active.erase(big); Game.bosses._bury(big); await steps(2)
 	s.volume = 0; h.clear(); wake(false); await sweep()
 

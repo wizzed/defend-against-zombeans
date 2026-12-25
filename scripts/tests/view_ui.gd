@@ -9,7 +9,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); out = Game.arg("out"); var only := Game.arg("only").split(",", false)
 	_records(); if Game.flag("pad"): Pad.use(true)
 	var shots := [["menu", _menu.bind("")], ["menu_solo", _menu.bind("solo")], ["menu_tip0", _goal_tips.bind(0)], ["menu_tip3", _goal_tips.bind(3)], ["menu_coop", _menu.bind("coop")], ["menu_lobby", _menu.bind("lobby")], ["menu_talents", _talents.bind(false)], ["menu_talents_grown", _talents.bind(true)], ["menu_records", _menu.bind("records")], ["menu_top", _menu_top], ["menu_badges", _badges], ["menu_settings", _menu.bind("settings")], ["menu_controls", _menu.bind("controls")], ["menu_credits", _menu.bind("credits")], ["menu_controller", _menu.bind("controller")], ["menu_keyboard", _keyboard],
-		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["boss_ready", _boss_ready], ["siren_boss", _siren_boss], ["siren_boss_on", _siren_boss_on], ["bounty", _bounty.bind(74, 1.1)], ["bounty_low", _bounty.bind(8, 0.4)], ["pick_foot", _pick_foot], ["pick_over", _pick_over], ["place_foot", _place_foot], ["place_over", _place_over], ["sell_wrench", _sell_wrench], ["sell_build", _sell_build], ["build_rich", _build_rich], ["build_cards", _build_cards], ["build_pad", _build_pad], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat]]
+		["hud_start", _hud_start], ["hud", _hud_mid], ["hud_fight", _hud_fight], ["build", _build], ["build_over", _build_over], ["boss_ready", _boss_ready], ["siren_boss", _siren_boss], ["siren_boss_on", _siren_boss_on], ["siren_draft", _siren_draft], ["siren_first", _siren_first], ["siren_pad", _siren_pad], ["siren_low", _siren_low], ["bounty", _bounty.bind(74, 1.1)], ["bounty_low", _bounty.bind(8, 0.4)], ["pick_foot", _pick_foot], ["pick_over", _pick_over], ["place_foot", _place_foot], ["place_over", _place_over], ["sell_wrench", _sell_wrench], ["sell_build", _sell_build], ["build_rich", _build_rich], ["build_cards", _build_cards], ["build_pad", _build_pad], ["siren_rich", _siren_rich], ["inspect", _inspect], ["siren_start", _siren_start], ["siren", _siren], ["siren_jam", _siren_jam], ["armory_mine", _armory_mine], ["armory", _armory.bind(0)], ["armory_gadgets", _armory.bind(1)], ["armory_gear", _armory.bind(2)], ["travel", _travel], ["boss", _boss], ["down", _down], ["down_quiet", _down_quiet], ["down_boss", _down_boss], ["down_team", _down_team], ["team", _team], ["badge", _badge], ["pause", _pause], ["pause_settings", _pause_settings], ["summary", _summary], ["summary_coop", _summary_coop], ["defeat", _defeat], ["defeat_first", _defeat_first], ["defeat_tree", _defeat_tree]]
 	for s in shots:
 		if only.size() > 0 and not s[0] in only: continue
 		await s[1].call()
@@ -122,6 +122,10 @@ func _sell_build() -> void: await _mid(); await _tower(); Game.player.set_build_
 func _boss_ready() -> void: await _mid(); hud.guide.skip(); GameState._next_ms = 4; GameState.kills = GameState.cap(); await get_tree().create_timer(0.8).timeout; print("WAITING ", GameState.waiting())
 func _siren_boss() -> void: await _boss_ready(); hud.open_siren(); await get_tree().create_timer(0.8).timeout
 func _siren_boss_on() -> void: await _siren_boss(); var c := hud.screen as SirenConsole; c._ring.mouse_entered.emit(); c._on = 1.0; c.set_process(false); c.queue_redraw(); c._face.queue_redraw(); await get_tree().create_timer(0.3).timeout
+func _siren_draft() -> void: await _siren_rich(); var c := hud.screen as SirenConsole; c._dial_to(420); c._shift(2, 20); Game.siren.overdrive_cd = 0.0; c._pull()
+func _siren_first() -> void: await _start(); hud.open_siren(); await get_tree().create_timer(0.3).timeout; (hud.screen as SirenConsole)._dial_to(10)
+func _siren_pad() -> void: Pad.active = true; await _siren_draft(); Pad.active = true
+func _siren_low() -> void: await _siren_rich(); Game.bosses.spawn_miniboss("hulk"); await get_tree().create_timer(1.0).timeout; (hud.screen as SirenConsole)._dial_to(0)
 func _pick_foot() -> void: await _mid(); Game.player.virtual_input = false; Game.player.set_build_mode(true); hud.build_bar.select_cat(5); await get_tree().create_timer(0.9).timeout
 func _pick_over() -> void: await _pick_foot(); Game.player._set_overhead(true); await get_tree().create_timer(0.9).timeout
 func _place_foot() -> void: await _pick_foot(); Game.player.picked(); await get_tree().create_timer(0.9).timeout
@@ -148,6 +152,9 @@ func _boss() -> void:
 	var c := BigEnemy.new(); c.max_hp = 40000; c.hp = 22000; world.add_child(c); c.global_position = Vector3(60, 0, -40); Game.horde.add_big(c)
 	hud.banner("THE COLOSSUS", "One million woke it up", UI.RED, "horns")
 func _down() -> void: await _mid(); hud.guide.skip(); Game.player.call("_go_down")
+func _down_quiet() -> void: await _down(); Game.siren.volume = 0
+func _down_boss() -> void: await _down(); Game.siren.volume = Game.siren.cap(); Game.bosses._calls.append({"t": 99.0}); Game.bosses.called = true
+func _down_team() -> void: await _team(); Game.player.call("_go_down"); hud.scores.set_meta("hold", false)
 func _team() -> void:
 	await _mid(); hud.guide.skip()
 	Net.roster = {1: {"name": "Pim", "color": 1, "in_run": false}, 7: {"name": "Gravy", "color": 3, "in_run": false}, 9: {"name": "Professor Toast", "color": 6, "in_run": false}} as Dictionary[int, Dictionary]
@@ -199,6 +206,11 @@ func _summary_coop() -> void:
 	Net.roster = {1: {"name": "Pim", "color": 1, "in_run": false}, 7: {"name": "Gravy", "color": 3, "in_run": false}, 9: {"name": "Professor Toast", "color": 6, "in_run": false}} as Dictionary[int, Dictionary]
 	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0}, 7: {"kills": 45100.0, "looted": 40.0, "name": "Gravy"}, 9: {"kills": 8000.0, "looted": 9100.0, "built": 20.0, "name": "Professor Toast"}} as Dictionary[int, Dictionary]
 	hud._open(SummaryScreen.new(), "summary"); await get_tree().create_timer(0.8).timeout
+## The first game somebody loses, and the tree over the same card.
+func _defeat_first() -> void:
+	await _mid(); GameState.goal = 50_000; GameState.kills = 569; Game.boons.taken.clear(); Platform.local.garden = {"seeds": 4, "planted": {}, "given": {}, "shape": Talents.SHAPE}
+	hud.tale.story = {"cause": "Hundreds of zombeans, mostly Shamblers,", "tip": "Too many at once: turn the Siren down before it is too late, or hit the emergency stop.", "side": "middle", "time": 342.0, "volume": 120, "loud": 120, "who": ""}; Talents.gained = 4; hud._open(DefeatScreen.new(), "defeat")
+func _defeat_tree() -> void: await _defeat_first(); await get_tree().create_timer(0.8).timeout; (hud.screen as DefeatScreen)._grow()
 func _defeat() -> void: await _mid(); hud.tale.story = {"cause": "Hundreds of zombeans, mostly Shamblers,", "tip": "Too many at once: turn the Siren down before it is too late, or hit the emergency stop.", "side": "middle", "time": 342.0, "volume": 120, "loud": 120, "who": ""}; Talents.gained = 1; hud._open(DefeatScreen.new(), "defeat")
 ## The tip below a run length, as if somebody pointed at it.
 func _goal_tips(k: int) -> void:

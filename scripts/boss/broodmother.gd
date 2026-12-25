@@ -30,7 +30,7 @@ var _spray_t := 4.0
 
 func _init() -> void:
 	kind = "broodmother"; display_name = "Acid Broodmother"
-	max_hp = 14000.0; height = 7.5; radius = 3.4; base_speed = 2.6; grit = 57.0; player_grit = 100.0
+	max_hp = 14000.0; height = 7.5; radius = 3.4; base_speed = 2.6; grit = 57.0
 	loot = {"pay": 1.15}
 
 func _setup() -> void:

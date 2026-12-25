@@ -54,18 +54,23 @@ static func measure(job: Array) -> Array:
 		"ground": return [Game.objectives.taken if Game.objectives else 0, int(n)] if Terrain.canyon() else [relays(), int(cfg().relays[int(n)])]
 		"dawn": return [b.of_kind("dawn")[0].level if not b.of_kind("dawn").is_empty() else 0, int(n)]
 	return [0, 1]
+## A big number is reached in small steps: the next one after this many.
+const STEPS: Array[int] = [2, 4, 8, 15, 25, 40, 55, 70, 90]
+static func rung(have: int, of: int) -> int:
+	for n in STEPS: if n > have: return mini(n, of)
+	return of
 static func met(job: Array) -> bool: var m := measure(job); return m[0] >= m[1]
 ## {g: glyph, t: words}
 static func words(job: Array) -> Dictionary:
 	var n: Variant = job[1]
 	match String(job[0]):
-		"guns": return {"g": "cat5", "t": "Have %d guns standing" % n}
-		"big": return {"g": "cat5", "t": "Have %d big guns" % n}
+		"guns": return {"g": "cat5", "t": "Have %d turrets" % n}
+		"big": return {"g": "cat5", "t": "Have %d big turrets" % n}
 		"build": return {"g": "hammer", "t": "Build the %s" % DB.building(n).name}
 		"tier": return {"g": "tier%d" % n, "t": "Call %s" % HudGoal.more(DB.tiers[int(n) - 1].name)}
 		"siren": return {"g": "horn", "t": "Siren to level %d" % n}
 		"hall": return {"g": "house", "t": "Town Hall to level %d" % n}
-		"auto": return {"g": "gear", "t": {"collect": "Loot picks itself up", "repair": "Walls mend themselves", "rebuild": "Ruins rebuild themselves", "upgrade": "Guns upgrade themselves", "siren": "The Siren runs itself"}[String(n)]}
+		"auto": return {"g": "gear", "t": {"collect": "Loot picks itself up", "repair": "Walls mend themselves", "rebuild": "Ruins rebuild themselves", "upgrade": "Turrets upgrade themselves", "siren": "The Siren runs itself"}[String(n)]}
 		"jobs": return {"g": "gear", "t": "The village runs itself"}
 		"ground":
 			# Zones fall in any order: the one that is next has a name, the ones after it are a number.

@@ -11,7 +11,7 @@ func soon(what: Callable, t := 8.0) -> bool:
 func _mark(n: String) -> void: _stage[n] = true
 
 func play() -> void:
-	Guide.asked = true; host = Game.arg("role", "host") == "host"; Records._data().runs = {}; Records._data().furthest = {}; Records.set_flag(Guide.FLAG, false); Records.set_flag("steps_again", false); await wait(0.3)
+	Guide.asked = true; host = Game.arg("role", "host") == "host"; Records._data().runs = {}; Records._data().furthest = {}; Guide.forget(); Records.set_flag("steps_again", false); await wait(0.3)
 	if host: await _host()
 	else: await _client()
 

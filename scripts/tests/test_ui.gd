@@ -32,22 +32,28 @@ func _ready() -> void:
 	h.prompt("")
 	# Siren
 	h.open_siren(); await wait(0.7); ok(h.any_open() and p.ui_open, "siren opens and blocks play"); ok(not get_tree().paused, "siren does not pause")
-	await key(KEY_RIGHT); await key(KEY_RIGHT); ok(s.volume == 20, "arrow keys turn the dial (%d)" % s.volume)
-	var con := h.screen as SirenConsole; var o := con.stage.global_position + SirenConsole.DIAL
-	var a := con._angle(60.0); await click(o + Vector2.from_angle(a) * 262.0); await wait(0.1); ok(s.volume == 60, "click on the scale (%d)" % s.volume)
+	await key(KEY_RIGHT); await key(KEY_RIGHT); var con := h.screen as SirenConsole; ok(con._now() == 20 and s.volume == 0 and con.drafted(), "arrow keys turn the dial, and nobody hears it yet (%d, %d)" % [con._now(), s.volume])
+	var o := con.stage.global_position + SirenConsole.DIAL
+	var a := con._angle(60.0); await click(o + Vector2.from_angle(a) * 262.0); await wait(0.1); ok(con._now() == 60, "click on the scale (%d)" % con._now())
 	# Drag the knob a quarter turn back
 	con._stage_input(_mb(SirenConsole.DIAL + Vector2(0, -150), true)); con._stage_input(_mm(SirenConsole.DIAL + Vector2.from_angle(-PI * 0.75) * 150.0)); con._stage_input(_mb(Vector2.ZERO, false))
-	await wait(0.1); ok(s.volume > 30 and s.volume < 60, "drag turns the knob back (%d)" % s.volume)
+	await wait(0.1); var turned := con._now(); ok(turned > 30 and turned < 60 and s.volume == 0, "drag turns the knob back (%d)" % turned)
 	Economy.bank.usd = 5000; con._unlock.pressed.emit(); await wait(0.1); ok(s.unlocked == 2, "unlock button")
-	con._plus[1].pressed.emit(); await wait(0.1); ok(s.mix[1] == 10 and s.mix[0] == 90, "mix +10")
+	con._plus[1].pressed.emit(); await wait(0.1); ok(con._shares()[1] == 10 and con._shares()[0] == 90 and s.mix[1] == 0, "mix +10")
 	# The tubes are sliders, with a real mouse.
 	var tube := func(share: float) -> Vector2: return con.stage.global_position + Vector2(SirenConsole.COL_X + SirenConsole.COL_W * 1.5 + 6.0, SirenConsole.TUBE_Y + (SirenConsole.TUBE_H - 34.0) * (1.0 - share))
-	await click(tube.call(0.3), true, false); ok(s.mix[1] == 30, "a click in the tube sets it (%s)" % s.mix)
+	await click(tube.call(0.3), true, false); ok(con._shares()[1] == 30, "a click in the tube sets it (%s)" % con._shares())
 	for f: float in [0.5, 0.72, 0.78]:
 		var mv := InputEventMouseMotion.new(); mv.position = tube.call(f); mv.global_position = mv.position; mv.button_mask = MOUSE_BUTTON_MASK_LEFT; get_viewport().push_input(mv, true); await get_tree().process_frame
-	await click(tube.call(0.78), false, true); ok(s.mix[1] == 80 and s.mix[0] == 20, "and it can be dragged (%s)" % s.mix)
+	await click(tube.call(0.78), false, true); ok(con._shares()[1] == 80 and con._shares()[0] == 20 and s.mix[1] == 0, "and it can be dragged (%s)" % con._shares())
+	# One press for all of it, with the key or the mouse.
+	await wait(0.1); ok(not con._set.disabled, "the big button is lit"); await key(KEY_ENTER); ok(s.volume == turned and s.mix[1] == 80 and not con.drafted(), "Enter sets dial and mix in one go (%d, %s)" % [s.volume, s.mix])
+	await wait(1.6); ok(con._set.disabled, "and the button is quiet again"); await key(KEY_RIGHT); await wait(0.1); await click(con._set.get_global_rect().get_center()); ok(s.volume == turned + 10, "a click sets it as well (%d)" % s.volume)
+	await key(KEY_ENTER); ok(s.volume == turned + 10, "Enter with nothing to set does nothing")
 	con._up.pressed.emit(); await wait(0.1); ok(s.level == 2, "tower upgrade")
+	var stood := s.volume; await key(KEY_RIGHT); await key(KEY_RIGHT)
 	await key(KEY_ESCAPE); await wait(0.05); ok(not h.any_open() and not p.ui_open, "Esc closes the siren")
+	ok(s.volume == stood and h.messages.recent.any(func(r: Array) -> bool: return r[0] == "Siren unchanged"), "what was not set is thrown away, and it says so")
 	await wait(1.6); ok(h.guide.step == 1 and h.guide.now().get("t", "") == "Shoot the zombeans", "the first steps moved on to the shooting (%d, %s)" % [h.guide.step, h.guide.now().get("t", "")])
 	# A slider follows the mouse with the button held, also outside its own row, and stops when it is let go.
 	h.close_all(); h.open_pause(); await wait(0.2); var sp := SettingsPanel.new(); h.screen.add_child(sp); await wait(0.1); sp.show_tab(3); await wait(0.1)

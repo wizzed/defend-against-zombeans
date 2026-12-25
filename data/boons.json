@@ -22,7 +22,7 @@
  {"id": "drill_sergeant", "name": "Drill Sergeant", "rarity": "common", "cat": "soldiers", "icon": "cat6", "text": "Soldiers hit {soldier_damage%} harder.", "mark": "rifle", "mul": {"soldier_damage": 1.4}},
  {"id": "extra_bunk", "name": "Extra Bunk", "rarity": "rare", "cat": "soldiers", "icon": "cat6", "text": "Every barracks holds {squad} more {squad|soldier|soldiers}.", "mark": "plus", "add": {"squad": 1}},
  {"id": "popcorn", "name": "Popcorn", "rarity": "epic", "cat": "zombies", "icon": "zed", "text": "Dying Shamblers pop for {shambler_pop%} of their health.", "mark": "pop", "add": {"shambler_pop": 0.4}},
- {"id": "bad_lunch", "name": "Bad Lunch", "rarity": "rare", "cat": "zombies", "icon": "blob", "text": "Bloaters burst on their own friends for {bloater_pop} damage.", "add": {"bloater_pop": 100}, "from": 2},
+ {"id": "bad_lunch", "name": "Bad Lunch", "rarity": "rare", "cat": "zombies", "icon": "blob", "text": "Bloaters burst on their own friends for {bloater_pop} damage.", "add": {"bloater_pop": 30}, "from": 2},
  {"id": "rusty_armor", "name": "Rusty Armor", "rarity": "rare", "cat": "zombies", "icon": "shield", "text": "Zombeans wear {armor%} less armor.", "mark": "cross", "mul": {"armor": 0.5}, "from": 3},
  {"id": "wet_socks", "name": "Wet Socks", "rarity": "common", "cat": "zombies", "icon": "sock", "text": "Runners walk {runner_speed%} slower.", "mul": {"runner_speed": 0.8}},
  {"id": "wildfire", "name": "Wildfire", "rarity": "rare", "cat": "zombies", "icon": "flame", "text": "A zombean that dies burning lights {wildfire} neighbours.", "mark": "zed", "add": {"wildfire": 5}},

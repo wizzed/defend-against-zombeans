@@ -2,7 +2,7 @@ extends PlayKit
 ## A new player's first minutes, straight from the title: does what the line at the top says, then what the next goal says.
 
 func play() -> void:
-	Guide.asked = true; Records._data().runs = {}; Records._data().furthest = {}; Records.set_flag(Guide.FLAG, false); Records.set_flag("steps_again", false)
+	Guide.asked = true; Records._data().runs = {}; Records._data().furthest = {}; Guide.forget(); Records.set_flag("steps_again", false)
 	await secs(0.5)
 	check(main.menu is MainMenu, "the game opens on the title")
 	main.menu.go("solo"); await secs(0.3); press(main.menu, "Crank the Siren"); await secs(0.5)
@@ -10,7 +10,7 @@ func play() -> void:
 	var g: Guide = Game.hud.guide
 	check(g.step == 0 and not g.off, "the first steps start at the first one"); var arm := b.of_kind("armory")[0]
 	await secs(3.0); p.bot_press("siren_console"); await secs(0.5); check(Game.hud.screen_name == "siren", "F opens the console at the spawn")
-	press(Game.hud.screen, "+10"); await secs(0.2); var t0 := GameState.run_time; check(s.volume == 10, "one press turns the dial to 10")
+	press(Game.hud.screen, "+10"); await secs(0.2); press(Game.hud.screen, "Set it!"); await secs(0.2); var t0 := GameState.run_time; check(s.volume == 10, "one press turns the dial to 10")
 	Game.hud.close_all()
 	await until(func() -> bool: return h.alive_count > 0, 20.0); check(GameState.run_time - t0 < 3.0, "somebody hears it at once")
 	await until(func() -> bool: return not h.in_radius(Vector3.ZERO, 25.0, 1).is_empty(), 60.0); check(GameState.run_time - t0 < (40.0 if Terrain.canyon() else 20.0), "first zombie at the village %.0f s after the dial" % (GameState.run_time - t0))

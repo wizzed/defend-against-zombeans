@@ -15,7 +15,7 @@ static func _differ(a: Image, c: Image) -> float:
 func play() -> void:
 	if want("first"):
 		await secs(2.0); await snap("title"); main.menu.go("solo"); await secs(1.0); await snap("solo"); press(main.menu, "Crank the Siren"); await secs(1.5); grab(); Game.hud.guide.off = false; await snap("spawn")
-		p.bot_press("siren_console"); await secs(1.0); await snap("console"); press(Game.hud.screen, "+10"); await secs(0.3); Game.hud.close_all(); await hunt(12.0); await snap("fight"); await hunt(8.0); await snap("fight2")
+		p.bot_press("siren_console"); await secs(1.0); await snap("console"); press(Game.hud.screen, "+10"); await secs(0.3); press(Game.hud.screen, "Set it!"); await secs(0.2); Game.hud.close_all(); await hunt(12.0); await snap("fight"); await hunt(8.0); await snap("fight2")
 		p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4.5)); face(b.of_kind("armory")[0].center()); await secs(0.5); await snap("armory_prompt"); p.bot_press("interact"); await secs(1.0); await snap("armory"); Game.hud.close_all()
 	if Game.arg("only") == "held":
 		# Every gun in the hands, and how much of the picture it takes: as it was, and as it is.
@@ -62,7 +62,6 @@ func play() -> void:
 		await fresh(10_000, 5); rich(); GameState.add_kills(9_999, 1); cmd(&"siren", &"cmd_set_volume", [10]); await secs(3.0); GameState.add_kills(5, 1); await secs(1.0); await snap("overload"); await secs(6.0); face(Game.bosses.colossus.aim_point()); await secs(0.5); await snap("colossus"); await secs(18.0); var c := Game.bosses.colossus; face(c.aim_point()); await secs(0.3); await snap("colossus_near")
 		for k in 60:
 			if c.dead: break
-			c._pain = -1e12
 			for q in c.parts: if q.weak and q.hp > 0.0: h.damage(c.horde_id, 1e6, 0, HordeManager.Src.PLAYER, 1, 0.0, q.name)
 			h.damage(c.horde_id, 2e5, 0, HordeManager.Src.PLAYER, 1); await secs(0.4)
 		await secs(0.8); face(c.aim_point()); await secs(0.2); await snap("fall"); await until(func() -> bool: return Game.hud.screen_name == "summary", 30.0); await secs(2.0); await snap("summary")

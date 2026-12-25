@@ -20,7 +20,8 @@ func _wait() -> void:
 	var now := 0; for n in h.kills_kind: now += n
 	check(now == kinds, "none of them is in the score by kind or by hand (%d, %d)" % [kinds, now]); check(GameState.run_time - t0 > 49.0 and absf(float(Records.current().time) - GameState.run_time) < 0.1, "but the clock runs on, and the record with it")
 	cmd(&"siren", &"cmd_set_volume", [60]); await steps(2); check(s.volume == 60, "the dial still turns"); check(HudGoal.pick().id == "ring", "the goal says what to do: %s" % HudGoal.pick().t); check(RunSave.unfit() == "", "it can be saved: '%s'" % RunSave.unfit())
-	Game.hud.open_siren(); await steps(4); var con: SirenConsole = Game.hud.screen; check(con._ring.visible and con._quiet.visible, "one more button on the desk"); Game.hud.close_all(); await steps(2)
+	Game.hud.open_siren(); await steps(4); var con: SirenConsole = Game.hud.screen; check(con._ring.visible and con._quiet.visible, "one more button on the desk"); for code: Key in [KEY_ENTER, KEY_KP_ENTER]: var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = true; Input.parse_input_event(e); await steps(3)
+	check(not s.dead and Game.bosses.finale == BossManager.Finale.NONE and Game.hud.any_open(), "Enter never rings it"); Game.hud.close_all(); await steps(2)
 
 func _ring() -> void:
 	await fresh(); cmd(&"siren", &"cmd_ring"); await steps(3); check(not s.dead and Game.bosses.finale == BossManager.Finale.NONE, "no ringing before the count is full")
@@ -30,13 +31,13 @@ func _ring() -> void:
 	var c := Game.bosses.colossus; Game.horde.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await secs(1.0)
 	for k in 40:
 		if c.dead: break
-		c._pain = -1e12; Game.horde.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await secs(0.5)
+		Game.horde.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await secs(0.5)
 	check(await until(func() -> bool: return GameState.phase == GameState.Phase.VICTORY, 40.0), "victory"); check(absf(float(Records.current().time) - GameState.run_time) < 0.1, "the wait is part of the time")
 
 func _fell() -> void:
 	for k in 60:
 		if Game.bosses.active.is_empty() and Game.bosses._calls.is_empty(): break
-		for x in Game.bosses.active.duplicate(): x._pain = -1e12; h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT)
+		for x in Game.bosses.active.duplicate(): h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT)
 		await secs(0.5)
 
 ## A milestone stops the count until its boss has been called and beaten.

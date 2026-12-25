@@ -20,11 +20,11 @@ func run() -> void:
 	ok(not p.virtual_input and not h.any_open() and Pad.active, "playing, by pad")
 	# Siren
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); await wait(0.5); ok(h.screen_name == "siren" and cur() is PadSpot, "RB opens the Siren, dial picked")
-	await tap(JOY_BUTTON_DPAD_RIGHT); await wait(0.2); ok(s.volume == 10, "D-pad turns it to 10 (%d)" % s.volume)
-	var con := h.screen as SirenConsole
+	await tap(JOY_BUTTON_DPAD_RIGHT); await wait(0.2); var con := h.screen as SirenConsole; ok(con._now() == 10 and s.volume == 0, "D-pad turns it to 10 (%d, %d)" % [con._now(), s.volume]); ok(con._set_key() == "A", "the button shows A"); await tap(JOY_BUTTON_A); ok(s.volume == 10, "A on the dial sets it (%d)" % s.volume)
 	for i in 13: stick(true, Vector2.from_angle(-PI * 0.5 + i * 0.05) * 0.95); await frames(2)
-	stick(true, Vector2.ZERO); await wait(0.2); ok(s.volume > 10, "spinning the right stick turns it too (%d)" % s.volume)
+	stick(true, Vector2.ZERO); await wait(0.2); var spun := con._now(); ok(spun > 10 and s.volume == 10, "spinning the right stick turns it too (%d)" % spun)
 	await tap(JOY_BUTTON_DPAD_DOWN); ok(cur() is TinButton and cur() != con._up, "down leaves the dial (%s)" % cur_text())
+	ok(con._set_key() == ("A" if cur() == con._set else "LB"), "the button shows the key that works from here (%s)" % con._set_key()); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(s.volume == spun, "LB sets it from anywhere on the desk (%d)" % s.volume)
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); await wait(0.2); ok(not h.any_open() and not p.ui_open, "RB closes it, and does not open it again (%s)" % (h.screen_name + str(h.screen == con)))
 	# Shoot
 	p.weapons.give("carbine"); await wait(0.4); var before: int = p.weapons.ammo["carbine"]; await trigger(JOY_AXIS_TRIGGER_RIGHT, 0.2); ok(p.weapons.ammo["carbine"] < before, "RT fires")

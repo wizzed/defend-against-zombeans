@@ -198,6 +198,9 @@ static func _can_spare(cost: Dictionary, owed: Dictionary, times := 1) -> bool:
 		if int(Economy.bank.get(k, 0)) - int(owed.get(k, 0)) < int(cost[k]) * times: return false
 	return true
 
+## A boss that is due stops the count, and with it nearly all the money: nobody gets rich by waiting.
+static func _held() -> float: return LootManager.HELD_PAY if GameState.full() else 1.0
+
 func _pour() -> void:
 	# A silent village earns nothing, and a whisper little: see _interest().
 	if Game.siren == null or Game.siren.relaxed or not GameState.active(): return
@@ -205,7 +208,7 @@ func _pour() -> void:
 	for r in sys.working("refinery"):
 		if used >= int(r.data.p("gold_max", 4)): break
 		used += 1; sum += float(r.data.lv("gold", r.level))
-	if sum > 0.0: Economy.earn("usd", sum * POUR_EVERY * clampf(Game.siren.volume / POUR_FULL, 0.0, 1.0))
+	if sum > 0.0: Economy.earn("usd", sum * POUR_EVERY * _held() * clampf(Game.siren.volume / POUR_FULL, 0.0, 1.0))
 
 ## Paid every 10 s while the Town Hall stands, as a share of the bank.
 func _interest() -> void:
@@ -216,5 +219,5 @@ func _interest() -> void:
 	# The same goes for one that whispers: full interest takes about the crowd of volume 50.
 	var all := GameState.kills + GameState.after; var kills := all - _kills; _kills = all
 	var rate := float(hall.data.lv("interest", hall.level, 0.0)) * clampf(kills / (INTEREST_EVERY * INTEREST_KPS), 0.0, 1.0)
-	if rate > 0.0: Economy.earn("usd", minf(float(Economy.bank.usd) * rate, interest_cap(hall)))
+	if rate > 0.0: Economy.earn("usd", minf(float(Economy.bank.usd) * rate, interest_cap(hall)) * _held())
 static func interest_cap(hall: Building) -> float: return INTEREST_CAP[clampi(hall.level, 1, INTEREST_CAP.size()) - 1]

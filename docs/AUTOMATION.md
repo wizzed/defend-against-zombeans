@@ -1,4 +1,6 @@
-# Automation wins, effort wins faster
+# Automation helps, players win
+
+> **Changed 25 Dec by the owner:** "Towers should feel less impactful and shooting should be more impactful at late game" and "At 20k zombeans I can technically just afk", meant as a complaint. AFK is no longer promised to win. The six jobs still take work off the players' hands, but the bosses, the last one above all, need people. Where this page says otherwise, this note counts.
 
 The user's words: "The player should aim for automation at the end. Either way it wins the game. He can literally afk and win the game or put in some effort to win the game. Either way works, but he accelerates the win if he puts in effort and shoot."
 
@@ -44,7 +46,7 @@ After the Dawn Engine is lit, kills cannot rise by damage alone: supply is the l
 - Below 60% hall health Hype calls less, below 30% nothing, and with more zombies inside than the Keeper lives with only a third.
 - Every kill Hype brings must be one the base can take: a full meter never endangers a village that would win idle.
 - Co-op: the crew shares one meter and one good player can fill it. Idle friends never lower it.
-- The Colossus: a base on par (`BossManager.PAR`: guns, Dawn Engine and the best gun of the crew) beats it alone in about 5 to 5.5 minutes at 1M (3.5 to 4 at 50K and 300K) and the hall survives; a player who dodges and aims brings it to 2-3 (1.5 to 2 at 50K and 300K). A base below 95% of par is at its mercy: that is the owner's wish. The mini-bosses take a self-running village 40 to 90 s each gate.
+- The Colossus: towers do a fifth of their damage to it, and with nobody playing it goes straight for the Town Hall. See docs/ZOMBIES_AND_BOSS.md.
 
 ## Hands-off comfort
 - Losing window focus does not pause the game while the village runs itself (setting `background_play`: never, until the finale, always). By default a solo game holds just before The Colossus until the window is back. The screen does not go to sleep.

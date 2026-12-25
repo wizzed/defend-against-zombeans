@@ -109,7 +109,7 @@ func _finale() -> void:
 	var after := GameState.after; for i in h.in_radius(Vector3.ZERO, 300.0): h.damage(i, 1e9, 0, HordeManager.Src.CHEAT)
 	check(GameState.after > after and GameState.kills == GameState.goal, "%d more after the goal" % GameState.after)
 	b.damage(d.b.uid, 1e9, &"boss"); await steps(2); check(d.dim and h.fury < DawnEngine.FURY, "a blow puts the sun out"); await secs(1.2); check(Game.bosses.sun_spared(), "and it leaves the dark engine alone"); check(await until(func() -> bool: return not d.dim, 40.0), "and the crew gets it back")
-	c._pain = -1e12; h.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await steps(2); var at := c.global_position; check(c.dead and GameState.boss_time > 5.0 and GameState.goal_time > 0.0, "down after %.0f s, both splits kept" % GameState.boss_time)
+	h.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await steps(2); var at := c.global_position; check(c.dead and GameState.boss_time > 5.0 and GameState.goal_time > 0.0, "down after %.0f s, both splits kept" % GameState.boss_time)
 	check(await until(func() -> bool: return GameState.phase == GameState.Phase.VICTORY, 25.0), "victory"); await secs(6.0); check(is_instance_valid(c) and c.global_position.distance_to(at) < 3.0 and c.model.global_position.y > c.global_position.y - 1.0, "and the body is still there")
 
 ## The quiet seconds before the Colossus belong to nobody.

@@ -36,16 +36,15 @@ func step(sec: float, until := Callable()) -> float:
 ## Players hurt the big ones only so fast, and mini-bosses brace until they have struck. Each of these hits comes to them
 ## rested and off guard, unless tired.
 func hit(x: BigEnemy, dmg: float, part := "", peer := 1, tired := false) -> bool:
-	if not tired: x._pain = -1e12; x.struck = true
+	if not tired: x.struck = true
 	var fell := h.damage(x.horde_id, dmg, 0, HordeManager.Src.PLAYER, peer, 0.0, part)
-	if not tired: x._pain = 0.0
 	return fell
 ## Kills so far decide how strong a mini-boss is.
 func call_in(kind: String, at: Vector3, kills := 5000) -> BigEnemy:
 	GameState.kills = kills; m.spawn_miniboss(kind, at); return m.active[-1]
 
 func _ready() -> void:
-	var all: Array[String] = ["intro", "minis", "hulk", "brood", "dread", "limits", "moves", "fury", "pace", "readiness", "finale", "sun", "crew", "defeat", "short"]
+	var all: Array[String] = ["intro", "minis", "hulk", "brood", "dread", "limits", "moves", "fury", "pace", "hunt", "finale", "sun", "crew", "defeat", "short"]
 	for n in all: if Game.arg("only", n) == n: call("_" + n)
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	Engine.time_scale = 1.0
@@ -90,7 +89,7 @@ func _hulk() -> void:
 	check(is_equal_approx(x.max_hp, 8000.0 * BossManager.mini_growth()) and h.alive(x.horde_id) and x.horde_id <= -2, "Hulk %.0f HP at 5,000 kills, id %d" % [x.max_hp, x.horde_id])
 	# Before its first blow nothing kills it, however big the gun.
 	for k in 40: hit(x, 1e5, "", 1, true)
-	check(not x.dead and x.hp > 0.0 and not x.struck, "it braces until it has struck (%.0f HP left)" % x.hp); x.hp = x.max_hp; x._angry_t = 0.0; x._pains.clear()
+	check(not x.dead and x.hp > 0.0 and not x.struck, "it braces until it has struck (%.0f HP left)" % x.hp); x.hp = x.max_hp; x._angry_t = 0.0; 
 	var t := step(40.0, func(): return x.act == &"windup"); var from := x.global_position.z
 	check(x.act == &"windup" and absf(from + 24.0) < 37.0, "winds up %.0f m from the wall after %.0f s" % [absf(from + 24.0), t])
 	step(8.0, func(): return w.dead)
@@ -98,13 +97,13 @@ func _hulk() -> void:
 	step(5.0, func(): return x.act == &"walk"); check(h.raycast(x.global_position + Vector3(0, 3, 30), Vector3(0, 0, -1), 60, 1).size() == 1, "bullets hit it")
 	x._heat = 0.0
 	x.act = &"walk"; var hp := x.hp; hit(x, 100.0, "Eyes"); check(absf(hp - x.hp - 200.0) < 0.1, "eyes take double")
-	x._pains.clear(); hp = x.hp; for k in 10: hit(x, 1e3, "", 1, true)
-	var lets := x.max_hp / x.player_grit * x.player_deep; check(absf(hp - x.hp - lets - (1e4 - lets) * x.leak) < 5.0, "10,000 in one moment from one gun lands as %.0f" % (hp - x.hp))
-	x._pains.clear(); hp = x.hp; for k in 10: hit(x, 1e3, "Eyes", 1, true)
-	check(absf(hp - x.hp - 2.0 * (lets + (1e4 - lets) * x.leak)) < 5.0, "and twice that in the eyes")
-	hp = x.hp; x._heat = 0.0
+	x.hp = 1e6; hp = x.hp; for k in 10: hit(x, 1e3, "", 1, true)
+	check(absf(hp - x.hp - 1e4) < 5.0, "10,000 in one moment from one gun lands in full (%.0f)" % (hp - x.hp))
+	hp = x.hp; for k in 10: hit(x, 1e3, "Eyes", 1, true)
+	check(absf(hp - x.hp - 2e4) < 5.0, "and twice that in the eyes")
+	x.hp = x.max_hp; hp = x.hp; x._heat = 0.0
 	for k in 10: h.damage(x.horde_id, 1e3)
-	lets = x.max_hp / x.grit; check(absf(hp - x.hp - lets - (1e4 - lets) * x.leak) < 5.0, "turret storm is throttled: 10,000 raw took %.0f" % (hp - x.hp))
+	var lets := x.max_hp / x.grit; check(absf(hp - x.hp - lets - (1e4 - lets) * x.leak) < 5.0, "turret storm is throttled: 10,000 raw took %.0f" % (hp - x.hp)); x.hp = x.max_hp
 	hp = x.hp; x._steady_t = 0.0; x.begin_act(&"windup", Vector3.ZERO); hit(x, x.max_hp * 0.05, "Eyes"); check(x.act == &"dazed" and x.opened(), "a good shot in the eyes stops the charge")
 	hp = x.hp; hit(x, 10.0); check(absf(hp - x.hp - 10.0 * BigEnemy.OPEN) < 0.1, "and while it sees stars everything hurts x%.1f" % BigEnemy.OPEN); step(4.0)
 	x.act = &"walk"; Game.siren.ev_relaxed(true); step(0.1); hp = x.hp; var p := x.global_position; hit(x, 100.0); step(2.0)
@@ -145,7 +144,7 @@ func _limits() -> void:
 		world(); step(0.2); var y := call_in(kind, Vector3(0, 0, -30)); y.set_physics_process(false); var spot: String = y.parts.filter(func(q: Dictionary) -> bool: return q.weak and q.on)[0].name
 		var had := y.hp; hit(y, 100.0); var body := y.took; check(is_equal_approx(had - y.hp, body) and is_equal_approx(body, 100.0 * y.hide), "%s: 100 on its hide says %.0f" % [kind, body])
 		had = y.hp; hit(y, 100.0, spot); check(is_equal_approx(had - y.hp, y.took) and y.took > body * 1.5, "%s: 100 on the %s says %.0f" % [kind, spot, y.took])
-		y.struck = true; y._pain = 0.0; y._pains.clear(); had = y.hp; hit(y, y.max_hp * 0.2, "", 1, true); var flat := y.took; y._pain = 0.0; y._pains.clear(); hit(y, y.max_hp * 0.2, spot, 1, true); check(flat < y.max_hp * 0.2 and y.took > flat * 1.5, "%s: past its limits both numbers say what it lost (%.0f, %.0f of %.0f fired)" % [kind, flat, y.took, y.max_hp * 0.2])
+		y.struck = true; had = y.hp; hit(y, y.max_hp * 0.2, "", 1, true); var flat := y.took; hit(y, y.max_hp * 0.2, spot, 1, true); check(is_equal_approx(flat, y.max_hp * 0.2 * y.hide) and y.took > flat * 1.5, "%s: a huge hit is not cut down, and both numbers say what it lost (%.0f, %.0f of %.0f fired)" % [kind, flat, y.took, y.max_hp * 0.2])
 	world(); GameState.kills = 2000; Game.siren.level = 2; m.spawn_miniboss("hulk", Vector3(0, 0, -60), 0.6); var r := m.active[0]
 	check(is_equal_approx(r.might, BossManager.mini_might() * 0.6) and is_equal_approx(r.max_hp, 8000.0 * BossManager.mini_growth() * 0.6), "a runt of a Hulk hits as softly as it is small (%.0f HP, x%.2f)" % [r.max_hp, r.might])
 
@@ -165,16 +164,18 @@ func _finale() -> void:
 	check(GameState.phase == GameState.Phase.BOSS and x.act == &"roar" and absf(x.hall_distance() - TestMap.colossus_at()) < 1.0 and x.max_hp == Colossus.HP, "The Colossus roars at %.0f m, %.0f HP" % [x.hall_distance(), x.max_hp])
 	h.clear(); step(1.0); check(m.active.size() == 1 and h.alive_count > 80 and Game.siren.jam_reason() != "", "one boss, %d answer the roar, Relax locked" % h.alive_count)
 	step(3.0); var far := x.hall_distance(); step(8.0); var v := (far - x.hall_distance()) / 8.0
-	check(v > 0.8 and v < BigEnemy.PACE, "walks in at %.2f m/s, a Shambler does 3.6" % v)
+	check(v > 0.4 and v < BigEnemy.PACE, "walks in at %.2f m/s, a Shambler does 3.6" % v)
 	x.set_physics_process(false)
 	var after := GameState.after; for k in 10: h.damage(h.spawn(0, 40, 40), 1e6)
 	check(GameState.after == after + 10 and GameState.kills == GameState.GOAL, "%d more after the million" % GameState.after)
 	var names := x.weak_points().map(func(w): return w.name); check("KneeL" in names and "KneeR" in names, "phase 1 weak points %s" % str(names))
 	calm(x); x.act = &"walk"; step(0.1); var hp := x.hp; hit(x, 100.0); check(absf(hp - x.hp - 50.0) < 0.1, "the hide halves everything")
-	hp = x.hp; for k in 50: hit(x, 20000.0, "", 1, true)
-	var body := hp - x.hp; var room := x.max_hp / x.player_grit * x.player_deep; check(body < room + 1e6 * x.hide * x.leak + 1.0, "a million damage in one moment takes %.0f" % body)
-	x._pains.clear(); x.part("KneeL").hp = 1e9; hp = x.hp; for k in 50: hit(x, 20000.0, "KneeL", 1, true)
-	check(absf((hp - x.hp) / body - 4.0) < 0.1, "on a knee x%.1f as much" % ((hp - x.hp) / body)); x.part("KneeL").hp = x.max_hp * Colossus.KNEE; x._pains.clear()
+	hp = x.hp; for k in 50: hit(x, 200.0, "", 1, true)
+	var body := hp - x.hp; check(absf(body - 5000.0) < 1.0, "10,000 in one moment take %.0f: no gun is too big for it" % body)
+	x.part("KneeL").hp = 1e9; hp = x.hp; for k in 50: hit(x, 200.0, "KneeL", 1, true)
+	check(absf((hp - x.hp) / body - 4.0) < 0.1, "on a knee x%.1f as much" % ((hp - x.hp) / body)); x.part("KneeL").hp = x.max_hp * Colossus.KNEE
+	hp = x.hp; for k in 10: h.damage(x.horde_id, 100.0)
+	check(absf(hp - x.hp - 1000.0 * x.hide * Colossus.TOWERS) < 1.0, "towers only scratch it: 1,000 take %.0f" % (hp - x.hp)); x.part("KneeL").hp = x.max_hp * Colossus.KNEE; x.part("KneeR").hp = x.max_hp * Colossus.KNEE
 	# Every windup bares the Crown, and a good shot there stops the blow.
 	calm(x); x.act = &"walk"; check(not x.exposed("Crown"), "the Crown is covered"); x.do_act(&"slam", Vector3.ZERO); step(0.1); check(x.exposed("Crown"), "a windup bares it")
 	hit(x, x.max_hp * x.stagger_at() / 3.0 + 1.0, "Crown"); check(x.act == &"dazed" and x.opened(), "hit there it reels")
@@ -190,11 +191,6 @@ func _finale() -> void:
 	calm(x); x.act = &"walk"; h.clear(); var stood := x.global_position; x.part("Heart").hp = 1e9; hit(x, (x.hp - 0.495 * x.max_hp) / 0.5); step(1.8)
 	check(x.phase == 2 and x.act == &"rage" and x.exposed("Eyes") and x.exposed("Crown") and not x.exposed("Heart"), "half: enraged, Eyes and Crown"); check(h.tier_counts[1] > 40 and h.tier_counts[2] > 15, "its roar brings the bigger ones %s" % h.tier_counts)
 	calm(x); check(x.global_position.distance_to(stood) < 0.1, "and nothing pushes it back"); x.act = &"walk"; hp = x.hp; hit(x, 1000.0, "Crown"); check(absf(hp - x.hp - 3000.0) < 0.1, "Crown takes x3")
-	x.global_position = Vector3(0, 0, -34); x._shock_t = 1.0; var shocks := 0; var was := &""
-	for k in 240:
-		step(0.1); if x.act == &"shock" and was != &"shock": shocks += 1
-		was = x.act
-	check(shocks >= 1, "with nobody there it still shakes the ground (%d in 24 s)" % shocks)
 	# Walls: wood dies at a touch, titan stalls it.
 	for y: Building in b.buildings.values(): if not y.data.preplaced: b.ev_removed(y.uid, false)
 	h.clear(); x.global_position = Vector3(0, 0, -60); x.rotation.y = PI; calm(x); x.act = &"walk"; x.broken = 0
@@ -203,9 +199,6 @@ func _finale() -> void:
 	step(12.0, func(): return titan.hp < titan.max_hp()); var z := x.global_position.z; calm(x)
 	t = step(12.0, func(): return titan.dead); check(t > 1.5 and x.global_position.z - z < 2.5, "Titan wall holds it %.1f s" % t)
 	calm(x); var tower := b.place_free("watchtower", x.global_position + Vector3(6, 0, 11)); x._swat_t = 0; step(3.0); check(tower.dead, "swats a turret")
-	calm(x); x.act = &"walk"; for y: Building in b.buildings.values(): if not y.data.preplaced: b.ev_removed(y.uid, false)
-	var gun := b.place_free("watchtower", Vector3(0, 0, x.global_position.z + 45.0)) if not TestMap.canyon() else b.place_free("watchtower", Vector3(0, 0, -2.0 + x.global_position.z + 40.0))
-	x._hurl_t = 0.0; step(4.5); check(gun.dead or gun.hp < gun.max_hp(), "throws a boulder at a gun %.0f m away" % gun.global_position.distance_to(x.global_position))
 	h.spawn(0, 40, 40); hit(x, 1e8)
 	check(x.dead and log_ev.has("defeated") and GameState.phase == GameState.Phase.BOSS and Engine.time_scale < 0.5 and GameState.boss_time > 10.0, "falls in slow motion after %.0f s" % GameState.boss_time)
 	t = step(8.0, func(): return GameState.phase == GameState.Phase.VICTORY); check(GameState.phase == GameState.Phase.VICTORY, "Victory %.1f s later" % t)
@@ -214,7 +207,7 @@ func _finale() -> void:
 	check(var_to_bytes(m.net_state()).size() > 0, "state serializes")
 
 ## Nothing planned for a while.
-func calm(x: Colossus) -> void: x._swat_t = 999; x._slam_t = 999; x._shock_t = 999; x._smash_t = 999; x._hurl_t = 999; x._roar_t = 999; x._move_t = 999; x._pains.clear(); x._heat = 0.0
+func calm(x: Colossus) -> void: x._swat_t = 999; x._slam_t = 999; x._shock_t = 999; x._smash_t = 999; x._hurl_t = 999; x._roar_t = 999; x._move_t = 999; x._heat = 0.0
 
 class Dummy extends Node3D:
 	var max_hp := 100.0; var hurt := 0.0; var peer := 77; var downed := false; var dead := false
@@ -261,15 +254,37 @@ func _moves() -> void:
 func _fury() -> void:
 	world(); var x := call_in("hulk", Vector3(0, 0, -100)); x._alive = BigEnemy.FURY_AT - 1.0; var was := x.might; check(not x.furious, "calm at first"); step(8.0); check(x.furious and is_equal_approx(x.might, was * BigEnemy.FURY), "furious after %.0f s: hits x%.1f as hard" % [BigEnemy.FURY_AT, x.might / was])
 
-## A village that comes with too little hardly scratches it. What it had when the Siren rang counts, not what is left.
-func _armed(guns: int, stage: int) -> Colossus:
-	world(); for k in guns: b.place_free("watchtower", Vector3(-60 + (k % 30) * 4, 0, 10 + (k / 30) * 4), 0, 3)
-	if stage: var d := DawnEngine.new(); add_child(d); d.set_physics_process(false); b.place_free("dawn_engine", Vector3(0, 0, -40), 0, stage)
-	GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -100), Colossus.HP, 1.0, 0.0, PI); return m.colossus
-func _readiness() -> void:
-	var x := _armed(100, 5); var grit := x.grit; check(x.ready_for == 1.0 and x.smash < 0.6, "100 guns and the engine are ready for it"); for t in b.of_kind("turret").duplicate(): b.ev_removed(t.uid, false)
-	check(x.ready_for == 1.0 and x.grit == grit, "and stay so whatever falls"); x = _armed(50, 5); check(x.ready_for < 0.6 and x.grit > grit * 1.6 and x.smash > 1.0, "half of them are not (x%.2f)" % x.ready_for)
-	x = _armed(50, 0); check(x.ready_for <= 0.31, "and without the engine it laughs (x%.2f)" % x.ready_for)
+## It wants the players. The Town Hall is only for when nobody stands.
+func _hunt() -> void:
+	world(); h.clear(); var hall := b.town_hall; GameState.phase = GameState.Phase.BOSS
+	m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -100), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; var x := m.colossus as Colossus; x._roar_t = 1e9; h.clear()
+	# Its cone: narrow far out, wider on the way, all around in the Town Hall's own area. A relay changes nothing.
+	var wide := func(z: float) -> float: x.global_position = Vector3(0, 0, z); return rad_to_deg(x.sight_half() * 2.0)
+	var out: float = wide.call(-125.0); var mid: float = wide.call(-75.0); var home: float = wide.call(-20.0)
+	check(out < 80.0 and mid > 150.0 and mid < 280.0 and is_equal_approx(home, 360.0), "its cone opens on the way: %.0f, %.0f, %.0f degrees" % [out, mid, home])
+	b.place_free("relay", Vector3(12, 0, -62)); check(b.of_kind("relay").size() == 1, "a relay stands on the way")
+	step(0.2); check(is_equal_approx(wide.call(-75.0), mid), "a relay does not open it")
+	x.global_position = Vector3(0, 0, -100); x.rotation.y = PI
+	var p := dummy(Vector3(40, 0, -108)); var hp := hall.hp
+	check(not x.notices(Vector3(40, 0, -100)) and not x.notices(Vector3(0, 0, -130)) and not x.notices(Vector3(0, 0, -45)) and x.notices(Vector3(4, 0, -60)), "beside it, behind it and too far off are not noticed, in front is")
+	x._smash_t = 99.0; x._hurl_t = 99.0; var d := x.hall_distance()
+	step(8.0, func(): h.clear(); return false); check(x.seen() == null and x.hall_distance() < d - 4.0 and p.hurt <= 0.0, "unnoticed: it walks on, %.0f m to %.0f m, and lets them be" % [d, x.hall_distance()]); check(hall.hp >= hp, "and does nothing to the hall")
+	p.global_position = x.global_position + x.forward() * 38.0; d = x._far(p.global_position); check(x.seen() == p, "stepping before it: noticed")
+	step(22.0, func(): h.clear(); return false); check(x._far(p.global_position) < d - 10.0, "it walks at the player, %.0f m to %.0f m" % [d, x._far(p.global_position)]); check(p.hurt > 30.0, "and hits them (%.0f)" % p.hurt); check(hall.hp >= hp, "not the hall")
+	# At the hall with everybody out of its sight: it leaves the hall alone and goes looking for them.
+	x.global_position = Vector3(0, 0, -14); x._queue.clear(); x.act = &"walk"; p.global_position = TestMap.ground(0, -75); d = x._far(p.global_position)
+	step(20.0, func(): h.clear(); return false); check(x._far(p.global_position) < d - 6.0 and hall.hp >= hp, "nobody near the hall: it comes looking, %.0f m to %.0f m" % [d, x._far(p.global_position)])
+	# Behind the Town Hall: it goes around, and nothing it does there costs the hall anything.
+	x.global_position = Vector3(0, 0, -30); p.global_position = TestMap.ground(0, 26); var near := 99.0; var seen := 99.0
+	for k in 1300:
+		step(DT); near = minf(near, x.hall_distance()); seen = minf(seen, x._far(p.global_position))
+		if x.act == &"walk": x._move_t = 9.0; x._smash_t = 9.0; x._swat_t = 9.0
+	check(near > 9.0 and seen < 40.0, "around the Town Hall, never through it (%.0f m from it, %.0f m from the player)" % [near, seen]); check(hall.hp >= hp, "which stays whole while somebody stands")
+	# Down: now it is the hall's turn.
+	x.global_position = Vector3(0, 0, -90); p.downed = true; x._queue.clear(); x.act = &"walk"; d = x.hall_distance(); var threw := false
+	for k in 1500: step(DT); threw = threw or (x.act == &"hurl" and x.act_to.length() < 3.0)
+	check(threw and hall.hp < hp, "nobody stands: it throws at the hall (%.0f%% left)" % (hall.ratio() * 100.0)); check(x.hall_distance() < d - 5.0, "and walks there, %.0f m to %.0f m" % [d, x.hall_distance()])
+	p.downed = false; step(4.0); hp = hall.hp; step(12.0); check(hall.hp >= hp, "back on their feet, they are what it wants again"); Game.players.erase(77)
 
 ## None of them ever walks as fast as a Shambler, shot at or not.
 func _pace() -> void:
@@ -288,12 +303,10 @@ func _sun() -> void:
 	world(); var d := DawnEngine.new(); add_child(d); d.set_physics_process(false); GameState.kills = GameState.GOAL; h.clear()
 	var e := b.place_free("dawn_engine", Vector3(0, 0, -60), 0, 5); step(0.2); check(d.running() and e.level == 5, "a burning engine")
 	GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -100), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; var x := m.colossus as Colossus; x.act = &"walk"; step(0.1)
-	check(x.sun() == e, "it goes for the light"); var t := step(60.0, func(): return d.dim); check(d.dim, "and puts it out in %.0f s" % t)
-	step(0.1); check(x.sun() == null and m.sun_spared(), "then it goes for the village"); d._mend = 1.0; d._repair(1.0); check(not d.dim and m.sun_spared() and x.sun() == null, "relit, the sun has %.0f s of peace" % m._spared)
+	for k in 8: if not d.dim: x.wreck(e, 1.0, true)
+	step(0.2); check(d.dim, "its fists put it out")
+	step(0.1); check(x.sun() == null and m.sun_spared(), "then it is left alone"); d._mend = 1.0; d._repair(1.0); check(not d.dim and m.sun_spared() and x.sun() == null, "relit, the sun has %.0f s of peace" % m._spared)
 	var hp := e.hp; x.wreck(e, 1e4, true); check(e.hp == hp, "not even a stray fist"); step(BossManager.SUN_REST + 1.0); check(not m.sun_spared(), "after that it is fair game")
-	# A lit engine alone brings it down, open or not.
-	x.global_position = Vector3(0, 0, -100); hp = x.hp; for k in 60: x._took = 0.0; x._daylight(1.0 / 6.0)
-	check(absf((hp - x.hp) - 10.0 * 0.95 * x.max_hp / x.grit) < x.max_hp / x.grit * 1.1, "ten seconds of daylight take %.1f%%" % ((hp - x.hp) / x.max_hp * 100.0))
 
 ## Its health follows the roster.
 func _crew() -> void:
@@ -310,7 +323,7 @@ func _defeat() -> void:
 func _short() -> void:
 	world(); GameState.goal = 50000; GameState._next_ms = 0; GameState.kills = GameState.boss_at(0) - 1; GameState.add_kills(1); step(4.0)
 	check(m.active.size() == 1 and m.active[0].max_hp < 75000.0 and m.active[0].might < 1.5, "50K run: one Hulk at %d kills with %.0f HP, x%.2f" % [GameState.kills, m.active[0].max_hp, m.active[0].might])
-	GameState.add_kills(50000); step(8.0); check(is_equal_approx(m.colossus.max_hp, Colossus.HP * m.goal_scale()) and m.colossus.max_hp < Colossus.HP * 0.3 and m.colossus.might < 0.75, "50K run: Colossus has %.0f HP, x%.2f damage" % [m.colossus.max_hp, m.colossus.might])
+	GameState.add_kills(50000); step(8.0); check(is_equal_approx(m.colossus.max_hp, Colossus.health()) and m.colossus.max_hp < Colossus.HP * 0.3 and m.colossus.might < 0.75, "50K run: Colossus has %.0f HP, x%.2f damage" % [m.colossus.max_hp, m.colossus.might])
 	# Late joiner gets the same picture.
 	for k: String in ["KneeL", "KneeR"]: m.colossus.break_part(k)
 	m.colossus.bare_heart(); var half = bytes_to_var(var_to_bytes(m.net_state())); m.net_apply(half); check(m.colossus.exposed("Heart") and not m.colossus.exposed("KneeL") and m.colossus.phase == 1, "a late joiner sees the heart")

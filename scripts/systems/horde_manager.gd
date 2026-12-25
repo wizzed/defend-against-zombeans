@@ -940,12 +940,14 @@ func _apply_results(jobs: int) -> void:
 				if Net.is_host(): _kill(i, Src.PLAYER if burn_t[i] > 0.0 and last_hit[i] > 0 and nav.haz_dps[cell[i]] <= 0.0 else Src.HAZARD)
 			elif die_t[i] <= 0.0: _release(i)
 
+## What lies flat is only trampled in passing.
+const ON_FLOOR := 0.35
 ## Only the zombies that can reach a building hit it at full strength; those queued behind barely count.
 func _front_rank(uid: int, n: int) -> float:
 	var b: Building = Game.build.buildings.get(uid)
 	if b == null: return 1.0
 	var room := 2.0 + (b.data.size.x + b.data.size.y) * 0.6
-	return ATTACK_RATE * (1.0 if n <= room else (room + (n - room) * 0.08) / n)
+	return ATTACK_RATE * (1.0 if n <= room else (room + (n - room) * 0.08) / n) * (ON_FLOOR if b.data.walkable else 1.0)
 
 ## One job: moves everybody in it and writes down how they look.
 ## Out in the open, with nobody near and nothing burning, a body thinks every second to fourth tick only and just walks on in between
@@ -956,7 +958,7 @@ func _sim(j: int) -> void:
 	var HN := HordeManager.HN; @warning_ignore("shadowed_variable")
 	var HALF := HordeManager.HALF; var west := Land.west; var east := Land.east
 	var l := lists[t]; var cruise := _cruise; var beat := _beat
-	var block := nav.block; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
+	var block := nav.block; var floors := nav.floors; var beside := nav.beside; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
 	var mad := fury / (1.0 + rage)
 	var hmap := nav.height; var border := nav.border; var leap := nav.leap; var dens := _dens
 	var dead := PackedInt32Array(); var atk := PackedInt32Array()
@@ -986,7 +988,7 @@ func _sim(j: int) -> void:
 				nx += vx[i] * DT; nz += vz[i] * DT
 				if fixing: nx += _net_ex[i] * 0.14; nz += _net_ez[i] * 0.14
 				var to_c := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
-				if block[to_c] == 0 and hz_d[to_c] == 0.0 and hz_s[to_c] == 0.0:
+				if block[to_c] == 0 and floors[to_c] == 0 and hz_d[to_c] == 0.0 and hz_s[to_c] == 0.0:
 					steer = false
 					if fixing: _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
 					px[i] = nx; pz[i] = nz; cell[i] = to_c
@@ -1073,6 +1075,8 @@ func _sim(j: int) -> void:
 						if d < _am[a] + (grab if chase else 1.1): target = -(a + 1); s = 0.0
 					# Up on a ledge with no building under it: a pile of them claws at your feet.
 					elif chase and _ab[a] == 0 and d < 2.0 and _al[a] < CLIMB: target = -(a + 1); s = 0.0
+					# The nearest first: what stands right here goes down before somebody farther off is reached.
+					if by_path and target == 0 and beside[c] > 0: target = beside[c]; s = 0.0
 			ac = act[i]; var ag := agile
 			if ac > 0:
 				target = 0
@@ -1116,6 +1120,7 @@ func _sim(j: int) -> void:
 					elif block[c] == 0 or block[c] == bl: nx = x; nz = z; nc = c; ux *= 0.3; uz *= 0.3
 					if target == 0 and ac == 0: target = bl
 			elif hop[i] > 0.0: hop[i] = maxf(0.0, hop[i] - 0.22)
+			if target == 0 and ac == 0 and floors[nc] > 0 and not nohaz: target = floors[nc]
 			if still: target = 0
 			if target != 0: atk.append(i); atk.append(target); b |= S_ATTACK
 			px[i] = nx; pz[i] = nz; vx[i] = ux; vz[i] = uz; cell[i] = nc

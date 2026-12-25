@@ -6,6 +6,8 @@ class_name Guide extends HudPart
 ## "ring" is the wording for the map where they come from every side. "id" is the step's fixed name.
 const STEPS: Array[Dictionary] = [{"id": "siren", "g": "horn"}, {"id": "shoot", "g": "zed"}, {"id": "turret", "g": "cat5"}, {"id": "gun", "g": "bag"}, {"id": "loud", "g": "horn"}]
 const FLAG := "steps_done"
+## These steps have been on this player's screen; "step_<id>" says which of them they have done, in whatever game that was.
+const BEGUN := "steps_begun"
 const FIRST_DIAL := 10
 const LOUD := 30
 const SHOTS := 10
@@ -40,10 +42,17 @@ var tips := not Game.automated() or Game.flag("tips")
 ## Tests see the first steps only when they ask: --steps, or this before the world is built.
 static var asked := false
 static func allowed() -> bool: return not Game.flag("bot") and (not Game.automated() or Game.flag("steps") or asked)
-## Played before: went through the steps or sent them away, or came to the end of any run. "Show again" in the settings beats that.
+## Played before: went through the steps or sent them away, or won any run. "Show again" in the settings beats that.
+## Whoever lost in the middle of them gets the rest in the next game. A loss without them is from before they existed.
 static func knows() -> bool:
 	if Records.flag(FLAG): return true
-	return not Records.flag("steps_again") and (not Records._data().runs.is_empty() or not (Records._data().get("furthest", {}) as Dictionary).is_empty())
+	if Records.flag("steps_again"): return false
+	return not Records._data().runs.is_empty() or not Records.flag(BEGUN) and not (Records._data().get("furthest", {}) as Dictionary).is_empty()
+static func did(what: String) -> bool: return Records.flag("step_" + what)
+## As if this player had never seen them.
+static func forget() -> void:
+	Records.set_flag(FLAG, false); Records.set_flag(BEGUN, false)
+	for t in STEPS: Records.set_flag("step_" + String(t.id), false)
 
 func _ready() -> void: off = knows() or not allowed(); name = "Guide"; add_to_group(RunSave.GROUP)
 func save_state() -> Dictionary: return {"at": "" if off or step >= STEPS.size() else String(STEPS[step].id), "_base": _base}
@@ -62,7 +71,7 @@ func skip() -> void:
 	off = true; Records.set_flag(FLAG, true); Records.set_flag("steps_again", false)
 ## "Show again" in the settings: from the first step, tips included. Works from the title as well.
 static func again() -> void:
-	Records.set_flag(FLAG, false); Records.set_flag("steps_again", true)
+	forget(); Records.set_flag("steps_again", true)
 	for t: Dictionary in TIPS: Records.set_flag("tip_" + String(t.id), false)
 	if Game.hud and Game.hud.guide: var g := Game.hud.guide; g.step = 0; g._done = 0.0; g._begun = false; g.off = false
 func tip_on() -> bool: return not _tip.is_empty()
@@ -91,7 +100,7 @@ func _met(what: String, fresh: bool) -> bool:
 		"loud": return s == null or s.volume >= LOUD or not may_dial()
 	return true
 func _next() -> void:
-	while step < STEPS.size() and _met(STEPS[step].id, true): step += 1
+	while step < STEPS.size() and (did(STEPS[step].id) or _met(STEPS[step].id, true)): step += 1
 	_base = _kills(); _done = 0.0; _spot = Vector3.INF
 
 func _walk(dt: float) -> void:
@@ -102,13 +111,14 @@ func _walk(dt: float) -> void:
 		_begun = true; _next()
 		# Came into a game that needs none of it: nothing to say, and nothing learnt either.
 		if step >= STEPS.size(): off = true
+		elif not Records.flag(BEGUN): Records.set_flag(BEGUN, true)
 		return
 	if _done > 0.0:
 		_done += dt
 		if _done > 1.3: step += 1; _next()
 		if step >= STEPS.size(): skip(); bye = 6.0
 	elif step >= STEPS.size(): skip()
-	elif _met(STEPS[step].id, false): _done = 0.01; Audio.ui(&"ui_unlock")
+	elif _met(STEPS[step].id, false): _done = 0.01; Records.set_flag("step_" + id(), true); Audio.ui(&"ui_unlock")
 	if id() == "turret" and Game.player.build_mode: _find_spot(dt)
 
 ## The cheapest gun for gold alone that is not owned yet.
@@ -190,7 +200,11 @@ func now() -> Dictionary:
 			return out
 	return {}
 func _dial(to: int, t: String, d: String) -> Dictionary:
-	if Game.hud.screen_name == "siren": return {"g": "horn", "t": "Turn the dial to %d%%" % to, "key": "D-pad right" if Pad.active else "\u2192", "d": "Press it, or click +10." if not Pad.active else "Every press is 10% more.", "dial": true}
+	if Game.hud.screen_name == "siren":
+		# Turned far enough: nobody hears it before it is set.
+		var con := Game.hud.screen as SirenConsole
+		if con and con.drafted() and con._now() >= to: return {"g": "horn", "t": "Press Set it!", "key": con._set_key(), "d": "They hear it when you set it.", "dial": true, "set": true}
+		return {"g": "horn", "t": "Turn the dial to %d%%" % to, "key": "D-pad right" if Pad.active else "\u2192", "d": "Press it, or click +10." if not Pad.active else "Every press is 10% more.", "dial": true}
 	var b: Building = Game.build.of_kind("siren")[0] if not Game.build.of_kind("siren").is_empty() else null
 	return {"g": "horn", "t": t, "key": "siren_console", "d": d, "at": b.center() + Vector3.UP * (b.height() * 0.5 + 1.0) if b else Vector3.INF}
 ## Not enough gold for the step: that is a thing to do as well.
@@ -211,7 +225,7 @@ func _time_for(id: String) -> bool:
 	if s == null or p == null or Game.build == null: return false
 	var ammo := int(p.weapons.ammo.get(w.id, 0)) if w else 0; var left := int(p.weapons.reserve.get(w.id, 0)) if w else 0; var counts := w != null and not w.endless and w.mag > 0 and not p.weapons.refilling
 	match id:
-		"stop": return s.volume > 0 and not s.dead and (h.front.state == HudFront.BREAK or s._hall_hurt < 1.0)
+		"stop": return s.volume > s.lowest() and not s.dead and (h.front.state == HudFront.BREAK or s._hall_hurt < 1.0)
 		"sleep": return s.relaxed and Game.horde != null and Game.horde.alive_count > 0 and not h.status.outside and Game.build.border_distance(p.global_position) > -7.0
 		"edge": return h.status.outside and not s.relaxed and s.volume > 0
 		"pistol": return counts and ammo == 0 and left == 0
@@ -223,7 +237,7 @@ func _time_for(id: String) -> bool:
 ## Did the player just do what it says?
 func _learnt(id: String) -> bool:
 	match id:
-		"stop": return Game.siren.volume == 0
+		"stop": return Game.siren.volume <= Game.siren.lowest()
 		"edge": return not Game.hud.status.outside
 		"pistol": var w := Game.player.weapons.current_data(); return w != null and w.endless
 		"ammo": return Game.player.weapons.refilling

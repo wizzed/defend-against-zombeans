@@ -31,7 +31,7 @@ const XP_BOSS := 0.5      ## Of the step to the next level.
 const BOUNTY_T := 1.5
 const BOUNTY: Array = [[0, 1.0], [10, 1.25], [25, 1.5], [60, 2.0], [150, 2.5], [400, 3.0]]
 ## What a level adds to the damage of a player's guns: 2.16 times as much at level 30.
-const DAMAGE := 0.04
+const DAMAGE := 0.05
 ## What a kill is worth on average by the time of a level, measured in full games (tools/fit_xp.py): [level, experience]. The hard
 ## games give more, because their zombeans get tougher. Whoever keeps the bounty going is ahead of the kills in LEVELS.
 const RATE_EASY: Array = [[1, 9.0], [20, 9.0], [30, 20.0]]
@@ -563,6 +563,7 @@ func _spread(walls := 1.0) -> void:
 
 enum { POP, GOO, FIRE, CHILL, CLAP, SPLASH }
 var _deadly := false
+var _bursting := false
 
 ## A zombie has just died. Up to 1,500 times a second.
 func on_kill(h: HordeManager, i: int, src: int) -> void:
@@ -570,8 +571,9 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 	if (_claps or _melts) and src == HordeManager.Src.PLAYER: _flower(h, i)
 	if not _deadly or src == HordeManager.Src.CHEAT: return
 	var t := h.tier[i]; var p := Vector3(h.px[i], h.py[i], h.pz[i]); var peer := h.last_hit[i]
-	if t == 0 and _add.has(&"shambler_pop"): _queue(POP, p, 2.5, full(h, i) * plus(&"shambler_pop"), peer)
-	if t == 2 and _add.has(&"bloater_pop"): _queue(GOO, p, 4.5, plus(&"bloater_pop"), peer)
+	if t == 0 and not _bursting and _add.has(&"shambler_pop"): _queue(POP, p, 2.5, full(h, i) * plus(&"shambler_pop"), peer)
+	# Whoever a burst kills does not burst in turn, or one Bloater clears the field.
+	if t == 2 and not _bursting and _add.has(&"bloater_pop"): _queue(GOO, p, 3.8, plus(&"bloater_pop"), peer)
 	if src == HordeManager.Src.PLAYER and _add.has(&"gun_pop"):
 		_shot += 1
 		if _shot % int(plus(&"gun_pop")) == 0: _queue(POP, p, 3.5, full(h, i) * 0.8, peer)
@@ -651,7 +653,7 @@ func _go_off(h: HordeManager) -> void:
 		match int(o[0]):
 			POP, GOO:
 				# The sun makes everybody's weapons stronger, but a pop is what the card says.
-				h.damage_area(o[1], o[2], o[3] / h.fury, HordeManager.Src.HAZARD, o[4], 0.0, 1.0, 3.0)
+				_bursting = true; h.damage_area(o[1], o[2], o[3] / h.fury, HordeManager.Src.HAZARD, o[4], 0.0, 1.0, 3.0); _bursting = false
 				if pts.size() < STILL_POPS: kinds.append(o[0]); pts.append(o[1]); rs.append(o[2])
 			FIRE: for i in h.in_radius(o[1], o[2], int(plus(&"wildfire"))): h.burn(i, o[3], 2.5, true)
 			CLAP:

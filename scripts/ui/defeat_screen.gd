@@ -5,7 +5,7 @@ const LINES := ["The hall is gone. The beans are fine.", "They were only here fo
 const HOLD := 0.8
 var _t := 0.0; var _line := ""; var _hold := 0.0; var _fresh := false
 var _first: TinButton
-func pad_default() -> Control: return _first
+func pad_default() -> Control: return _first if _tree == null else _tree.pods[0]
 var _story := {}; var _far := {}
 func _ready() -> void:
 	closable = false; dim = 0.8; stage.draw.connect(_draw_card); _line = LINES[GameState.kills % LINES.size()]
@@ -20,11 +20,13 @@ func _ready() -> void:
 		var back := RunSave.back_points()
 		if not back.is_empty() and RunSave.enabled(): row.append(["Back to Siren level %d" % back[-1], UI.CREAM, func() -> void: RunFlow.back_to(back[-1]), "horn", 28, 410])
 	row.append(["Lobby" if Net.player_count() > 1 else "Title", UI.CREAM, func() -> void: RunFlow.leave(), "left", 30, 210])
+	# Something can grow: the tree is one click away, and nobody has to leave the crew for it.
+	if Talents.ripe(): row.insert(1 if Net.is_host() else 0, ["Grow a talent", UI.GREEN, _grow, "leaf", 34, 360])
 	var w := -20.0
 	for r in row: w += r[5] + 20.0
 	var x := 960.0 - w * 0.5
 	for i in row.size():
-		var b := TinButton.make(row[i][0], row[i][1], row[i][2], row[i][3], row[i][4]); UI.place(b, stage, Rect2(x, 872, row[i][5], 104)); x += row[i][5] + 20.0
+		var b := TinButton.make(row[i][0], row[i][1], row[i][2], row[i][3], row[i][4]); UI.place(b, stage, Rect2(x, 872, row[i][5], 104)); x += row[i][5] + 20.0; _row.append(b)
 		if i == 0: focus(b); _first = b
 	seed_copy(stage, Vector2(1262, 802), 21)
 	UI.slide(stage, Vector2(0, -260), 0.6)
@@ -35,9 +37,33 @@ static func seed_copy(to: Control, at: Vector2, fs: int) -> TinButton:
 		if not Game.automated(): DisplayServer.clipboard_set(GameState.seed_text())
 		b.text = "Copied"; b.color = UI.GREEN)
 	return b
-func pad_hints() -> String: return "[A] Select"
+func pad_hints() -> String: return "[A] Select" if _tree == null else "[A] Plant     [X] Take back     [LB] [RB] Branch     [Y] Whole tree     [B] Back"
+
+## The great tree over this card, the same page as in the menu.
+var _tree: TalentPage; var _hold_tree: Control
+var _row: Array[TinButton] = []
+func _grow() -> void:
+	if _tree: return
+	_hold_tree = Control.new(); _hold_tree.mouse_filter = MOUSE_FILTER_IGNORE; UI.place(_hold_tree, stage, Rect2(0, 0, 1920, 1080))
+	_tree = TalentPage.new(); _tree.leave = _shut; UI.place(_tree, _hold_tree, Rect2(0, 0, 1920, 1080)); _show_card(false)
+func _shut() -> void:
+	if _tree == null: return
+	Audio.ui(&"ui_close"); _hold_tree.hide(); _hold_tree.queue_free(); _tree = null; _show_card(true)
+func _show_card(on: bool) -> void:
+	for c in stage.get_children(): if c != _hold_tree: c.visible = on
+	stage.queue_redraw(); Pad.nav.refocus()
+	if on: focus(_first)
+func _input(e: InputEvent) -> void:
+	if _tree and e.is_action_pressed("pause") and not e.is_echo(): get_viewport().set_input_as_handled(); _shut(); return
+	super(e)
+func pad_back() -> void: _shut()
+func pad_tab(d: int) -> void: if _tree: _tree.next_branch(d)
+func pad_focused(c: Control) -> void: if _tree: _tree.follow(c)
+func pad_button(b: int) -> bool: return _tree != null and _tree.pad_button(b)
 func _process(dt: float) -> void:
-	super(dt); _t += dt; stage.queue_redraw()
+	super(dt)
+	if _tree: _hold = 0.0; _fresh = false; return
+	_t += dt; stage.queue_redraw()
 	# Somebody who died reloading has to let go first.
 	var down := Input.is_action_pressed("reload") and Net.is_host()
 	if not down: _fresh = true
@@ -58,6 +84,7 @@ static func _squeeze(t: String, fs: int, w: float, f: Font = null) -> int:
 	return fs
 
 func _draw_card() -> void:
+	if _tree: return
 	var ci := stage.get_canvas_item()
 	# The sign hangs from one screw.
 	var sw := sin(_t * 2.2) * 0.02 * exp(-_t * 0.25) - 0.035; var piv := Vector2(520, 140)
@@ -81,7 +108,9 @@ func _draw_card() -> void:
 	var tip: String = _story.get("tip", HudTale.TIPS.none); var lines := UI.rich_lines(tip, 25, 760)
 	UI.rich_para(ci, Vector2(618, 730 - (lines.size() - 1) * 16.0), tip, 760, 25, UI.INK, 0, 0, 1.28)
 	if Talents.gained > 0: SummaryScreen.seeds(ci, Vector2(1452, 296), _t)
-	UI.text(ci, Vector2(548, 802), _line, 22, UI.MUTE)
+	if Talents.ripe():
+		var n := Talents.left(); Glyphs.draw(ci, "seed", Vector2(560, 799), 34, UI.GOLD, 3); UI.text(ci, Vector2(584, 802), "%d seed%s! Grow something for next time." % [n, "" if n == 1 else "s"], 24, UI.GOLD, 0, UI.black)
+	else: UI.text(ci, Vector2(548, 802), _line, 22, UI.MUTE)
 	UI.text(ci, Vector2(1246, 802), "World " + GameState.seed_text(), 26, UI.CREAM, 2, UI.black)
 	if Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Game.boons.grades, Vector2(1630, 400), 390, _t, UI.CREAM, stage.get_local_mouse_position())
 	if Net.is_host():

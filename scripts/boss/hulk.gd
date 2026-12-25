@@ -30,7 +30,7 @@ var _mown := {}
 
 func _init() -> void:
 	kind = "hulk"; display_name = "Siege Hulk"
-	max_hp = 8000.0; height = 6.5; radius = 2.3; base_speed = 2.9; grit = 52.0; player_grit = 90.0
+	max_hp = 8000.0; height = 6.5; radius = 2.3; base_speed = 2.9; grit = 52.0
 	loot = {"pay": 1.15}
 
 func _setup() -> void:

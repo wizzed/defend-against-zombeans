@@ -28,9 +28,9 @@ func play() -> void:
 	if Game.flag("dark"): for x: Building in b.of_kind("dawn").duplicate(): b.ev_removed(x.uid, false)
 	r.bld = b.buildings.size(); r.goal = GameState.goal; r.gun = "%s mk%d" % [p.weapons.current_id(), p.weapons.level(p.weapons.current_id())]; r.tur = b.of_kind("turret").size(); r.hall_lv = b.town_hall.level; r.kps = int(GameState.kps)
 	b.removed.connect(func(_x: Building, destroyed: bool) -> void: if destroyed: r.gone += 1)
-	r.arms = int(BossManager.arms()); r.ready = snappedf(BossManager.readiness(), 0.01); r.kinds = {}
+	r.kinds = {}
 	for x: Building in b.of_kind("turret"): r.kinds["%s%d" % [x.data.id, x.level]] = r.kinds.get("%s%d" % [x.data.id, x.level], 0) + 1
-	if Game.flag("arms"): print("ARMS ", r.arms, " gun ", r.gun, " tur ", r.tur, " bld ", r.bld, " hall ", r.hall_lv, " dawn ", Game.dawn.b.level if Game.dawn.b else 0, " ", r.kinds); get_tree().quit(); return
+	if Game.flag("arms"): print("ARMS gun ", r.gun, " tur ", r.tur, " bld ", r.bld, " hall ", r.hall_lv, " dawn ", Game.dawn.b.level if Game.dawn.b else 0, " ", r.kinds); get_tree().quit(); return
 	if Game.flag("mini"): await _minis(); return
 	var t0 := -1.0; var was := false; var last := &""
 	GameState._next_ms = 99; GameState.kills = GameState.goal - 1; GameState.add_kills(1)

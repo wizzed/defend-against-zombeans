@@ -288,7 +288,8 @@ func _passive() -> void:
 	b.passives._interest()
 	check(Economy.bank.usd == 10000 + int(10000 * float(b.town_hall.data.lv("interest", 3))), "interest %d" % Economy.bank.usd)
 	for x: Building in rs + ([o, t, a, l, u] as Array[Building]) + b.of_kind("relay"): b.cmd_sell(x.uid)
-	check(b.buildings.size() == 4, "all sold but what every village starts with")
+	# The crowd of an earlier part may have smashed some of those: nothing is safe from them.
+	check(b.buildings.size() <= 4 and b.buildings.values().all(func(x: Building) -> bool: return x.data.id in ["town_hall", "siren", "armory", "ammo_crate", "crate", "ammo"]), "all sold but what every village starts with (%s)" % [b.buildings.values().map(func(x: Building) -> String: return x.data.id)])
 
 func _snapshot() -> void:
 	var w := b.place_free("steel_wall", Vector3(0, 0, 21), 0, 2); b.damage(w.uid, 300.0)

@@ -16,6 +16,7 @@ func play() -> void:
 	if want("help"): await _help()
 	if want("night"): await _night()
 	if want("pay"): await _pay()
+	if want("first"): await _first()
 	if want("save"): await _save()
 	if want("grit"): await _grit()
 	if want("veteran"): await _veteran()
@@ -156,6 +157,21 @@ func _pay() -> void:
 	await start(50_000); check(Talents.seeds() == due, "starting over pays nothing twice"); GameState.kills = 8000; RunFlow.leave(); await secs(1.0); check(Talents.seeds() == due + Talents.worth(8000, 0, false, 50000), "leaving pays what there was")
 	await start(50_000); GameState.kills = 50000; GameState._next_ms = 3; var had := Talents.seeds(); GameState.set_phase(GameState.Phase.VICTORY); check(Talents.seeds() - had == 29, "a win pays %d" % (Talents.seeds() - had))
 
+## The first game anybody finishes pays for a talent, once in a profile, and nobody gets it by walking out.
+func _first() -> void:
+	var clean := func() -> void: garden(0); Records._data().runs = {}; Records._data().furthest = {}
+	var lose := func(kills: int) -> int: await start(50_000); GameState.kills = kills; var had := Talents.seeds(); GameState.set_phase(GameState.Phase.DEFEAT); await steps(2); return Talents.seeds() - had
+	clean.call(); check(await lose.call(569) == 1, "a scripted run that does not ask gets what it earned"); Talents.ask_first = true
+	clean.call(); var got: int = await lose.call(569); check(got == Talents.least() and Talents.gained == got and Talents.ripe(), "a lost first game of 569 kills pays %d, enough to plant" % got); check(Talents.plant("steady_hands"), "and it grows"); Talents.dig_up()
+	check(await lose.call(569) == 1, "the second pays what it earned"); clean.call(); await start(50_000); GameState.kills = 569; RunFlow.leave(); await secs(1.0); check(Talents.seeds() == 1, "walking out is not finishing: %d" % Talents.seeds())
+	check(await lose.call(100) == Talents.least(), "the first finished one still counts"); clean.call(); Records._data().furthest = {"x": {"kills": 9}}; check(await lose.call(569) == 1, "nor is somebody new who has lost before")
+	clean.call(); await start(50_000); GameState.kills = 50000; GameState._next_ms = 3; GameState.set_phase(GameState.Phase.VICTORY); check(Talents.seeds() == 29 and Talents.garden().get("first", false), "a first win pays what it always did"); Talents.ask_first = false; Records._data().furthest = {}
+	# The defeat card: one line, one click to the tree and back.
+	garden(4); await start(50_000); GameState.kills = 569; GameState.set_phase(GameState.Phase.DEFEAT); var hud := Game.hud; check(await until(func() -> bool: return hud.screen_name == "defeat", 6.0), "the card is up"); var card := hud.screen as DefeatScreen
+	press(card, "Grow a talent"); await steps(4); check(card._tree != null and card._tree.pods.size() == Talents.all.size() and not card._first.visible, "one click: the tree"); check(card.pad_hints().contains("Plant") and card.pad_default() is TalentPage.TalentPod, "a pad finds its way")
+	card._tree.fly("gunner" if Talents.branch.has("gunner") else "", true); await steps(2); check(Talents.plant("steady_hands") and Talents.rank("steady_hands") == 1, "planted from there"); card.pad_back(); await steps(2); check(card._tree == null and card._first.visible and hud.screen == card, "back on the card"); await start(50_000); check(Talents.has("steady_hands"), "and it works in the next game")
+	garden(1); await start(50_000); GameState.set_phase(GameState.Phase.DEFEAT); await until(func() -> bool: return hud != Game.hud and Game.hud.screen_name == "defeat", 6.0); check(Game.hud.screen.find_children("*", "TinButton", true, false).all(func(q: TinButton) -> bool: return q.text != "Grow a talent"), "no such button with nothing to plant")
+
 func _save() -> void:
 	Game.args["save"] = "1"; garden(300, {"tax_day": 2, "head_start": 1}); await start(); GameState.kills = 4000; var id := Talents.rid; RunSave.save_now(); RunSave._join(); RunFlow.leave(); await secs(1.0); var had := Talents.seeds()
 	garden(had, {}); Platform.local.garden.given = {id: Talents.worth(4000, 0, false, 1_000_000)}
@@ -185,7 +201,7 @@ func _veteran() -> void:
 	var cards := range(Boons.CARDS_AT.size()).map(func(n: int) -> int: return Boons.card_level(n)); var late := range(cards.size()).map(func(n: int) -> float: return Boons.at(n) / maxf(1.0, plain_at[n]))
 	check(cards[-1] == 100 and late.all(func(k: float) -> bool: return k > 0.99 and k < 1.3), "cards at levels %s, about when they always came" % [cards])
 	Game.siren.ev_volume(0); o.streaks.clear(); check(is_equal_approx(await one.call(HordeManager.Src.PLAYER) / hand, 1.25), "25% more by hand"); check(is_equal_approx(await one.call(HordeManager.Src.TURRET) / tower, 1.25 * 1.3), "and more again from towers"); x0 = GameState.xp; o.boss_down(); check(is_equal_approx((GameState.xp - x0) / boss, 1.25 * 1.45), "a boss gives x%.2f" % ((GameState.xp - x0) / boss)); check(is_equal_approx(Boons.bounty_worth(400), 3.8), "the longest bounty x%.1f" % Boons.bounty_worth(400))
-	GameState.xp = end; await steps(3); check(o.level == 100 and is_equal_approx(p.weapons.damage_mult(), 3.56) and is_equal_approx(Boons.vigor(), 3.56), "level 100 hits x%.2f, %d health" % [p.weapons.damage_mult(), p.max_hp])
+	GameState.xp = end; await steps(3); check(o.level == 100 and is_equal_approx(p.weapons.damage_mult(), 3.85) and is_equal_approx(Boons.vigor(), 3.56), "level 100 hits x%.2f, %d health" % [p.weapons.damage_mult(), p.max_hp])
 	# A friend who brings less changes nothing, one who brings more lifts everybody.
 	garden(400, {"quick_learner": 2, "longer_road": 1}); await start(); o = Game.boons; check(Boons.top() == 35, "a small stalk: %d" % Boons.top()); check(not Talents.lend({"quick_learner": 1, "drill": 5}) and not Talents.has("drill"), "a friend's drill stays home")
 	check(Talents.lend({"longer_road": 3, "quick_learner": 1}) and Boons.top() == 45 and is_equal_approx(Boons.mult(&"xp"), 1.10), "the best of each: level %d, x%.2f" % [Boons.top(), Boons.mult(&"xp")]); Boons.always = false

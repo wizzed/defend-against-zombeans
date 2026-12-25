@@ -1,5 +1,9 @@
 # Balance target
 
+> **Owner, 25 Dec:** towers less, guns more in the late game; the first pistol needs two hits; coins came too fast; walking away at 20,000 must not work.
+> What changed: coins per kill 4 / 8 / 18 / 45 / 130 by tier (were 8 / 24 / 75 / 220 / 700). Tower damage x0.85, x0.67, x0.53 by level. Guns of tier 3 and up x1.25, and their Mk levels go to x4.2. Gun prices down by a third to two thirds. Each level gives 5% damage (was 4%). A boss purse is 10 s of income (was 20 s), and kills that do not count while a boss is due pay 20%.
+
+
 The user's words: "balanced early game but very impactful end game, so at a certain point players can stomp the zombies and win the game."
 
 The world: a canyon. The village is a rectangle at the south end; every relay powers a circle to build in, so the village grows north from z=-30, relay by relay. The whole horde comes out of the Dread Gate (north, z<-152) and down one hill. The gate cannot be camped: zombies are veiled north of z=-152 and the Evil Towers punish anyone near it.

@@ -94,6 +94,8 @@ func _stand_in(r: int) -> Mesh:
 
 # ---------------------------------------------------------------- drops
 
+## What a kill pays that does not count, because a boss is due (GameState.cap).
+const HELD_PAY := 0.2
 ## Host only. Called for every zombie death, up to 1,500 times a second.
 func on_kill(tier: int, at: Vector3, _variant: int, _src: int, _peer: int, share := 1.0, grade := 0) -> void:
 	if not Net.is_host(): return
@@ -101,6 +103,8 @@ func on_kill(tier: int, at: Vector3, _variant: int, _src: int, _peer: int, share
 	var usd := float(d.usd) * HordeManager.GRADE_PAY[grade] * share * Boons.pay(_src)
 	var b := Game.build
 	if Game.siren: usd *= Game.siren.usd_mult()
+	# While the counter is held nobody gets rich by waiting.
+	if GameState.full(): usd *= HELD_PAY
 	if b: usd *= 1.0 + b.usd_bonus(at) + b.pay_bonus(at)
 	# Now and then a lucky one. Sleepers shot from inside keep their small share of the luck too.
 	if randf() < d.lucky * Boons.mult(&"lucky") * minf(share, 1.0) * HordeManager.GRADE_LUCK[grade]:

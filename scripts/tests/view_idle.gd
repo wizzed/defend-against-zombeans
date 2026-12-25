@@ -223,7 +223,7 @@ func _boss() -> void:
 		if k > 450 and seen.has("giant"): break
 	check(inside.is_empty(), "never inside a bridge, wagon or tower while it films: %s" % inside)
 	check(seen.has("giant"), "it films the giant: %s" % str(seen.keys()))
-	Game.bosses.colossus.hp = 1.0; Game.bosses.colossus._pain = -1e12
+	Game.bosses.colossus.hp = 1.0; 
 	for k in 200:
 		if Game.bosses.colossus == null or Game.bosses.colossus.dead: break
 		h.damage(Game.bosses.colossus.horde_id, 1e5, 0, HordeManager.Src.PLAYER, 1); await secs(0.1)

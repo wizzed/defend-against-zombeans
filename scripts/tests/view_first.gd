@@ -21,7 +21,7 @@ func play() -> void:
 func steps_() -> void:
 	var g := Game.hud.guide; var gold := false; await secs(1.0); await snap("1_siren")
 	p.bot_press("siren_console"); await secs(1.2); await snap("1_siren_desk")
-	Game.hud.screen._dial_to(10); await secs(0.6); await snap("1_siren_done"); await secs(1.2); await snap("2_close_desk"); Game.hud.close_all(); await secs(2.0); await snap("2_shoot_wait")
+	Game.hud.screen._dial_to(10); await secs(0.6); await snap("1_siren_set"); Game.hud.screen._set_it(); await secs(0.6); await snap("1_siren_done"); await secs(1.2); await snap("2_close_desk"); Game.hud.close_all(); await secs(2.0); await snap("2_shoot_wait")
 	await until(func() -> bool: return h.nearest_dist() < 22.0 if h.has_method("nearest_dist") else GameState.run_time > 40.0, 60.0); await hunt(60.0, 4); await secs(0.2); await snap("2_shoot")
 	await hunt(90.0, 11); await secs(1.6); note("gold %d, step %s" % [Economy.bank.usd, g.id()]); if not Terrain.canyon(): p.teleport(ground(0, -13.5))
 	p.bot_look(0.0, -0.15); await secs(0.6); await snap("3_turret")
@@ -34,7 +34,7 @@ func steps_() -> void:
 		else: await hunt(2.0)
 	note("gold for the gun after %.0f s" % GameState.run_time); await secs(0.6); await snap("4_gun")
 	var arm: Building = b.of_kind("armory")[0]; await walk(arm.global_position, 5.0); face(arm.center()); await secs(0.8); await snap("4_gun_door"); p.bot_press("interact"); await secs(1.2); await snap("4_gun_desk")
-	p.weapons.buy("revolvers"); await secs(1.8); Game.hud.close_all(); await secs(0.8); await snap("5_louder"); p.bot_press("siren_console"); await secs(1.0); await snap("5_louder_desk"); Game.hud.screen._dial_to(30); await secs(1.8); Game.hud.close_all(); await secs(1.0); await snap("6_bye")
+	p.weapons.buy("revolvers"); await secs(1.8); Game.hud.close_all(); await secs(0.8); await snap("5_louder"); p.bot_press("siren_console"); await secs(1.0); await snap("5_louder_desk"); Game.hud.screen._dial_to(30); Game.hud.screen._set_it(); await secs(1.8); Game.hud.close_all(); await secs(1.0); await snap("6_bye")
 	await secs(7.0); await snap("7_after"); note("done after %.0f s, off %s" % [GameState.run_time, g.off])
 
 ## The danger climbs outside, by how far, and calms down at home.

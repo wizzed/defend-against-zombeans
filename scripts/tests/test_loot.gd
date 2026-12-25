@@ -19,23 +19,24 @@ func _ready() -> void:
 	l = LootManager.new(); add_child(l); l.set_process(false)
 	var luck: Array = DB.tiers.map(func(z: ZombieTierData) -> float: var v := z.lucky; z.lucky = 0.0; return v)
 	Economy.reset(); Economy.bank.usd = 0; GameState.phase = GameState.Phase.PLAYING
+	var one := float(DB.tiers[0].usd); var apex := float(DB.tiers[4].usd)
 	l.on_kill(0, Vector3(50, 0, 0), 0, 0, 0)
-	check(l.count() >= 1 and is_equal_approx(lying(0), 8.0), "a Shambler drops $8")
+	check(l.count() >= 1 and is_equal_approx(lying(0), one), "a Shambler drops $%d" % int(one))
 	l.on_kill(0, Vector3(50, 0, 0), 0, 0, 0)
-	check(l._dense[0].size() == 1 and is_equal_approx(lying(0), 16.0), "nearby coins merge")
+	check(l._dense[0].size() == 1 and is_equal_approx(lying(0), one * 2.0), "nearby coins merge")
 	for k in 25: l.on_kill(4, Vector3(80, 0, 0), 0, 0, 0)
-	check(is_equal_approx(lying(0), 16.0 + 700 * 25), "25 Apexes pay 25 times")
+	check(is_equal_approx(lying(0), one * 2.0 + apex * 25), "25 Apexes pay 25 times")
 	check(l._dense[LootManager.STACK].size() == 1, "a fat pile shows as a coin stack")
 	run(0.6)
 	check(l.vacuum(Vector3(50, 0, 0), 5.0) >= 1, "vacuum takes what is in range")
 	run(1.0)
-	check(Economy.bank.usd == 16, "and it lands in the bank (%d)" % Economy.bank.usd)
+	check(Economy.bank.usd == int(one * 2.0), "and it lands in the bank (%d)" % Economy.bank.usd)
 	var c := l.claim(Vector3(80, 0, 0))
 	check(c >= 0 and l.claimed(c), "drone claims the heart or coins")
 	var left := l.count(); check(l.vacuum(Vector3(80, 0, 0), 5.0) == left - 1, "a claimed drop is not vacuumed")
 	l.carry(c, Vector3(1, 5, 1)); check(l.pos_of(c) == Vector3(1, 5, 1), "carried")
 	l.take(c); run(1.0)
-	check(Economy.bank.usd == 16 + 17500 and l.count() == 0, "delivered (%s)" % str(Economy.bank))
+	check(Economy.bank.usd == int(one * 2.0 + apex * 25) and l.count() == 0, "delivered (%s)" % str(Economy.bank))
 	# Player magnet.
 	var p := PlayerController.new(); add_child(p); p.global_position = Vector3(20, 0, 0); Game.players[1] = p
 	Economy.bank.usd = 0; l.drop(Vector3(24, 0, 0), "usd", 3); l.drop(Vector3(32, 0, 0), "usd", 5)
@@ -50,11 +51,11 @@ func _ready() -> void:
 	for k in 20000: l.on_kill(0, Vector3(randf_range(-100, 100), 0, randf_range(-100, 100)), 0, 0, 0)
 	check(l.count() <= 400, "never more than 400 visible (%d)" % l.count())
 	var usd: float = lying(0) + Economy.total_earned.usd - before
-	check(absf(usd - 160000) < 10, "not a coin is lost in the overflow (%d)" % int(usd))
+	check(absf(usd - one * 20000) < 10, "not a coin is lost in the overflow (%d)" % int(usd))
 	for k in 5: DB.tiers[k].lucky = luck[k]
 	before = lying(0) + Economy.total_earned.usd
 	for k in 20000: l.on_kill(0, Vector3(randf_range(-100, 100), 0, randf_range(-100, 100)), 0, 0, 0)
-	var more: float = (lying(0) + Economy.total_earned.usd - before) / 160000.0; check(more > 1.09 and more < 1.15, "3%% of Shamblers pay five times: %.3f of the plain gold" % more)
+	var more: float = (lying(0) + Economy.total_earned.usd - before) / (one * 20000.0); check(more > 1.09 and more < 1.15, "3%% of Shamblers pay five times: %.3f of the plain gold" % more)
 	# 1,500 kills a second for ten seconds, with a player in the middle of it.
 	p.global_position = Vector3(0, 0, 0)
 	var kill_us := 0; var frame_us := 0; var worst := 0

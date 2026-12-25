@@ -22,6 +22,6 @@ func play() -> void:
 	if host:
 		for k in 60:
 			if m.active.is_empty(): break
-			m.active[0]._pain = -1e12; h.damage(m.active[0].horde_id, 1e9, 0, HordeManager.Src.CHEAT); await wait(0.3)
+			h.damage(m.active[0].horde_id, 1e9, 0, HordeManager.Src.CHEAT); await wait(0.3)
 	check(await soon(func() -> bool: return not m.called and GameState.cap() == 25_000, 20.0), "it falls and the gate opens (%d)" % GameState.cap()); check(await soon(func() -> bool: return GameState.splits.size() == 1), "one split"); await meet("on"); if host: GameState.add_kills(500, 1)
 	check(await soon(func() -> bool: return GameState.kills >= 5_500), "both count on: %d" % GameState.kills); await meet("bye"); await wait(0.5)

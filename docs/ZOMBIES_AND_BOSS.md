@@ -101,12 +101,13 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 4. **Final March:** Nobody comes but what it calls. It roars every 28 s, and about 200 answer (300 and a tier higher once it is enraged; fewer in shorter games). Those kills come on top of the count. **Relax Mode is permanently locked out.**
 
 ### Numbers (`colossus.gd`)
-- **Health (1P):** 600,000; 2P x1.6, 3P x2.2, 4P x2.8. It follows the roster when somebody joins or leaves. Less in shorter games (`goal_scale`).
+- **Health (1P):** 45 million at 1M, 55% of that at 300K, 4.5% at 50K, three times it at 5M (`Colossus.health`); 2P x1.6, 3P x2.2, 4P x2.8. It follows the roster when somebody joins or leaves.
 - **Walk:** about 2 m/s, never more than 3.4, 35% slower from 25 m before the first building on. Nothing pushes it back.
-- **How it is beaten:** the hide is thick. Players' raw damage has a limit per player, and weak points multiply what is left: aiming pays x4 to x6 against shooting the hide.
+- **How it is beaten:** by the players. Nothing caps what a gun does to it: whoever farmed enough to melt it may (owner: "so be it"). Towers and everything else nobody fires by hand do a fifth of their damage (`TOWERS`), on top of the thick hide. Weak points take two to three times the damage.
 - **Openings:** while it kneels or reels everything hurts it x2.5. That happens when a knee breaks (5.5 s, and 4% of its health at once), when its heart stops (4.5 s and 4%, again and again), and when a burst hits the Crown during any windup (3.5 s, not more often than every 20 s). Ordinary hits never make it flinch.
-- **Ready or not:** when it stands up it looks at the guns, the Dawn Engine and the best gun in anybody's hands (`BossManager.arms`) and compares with par for this goal (`PAR`). From 95% of par on it fights as above. Below, down to 81%, the guns do ever less, x0.3 at worst, daylight does no more than they do, its fists hit the houses up to 2.5 times as hard, and boulders go for the Town Hall from up to 155 m: the first after 50 s, then one every 15 to 30 s, each 10 to 20% of the hall, through domes and daylight. A shot at the Crown stops one. What falls during the fight does not count against the village.
-- **What it wants:** the Dawn Engine first. Within 80 m it throws three boulders in a row at it, every 60 s at most. The crew relights it and it is left alone for 45 s. Then turrets, then the hall.
+- **It never looks at the village.** There is no readiness check and no hidden number of towers to reach.
+- **Whom it notices** (owner's rule): players inside a cone in front of it, 50 m long. 70 degrees wide far out, opening over the last 80 m before the Town Hall's own area, and 360 degrees inside that area. Areas opened by relays do not count. A still, pale light on the ground shows the cone (`BossSight`), neither red nor gold, because those mean "move".
+- **What it does about them:** it goes for the nearest one it notices, around the Town Hall if need be. With nobody in the cone it walks on to the Town Hall and throws at guns on the way; shots from outside the cone hurt it but do not turn it. At the hall with nobody in sight it goes looking for the nearest player. Its blows do nothing to the hall while somebody stands. Only when every player is down or dead does it turn to the Town Hall: a boulder every 8 s on the way, then its fists. A player who has not touched anything for a while counts as nobody.
 
 | Health | Phase | Weak points |
 | --- | --- | --- |

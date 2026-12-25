@@ -10,13 +10,14 @@ func play() -> void:
 	if want("ahead"): await _ahead()
 	if want("skip"): await _skip()
 	if want("back"): await _back()
+	if want("lost"): await _lost()
 	if want("join"): await _join()
 	if want("saved"): await _saved()
 	if want("pad"): await _pad()
 
 ## A new run for somebody the game has never seen, unless told otherwise.
 func begin(flag := false, runs := {}) -> void:
-	Records._data().runs = runs; Records._data().furthest = {}; Records.set_flag(Guide.FLAG, flag); Records.set_flag("steps_again", false)
+	Records._data().runs = runs; Records._data().furthest = {}; Guide.forget(); Records.set_flag(Guide.FLAG, flag); Records.set_flag("steps_again", false)
 	RunFlow.start(77, 1_000_000, StringName(Game.arg("map", "canyon"))); await steps(12); grab(); hud = Game.hud; g = hud.guide; await steps(12)
 func line() -> String: return g.now().get("t", "")
 ## Is what the line asks for within reach right now? Shooting always is: the pistol never runs dry.
@@ -34,7 +35,7 @@ func _order() -> void:
 	check(HudShow.ALL.all(func(k: String) -> bool: return not sh.on(k)), "nothing else has come up yet"); check(not hud.goal.visible and beams() == 0, "no side goal, no beam (%d)" % beams())
 	check(hud.vitals.visible and hud.counter.visible and hud.status.visible, "health, gold, kills and the Siren are there"); check(not hud.front.visible and not hud.radar.visible, "the map waits")
 	p.bot_press("siren_console"); await secs(0.4); check(hud.screen_name == "siren" and g.now().has("dial"), "its key opens the desk, the line goes on: %s" % line())
-	press(hud.screen, "+10"); await secs(0.2); check(s.volume == Guide.FIRST_DIAL, "one press is enough"); check(g.now().get("ok", false), "it says well done: %s" % line()); await done_by("siren")
+	press(hud.screen, "+10"); await secs(0.2); check(line() == "Press Set it!", "one press is enough: %s" % line()); press(hud.screen, "Set it!"); await secs(0.2); check(s.volume == Guide.FIRST_DIAL, "and then it is heard"); check(g.now().get("ok", false), "it says well done: %s" % line()); await done_by("siren")
 	check(g.id() == "shoot" and line() == "Close the Siren", "still at the desk: %s" % line()); hud.close_all(); await secs(0.2); check(line() == "Shoot the zombeans" and g.now().of == Guide.SHOTS, "then the shooting")
 	check(await until(func() -> bool: return sh.on("map") and hud.radar.visible, 8.0), "the map comes with the first zombeans"); check(sh.on("clock") and sh.on("hall") and not sh.on("track"), "so do clock and Town Hall, not yet the road to the end")
 	var most := 0; var before := GameState.kills; await until(func() -> bool: return h.find_target(p.global_position, 40.0) >= 0, 60.0)
@@ -59,7 +60,7 @@ func _order() -> void:
 	note("on the way to the gun it said %s" % str(said.keys())); check(said.keys().all(func(t: String) -> bool: return t in ["Shoot for gold", "Pick up the gold", "Buy a gun at the Armory"]), "it says how to get the gold"); check(GameState.run_time < 180.0, "the first gun is within reach after %.0f s" % GameState.run_time)
 	var arm: Building = b.of_kind("armory")[0]; check(line() == "Open the Armory" or (line() == "Buy a gun at the Armory" and g.now().at.distance_to(arm.center()) < 8.0), "the arrow is on the Armory: %s" % line()); await walk(arm.global_position, 5.0); face(arm.center()); await secs(0.4); check(line() == "Open the Armory" and g.now().key == "interact", line())
 	p.bot_press("interact"); await secs(0.4); check(hud.screen_name == "armory" and line() == "Buy a gun" and Economy.can_afford(Guide.first_gun().cost), line()); p.weapons.buy(Guide.first_gun().id); await secs(0.3); await done_by("gun"); check(p.weapons.owned.size() == 2, "bought"); check(line() == "Close the Armory", line()); hud.close_all(); await secs(0.6); check(sh.on("slots"), "all four slots now")
-	check(g.id() == "loud" and line() == "Turn the Siren up", line()); p.bot_press("siren_console"); await secs(0.3); press(hud.screen, "+10"); await steps(3); press(hud.screen, "+10"); await secs(0.2); check(s.volume >= Guide.LOUD, "at %d%%" % s.volume)
+	check(g.id() == "loud" and line() == "Turn the Siren up", line()); p.bot_press("siren_console"); await secs(0.3); press(hud.screen, "+10"); await steps(3); check(line() == "Turn the dial to %d%%" % Guide.LOUD, "not far enough yet: %s" % line()); press(hud.screen, "+10"); await secs(0.2); check(line() == "Press Set it!" and (hud.screen as SirenConsole).more == (hud.screen as SirenConsole)._set, "the arrow is on the button: %s" % line()); press(hud.screen, "Set it!"); await secs(0.2); check(s.volume >= Guide.LOUD, "at %d%%" % s.volume)
 	check(await until(func() -> bool: return g.off and g.bye > 0.0, 3.0), "all done"); hud.close_all(); await secs(0.2); check(line() == "You know it all!" and Records.flag(Guide.FLAG), "a last word, and it is written down")
 	await secs(7.5); check(g.now().is_empty() and not hud.steps.visible, "then the line is gone"); check(await until(func() -> bool: return hud.goal.visible, 8.0), "the next goal takes over: %s" % hud.goal.goal.get("t", "")); check(beams(true) == 0 or hud.goal.for_banners(), "beams only for banners asked for (%d)" % beams(true)); note("all steps in %.0f s" % GameState.run_time); check(GameState.run_time < 300.0, "within five minutes")
 	s.unlocked = 5; Economy.bank = {"usd": 0}; await secs(1.5)
@@ -67,6 +68,9 @@ func _order() -> void:
 
 ## Whatever is done already is never asked for.
 func _ahead() -> void:
+	# In another order: walks away without setting it, and then sets far more than asked for.
+	await begin(); hud.open_siren(); await secs(0.3); press(hud.screen, "MAX"); await secs(0.2); hud.close_all(); await secs(0.4); check(s.volume == 0 and g.id() == "siren" and line() == "Ring the Siren", "closed without setting it: still to do (%s)" % line())
+	hud.open_siren(); await secs(0.3); check(line() == "Turn the dial to 10%", "and from the start: %s" % line()); press(hud.screen, "MAX"); await secs(0.2); check(line() == "Press Set it!", line()); press(hud.screen, "Set it!"); await secs(0.2); check(s.volume == s.cap(), "at %d" % s.volume); await done_by("siren"); hud.close_all()
 	await begin(); rich(); lay("watchtower", ground(6, -14)); p.weapons.give("revolvers"); await secs(0.5); check(g.id() == "siren", "still at the first step"); cmd(&"siren", &"cmd_set_volume", [40]); await done_by("siren")
 	GameState.kills = 10; await done_by("shoot", 4.0); check(g.off and Records.flag(Guide.FLAG), "turret, gun and volume were there: nothing left to say (step %d)" % g.step)
 
@@ -79,6 +83,20 @@ func _back() -> void:
 	await begin(false, {"1_50000_canyon": [{"time": 900.0, "won": true}]}); await secs(1.0); check(g.off and g.now().is_empty(), "somebody who finished a run sees none of it"); check(hud.show_.on("map") and hud.show_.on("slots"), "and has the whole screen")
 	Guide.again(); await secs(0.6); check(not g.off and line() == "Ring the Siren", "'Show again' in the settings brings them back in a running game"); g.off = true; Records.set_flag(Guide.FLAG, false)
 	RunFlow.start(78, 1_000_000); await steps(20); grab(); g = Game.hud.guide; await steps(6); check(not g.off, "and in the next one"); g.skip(); check(Guide.knows(), "until they are through")
+
+## Lost halfway: the next game goes on with the rest, until they are through or sent away.
+func _next_game() -> void: Records._data().furthest = {"1p_1000000_strict": {"kills": 569, "time": 200.0}}; RunFlow.start(79, 1_000_000, StringName(Game.arg("map", "canyon"))); await steps(20); grab(); hud = Game.hud; g = hud.guide; await steps(12)
+func _lost() -> void:
+	await begin(); cmd(&"siren", &"cmd_set_volume", [10]); await done_by("siren"); GameState.kills = 20; await done_by("shoot"); check(g.id() == "turret", "lost at the turret"); GameState.set_phase(GameState.Phase.DEFEAT); await _next_game()
+	check(not g.off and g.id() == "turret" and line() == "Build a turret", "the next game goes on there: %s" % line()); lay("watchtower", ground(6, -14)); await done_by("turret"); Economy.bank = {"usd": 0}; h.clear(); await secs(0.3); check(g.id() == "gun" and line() in ["Ring the Siren", "Shoot for gold", "Pick up the gold"], "and there is a way to the gun: %s" % line())
+	p.weapons.give("revolvers"); await done_by("gun"); check(g.id() == "loud", "only the volume is left"); GameState.set_phase(GameState.Phase.DEFEAT); await _next_game(); check(g.id() == "loud" and line() == "Turn the Siren up", "a third game: %s" % line())
+	cmd(&"siren", &"cmd_set_volume", [Guide.LOUD]); check(await until(func() -> bool: return g.off, 4.0) and Records.flag(Guide.FLAG), "through"); GameState.set_phase(GameState.Phase.DEFEAT); await _next_game(); check(g.off, "and never again")
+	await begin(); g.skip(); GameState.set_phase(GameState.Phase.DEFEAT); await _next_game(); check(g.off, "nor for somebody who sent them away"); Guide.forget(); await _next_game(); check(g.off, "nor for a loss from before there were steps")
+	# Down on the ground: the way to stop the Siren, by its real key.
+	s.ev_volume(40); check(HudMessages.down_stop() == "[siren_cut] stops the Siren right now", HudMessages.down_stop()); Settings.rebind("siren_cut", [KEY_J]); check(Settings.key_text("siren_cut") == "J", "bound anew it is that key"); Settings.custom_binds.erase("siren_cut"); Settings.apply_bind("siren_cut"); Settings.save()
+	Pad.use(true); check(HudMessages.down_stop() == "Hold [siren_console] to stop the Siren right now", "on a pad: %s" % HudMessages.down_stop()); Pad.use(false)
+	p._go_down(); await steps(3); check(p.downed, "down"); p.bot_press("siren_cut"); await steps(4); check(s.volume == 0 and HudMessages.down_stop() == "", "it does work from there, and then the line goes")
+	Game.bosses.spawn_miniboss("hulk"); await steps(3); s.level = 3; s.ev_volume(s.cap()); check("turns the Siren down" in HudMessages.down_stop(), "with a boss about: %s" % HudMessages.down_stop()); p.bot_press("siren_cut"); await steps(4); check(s.volume == s.lowest() and HudMessages.down_stop() == "", "down to %d%%, and nothing more to say" % s.volume)
 
 ## Somebody comes into a game that is going on: only what makes sense.
 func _join() -> void:

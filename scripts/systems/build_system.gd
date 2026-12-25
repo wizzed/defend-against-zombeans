@@ -513,24 +513,21 @@ func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
 	if source == &"acid": amount *= 1.0 - float(b.data.p("acid_resist", 0.0))
 	elif source == &"blast": amount *= 1.0 - float(b.data.p("blast_resist", 0.0))
 	if amount <= 0.0: return
-	# "siege": what The Colossus throws at the hall of a village that was not ready for it. Nothing stops that but a good shot.
-	if not b.shields.is_empty() and source != &"siege":
+	if not b.shields.is_empty():
 		amount = passives.absorb(b, amount)
 		if amount <= 0.0: return
-	if Game.dawn and not source in [&"boss", &"siege"]:
+	if Game.dawn and source != &"boss":
 		# A crowd on a dark engine would keep it dark for ever.
 		if b.data.kind == "dawn" and Game.dawn.lit and Game.dawn.dim: return
 		amount *= Game.dawn.guard()
 	# Scripted ends and tests hit far harder than anything that walks, and go through.
-	if source == &"siege": pass
-	elif b == town_hall and GameState.phase == GameState.Phase.BOSS and amount < 1e5 and Game.dawn and Game.dawn.lit:
+	if b == town_hall and source != &"boss" and GameState.phase == GameState.Phase.BOSS and amount < 1e5 and Game.dawn and Game.dawn.lit:
 		amount = minf(amount, _sun_room); _sun_room -= amount
 		if amount <= 0.0: b.last_hurt = clock; return
 	elif b == town_hall and source != &"boss" and amount < b.max_hp() * 0.5:
 		amount = minf(amount, _hall_room); _hall_room -= amount
 		if amount <= 0.0: b.last_hurt = clock; return
-	# Nobody patches a hall while boulders keep coming.
-	b.hp -= amount; b.last_hurt = clock + (12.0 if source == &"siege" else 0.0)
+	b.hp -= amount; b.last_hurt = clock
 	_dirty[uid] = true
 	visuals.hurt(b, amount)
 	var k := b.data.kind
@@ -926,19 +923,22 @@ func _make_body(b: Building) -> void:
 
 func _nav() -> FlowField: return Game.horde.nav if Game.horde else null
 
+## How far away, in cells, everything seems on top of its real distance. A Satellite Siren calls from this much farther.
+const DRAW := 30.0
+const DRAW_WALL := 40.0
+const LURE: Array[float] = [14.0, 7.0, 0.0]
 func _nav_add(b: Building) -> void:
 	var nav := _nav()
 	if nav == null: return
-	var hall := Vector2(b.position.x, b.position.z).length() / FlowField.CELL
-	match b.data.kind:
-		"core": nav.set_source(b.uid, b.cells, 0.0)
-		# Nearer than about 60 m a flat 30 would never win against the Town Hall, so close relays
-		# use a share of their distance instead.
-		"relay": nav.set_source(b.uid, b.cells, clampf(hall * 0.7, 10.0, 30.0))
-		"lure": nav.set_source(b.uid, b.cells, hall * [0.4, 0.3, 0.2][clampi(b.level - 1, 0, 2)])
-		"hazard":
-			nav.add_hazard(b.cells, float(b.data.lv("dps", b.level)), _slow_of(b))
-			for c in b.cells: _traps[c] = b.uid; nav.tar[c] = 1 if b.data.raw.has("slows") else 0
+	# Everything that stands draws them, the nearest first: whatever it is, it gets smashed. A wall counts as farther away than it
+	# is, so an open way around it is still taken. The Siren cannot be broken, so nobody walks there for it.
+	if b.blocks() and b.data.kind != "siren":
+		nav.set_source(b.uid, b.cells, float(LURE[clampi(b.level - 1, 0, 2)]) if b.data.kind == "lure" else DRAW_WALL if b.data.kind in ["wall", "gate"] else DRAW)
+	if b.data.walkable: for c in b.cells: nav.floors[c] = b.uid
+	_beside(b)
+	if b.data.kind == "hazard":
+		nav.add_hazard(b.cells, float(b.data.lv("dps", b.level)), _slow_of(b))
+		for c in b.cells: _traps[c] = b.uid; nav.tar[c] = 1 if b.data.raw.has("slows") else 0
 	if b.data.raw.has("hush"): _add_hush(b, 1.0)
 	if b.blocks():
 		for c in b.cells:
@@ -946,10 +946,28 @@ func _nav_add(b: Building) -> void:
 			o.append(b.uid); _occ[c] = o
 		_sync_cells(b.cells)
 
+## Marks the cells around it, or takes the marks away and lets the neighbors have theirs back. Not the Town Hall: whoever is after
+## a player leaves it alone, so staying on your feet and drawing them off still saves the village.
+func _beside(b: Building, on := true) -> void:
+	if not b.blocks() or b.data.kind in ["siren", "wall", "gate", "core"]: return
+	var nav := _nav(); var n := FlowField.N; var lost := false
+	for c in b.cells: for dz in range(-1, 2): for dx in range(-1, 2):
+		var k: int = c + dz * n + dx
+		if k < 0 or k >= n * n: continue
+		if on:
+			if nav.beside[k] == 0: nav.beside[k] = b.uid
+		elif nav.beside[k] == b.uid: nav.beside[k] = 0; lost = true
+	if not lost: return
+	for uid: int in buildings:
+		var o: Building = buildings[uid]
+		if o != b and not o.dead and o.position.distance_squared_to(b.position) < 400.0: _beside(o)
+
 func _nav_remove(b: Building) -> void:
 	var nav := _nav()
 	if nav == null: return
-	if b.data.kind in ["core", "relay", "lure"]: nav.remove_source(b.uid)
+	if nav.sources.has(b.uid): nav.remove_source(b.uid)
+	if b.data.walkable: for c in b.cells: if nav.floors[c] == b.uid: nav.floors[c] = 0
+	_beside(b, false)
 	if b.data.kind == "hazard":
 		nav.add_hazard(b.cells, -float(b.data.lv("dps", b.level)), -_slow_of(b))
 		for c in b.cells: if _traps.get(c, 0) == b.uid: _traps.erase(c); nav.tar[c] = 0
