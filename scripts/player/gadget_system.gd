@@ -485,6 +485,7 @@ func _landed(o: Dictionary) -> void:
 	Audio.play_at(&"clink", o.p, -4.0)
 	match o.kind:
 		"flare":
+			Audio.play_at(&"flare", o.p)
 			if Game.fx: Game.fx.smoke_flare(o.p, 7.0)
 			if Net.is_host() and Game.turrets: Game.turrets.artillery_strike(o.p, o.peer)
 			o.life = o.t + 6.0

@@ -161,24 +161,6 @@
 "loop": false,
 "fast": false
 },
-"chest": {
-"dir": "sfx",
-"n": 1,
-"sec": 1.52,
-"lufs": -16.7,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"chicken": {
-"dir": "sfx",
-"n": 3,
-"sec": 0.44,
-"lufs": -23.7,
-"channels": 1,
-"loop": false,
-"fast": false
-},
 "coin": {
 "dir": "sfx",
 "n": 4,
@@ -220,15 +202,6 @@
 "n": 4,
 "sec": 1.28,
 "lufs": -9.3,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"core": {
-"dir": "sfx",
-"n": 3,
-"sec": 0.66,
-"lufs": -18.7,
 "channels": 1,
 "loop": false,
 "fast": false
@@ -809,15 +782,6 @@
 "loop": false,
 "fast": false
 },
-"heart": {
-"dir": "sfx",
-"n": 2,
-"sec": 0.96,
-"lufs": -16.5,
-"channels": 1,
-"loop": false,
-"fast": false
-},
 "heartbeat": {
 "dir": "sfx",
 "n": 1,
@@ -1012,15 +976,6 @@
 "n": 2,
 "sec": 2.21,
 "lufs": -9.4,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"miniboss_roar": {
-"dir": "sfx",
-"n": 2,
-"sec": 1.9,
-"lufs": -10.6,
 "channels": 1,
 "loop": false,
 "fast": false
@@ -1682,15 +1637,6 @@
 "loop": false,
 "fast": false
 },
-"ui_count": {
-"dir": "ui",
-"n": 2,
-"sec": 0.04,
-"lufs": -27.7,
-"channels": 1,
-"loop": false,
-"fast": true
-},
 "ui_deny": {
 "dir": "ui",
 "n": 1,
@@ -1742,6 +1688,33 @@
 "sec": 7.54,
 "lufs": -11.5,
 "channels": 2,
+"loop": false,
+"fast": false
+},
+"miniboss_roar_hulk": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.9,
+"lufs": -10.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"miniboss_roar_broodmother": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.9,
+"lufs": -10.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"miniboss_roar_dreadnought": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.9,
+"lufs": -10.6,
+"channels": 1,
 "loop": false,
 "fast": false
 }

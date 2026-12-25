@@ -691,6 +691,8 @@ func _on_beat(e: float, dt: float) -> bool:
 	_beat_step = step
 	return true
 
+## The pitch of a blast in each bar of the song, so it always sits in the chord.
+const HORN: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.335, 1.335, 0.944, 0.944]
 ## One horn blast: slow lazy rings at 10, an overlapping storm at 700.
 func _pulse(e: float, k: float) -> void:
 	_pulse_t = pulse_beats(e) * BEAT
@@ -701,7 +703,7 @@ func _pulse(e: float, k: float) -> void:
 		Game.fx.shockwave(_top(), lerpf(10.0, 46.0, sqrt(k)), c, lerpf(1.6, 1.0, k))
 		if level >= 4 and e >= 240.0: Game.fx.shockwave(global_position + Vector3.UP * 0.35, lerpf(24.0, 80.0, k), c, 1.5)
 		if e >= 450.0: Game.fx.shake(0.05 + 0.1 * k, global_position)
-	Audio.play_at(&"siren_pulse", _top(), lerpf(-14.0, 0.0, sqrt(k)), lerpf(0.85, 1.15, k))
+	Audio.play_at(&"siren_pulse", _top(), lerpf(-14.0, 0.0, sqrt(k)), HORN[int(maxf(0.0, Audio.siren_beat()) / 4.0) % 8])
 
 static func pulse_beats(e: float) -> int: return 4 if e < 60.0 else 2 if e < 350.0 else 1
 

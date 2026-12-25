@@ -292,6 +292,7 @@ func _shoot(dt: float, w: WeaponData) -> void:
 		var warm := (held or player.pressed("alt_fire")) and reloading <= 0.0 and swap_t <= 0.0
 		if warm and spin <= 0.0: Audio.play(&"minigun_spinup", -4.0)
 		elif not warm and spin >= 1.0: Audio.play(&"minigun_spindown", -5.0)
+		elif warm and spin >= 1.0: Audio.play(&"minigun_spin", -4.0)
 		spin = move_toward(spin, 1.0 if warm else 0.0, dt / (float(w.p("spinup")) if warm else 0.9))
 	if swap_t > 0.0 or reloading > 0.0: return
 	if w.p("alt", "") != "" and player.just("alt_fire") and _cool <= 0.0 and _has_ammo(w): _alt(w); return
@@ -418,13 +419,13 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	_bloom = minf(1.0, _bloom + 0.22)
 	fired.emit(id)
 
-## Three layers: a snap on top, the gun's own voice, and a chest thump that grows with its weight.
+## The gun's own voice is a finished sound. A little snap on top, and only the heavy ones get a chest thump under it.
 func _bang(w: WeaponData, heft: float) -> void:
 	Audio.play(StringName("fire_" + w.id), 0.5 * (w.mk - 1), Audio.dice.randf_range(0.97, 1.05) - 0.018 * (w.mk - 1))
 	if w.mode == "spray": return
-	Audio.play(&"gun_crack", lerpf(-15.0, -6.0, heft), lerpf(1.18, 0.9, heft))
-	if heft >= 0.3: Audio.play(&"gun_thump", lerpf(-13.0, -4.0, heft) + 0.6 * (w.mk - 1), lerpf(1.3, 0.82, heft))
-	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-14.0, -5.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
+	Audio.play(&"gun_crack", lerpf(-26.0, -17.0, heft), lerpf(1.18, 0.9, heft))
+	if heft >= 0.8: Audio.play(&"gun_thump", lerpf(-19.0, -15.0, (heft - 0.8) * 5.0) + 0.6 * (w.mk - 1), 0.85)
+	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-19.0, -13.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
 
 ## The talents at the tips that look at the single shot.
 var _rested := false; var _held := 0.0
@@ -793,7 +794,7 @@ func _feedback(kills: int, head: bool, armor: bool, cheap := false) -> void:
 		# A dry tick for every kill, climbing while they keep falling. Every so many the climb is crowned with a note of its own.
 		var was := _streak if _streak_t > 0.0 else 0
 		_streak = was + kills; _streak_t = 0.7
-		Audio.play(&"kill_confirm", -6.0 if head else -8.0, 0.7 if cheap else pow(2.0, Audio.TICKS[clampi((_streak - 1) / 2, 0, 5)] / 12.0))
+		Audio.play(&"kill_confirm", -6.0 if head else -8.0, 0.749 if cheap else pow(2.0, Audio.TICKS[clampi((_streak - 1) / 2, 0, 5)] / 12.0))
 		for k in range(STREAKS.size() - 1, -1, -1):
 			if was < STREAKS[k] and _streak >= STREAKS[k]: Audio.play(&"kill_streak", -5.0, pow(2.0, [0, 2, 4, 7, 9, 12][k] / 12.0)); break
 	if _snd_hit > 0.0 and kills == 0: return

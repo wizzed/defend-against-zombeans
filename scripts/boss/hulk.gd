@@ -83,7 +83,7 @@ func _think(dt: float) -> void:
 
 func _begin(a: StringName) -> void:
 	match a:
-		&"windup": Audio.play_at(&"miniboss_roar", aim_point())
+		&"windup": Audio.play_at(voice(), aim_point())
 		&"smash": blow_ring(global_position, SMASH_R, 1.0, float(ACTS[a][1]), 260.0, 0.35)
 		&"charge": _hunt = not _hunt; _chase_t = 0.0; _run = 0.0; _from = global_position; _mown.clear(); struck = true
 		&"bash": blow_disc(global_position + forward() * (radius + 1.0), 3.6, float(ACTS[a][1]), 1000.0, 0.4); _chase_t = 0.0

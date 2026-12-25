@@ -36,7 +36,7 @@ func _names() -> void:
 	for n in Audio.ALIAS: want.append(n)
 	for n in Audio.LOOPED: want.append(n)
 	for n in Audio.DUCKS: want.append(n)
-	want.append_array("hit_flesh hit_head hit_armor kill_pop kill_pop_big explosion_small explosion_medium explosion_big explosion_acid explosion_frost explosion_emp artillery_whistle orbital_beam coin scrap core heart build_place build_deny build_sell build_upgrade repair wall_hit wall_break alarm_breach footstep jump land dash hurt downed revive dry_fire weapon_swap ui_hover ui_click ui_open ui_close ui_deny ui_buy leaper spitter colossus_roar colossus_step colossus_hurt rib_open boss_die siren_explode victory defeat milestone relax storm crimson music_calm music_tense_1 music_tense_2 music_boss siren_t1 siren_t2 siren_t3 siren_t4 siren_t5".split(" "))
+	want.append_array("miniboss_roar_hulk miniboss_roar_broodmother miniboss_roar_dreadnought hit_flesh hit_head hit_armor kill_pop kill_pop_big explosion_small explosion_medium explosion_big explosion_acid explosion_frost explosion_emp artillery_whistle orbital_beam coin scrap build_place build_deny build_sell build_upgrade repair wall_hit wall_break alarm_breach footstep jump land dash hurt downed revive dry_fire weapon_swap ui_hover ui_click ui_open ui_close ui_deny ui_buy leaper spitter colossus_roar colossus_step colossus_hurt rib_open boss_die siren_explode victory defeat milestone relax storm crimson music_calm music_tense_1 music_tense_2 music_boss siren_t1 siren_t2 siren_t3 siren_t4 siren_t5".split(" "))
 	# Every literal name anywhere in the game's scripts.
 	var re := RegEx.create_from_string("Audio\\.(?:play|play_at|ui|loop_start)\\(([^\\n]*)"); var lit := RegEx.create_from_string("&\"([a-z0-9_]+)\"")
 	for f in _scripts("res://scripts"):

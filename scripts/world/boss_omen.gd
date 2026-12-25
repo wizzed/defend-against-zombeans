@@ -9,9 +9,9 @@ const SHADE := preload("res://assets/shaders/boss_shade.gdshader")
 const GLARE := preload("res://assets/shaders/boss_glare.gdshader")
 ## col: the moon, the cracks and the tally. rise: degrees over the ground at which its head stands, seen from the hall.
 const LOOK := {
-	"hulk": {"col": Color("#3fb4ff"), "eye": Color("#ffd23f"), "rise": 24.0, "roar": &"hulk_roar", "pitch": 0.72},
-	"broodmother": {"col": Color("#9dff2e"), "eye": Color("#b6ff3a"), "rise": 23.0, "roar": &"miniboss_roar", "pitch": 0.62},
-	"dreadnought": {"col": Color("#ff9a2b"), "eye": Color("#ffb62e"), "rise": 25.0, "roar": &"war_horn", "pitch": 0.85},
+	"hulk": {"col": Color("#3fb4ff"), "eye": Color("#ffd23f"), "rise": 24.0, "roar": &"miniboss_roar_hulk", "pitch": 0.85},
+	"broodmother": {"col": Color("#9dff2e"), "eye": Color("#b6ff3a"), "rise": 23.0, "roar": &"miniboss_roar_broodmother", "pitch": 0.9},
+	"dreadnought": {"col": Color("#ff9a2b"), "eye": Color("#ffb62e"), "rise": 25.0, "roar": &"miniboss_roar_dreadnought", "pitch": 0.9},
 	"colossus": {"col": Color("#ff2f4d"), "eye": Color("#ffd23f"), "rise": 28.0, "roar": &"colossus_roar", "pitch": 0.9}}
 ## What glows on them besides the eyes: where the real one is soft, in the colour of its moon. Horn and crown make the outline and stay dark.
 const SOFT: Array[String] = ["Sacs", "Heart"]

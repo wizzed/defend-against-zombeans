@@ -219,6 +219,7 @@ func _make_dome(b: Building) -> void:
 func dome_hit(s: Building, at: Vector3) -> void:
 	if s.dome == null or _headless or _t - float(s.get_meta(&"rip", -1.0)) < 0.09: return
 	s.set_meta(&"rip", _t)
+	Audio.play_at(&"shield_hit", at, -6.0)
 	var out := at - s.position + Vector3(randf_range(-3, 3), 1.5, randf_range(-3, 3)); out.y = maxf(out.y, 1.0)
 	var d := s.global_basis.inverse() * out.normalized()
 	var hits: PackedVector4Array = s.get_meta(&"hits")
@@ -252,7 +253,7 @@ func _blow(b: Building, lost: float) -> void:
 	if _hall_tween: _hall_tween.kill()
 	var full := Vector3(stretch(b.data, b.rot), 1, 1); b.model.scale = full * Vector3(1.0 + 0.07 * k, 1.0 - 0.13 * k, 1.0 + 0.07 * k)
 	_hall_tween = b.create_tween(); _hall_tween.tween_property(b.model, "scale", full, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
-	Audio.play_at(&"build_hit", at, 5.0 * k, Audio.dice.randf_range(0.5, 0.58)); Audio.play_at(&"explode_shell", at, -9.0 + 7.0 * k, Audio.dice.randf_range(0.55, 0.65))
+	Audio.play_at(&"build_hit", at, 5.0 * k, Audio.dice.randf_range(0.5, 0.58)); Audio.play_at(&"explode_shell", at, -9.0 + 7.0 * k, Audio.dice.randf_range(0.7, 0.78))
 	if Game.fx == null: return
 	Game.fx.shake(0.16 + 0.3 * k, at); Game.fx.build_puff(at, Vector2(b.data.size) * 0.9)
 	# Splinters fly off the side they stand on.

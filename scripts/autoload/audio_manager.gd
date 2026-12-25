@@ -30,8 +30,8 @@ const RULES := [
 	["turret_shell", 3, 70, 4, 220.0, 0.05], ["turret_rail", 3, 60, 4, 170.0, 0.04], ["turret_", 5, 36, 2, 100.0, 0.05],
 	["artillery", 3, 120, 4, 160.0, 0.05], ["groan_apex", 2, 400, 5, 120.0, 0.05], ["groan_", 3, 140, 1, 55.0, 0.07],
 	["zombie_", 4, 110, 1, 50.0, 0.07], ["horde_roar", 1, 1500, 8, 300.0, 0.03], ["coin", 5, 42, 5, 60.0, 0.0],
-	["footstep", 3, 60, 2, 25.0, 0.06], ["wall_hit", 4, 60, 3, 80.0, 0.06], ["wall_break", 3, 80, 7, 160.0, 0.05],
-	["alarm", 1, 2500, 10, 500.0, 0.0], ["siren_pulse", 2, 200, 3, 260.0, 0.03], ["siren_", 2, 200, 10, 900.0, 0.0],
+	["footstep", 3, 60, 2, 25.0, 0.02], ["wall_hit", 4, 60, 3, 80.0, 0.06], ["wall_break", 3, 80, 7, 160.0, 0.05],
+	["alarm", 1, 2500, 10, 500.0, 0.0], ["siren_pulse", 2, 200, 3, 260.0, 0.0], ["siren_", 2, 200, 10, 900.0, 0.0],
 	["colossus_", 3, 110, 10, 900.0, 0.03], ["miniboss", 3, 150, 10, 500.0, 0.03], ["boss", 2, 200, 10, 900.0, 0.0],
 	["orbital", 2, 300, 9, 500.0, 0.0], ["rib_open", 1, 500, 10, 900.0, 0.0], ["herald", 2, 300, 7, 200.0, 0.02], ["shield", 3, 90, 5, 120.0, 0.0], ["build_upgrade", 4, 30, 5, 90.0, 0.0], ["build_sell", 4, 30, 5, 90.0, 0.0], ["harvest", 4, 30, 5, 90.0, 0.0],
 	["victory", 1, 4000, 10, 100.0, 0.0], ["defeat", 1, 4000, 10, 100.0, 0.0], ["milestone", 1, 600, 10, 100.0, 0.0],
@@ -64,7 +64,7 @@ const ALIAS := {
 	&"step": [&"footstep", 10.0, 1.0], &"swap": [&"weapon_swap", 3.0, 1.0], &"ammo": [&"reload_done", 4.0, 1.0], &"wrench": [&"repair", 0.0, 1.0],
 	&"salvage": [&"scrap", 2.0, 0.85], &"build_rotate": [&"ui_slider", 12.0, 0.8], &"buy": [&"ui_buy", 0.0, 1.0], &"deny": [&"ui_deny", 0.0, 1.0],
 	&"respawn": [&"revive", 0.0, 1.0], &"clink": [&"grenade_bounce", 4.0, 1.0], &"boombox": [&"decoy_music", 0.0, 1.0],
-	&"pickup_scr": [&"scrap", 0.0, 1.0], &"pickup_cor": [&"core", 0.0, 1.0], &"pickup_hrt": [&"heart", 0.0, 1.0],
+	&"pickup_scr": [&"scrap", 0.0, 1.0], &"pickup_cor": [&"scrap", 0.0, 1.12], &"pickup_hrt": [&"harvest", 0.0, 1.0],
 	&"explode_fire": [&"explosion_medium", 0.0, 1.0], &"explode_shell": [&"explosion_medium", 0.0, 0.95], &"explode_frost": [&"explosion_frost", 0.0, 1.0],
 	&"explode_acid": [&"explosion_acid", 0.0, 1.0], &"explode_emp": [&"explosion_emp", 0.0, 1.0], &"explode_holy": [&"explosion_holy", 0.0, 1.0],
 	&"mortar_hit": [&"explosion_medium", -1.0, 1.05], &"artillery_hit": [&"explosion_big", 0.0, 1.0], &"rocket_hit": [&"explosion_small", 1.0, 1.0],
@@ -74,14 +74,14 @@ const ALIAS := {
 	&"build_hit": [&"wall_hit", 0.0, 1.0], &"build_break": [&"wall_break", 0.0, 1.0], &"breach": [&"alarm_breach", 0.0, 1.0],
 	&"shield_down": [&"shield_break", 0.0, 1.0], &"orbital": [&"orbital_beam", 0.0, 1.0], &"spit": [&"spitter", 0.0, 1.0],
 	&"overdrive": [&"overdrive_on", 0.0, 1.0], &"boss_step": [&"colossus_step", 0.0, 1.0], &"boss_slam": [&"explosion_big", 2.0, 0.75],
-	&"boss_break": [&"wall_break", 5.0, 0.7], &"hulk_roar": [&"miniboss_roar", 0.0, 1.0], &"war_horn": [&"herald_horn", 5.0, 0.62],
+	&"boss_break": [&"wall_break", 5.0, 0.7], &"hulk_roar": [&"miniboss_roar_hulk", 0.0, 1.0], &"war_horn": [&"herald_horn", 5.0, 0.62],
 	&"miniboss_alarm": [&"miniboss_warn", 0.0, 1.0], &"colossus_pain": [&"colossus_hurt", 0.0, 1.0], &"colossus_death": [&"boss_die", 0.0, 1.0],
 	&"hover": [&"ui_hover", 0.0, 1.0], &"click": [&"ui_click", 0.0, 1.0], &"tick": [&"ui_slider", 0.0, 1.0], &"open": [&"ui_open", 0.0, 1.0],
 	&"close": [&"ui_close", 0.0, 1.0], &"task": [&"shop_ping", 3.0, 1.0], &"dial": [&"ui_slider", 4.0, 0.85], &"unlock": [&"ui_unlock", 0.0, 1.0],
 }
 ## Big moments push the music and siren down: [dB, hold seconds].
-const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_blowout": [16.0, 2.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 2.0],
-	&"boss_die": [12.0, 6.5], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 1.6], &"dread_open": [4.0, 2.5],
+const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_blowout": [16.0, 2.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 3.4],
+	&"boss_die": [12.0, 6.5], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 3.0], &"dread_open": [4.0, 2.5],
 	&"victory": [30.0, 7.0], &"defeat": [30.0, 5.5]}
 ## Sound rolls its own dice. With the dice of the game, one sound more or less would change how a seed plays out.
 var dice := RandomNumberGenerator.new()
@@ -294,7 +294,7 @@ func _make_buses() -> void:
 	_fx(&"Master", [_mono, _limiter(-0.8, 0.12)])
 	var r := AudioEffectReverb.new(); r.room_size = 0.32; r.damping = 0.75; r.wet = 0.06; r.dry = 1.0; r.predelay_msec = 22.0; r.predelay_feedback = 0.1; r.hipass = 0.15
 	_fx(&"SFX", [_squeeze(-11.0, 3.0, 3.5, 1500.0, 140.0), r, _squeeze(-20.0, 1.6, 0.0, 2000.0, 160.0, &"Guns"), _squeeze(-26.0, 2.0, 0.0, 5000.0, 400.0, &"Alerts"), _limiter(-5.0, 0.08)])
-	_fx(&"Guns", [_squeeze(-12.0, 2.0, 4.0, 4000.0, 90.0), _limiter(-3.0, 0.06)])
+	_fx(&"Guns", [_squeeze(-10.0, 2.0, 2.0, 4000.0, 90.0), _limiter(-3.0, 0.06)])
 	_fx(&"Alerts", [_limiter(-3.0, 0.1)])
 	_fx(&"Horn", [_squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts"), _limiter(-3.0, 0.1)])
 	_music_lp = AudioEffectLowPassFilter.new(); _music_lp.cutoff_hz = 20000.0; _music_lp.resonance = 0.3

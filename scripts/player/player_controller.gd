@@ -384,7 +384,7 @@ func _physics_process(dt: float) -> void:
 	_bob_amt = lerpf(_bob_amt, clampf(Vector2(velocity.x, velocity.z).length() / SPRINT, 0.0, 1.2) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * dt))
 	var before := _bob
 	_bob += Vector2(velocity.x, velocity.z).length() * dt * 1.55
-	if is_on_floor() and _bob_amt > 0.15 and int(before / PI) != int(_bob / PI): Audio.play(&"step", -14.0 + (3.0 if sprinting else 0.0), Audio.dice.randf_range(0.92, 1.08))
+	if is_on_floor() and _bob_amt > 0.15 and int(before / PI) != int(_bob / PI): Audio.play(&"step", -14.0 + (3.0 if sprinting else 0.0), Audio.dice.randf_range(0.97, 1.03))
 	if can_act():
 		# The horde needs this every tick or it forgets we exist.
 		if Game.horde and not left_alone(): Game.horde.add_attractor(global_position, HordeManager.sense(global_position), self, 0.6, true)
@@ -624,6 +624,7 @@ func left_alone() -> bool: return away or (Game.auto != null and Game.auto.resti
 ## A dense crowd ticks this 30 times a second, so contact is metered through a small bucket.
 ## A single big hit (boss slam, bloater burst) lands in full; pass source &"hit" to force that.
 ## from is where it came from, when the caller knows: the arrow around the crosshair points there.
+var _munch := -9.0
 func take_damage(amount: float, source: StringName = &"contact", from := Vector3.INF) -> void:
 	if not can_act() or left_alone() or amount <= 0.0 or not GameState.active(): return
 	var big := source == &"hit" or (source != &"crowd" and amount >= 18.0 and _clock - _last_hit > 0.12 and _clock - _last_big > 0.6)
@@ -642,6 +643,7 @@ func take_damage(amount: float, source: StringName = &"contact", from := Vector3
 	# A bite comes from whoever stands closest. A blow of unknown origin points nowhere rather than at a bystander.
 	if from == Vector3.INF: from = global_position if source == &"hit" else _nearest_threat()
 	hurt.emit(amount, from)
+	if not big and _clock - _munch > 0.45: _munch = _clock; Audio.play_at(&"zombie_attack", from, -2.0)
 	if hp > 0.0 and was >= CRITICAL and hp / max_hp < CRITICAL and _brace_cd <= 0.0: _brace()
 	_ache += amount
 	if _ache_t <= 0.0:

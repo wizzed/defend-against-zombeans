@@ -83,7 +83,9 @@ horde_roar|Horde roars
 stampede_loop|Stampede of feet, keeps playing"""),
 ("Bosses", "The mini bosses and The Colossus", """
 miniboss_warn|Warning: a mini boss is coming
-miniboss_roar|Mini boss roars
+miniboss_roar_hulk|Siege Hulk roars
+miniboss_roar_broodmother|Broodmother shrieks
+miniboss_roar_dreadnought|Dreadnought roars
 miniboss_die|Mini boss dies
 colossus_roar|The Colossus roars
 colossus_step|The Colossus takes a step

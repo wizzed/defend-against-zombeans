@@ -745,7 +745,7 @@ func artillery_strike(pos: Vector3, peer := 0) -> void:
 	if has_artillery(): Net.broadcast(&"turrets", &"ev_artillery", [pos, peer, randi()])
 
 func ev_artillery(pos: Vector3, peer: int, rand: int) -> void:
-	Audio.play_at(&"artillery_whistle", pos)
+	Audio._after(0.85, Audio.play_at.bind(&"artillery_whistle", pos))  # It ends as the shells land.
 	var rng := RandomNumberGenerator.new(); rng.seed = rand
 	for r in _rigs:
 		if r.id != "artillery" or r.gone or not r.b.powered: continue

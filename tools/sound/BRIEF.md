@@ -64,5 +64,5 @@ The old sounds are in `assets/audio`, made by an older kit (44.1 kHz): useful to
 - Nobody here can hear. So nobody may claim it sounds good. Work from physics and from how the real things measure (partials, decay times, attack, noise, formants),
   look at the pictures, check with numbers, compare with what you know about recordings of the real thing. Say plainly what you could not verify.
 - Look at your own work twice as a critic, fix the weakest third, and only then report.
-- Each file must rebuild its sounds when run: `python tools/sound/make/guns.py [filter]`.
+- Each file must rebuild its sounds when run: `python tools/sound/fx/guns.py [filter]`.
 - Report in at most 25 lines: what there is, measured numbers, weak spots, anything the game's code should change to use it better.

@@ -6,6 +6,7 @@ from scipy.io import wavfile
 from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")); A = ROOT + "/assets/audio/"; R = 48000; W, H, F = 1280, 720, 30
 def load(name, n=1):
+    k = len(glob.glob("%ssfx/%s_[0-9]*.wav" % (A, name))); n = (n - 1) % k + 1 if k else n
     for f in (["%ssfx/%s_%d.wav" % (A, name, n), "%ssfx/%s.wav" % (A, name)] + glob.glob("%s*/%s.*" % (A, name))):
         if os.path.exists(f) and not f.endswith(".import"): break
     b = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "f32le", "-ar", str(R), "-"], capture_output=True).stdout
@@ -13,24 +14,29 @@ def load(name, n=1):
     x = np.frombuffer(b, "<f4").reshape(-1, n).astype(float); return np.repeat(x, 2, 1) if n == 1 else x
 # (headline, how, icon, [(at, sound, db, take, from, seconds)], length)
 def song(n, a, L, db=-3): return [(0.0, n, db, 1, a, L)]
+def burst(name, n, gap, at=.15, db=-4, takes=4): return [(at + gap * k, name, db, k % takes + 1, 0, 9) for k in range(n)]
 S = [
- ("Every sound is new", "Nothing sampled, nothing bought: strings, skins, brass, wood and throats, worked out from how they move", "horns", song("music_calm", 2, 6.2, 0), 6.2),
- ("The Siren calls Shamblers", "A hand-cranked horn: you hear every push of the arm", "horns", song("siren_t1", 0, 5.4), 5.4),
- ("The Siren calls Runners", "The same horn, wailing", "horns", song("siren_t2", 0, 5.4), 5.4),
- ("All five voices at once", "They share one beat with the band", "horns", [(0, "siren_t%d" % k, -9, 1, 21.333, 5.4) for k in range(1, 6)], 5.4),
- ("Pistol and revolvers", "Powder, steel and the echo of the canyon", "sidearm", [(.2 + .3 * k, "fire_pistol", -4, k % 4 + 1, 0, 9) for k in range(4)] + [(1.9 + .34 * k, "fire_revolvers", -4, k % 4 + 1, 0, 9) for k in range(5)], 4.6),
- ("Shotgun, hits and coins", "Dry shells, soft beans, coins that ring", "shotgun", [(.2, "fire_pump", -3, 1, 0, 9), (.27, "kill_pop", -5, 1, 0, 9), (.33, "kill_pop", -6, 2, 0, 9), (.5, "coin", -8, 1, 0, 9), (.6, "coin", -8, 2, 0, 9), (1.3, "fire_pump", -3, 2, 0, 9), (1.36, "kill_pop_big", -4, 1, 0, 9), (1.6, "coin", -8, 3, 0, 9), (1.7, "coin", -8, 4, 0, 9), (1.8, "coin", -8, 5, 0, 9), (2.3, "reload_shotgun", -5, 1, 0, 9)], 4.4),
- ("Minigun", "It spins up first, then it means it", "heavy", [(0, "minigun_spinup", -6, 1, 0, 9)] + [(.9 + .055 * k, "fire_minigun", -7, k % 5 + 1, 0, 9) for k in range(34)] + [(2.8, "minigun_spindown", -6, 1, 0, 9)], 4.4),
- ("Rocket, lightning, rails", "", "energy", [(.1, "fire_rocketpod", -4, 1, 0, 9), (.8, "explosion_big", -4, 1, 0, 9), (2.6, "turret_arc", -4, 1, 0, 9), (3.0, "turret_arc", -4, 2, 0, 9), (3.7, "fire_railgun", -4, 1, 0, 9)], 5.6),
- ("Zombeans", "Little throats: vowels that move, no two groans alike", "zed", [(.1, "groan_shambler", -2, 1, 0, 9), (1.3, "groan_runner", -2, 1, 0, 9), (2.1, "groan_shambler", -2, 3, 0, 9), (3.2, "groan_bloater", -2, 1, 0, 9), (4.7, "groan_heavy", -2, 1, 0, 9), (6.1, "groan_apex", -2, 1, 0, 9)], 8.2),
- ("A mini boss walks in", "", "horns", [(.1, "miniboss_roar", -1, 1, 0, 9)], 4.0),
- ("And the Colossus", "", "skull", [(.1, "colossus_roar", -1, 1, 0, 9), (4.2, "colossus_step", -1, 1, 0, 9), (5.0, "colossus_step", -1, 2, 0, 9)], 6.2),
- ("The band: a quiet fight", "Upright bass, clarinet, brushes", "bean", song("music_thin", 0, 10.6, 3), 10.6),
- ("The band: a real battle", "Drums, low strings, saxophone, trombones", "bean", [(0, "music_tense_1", -2, 1, 21.333, 10.6), (0, "music_tense_2", -3, 1, 21.333, 10.6), (0, "music_drive", -5, 1, 21.333, 10.6)], 10.6),
- ("The town takes over", "The whole village sings and plays", "sun", song("music_dawn", 21.333, 10.6, -1), 10.6),
- ("The hero song", "", "star", song("music_hero", 21.333, 10.6, -1), 10.6),
- ("Boss fight", "Same tune, turned to the dark", "skull", song("music_boss", 0, 10.6, 0), 10.6),
- ("Victory", "", "crown", [(.1, "victory", 0, 1, 0, 9)], 7.5),
+ ("Rusty Pistol", "Bop! With a click of the slide", "sidearm", burst("fire_pistol", 6, .3), 2.6),
+ ("Revolvers and Hand Cannon", "Ka-pow, and the bigger brother", "sidearm", burst("fire_revolvers", 4, .32) + burst("fire_magnum", 3, .62, 1.7), 4.2),
+ ("Shotguns", "Pump, double barrel, auto flak", "shotgun", burst("fire_pump", 2, .85) + burst("fire_doublebarrel", 2, .75, 2.0) + burst("fire_autoflak", 5, .27, 3.7), 5.6),
+ ("Fast guns", "Auto pistol, scrap gun, Vector", "smg", burst("fire_autopistol", 8, .11) + burst("fire_scrapsmg", 11, .1, 1.3) + burst("fire_vector", 18, .065, 2.7), 4.3),
+ ("Carbine, marksman, sniper", "", "rifle", burst("fire_carbine", 7, .15) + burst("fire_marksman", 3, .5, 1.6) + burst("fire_sniper", 2, 1.3, 3.3), 6.4),
+ ("Minigun", "It spins up first, then it means it", "heavy", [(0, "minigun_spinup", -6, 1, 0, 9)] + burst("fire_minigun", 36, .055, .85, -7, 5) + [(2.85, "minigun_spindown", -6, 1, 0, 9)], 4.4),
+ ("Grenades and rockets", "", "heavy", [(.1, "fire_grenadelauncher", -3, 1, 0, 9), (.9, "explosion_medium", -4, 1, 0, 9), (2.2, "fire_rocketpod", -4, 1, 0, 9), (3.0, "explosion_big", -3, 1, 0, 9)], 5.2),
+ ("Energy guns", "Plasma, pulse, lightning, railgun", "energy", burst("fire_plasmasmgs", 9, .11) + burst("fire_pulsedmr", 4, .3, 1.4) + burst("fire_arccannon", 3, .4, 2.8) + burst("fire_railgun", 2, .9, 4.2), 6.4),
+ ("Flame, frost and acid", "", "spray", [(0, "fire_flamethrower", -5, 1, 0, 1.9), (2.0, "fire_cryo", -5, 1, 0, 1.9), (4.0, "fire_acidhose", -5, 1, 0, 1.9)], 6.0),
+ ("Hits and coins", "Soft beans, tin heads, gold", "star", burst("hit_flesh", 5, .16, .1) + burst("kill_pop", 8, .13, .95) + [(2.1, "hit_head", -4, 1, 0, 9), (2.3, "kill_confirm", -6, 1, 0, 9), (2.6, "hit_armor", -4, 1, 0, 9)] + burst("coin", 7, .09, 3.1, -7), 4.6),
+ ("The Siren", "Like an air raid siren, a little mad", "horns", [(0, "siren_start", -1, 1, 0, 9)], 4.6),
+ ("The Siren, quiet", "", "horns", song("siren_t1", 0, 7.0, 0), 7.0),
+ ("The Siren, loud", "", "horns", [(0, "siren_t%d" % k, -7, 1, 5.333, 7.0) for k in range(1, 6)], 7.0),
+ ("The Siren blows up", "", "horns", [(.1, "siren_explode", -1, 1, 0, 9)], 5.4),
+ ("Five kinds of zombeans", "Sleepy, hyper, dim, burpy, dangerous", "zed", [(.1, "groan_shambler", -2, 1, 0, 9), (1.6, "groan_runner", -2, 1, 0, 9), (2.6, "groan_heavy", -2, 1, 0, 9), (4.0, "groan_bloater", -2, 1, 0, 9), (5.6, "groan_apex", -2, 1, 0, 9)], 7.8),
+ ("They howl", "", "zed", [(.1, "horde_howl", 0, 1, 0, 9), (3.4, "horde_roar", -1, 1, 0, 9)], 7.0),
+ ("Siege Hulk", "", "horns", [(.1, "miniboss_roar_hulk", -1, 1, 0, 9)], 3.0),
+ ("Broodmother", "", "horns", [(.1, "miniboss_roar_broodmother", -1, 1, 0, 9)], 3.0),
+ ("Dreadnought", "", "horns", [(.1, "miniboss_roar_dreadnought", -1, 1, 0, 9)], 3.0),
+ ("The Colossus", "", "skull", [(.1, "colossus_roar", 0, 1, 0, 9), (5.0, "colossus_step", -1, 1, 0, 9), (5.9, "colossus_step", -1, 2, 0, 9)], 7.2),
+ ("And when it falls", "", "crown", [(.1, "boss_die", 0, 1, 0, 9)], 7.0),
 ]
 font = lambda s, n: ImageFont.truetype(sorted(glob.glob(ROOT + "/assets/ui/fonts/*.ttf"), key=lambda f: (n not in os.path.basename(f).lower(), f))[0], s)
 def build():

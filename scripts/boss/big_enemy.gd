@@ -182,7 +182,9 @@ func _released() -> void: pass
 func intro_roar() -> void:
 	if dead: return
 	_out(); _queue.clear(); begin_act(&"intro", global_position, 5.5 if final_boss else 0.0)
-	Audio.play_at({"hulk": &"hulk_roar", "dreadnought": &"war_horn", "colossus": &"colossus_roar"}.get(kind, &"miniboss_roar"), aim_point(), 8.0, 0.8 if kind == "broodmother" else 1.0)
+	Audio.play_at(voice(), aim_point(), 8.0)
+## Every boss has a throat of its own.
+func voice() -> StringName: return &"colossus_roar" if final_boss else StringName("miniboss_roar_" + (kind if kind in ["broodmother", "dreadnought"] else "hulk"))
 ## Skips the climb out of the ground or the walk out of the gate.
 func _out() -> void:
 	if act != &"enter": return
@@ -206,7 +208,7 @@ func _entering(dt: float) -> void:
 
 ## The moment it stands in the open. Every machine.
 func _arrive() -> void:
-	Audio.play_at(&"miniboss_roar", aim_point(), 5.0, clampf(1.25 - height * 0.03, 0.8, 1.1))
+	Audio.play_at(voice(), aim_point(), 5.0)
 	if Game.fx:
 		Game.fx.shake(0.9, global_position); Game.fx.build_puff(global_position, Vector2.ONE * radius * 1.6)
 		for k in 2: Game.fx.shockwave(global_position + Vector3.UP * (0.5 + height * 0.4 * k), 16.0 + 10.0 * k, Color("#ff3b5c"), 0.9)
@@ -494,7 +496,7 @@ func begin_act(a: StringName, to := Vector3.ZERO, seconds := 0.0) -> void:
 	act = a; act_t = 0.0; act_to = to; _landed = false; _poise = 0.0
 	act_len = seconds if seconds > 0.0 else float(ACTS[a][0])
 	if a == &"rage" and not final_boss and not furious:
-		furious = true; might *= FURY; Audio.play_at(&"miniboss_roar", aim_point(), 8.0, 0.75)
+		furious = true; might *= FURY; Audio.play_at(voice(), aim_point(), 8.0, 0.88)
 		if Game.hud: Game.hud.toast("%s is furious" % display_name, Color("#e8423a"))
 	_begin(a)
 
