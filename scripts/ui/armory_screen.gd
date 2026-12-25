@@ -1,7 +1,7 @@
 class_name ArmoryScreen extends UiScreen
 ## The Armory: a pegboard of toys on the left, the one you are looking at on a turntable on the right.
 const ROWS := [["sidearm", "Sidearms"], ["shotgun", "Shotguns"], ["smg", "SMGs"], ["rifle", "Rifles"], ["spray", "Sprayers"], ["heavy", "Heavies"], ["energy", "Energy"]]
-const GEAR := [["vest", "Vests"], ["boots", "Boots"], ["magnet", "Magnets"], ["gloves", "Gloves"]]
+const GEAR := [["vest", "Vests"], ["boots", "Boots"], ["magnet", "Magnets"], ["gloves", "Gloves"], ["wrench", "Wrenches"]]
 var tab := 0
 var _tabs: Array[TinButton] = []
 var _cards: Array[ArmoryCard] = []
@@ -51,7 +51,7 @@ func _show(t: int) -> void:
 		for id: String in DB.gadgets: _add(id, "gadget", 1, Rect2(130 + (k % 3) * 352, 206 + int(k / 3) * 390, 326, 360)); k += 1
 	else:
 		for r in GEAR.size():
-			for l in 3: _add(GEAR[r][0], "gear", l + 1, Rect2(230 + l * 314, 192 + r * 204, 300, 188))
+			for l in 3: _add(GEAR[r][0], "gear", l + 1, Rect2(230 + l * 314, 186 + r * 164, 300, 152))
 	var want: String = Game.player.weapons.current_id() if Game.player and Game.player.weapons else ""
 	var pick := _cards[0]
 	for c in _cards:
@@ -159,11 +159,11 @@ func _draw_pegs() -> void:
 	for y in 21:
 		for x in 26: UI.circle(ci, Vector2(116 + x * 41.5, 184 + y * 40.5), 3.4, Color("5c3a25"))
 	if tab != 1:
-		var rows: Array = ROWS if tab == 0 else GEAR; var rh := 118.0 if tab == 0 else 204.0; var y0 := 186.0 if tab == 0 else 192.0
+		var rows: Array = ROWS if tab == 0 else GEAR; var rh := 118.0 if tab == 0 else 164.0; var y0 := 186.0
 		for r in rows.size():
-			var y := y0 + r * rh; var h := 106.0 if tab == 0 else 188.0
+			var y := y0 + r * rh; var h := 106.0 if tab == 0 else 152.0
 			UI.plate(ci, Rect2(106, y + 4, 106, h - 8), UI.CREAM_2, {"r": 14, "lip": 6.0, "ink": 4.0, "wonk": 3.0, "seed": 20 + r, "shine": false})
-			Glyphs.draw(ci, rows[r][0], Vector2(159, y + h * 0.40), 58 if tab == 0 else 84, UI.RED, 4)
+			Glyphs.draw(ci, rows[r][0], Vector2(159, y + h * 0.40), 58 if tab == 0 else 74, UI.RED, 4)
 			UI.text(ci, Vector2(159, y + h - 27), rows[r][1], 18, UI.INK, 1, UI.black)
 
 func _draw_board() -> void:
@@ -220,7 +220,7 @@ func _draw_board() -> void:
 		if g.has("radius"): facts.append(["portal", "Reaches %dm" % int(g.radius)])
 		if g.has("dmg"): facts.append(["bolt", "%d damage" % int(g.dmg)])
 		if g.has("dps"): facts.append(["bolt", "%s damage a second" % UI.commas(int(g.dps))])
-		if g.has("repair"): facts.append(["hammer", "%d health a second" % int(g.repair)])
+		if g.has("fix"): facts.append(["hammer", "%d%% of its health per hit" % roundi(BuildSystem.wrench_share(int(Game.player.gear.wrench) if Game.player else 0) * 100.0)])
 		if not (g.cost as Dictionary).is_empty(): facts.append(["bag", "Pay once, use all run"])
 		for i in facts.size(): Glyphs.draw(ci, facts[i][0], Vector2(1330, y + 118 + i * 52), 40, UI.RED, 4); UI.text(ci, Vector2(1364, y + 118 + i * 52), facts[i][1], 26, UI.INK)
 	else:

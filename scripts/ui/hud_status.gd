@@ -17,7 +17,7 @@ func _ready() -> void:
 func _link() -> void:
 	if Game.siren: Game.siren.denied.connect(func(_why: String) -> void: if Game.siren.deny_code == &"jam": _jam_t = JAM_SHOWN)
 func _process(dt: float) -> void:
-	clock += dt; _jam_t -= dt; _stop_t -= dt
+	clock += dt; _jam_t -= dt; _stop_t -= dt; _pound = maxf(0.0, _pound - dt * 3.0)
 	var p := Game.player; var s := Game.siren
 	if p and p.is_inside_tree() and Game.build:
 		var d := Game.build.border_distance(p.global_position); var was := outside
@@ -63,10 +63,14 @@ func _draw() -> void:
 	if s: _pill(ci, pill_rect(), s)
 
 ## Town Hall: big, always in the same place, shaking when it is hit and beating when it is low.
+var _pound := 0.0
+## A blow on the hall, 0.4 to 1: the bar jumps.
+func pound(k: float) -> void: _pound = maxf(_pound, k)
 func _hall(ci: RID, bar: Rect2) -> void:
 	if Game.hud == null: return
 	var f := Game.hud.front; var h := f._hall_b(); var low := f._hall < 0.3
-	bar.position.x += sin(clock * 60.0) * f._hurt * 8.0
+	bar.position += Vector2(sin(clock * 60.0) * (f._hurt * 8.0 + _pound * 9.0), -_pound * _pound * 7.0); bar = bar.grow(_pound * 5.0)
+	if _pound > 0.0: UI.rr(ci, bar.grow(7.0 + 6.0 * _pound), 20, Color(UI.RED, 0.7 * _pound))
 	UI.bar(ci, bar, f._hall, UI.GREEN if f._hall > 0.6 else (UI.GOLD if not low else UI.RED), f._ghost, UI.CREAM)
 	Glyphs.draw(ci, "house", bar.position + Vector2(-12, 14), 54 + f._hurt * 14.0 + (absf(sin(clock * 5.0)) * 9.0 if low else 0.0), UI.RED, 5, -0.06)
 	UI.text(ci, bar.get_center() + Vector2(10, 0), "Town Hall  %d%%" % (ceili(h.ratio() * 100.0) if h else 0), MIN_TEXT, UI.CREAM, 1, UI.black, 5)

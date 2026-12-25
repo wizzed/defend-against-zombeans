@@ -19,7 +19,7 @@ uniform vec3 tumble = vec3(0.0);      // running downhill: who, how often, rolls
 uniform vec3 var_a : source_color = vec3(1.0);
 uniform float leaps = 0.0;
 uniform float rise_step = 0.03;
-uniform bool burrow = false;          // no portals on this map: dig out of the ground
+uniform float dig_from = -1e6;         // south of this they dig out of the ground, north of it they jump out of a portal
 uniform float gloom = 0.0;            // 0 bright sky, 1 storm or boss sky: outlines glow more
 uniform float blink = 1.0;            // how strong the hit flash is (the flash setting)
 uniform float chill = 0.65;          // how white the cold turns them: less where colour is all that tells the tiers apart
@@ -123,7 +123,7 @@ void vertex() {
 	}
 	vec3 shift = vec3(0.0);
 	if (k < 1.0 && dying <= 0.0) {
-		if (burrow) {
+		if (base.z > dig_from) {
 			// Hands first, then a wriggle.
 			v = rot_z(v, sin(TIME * 11.0 + ph) * 0.22 * (1.0 - k)); v.y -= (1.0 - smoothstep(0.0, 0.85, k)) * height * 1.2;
 		} else {

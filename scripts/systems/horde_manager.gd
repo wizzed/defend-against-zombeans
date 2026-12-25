@@ -100,6 +100,13 @@ var haste := 1.0
 var fury := 1.0
 
 var _head := PackedInt32Array(); var _next := PackedInt32Array(); var _count := PackedInt32Array()
+## Who stood last in each square metre, id + 1. Whoever overlaps with them is pushed aside, see _sim().
+var _spot := PackedInt32Array()
+## How much of its radius a body keeps for itself, and how far a player's own body reaches (metres, with the camera's room).
+const SOLID := 0.85
+const PLAYER_BODY := 0.6
+## They hit the Town Hall harder than anything else.
+const HALL_FISTS := 1.6
 var _dens := PackedFloat32Array(); var _haste := PackedFloat32Array()
 var _stamp := PackedInt32Array(); var _stamp_id := 0
 var view: HordeView
@@ -186,7 +193,7 @@ func _ready() -> void:
 	for a in [tier, variant, bits, cell, hcell, slot, last_hit, _next]: a.resize(MAX)
 	caught.resize(MAX); live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
 	for a in [_head, _count, _stamp, _att_cell]: a.resize(HN * HN)
-	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1)
+	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1); _spot.resize(FlowField.N * FlowField.N * 4); _firm.resize(FlowField.N * FlowField.N)
 	for i in range(MAX - 1, -1, -1): free_ids.append(i)
 	if Game.terrain:
 		for c in FlowField.N * FlowField.N:
@@ -227,7 +234,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	var fl := sqrt(x * x + z * z) + 0.01
 	fsin[i] = x / fl; fcos[i] = z / fl
 	# Only at the enemy's end: hatchlings and escorts near the village are simply there.
-	rise[i] = RISE if z < veil_z or (veil_z == -INF and x * x + z * z > 3600.0) else 0.0
+	rise[i] = RISE if z < veil_z or (veil_z == -INF and x * x + z * z > 3600.0) or (Game.director and z <= Game.director.land_z + 0.5) else 0.0
 	if rise[i] > 0.0:
 		stun_t[i] = RISE
 		if risers.size() < 256: risers.append(i)
@@ -797,7 +804,7 @@ func tick() -> void:
 	nav.poll(); _host = Net.is_host(); _tell(DT)
 	if relaxed != _was_off: _new_day()
 	_wave = maxf(0.0, _wave - DT)
-	_lay_pace(); _build_attractors()
+	_lay_pace(); _build_attractors(); _lay_firm()
 	_haste.fill(1.0)
 	if Game.objectives:
 		for h: int in Game.objectives.driven: _haste[h] = 1.15  # A Dread Banner stands over them.
@@ -868,9 +875,19 @@ func _grid_who() -> void:
 			var c := at[i]; next[i] = head[c]; head[c] = i; count[c] += 1
 func _grid_crowd() -> void:
 	var veil := veil_z; var dens := _dens; var up := live; var z := pz; var at := cell; dens.fill(0.0)
+	var spot := _spot; var x := px; var W := FlowField.N * 2; spot.fill(0)
+	var firm := _firm; var beat := _beat; var inside := 0
 	for t in 5:
 		var w: float = [1.0, 0.9, 2.2, 2.0, 4.0][t]
-		for i in lists[t]: if up[i] == 1 and z[i] >= veil: dens[at[i]] += w
+		for i in lists[t]:
+			if up[i] == 0 or z[i] < veil: continue
+			var c := at[i]; dens[c] += w
+			if firm[c] == 0: continue
+			inside += 1
+			# Where two share a metre, each of them is the one that counts half of the time.
+			var q := int(z[i] + HALF) * W + int(x[i] + HALF)
+			if spot[q] == 0 or (i + beat) & 1 == 0: spot[q] = i + 1
+	_turns = 1 if inside < 900 else 2 if inside < 1800 else 3
 
 ## After whom, and the tell: when a pack turns on you, you hear it.
 func _count_hunters(jobs: int, doze: bool) -> void:
@@ -920,7 +937,7 @@ func _apply_results(jobs: int) -> void:
 				if _al[-who - 1] >= grasp(tier[i]): dm *= 0.5
 			if who > 0:
 				attacked[who] = attacked.get(who, 0.0) + dm; crowd[who] = crowd.get(who, 0) + 1
-				if who == hall: at_hall = i
+				if who == hall: at_hall = i; attacked[who] += dm * (HALL_FISTS - 1.0)
 			else: hits[who] = hits.get(who, 0.0) + dm
 			if who > 0 and Boons.thorny: Boons.prick(self, i, who)
 	if Net.is_host():
@@ -939,6 +956,28 @@ func _apply_results(jobs: int) -> void:
 				# Burnt to death by somebody's gun is that somebody's kill; on a trap it is the trap's.
 				if Net.is_host(): _kill(i, Src.PLAYER if burn_t[i] > 0.0 and last_hit[i] > 0 and nav.haz_dps[cell[i]] <= 0.0 else Src.HAZARD)
 			elif die_t[i] <= 0.0: _release(i)
+
+## Where bodies are solid, by 2 m cell: in the base, four metres around it, and around every player. Out in the open a big horde
+## would only jam, and nobody is there to see it.
+const FIRM_NEAR := 11.0
+var _turns := 1; var _firm := PackedByteArray(); var _firm_base := PackedByteArray(); var _firm_of := PackedByteArray()
+func _lay_firm() -> void:
+	var N := FlowField.N; var border := nav.border
+	if _firm_of != border or _firm_base.is_empty():
+		_firm_of = border.duplicate(); _firm_base = border.duplicate(); var c := border.find(1)
+		while c >= 0:
+			if c > 2 * N + 2 and c < N * N - 2 * N - 2:
+				if border[c - 1] == 0: _firm_base[c - 1] = 1; _firm_base[c - 2] = 1
+				if border[c + 1] == 0: _firm_base[c + 1] = 1; _firm_base[c + 2] = 1
+				if border[c - N] == 0: _firm_base[c - N] = 1; _firm_base[c - 2 * N] = 1
+				if border[c + N] == 0: _firm_base[c + N] = 1; _firm_base[c + 2 * N] = 1
+			c = border.find(1, c + 1)
+	_firm = _firm_base.duplicate(); var r := int(FIRM_NEAR * 0.5)
+	for k in _att.size():
+		if _att_pl[k] == 0: continue
+		var cx := int((_ax[k] + HALF) * 0.5); var cz := int((_az[k] + HALF) * 0.5)
+		for z in range(maxi(cz - r, 0), mini(cz + r + 1, N)):
+			for x in range(maxi(cx - r, 0), mini(cx + r + 1, N)): _firm[z * N + x] = 1
 
 ## What lies flat is only trampled in passing.
 const ON_FLOOR := 0.35
@@ -966,7 +1005,8 @@ func _sim(j: int) -> void:
 	var off := relaxed; var fixing := net_client; var up := 0
 	var n_att := _att.size(); var pace := _pace; var canyon := Terrain.canyon()
 	var wide := HALF - 6.0; var north := Terrain.TOP + 2.0 if canyon else -wide; var south := Terrain.BACK - 1.5 if canyon else wide
-	var tall: float = grasp(t)
+	var tall: float = grasp(t); var firm := _firm; var turns := _turns; var spot := _spot; var W := N * 2; var wides := PackedFloat32Array(); for q in DB.tiers: wides.append(q.radius * SOLID)
+	var girth: float = DB.tiers[t].radius
 	var waving := _wave > 0.0; var host := _host; var calm := halt
 	var wdx := hunt.dirx; var wdz := hunt.dirz; var wd := hunt.dist; var lost := hunt.solves == 0
 	var tally := PackedInt32Array(); tally.resize(n_att); var woken := PackedInt32Array(); var barks := PackedInt32Array()
@@ -1095,6 +1135,28 @@ func _sim(j: int) -> void:
 			ux += (tx - ux) * ag; uz += (tz - uz) * ag
 			var mx := ux * DT; var mz := uz * DT
 			if fixing: mx += _net_ex[i] * 0.14; mz += _net_ez[i] * 0.14; _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
+			# Bodies are solid where it matters, see _lay_firm(): whoever overlaps gives way, against the four square metres around.
+			# In a huge crowd each of them only every second or third tick, right beside a player always.
+			if firm[c] == 1 and dens[c] > 1.5 and (turns == 1 or (i + beat) % turns == 0 or d2 < 16.0) and coming <= 0.0:
+				var own: float = wides[t] * scl[i]; var sx := 0.0; var sz := 0.0; var qx := int(x + HALF - 0.5); var qz := int(z + HALF - 0.5)
+				for q in 4:
+					var o := spot[(qz + (q >> 1)) * W + qx + (q & 1)] - 1
+					if o < 0 or o == i: continue
+					var ox := x - px[o]; var oz := z - pz[o]; var need: float = own + wides[tier[o]] * scl[o]; var o2 := ox * ox + oz * oz
+					if o2 >= need * need: continue
+					if o2 < 0.0004: ox = cos(phase[i] * 6.283) * 0.02; oz = sin(phase[i] * 6.283) * 0.02; o2 = 0.0004
+					var gap := sqrt(o2); var give := (need - gap) / gap * 0.6; sx += ox * give; sz += oz * give
+				var far := sx * sx + sz * sz
+				if far > 0.09: far = 0.3 / sqrt(far); sx *= far; sz *= far
+				# Nor does anyone walk on into whoever stands there.
+				if far > 0.0 and mx * sx + mz * sz < 0.0: var into := (mx * sx + mz * sz) / (sx * sx + sz * sz); mx -= sx * into; mz -= sz * into; ux = mx / DT; uz = mz / DT
+				mx += sx; mz += sz
+			# Nobody ends up inside a player, however hard the others push.
+			if d2 < 16.0 and _att_pl[a] == 1 and _al[a] < tall:
+				var bx := x + mx - _ax[a]; var bz := z + mz - _az[a]; var keep := minf(girth * scl[i] + PLAYER_BODY, _am[a] + grab - 0.1); var b2 := bx * bx + bz * bz
+				if b2 < keep * keep:
+					if b2 < 0.0004: bx = cos(phase[i] * 6.283) * 0.02; bz = sin(phase[i] * 6.283) * 0.02; b2 = 0.0004
+					var gap := sqrt(b2); var out := minf(keep - gap, 0.5) / gap; mx += bx * out; mz += bz * out
 			nz = clampf(z + mz, north, south)
 			if canyon: var row := int((nz + HALF) * 0.5); nx = clampf(x + mx, maxf(west[row], west[row + 1]) + 1.5, minf(east[row], east[row + 1]) - 1.5)
 			else: nx = clampf(x + mx, -wide, wide)

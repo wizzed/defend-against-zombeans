@@ -79,7 +79,8 @@ static func cmd(method: StringName, args: Array) -> void: Net.send_cmd(&"gadgets
 # ---------------------------------------------------------------- purchases (host)
 
 func loadout(peer: int) -> Dictionary:
-	if not loadouts.has(peer): loadouts[peer] = {"weapons": ["pistol"], "gadgets": ["wrench"], "gear": {"vest": 0, "boots": 0, "magnet": 0, "gloves": 0}, "cd": {}}
+	if not loadouts.has(peer): loadouts[peer] = {"weapons": ["pistol"], "gadgets": ["wrench"], "gear": {"vest": 0, "boots": 0, "magnet": 0, "gloves": 0, "wrench": 0}, "cd": {}}
+	if not loadouts[peer].gear.has("wrench"): loadouts[peer].gear.wrench = 0
 	return loadouts[peer]
 
 func can_shop(peer: int) -> bool:

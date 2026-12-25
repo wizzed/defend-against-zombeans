@@ -228,7 +228,41 @@ func dome_hit(s: Building, at: Vector3) -> void:
 
 # ---------------------------------------------------------------- damage feedback
 
+## The Town Hall does not blink, it takes blows: whatever it lost since the last one lands at once, on every machine alike.
+const BLOW_EVERY := 0.7
+var _hall_was := -1.0; var _hall_top := 0.0; var _blow_t := 0.0; var _smoke_t := 0.0; var _hall_tween: Tween
+func _pound(b: Building) -> void:
+	var dt := sys.get_physics_process_delta_time(); _blow_t -= dt; _smoke_t -= dt
+	# A new hall, a better one or a loaded run starts afresh.
+	if _hall_was < 0.0 or _hall_top != b.max_hp() or RunSave.loading: _hall_was = b.hp; _hall_top = b.max_hp(); return
+	var lost := (_hall_was - b.hp) / b.max_hp()
+	if lost < 0.0: _hall_was = b.hp
+	elif lost > 0.0005 and (_blow_t <= 0.0 or lost > 0.05): _hall_was = b.hp; _blow_t = BLOW_EVERY; _blow(b, lost)
+	if _smoke_t > 0.0 or b.ratio() > 0.5 or Game.fx == null: return
+	# Half gone it smokes, a quarter left and it burns.
+	_smoke_t = 0.3; var dice := Audio.dice; var at := b.global_position + Vector3(dice.randf_range(-1.8, 1.8), dice.randf_range(3.2, 4.6), dice.randf_range(-1.8, 1.8))
+	Game.fx.puff(at, Vector3(0.5, 2.6, 0.2), 1.5, Color(0.2, 0.17, 0.2, 0.75), 2.4)
+	if b.ratio() < 0.25: Game.fx.puff(at + Vector3.DOWN * 0.6, Vector3(0.0, 1.8, 0.0), 0.9, Color("ff8a2a"), 0.7, 2.0)
+## lost: share of the full health. A full crowd takes about one and a half percent a blow.
+func _blow(b: Building, lost: float) -> void:
+	var k := clampf(0.4 + lost * 32.0, 0.4, 1.0); var at := b.global_position
+	if Game.hud and Game.hud.status: Game.hud.status.pound(k)
+	if b.model == null: return
+	b.flash = 0.55 + 0.45 * k; b.shake = 0.1 + 0.22 * k; _heat(b)
+	if _hall_tween: _hall_tween.kill()
+	var full := Vector3(stretch(b.data, b.rot), 1, 1); b.model.scale = full * Vector3(1.0 + 0.07 * k, 1.0 - 0.13 * k, 1.0 + 0.07 * k)
+	_hall_tween = b.create_tween(); _hall_tween.tween_property(b.model, "scale", full, 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_ELASTIC)
+	Audio.play_at(&"build_hit", at, 5.0 * k, Audio.dice.randf_range(0.5, 0.58)); Audio.play_at(&"explode_shell", at, -9.0 + 7.0 * k, Audio.dice.randf_range(0.55, 0.65))
+	if Game.fx == null: return
+	Game.fx.shake(0.16 + 0.3 * k, at); Game.fx.build_puff(at, Vector2(b.data.size) * 0.9)
+	# Splinters fly off the side they stand on.
+	var side := Vector3.FORWARD; var i := Game.horde.find_target(at, 12.0) if Game.horde else -1
+	if i >= 0: side = Vector3(Game.horde.px[i] - at.x, 0, Game.horde.pz[i] - at.z).normalized()
+	Game.fx.thud(at + side * 3.0 + Vector3.UP * 1.6, side, Color("c98a4b"), 1.0 + 2.0 * k)
+	Game.fx.text(at + Vector3.UP * 6.4, "-%d%%" % maxi(1, roundi(lost * 100.0)), Color("ff4a3a"))
+
 func hurt(b: Building, amount: float) -> void:
+	if b.data.kind == "core": return
 	# Chewing is a steady trickle, so blink at most three times a second instead of glowing white.
 	if b.flash > 0.02 or _headless: return
 	if b.position.distance_squared_to(_eye()) > NEAR * NEAR: return
@@ -390,6 +424,7 @@ func _ambient(dt: float) -> void:
 func _hall() -> void:
 	var b := sys.town_hall
 	if b == null or b.model == null: return
+	if not _headless: _pound(b)
 	if _hour: _hour.rotation.z = GameState.run_time / 43200.0 * TAU
 	if _minute: _minute.rotation.z = GameState.run_time / 3600.0 * TAU
 	if _bell: _bell.rotation.x = sin(_t * 6.5) * (0.03 + 0.65 * clampf(1.0 - (sys.clock - b.last_hurt) / 4.0, 0.0, 1.0))

@@ -15,7 +15,7 @@ uniform vec2 toss = vec2(4.0, 1.0);
 uniform vec3 var_a : source_color = vec3(1.0);
 uniform float leaps = 0.0;
 uniform float rise_step = 0.03;
-uniform bool burrow = false;
+uniform float dig_from = -1e6;
 uniform float gloom = 0.0;
 uniform float blink = 1.0;
 uniform float chill = 0.65;
@@ -47,7 +47,7 @@ void vertex() {
 	v *= (1.0 - smoothstep(0.55, 1.0, dying)) * vec3(1.0, 1.0 - 0.7 * dying, 1.0);
 	vec3 shift = vec3(0.0); float fresh = 0.0;
 	if (k < 1.0 && dying <= 0.0) {
-		if (burrow) v.y -= (1.0 - smoothstep(0.0, 0.85, k)) * height * 1.2;
+		if (base.z > dig_from) v.y -= (1.0 - smoothstep(0.0, 0.85, k)) * height * 1.2;
 		else {
 			float late = fract(ph * 3.7) * 0.24; float fly = toss.x > 0.1 ? clamp((k - late) / (0.76 - late), 0.0, 1.0) : k;
 			vec3 gate = gate_at[int(clamp(round(base.x / gate_step), -gate_side, gate_side) + gate_side)]; vec3 from = vec3(gate.x + clamp((base.x - gate.x) * 0.45, -6.5, 6.5), base.y + gate.y + (toss.x > 0.1 ? 1.4 : 0.0), gate.z);

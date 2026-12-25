@@ -18,7 +18,7 @@ const SYNC := 0.2
 const BREACH_GAP := 5.0
 ## However big the crowd at the Town Hall, it needs about this many seconds to bring a healthy one down.
 ## Long enough to see it happen, turn the dial and fight back. Bosses are not held to it.
-const HALL_LASTS := 75.0
+const HALL_LASTS := 50.0
 ## Once the Dawn Engine is lit its light stands between the Town Hall and The Colossus: together with everything that
 ## follows it, it needs about this many seconds of hammering for a full hall. SUN_DEPTH seconds of that may come in one blow.
 const SUN_LASTS := 360.0
@@ -27,6 +27,8 @@ const SUN_DEPTH := 8.0
 ## no more than this share of what a crowd can do to it. Four friends with wrenches cannot outmend a lost defense.
 const HALL_PATCH := 0.35
 const HALL_MEND := 0.6
+## So much of it can be saved up: two full blows of the first wrench, then only what comes in.
+const HALL_BANK := 0.1
 ## A wall put up with zombies this close starts weak and hardens over a few seconds.
 const RAW_NEAR := 12.0
 const RAW_HP := 0.35
@@ -487,6 +489,19 @@ func cmd_repair(uid: int, amount: float) -> void:
 	amount = clampf(amount, 0.0, 2000.0)
 	heal(uid, Game.gadgets.mend(Net.cmd_sender, amount) if Game.gadgets is GadgetSystem else amount)
 
+## One blow of the wrench: a share of the building's full health, more with a better wrench from the Armory.
+const WRENCH_EVERY := 0.4
+var _blows := {}
+func cmd_wrench(uid: int) -> void:
+	if not Net.is_host(): return
+	var peer := Net.cmd_sender; var b: Building = buildings.get(uid); var who: Node3D = Game.players.get(peer) if is_instance_valid(Game.players.get(peer)) else null
+	if b == null or who == null or b.edge_distance(who.global_position) > 9.0: return
+	# A little early is lag, much too early is somebody cheating.
+	if clock - float(_blows.get(peer, -9.0)) < WRENCH_EVERY * 0.6: return
+	_blows[peer] = clock; heal(uid, b.max_hp() * wrench_share(int(Game.gadgets.loadout(peer).gear.wrench) if Game.gadgets else 0), true)
+## What one blow mends with the wrench of this level, 0 is the first one.
+static func wrench_share(level: int) -> float: return float(DB.gear_item("wrench", level).get("fix", DB.gadgets.wrench.fix))
+
 func _deny(why: String) -> void: Net.send_to(Net.cmd_sender, &"build", &"ev_denied", [why])
 
 ## 80% back, less what is broken, or everything within 15 s of placing while the Siren is off.
@@ -570,14 +585,14 @@ func damage_area(pos: Vector3, radius: float, amount: float, source: StringName 
 		if d <= radius: damage(b.uid, amount * (1.0 - 0.5 * d / maxf(radius, 0.01)), source)
 
 ## Repairs cost 10% of what the building cost per full bar. The Town Hall is free.
-func heal(uid: int, amount: float) -> void:
+func heal(uid: int, amount: float, by_hand := false) -> void:
 	if not Net.is_host() or amount <= 0.0: return
 	var b: Building = buildings.get(uid)
 	if b == null or b.dead or b.hp >= b.max_hp(): return
 	# A better Town Hall also means better tools for everything around it.
-	if town_hall and town_hall.level > 1 and b.position.distance_to(town_hall.position) < hall_radius(): amount *= 1.0 + 0.2 * (town_hall.level - 1)
+	if not by_hand and town_hall and town_hall.level > 1 and b.position.distance_to(town_hall.position) < hall_radius(): amount *= 1.0 + 0.2 * (town_hall.level - 1)
 	if b == town_hall and clock - b.last_hurt < 3.0:
-		amount = minf(amount * HALL_PATCH, _mend_room); _mend_room -= amount
+		amount = minf(amount * (1.0 if by_hand else HALL_PATCH), _mend_room); _mend_room -= amount
 		if amount <= 0.0: return
 	amount = minf(amount, b.max_hp() - b.hp)
 	if b.data.kind != "core":
@@ -597,7 +612,7 @@ func _physics_process(dt: float) -> void:
 		failing = failing.filter(func(f: Dictionary) -> bool: return clock < f.until); _after_change()
 	if town_hall:
 		_hall_room = minf(_hall_room + town_hall.max_hp() / HALL_LASTS * dt, town_hall.max_hp() / HALL_LASTS)
-		_mend_room = minf(_mend_room + town_hall.max_hp() / HALL_LASTS * HALL_MEND * dt, town_hall.max_hp() / HALL_LASTS * HALL_MEND * 2.0)
+		_mend_room = minf(_mend_room + town_hall.max_hp() / HALL_LASTS * HALL_MEND * dt, town_hall.max_hp() * HALL_BANK)
 		_sun_room = minf(_sun_room + town_hall.max_hp() / SUN_LASTS * dt, town_hall.max_hp() / SUN_LASTS * SUN_DEPTH)
 	if not _raw.is_empty(): _harden(dt)
 	if _sync_t < SYNC: return

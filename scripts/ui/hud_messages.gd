@@ -242,17 +242,19 @@ func _draw_down(ci: RID) -> void:
 	if p == null: return
 	var c := size * 0.5 + Vector2(0, 40.0 + (1.0 - _down.x) * 300.0); var solo := Net.player_count() <= 1; var total := 10.0 if p.dead else (8.0 if solo else 25.0)
 	var f := clampf(p.down_t / total, 0, 1); var stop := down_stop(); var out := not solo and not p.dead
-	# Giving up and stopping the Siren both need a line of their own. It grows upwards: the prompt stands below.
-	if stop != "" and out: c.y -= 44.0
-	UI.plate(ci, Rect2(c.x - 330, c.y - 40, 660, 236 + (44 if stop != "" and out else 0)), UI.PLUM, {"r": 34, "inset": UI.RED, "wonk": 5.0, "seed": 14, "screws": true, "shine": false})
+	# Every line needs a row of its own. The card grows upwards: the prompt stands below.
+	var rows: Array = [["Each pull of a trigger saves 0.1s" if Pad.active else "Left or right click: 0.1s faster each", UI.CREAM]]
+	if out: rows.append(["Hold [interact] to give up", UI.MUTE])
+	if stop != "": rows.append([stop, UI.GOLD])
+	c.y -= 44.0 * (rows.size() - 1)
+	UI.plate(ci, Rect2(c.x - 330, c.y - 40, 660, 192 + 44 * rows.size()), UI.PLUM, {"r": 34, "inset": UI.RED, "wonk": 5.0, "seed": 14, "screws": true, "shine": false})
 	UI.circle(ci, c + Vector2(-216, 76), 78, UI.INK); UI.circle(ci, c + Vector2(-216, 76), 70, UI.PLUM_2)
 	UI.band(ci, c + Vector2(-216, 76), 60, 14, -PI / 2, -PI / 2 + TAU * f, UI.RED if not p.dead else UI.GOLD)
-	Glyphs.draw(ci, "bean_down", c + Vector2(-216, 76), 88, UI.CREAM, 4, sin(clock * 4.0) * 0.1)
+	p.hurried = move_toward(p.hurried, 0.0, get_process_delta_time() * 7.0)
+	Glyphs.draw(ci, "bean_down", c + Vector2(-216, 76), 88 + 16.0 * p.hurried, UI.CREAM, 4, sin(clock * 4.0) * 0.1)
 	UI.title(ci, c + Vector2(-108, 34), "OUT COLD" if p.dead else "DOWN", 66, UI.RED)
 	UI.text(ci, c + Vector2(-106, 92), ("Back at the Town Hall in %d" if solo or p.dead else "A teammate can get you up: %d") % maxi(0, ceili(p.down_t)), 27)
-	if out: UI.rich(ci, c + Vector2(-106, 140), "Hold [interact] to give up", 25, UI.MUTE)
-	if stop != "":
-		var fs := 27
-		while fs > 20 and UI.rich(RID(), Vector2.ZERO, stop, fs, Color.TRANSPARENT) > 412.0: fs -= 1
-		UI.rich(ci, c + Vector2(-106, 184 if out else 140), stop, fs, UI.GOLD)
-	elif not out: UI.text(ci, c + Vector2(-106, 136), "You keep every gun and coin.", 24, UI.MUTE)
+	for k in rows.size():
+		var fs := 27 if k > 0 else 27 + int(3.0 * p.hurried); var line: String = rows[k][0]
+		while fs > 18 and UI.rich(RID(), Vector2.ZERO, line, fs, Color.TRANSPARENT) > 412.0: fs -= 1
+		UI.rich(ci, c + Vector2(-106, 140 + 44 * k), line, fs, rows[k][1])

@@ -182,7 +182,7 @@ In code: `HordeManager.CARRY`, `_carry()`.
 
 | Gadget | Cooldown / Cost | Effect |
 | --- | --- | --- |
-| **Repair Wrench (Starter)** | Free (`Infinite`) | Tap/hold near damaged Walls, Towers, Relays, or Town Hall to repair quickly (`45 HP/s`, small `$` cost). Also upgrades buildings directly with `E`! |
+| **Repair Wrench (Starter)** | Free (`Infinite`) | Tap/hold near damaged Walls, Towers, Relays, or Town Hall to repair: every hit mends `5%` of its health (`8%`, `12%`, `20%` with the wrenches under Gear), a hit every `0.4s`, small `$` cost, the Town Hall is free. While the hall is being hit, two hits count in full and then no more than `1.2%` a second. Also upgrades buildings directly with `E`! |
 | **Frag Grenade** | `$25` pack / `8s` CD | `140` dmg in `5m` radius. Knockback interrupts Bloaters. |
 | **Decoy Boombox** | `$120` / `25s` CD | Tosses a mini spinning speaker that draws zombies within `14m` for `8s` or until they chew through its `400` HP, then explodes. One every `14s` for the whole crew (`220` dmg). |
 | **Artillery Flare** | Requires **Artillery Battery** (`12s` CD) | Throw red smoke flare — every active Artillery Battery in the village drops a synchronized barrage right on that spot! |
@@ -201,6 +201,7 @@ Players can craft **one upgrade per slot** (resets every run, zero meta-progress
 | **Boots / Mobility** | **Runner Boots** (`+18% speed`) — `$250` | **Dash Boots** (own key: `Left Ctrl` or `Mouse 4`, pad `B`; `4s` CD, bites slip off for 0.35 s and the crowd is shoved aside) — `$1,050` | **Jump-Pack Rig** (Short hover boost over walls & hordes) — `$5,600` |
 | **Loot Magnet** | **Pocket Magnet** (`6m → 11m`) — `$150` | **Turbo Vacuum** (`18m` pull) — `$760` | **Relay Uplink** (`Remote Siren/Buy anywhere`) — `$2,520` |
 | **Hand Gloves (DPS)** | **Grip Tape** (`+20% reload speed`) — `$220` | **Loader Rig** (`+35% mag size`) — `$1,100` | **Cyber Hands** (`+25% fire rate, +25% dmg`) — `$9,300` |
+| **Wrench** | **Big Wrench** (`8%` a hit) — `$300` | **Power Wrench** (`12%` a hit) — `$1,500` | **Golden Wrench** (`20%` a hit) — `$15,000` |
 
 ---
 

@@ -66,7 +66,9 @@ var picking := false
 ## True while a menu has the mouse.
 var ui_open := false
 ## slot name -> level 0..3 for vest, boots, magnet, gloves
-var gear := {"vest": 0, "boots": 0, "magnet": 0, "gloves": 0}
+## Runs saved before a slot existed come without it.
+var gear := {"vest": 0, "boots": 0, "magnet": 0, "gloves": 0, "wrench": 0}:
+	set(v): gear = v.merged({"wrench": 0})
 
 var yaw := 0.0
 var pitch := 0.0
@@ -660,6 +662,7 @@ func _health(dt: float) -> void:
 	_heart(dt)
 	if downed:
 		down_t -= dt
+		for a: String in ["fire", "alt_fire"]: if just(a): _hurry()
 		if down_t <= 0.0:
 			if dead or _solo(): _respawn()
 			else: dead = true; down_t = 10.0
@@ -673,6 +676,11 @@ func _health(dt: float) -> void:
 func _flower(id: String) -> void: if Talents.has(id): Net.send_cmd(&"boons", &"cmd_save", [id])
 ## The talent Second Helping: once per boss fight.
 var _helped := -1
+## Down and impatient: every press of either mouse button (or trigger) takes this much off the wait.
+const HURRY := 0.1
+var hurried := 0.0
+func _hurry() -> void:
+	down_t -= HURRY; hurried = 1.0; Audio.ui(&"ui_click"); Pad.rumble(0.2, 0.0, 0.05)
 func _go_down() -> void:
 	var fight := GameState.gates() if Game.bosses and (not Game.bosses.active.is_empty() or Game.bosses.colossus) else -1
 	if fight >= 0 and _helped != fight and Talents.has("second_helping"):

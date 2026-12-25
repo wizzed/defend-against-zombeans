@@ -31,6 +31,14 @@ static var SPAWN_NEAR: float:
 	get: return Terrain.DREAD - 7.0
 static var SPAWN_FAR: float:
 	get: return Terrain.GATE_Z + 2.0
+## In the canyon most of them do not walk down from the portals: they climb out of the ground on the nearest land that is still
+## theirs, all the way across from cliff to cliff. Taking a zone, or pushing the line with a relay, pushes them back too. The
+## portals pour the rest, and more of it with the dial at its end.
+const LAND_SHARE := 0.85
+const LAND_SHARE_FULL := 0.6
+## Metres between the village line and the first of them, and how deep the strip is.
+const LAND_GAP := 18.0
+const LAND_DEEP := 16.0
 ## Coins per kill by Siren level, like RingDirector.PAY.
 const LANE_PAY := [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
 ## The most bodies a mix of tough zombies may cost. Weak mixes never bring extra bodies: they are safety, not speed.
@@ -51,6 +59,8 @@ const VAR_LEAPER := 1; const VAR_SPITTER := 2; const VAR_SAPPER := 3; const VAR_
 
 ## Columns. Each: {x, dx, w, t, life, ph, acc, lure}
 var fronts: Array[Dictionary] = []
+## Where the strip begins that they climb out of, on every machine. -INF on the round map: there it lies all around the base.
+var land_z := -INF
 ## Current surge factor, averages 1.
 var tide := 1.0
 ## Volume the horde is really answering, and the loudest it has answered this run (both without Overdrive).
@@ -174,7 +184,7 @@ func _lure_bonus() -> float: return minf(_lure_share() * 0.4, 0.3)
 # ---------------------------------------------------------------- ticking
 
 func _physics_process(dt: float) -> void:
-	_fly_orbs(dt); _hiss(dt); _announce_rise()
+	_fly_orbs(dt); _hiss(dt); _announce_rise(); land_z = _land_line()
 	if not Net.is_host() or Game.horde == null or Game.siren == null: return
 	_lure_t -= dt
 	if _lure_t <= 0.0: _lure_t = 1.0; _read_lures()
@@ -291,6 +301,17 @@ func _emit(dt: float, dial: float, v: float) -> void:
 	for f in fronts:
 		if f.acc >= rank * cost * (0.7 + 0.6 * fposmod(f.ph * 7.0, 1.0)): _rank(f, v, mix)
 
+func _land_line() -> float:
+	if not Terrain.canyon(): return -INF
+	var line := Game.build.front() if Game.build else Terrain.FRONT; var held := Game.objectives.held_line() if Game.objectives else -INF
+	# With all four zones taken there is the land below their hill.
+	if held == -INF: held = Objectives.ZONES[-1] - 22.0
+	return maxf(SPAWN_NEAR, minf(held, line - LAND_GAP))
+## Does the next rank of this front climb out of the ground? The portals take the rest.
+func _on_land() -> bool: return land_z > SPAWN_NEAR and rng.randf() < (LAND_SHARE_FULL if full else LAND_SHARE)
+## Where column f comes up, as in _line_up().
+func _land_up(f: Dictionary) -> Transform2D: return Transform2D(Vector2.RIGHT, Vector2.UP, Vector2(f.x + rng.randfn(0.0, 0.5) * f.w, land_z - rng.randf() * 5.0))
+
 func _raw_density() -> float:
 	var s := 0.0
 	for l in _lures: s += l.density
@@ -302,7 +323,9 @@ func _swell(f: Dictionary) -> float: return 1.0 if full else 0.25 + maxf(0.0, si
 func _rank(f: Dictionary, v: float, mix: PackedInt32Array) -> void:
 	var h := Game.horde
 	f.ph = fposmod(f.ph + 0.37, TAU)
-	var line := _line_up(f)
+	var land := _on_land(); var line := _land_up(f) if land else _line_up(f)
+	# Only a stampede and whoever follows a Satellite Siren keep to a column, everybody else comes up anywhere from cliff to cliff.
+	var strewn: bool = land and f.lure < 0 and not (stampeding() and f.get("rush", -1.0) == _stamp_id); var from := rng.randf()
 	# Each rank is led by the tier that is most behind its share, so ranks have character and the mix still adds up.
 	var lead := -1
 	for t in 5:
@@ -316,6 +339,7 @@ func _rank(f: Dictionary, v: float, mix: PackedInt32Array) -> void:
 		var col := (n % width) - width * 0.5; @warning_ignore("integer_division")
 		var row := n / width
 		var q := line * Vector2(col * 1.9 + rng.randf_range(-0.6, 0.6), row * 2.2 + rng.randf() * 1.2)
+		if strewn: q = Vector2((fposmod(from + n * 0.618034, 1.0) * 2.0 - 1.0) * (Terrain.HALF_W - 3.0), land_z - rng.randf() * LAND_DEEP)
 		var s := _settle(q)
 		if s == Vector2.INF: break
 		var ring := _ring_at(s, v)
@@ -365,7 +389,9 @@ func _roll_variant(t: int, v: float, ring: int) -> int:
 # ---------------------------------------------------------------- placement
 
 func valid_spawn(x: float, z: float) -> bool:
-	if absf(x) > Terrain.HALF_W - 3.0 or z > SPAWN_NEAR + 1.0 or z < SPAWN_FAR: return false
+	if z > SPAWN_NEAR + 1.0:
+		if z > land_z + 0.5 or not Terrain.inside(x, z, 3.0): return false
+	elif absf(x) > Terrain.HALF_W - 3.0 or z < SPAWN_FAR: return false
 	var nav := Game.horde.nav; var c := FlowField.cell_of(x, z)
 	if nav.block[c] != 0 or (nav.version > 0 and nav.dist[c] >= FlowField.FAR): return false
 	for p: Node3D in Game.players.values():
@@ -374,6 +400,13 @@ func valid_spawn(x: float, z: float) -> bool:
 
 ## Slide a candidate toward the gate, then to another lane, until it is legal.
 func _settle(q: Vector2) -> Vector2:
+	if q.y > SPAWN_NEAR + 1.0:
+		# On their land: a little further up, then somewhere else along the strip.
+		for k in 14:
+			if valid_spawn(q.x, q.y): return q
+			q.y -= 3.0
+			if k % 4 == 3: q = Vector2(rng.randf_range(-LANE, LANE), land_z - rng.randf() * LAND_DEEP)
+		q.y = SPAWN_NEAR - rng.randf() * 6.0
 	q.x = clampf(q.x, -Terrain.HALF_W + 4.0, Terrain.HALF_W - 4.0); q.y = clampf(q.y, SPAWN_FAR + 1.0, SPAWN_NEAR)
 	for k in 14:
 		if valid_spawn(q.x, q.y): return q
@@ -477,7 +510,7 @@ func _events(dt: float) -> void:
 func _squads() -> void:
 	var v := _now; var h := Game.horde; var loud := clampf((v - 180.0) / 520.0, 0.0, 1.0); _squad_t = 3.0
 	if v < 100.0 or Game.siren.mix[2] <= 0 or _stamp_t >= 0.0: return
-	var f: Dictionary = fronts[rng.randi() % fronts.size()]; var want := roundi(lerpf(3.0, 8.0, loud)); var n := 0; var line := _line_up(f)
+	var f: Dictionary = fronts[rng.randi() % fronts.size()]; var want := roundi(lerpf(3.0, 8.0, loud)); var n := 0; var line := _land_up(f) if land_z > SPAWN_NEAR else _line_up(f)
 	for k in want:
 		for step in 6:
 			var s := _settle(line * Vector2((k - want * 0.5) * 2.2, step * 12.0))

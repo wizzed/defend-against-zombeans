@@ -70,7 +70,7 @@ func _ready() -> void:
 	h.open_armory(); await wait(0.2); var ar := h.screen as ArmoryScreen
 	for c in ar._cards: if c.id == "pump": ar._select(c)
 	ar._on_buy(); await wait(0.2); ok("pump" in p.weapons.owned, "armory buys a gun"); ok(ar._sel.equipped(), "and it is in hand")
-	ar._show(1); ar._show(2); await wait(0.1); ok(ar._cards.size() == 12, "gear tab has 12 cards")
+	ar._show(1); ar._show(2); await wait(0.1); ok(ar._cards.size() == 15, "gear tab has 15 cards")
 	for c in ar._cards: if c.id == "vest" and c.level == 1: ar._select(c)
 	ar._on_buy(); await wait(0.2); ok(int(p.gear.vest) == 1, "armory buys gear")
 	h.close_all(); await wait(0.05)

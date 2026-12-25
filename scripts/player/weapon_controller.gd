@@ -828,12 +828,12 @@ func throw(id: String) -> bool:
 func _wrench(dt: float) -> void:
 	_wrench_t -= dt
 	if not (player.pressed("fire") or player.pressed("reload")) or swap_t > 0.0 or _wrench_t > 0.0: return
-	_wrench_t = 0.25; _since = 0.0
+	_wrench_t = BuildSystem.WRENCH_EVERY; _since = 0.0
 	player.rig.wrench_swing()
 	var b := player.aimed_building(5.5)
 	if b:
 		if b.hp < b.max_hp():
-			Net.send_cmd(&"build", &"cmd_repair", [b.uid, float(DB.gadgets.wrench.repair) * 0.25])
+			Net.send_cmd(&"build", &"cmd_wrench", [b.uid])
 			Audio.play(&"wrench", -3.0, Audio.dice.randf_range(0.94, 1.08))
 			if Game.fx: Game.fx.impact(player.eye_pos() + player.aim_dir() * 1.8, Color("8fd14f"), 4)
 		else: Audio.play(&"wrench", -9.0, 1.2)

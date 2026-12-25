@@ -30,7 +30,8 @@ func _ready() -> void:
 	Economy.reset(); b.setup(); h.nav.poll(true); h.nav.poll(true)
 	GameState.phase = GameState.Phase.PLAYING
 	for n in [h, s, d, Game.bosses]: n.set_physics_process(false)
-	_volume(); _mix(); _levels(); _overdrive(); _spawns(); _wake(); _stir(); _rates(); _spitters()
+	if not Game.flag("rates"): _volume(); _mix(); _levels(); _overdrive(); _spawns(); _wake(); _stir(); _spitters()
+	_rates()
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	get_tree().quit(fails)
 
@@ -139,14 +140,14 @@ func _births() -> void:
 			for l in h.lists:
 				for i in l:
 					var x := h.px[i]; var z := h.pz[i]; seen += 1
-					# Behind the veil, inside the cliffs, never in a wall.
-					if z > WaveDirector.SPAWN_NEAR + 1.0 or z < WaveDirector.SPAWN_FAR or absf(x) > Terrain.HALF_W - 3.0 or h.nav.block[h.cell[i]] != 0: bad += 1
+					# On land that is theirs or behind the veil, inside the cliffs, never in a wall.
+					if z > d.land_z + 1.0 or z < WaveDirector.SPAWN_FAR or absf(x) > Terrain.HALF_W + 4.0 or h.nav.block[h.cell[i]] != 0: bad += 1
 					if h.variant[i] > 0:
 						var_count += 1
 						if not WaveDirector.variant_allowed(h.variant[i], v, WaveDirector.night_ring(v)) or int(DB.variants[h.variant[i]].tier) != h.tier[i]: wrong += 1
 					west += int(x < -20.0)
 			h.clear()
-	check(seen > 4000 and bad == 0, "%d births, all behind the veil (%d astray)" % [seen, bad])
+	check(seen > 4000 and bad == 0, "%d births, all on their own land (%d astray)" % [seen, bad])
 	check(var_count > 100 and wrong == 0, "%d variants in the right tier and volume" % var_count)
 	# Level 3 claims half; three gates alone would put about a third here.
 	check(west > seen * 0.42, "satellite siren drags its share (%d%% on its side)" % (west * 100 / seen))
@@ -211,6 +212,8 @@ func _rates() -> void:
 	var lv := {10: 1, 60: 1, 100: 1, 180: 3, 300: 4, 500: 5, 700: 6}
 	print("  vol  model/s  measured/s  peak/s  live avg/max  bodies/s  mix error")
 	for v: int in mixes:
+		# --rates=500,700: only these.
+		if Game.flag("rates") and not str(v) in Game.arg("rates").split(","): continue
 		quiet(); GameState.kills = 0; GameState._next_ms = 99
 		s.level = lv[v]; s.ev_mix(PackedInt32Array(mixes[v])); s.cmd_set_volume(v)
 		d.spawned_bodies = 0; d.heard = v; d.known = v

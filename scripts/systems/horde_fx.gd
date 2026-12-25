@@ -48,7 +48,7 @@ func _ready() -> void:
 			m.set_shader_parameter("pace", d.speed / 30.0); m.set_shader_parameter("ticks", two); m.set_shader_parameter("toss", TOSS[t]); m.set_shader_parameter("tumble", TUMBLE[t])
 			m.set_shader_parameter("var_a", VAR_A[t]); m.set_shader_parameter("leaps", 1.0 if t == 1 else 0.0)
 			m.set_shader_parameter("gate_at", gates); m.set_shader_parameter("gate_side", side); m.set_shader_parameter("gate_step", Land.gate_step)
-			m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE * two); m.set_shader_parameter("burrow", _burrow)
+			m.set_shader_parameter("rise_step", HordeManager.DT / HordeManager.RISE * two); m.set_shader_parameter("dig_from", -1e6 if _burrow else Terrain.DREAD)
 	_dye(""); Settings.changed.connect(_dye)
 
 ## The horde wears the colours the HUD uses for it, colourblind sets included, and blinks as strongly as the player likes.
@@ -101,7 +101,7 @@ func _births(eye: Vector3) -> void:
 	var n := 0; var out := []; out.resize(Terrain.GATES.size()); out.fill(0)
 	for i in horde.risers:
 		var p := Vector3(horde.px[i], horde.py[i], horde.pz[i])
-		if not _burrow:
+		if not _burrow and p.z < Terrain.DREAD:
 			out[gate_of(p.x)] += 1
 			if _drops.size() < 60: _drops.append(Vector4(p.x, p.y, p.z, _now + HordeManager.RISE * 0.78))
 		elif n < 10 and eye.distance_squared_to(p) < REACH * REACH:

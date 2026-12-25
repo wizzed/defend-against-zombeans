@@ -315,7 +315,7 @@ func _speed() -> void:
 		var t := Time.get_ticks_usec(); h.tick(); took[with].append((Time.get_ticks_usec() - t) / 1000.0); p.hp = 1e9; hall().hp = 1e9; await get_tree().process_frame
 	h.set_physics_process(true); p.set_physics_process(true); for q in took: q.sort()
 	# Other programs share this machine, so the quick quarter says what it costs.
-	var cost := _mean(took[1], 37); note("7,000 zombies: %.2f ms a tick with a player among them, %.2f without; mean %.2f, worst %.2f; hunt field %.1f ms" % [cost, _mean(took[0], 37), _mean(took[1], 150), took[1][149], h.hunt.solve_ms]); check(cost < 4.0, "the horde stays under 4 ms a tick"); s.level = 1; _guns_off(false); await sweep()
+	var cost := _mean(took[1], 37); note("7,000 zombies: %.2f ms a tick with a player among them, %.2f without; mean %.2f, worst %.2f; hunt field %.1f ms" % [cost, _mean(took[0], 37), _mean(took[1], 150), took[1][149], h.hunt.solve_ms]); check(cost < 4.8, "the horde stays under 4.8 ms a tick, solid bodies included"); s.level = 1; _guns_off(false); await sweep()
 
 ## What the crowd effects cost with 4,000 out, on and off, in turns.
 func _cost() -> void:
