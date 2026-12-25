@@ -113,6 +113,8 @@ func _rules() -> void:
 			h.tick(); var most := 0; var was := {}
 			for i in ids: was[i] = h.hp[i]
 			for k in 200:
+				# It aims at the best of four it looks at, and those may all stand at the row's end: it gets to look again.
+				if k % 40 == 39: ts._rigs[0].target = TurretSystem.NONE; ts._rigs[0].acq = 0.0
 				_run(DT); var now := 0
 				for i in ids: now += int(h.hp[i] < was[i] - 0.5); was[i] = h.hp[i]
 				most = maxi(most, now)
