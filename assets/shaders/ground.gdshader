@@ -99,6 +99,16 @@ void fragment() {
 	vec3 rock = mix(vec3(0.200, 0.150, 0.145), vec3(0.370, 0.290, 0.250), smoothstep(0.35, 0.65, fract(wp.y * 0.16 + b.r * 0.9) * 0.6 + dab * 0.4));
 	col = mix(col, rock, steep);
 	em *= 1.0 - steep;
+	// Boss time: the land splits open from the enemy's side, everywhere but on the cliffs.
+	float rip = 0.0;
+	if (omen > 0.0) {
+		rip = omen_at(p, a.r * 0.5 + b.r * 0.5) * (1.0 - upland) * (1.0 - steep);
+		float wide = 1.0 - smoothstep(0.02, 0.34, crack); float hot = 1.0 - smoothstep(0.03, 0.13, crack);
+		col = mix(col, vec3(0.020, 0.020, 0.045), wide * rip * 0.8 * (1.0 - z.plaza));
+		// Between the stones of the plaza the light seeps through the joints.
+		float seep = z.plaza > 0.0 ? mix(hot + wide * wide * 0.30, (1.0 - smoothstep(0.15, 0.6, texture(cobble_tex, p / 9.0).b)) * wide * 1.3, z.plaza) : hot + wide * wide * 0.30;
+		em = em * (1.0 - rip * 0.7) + omen_col * seep * rip * omen_swell(p) * 1.45 * (1.0 - 0.6 * smoothstep(40.0, 150.0, length(VERTEX)));
+	}
 	// A horde came this way.
 	col = mix(col, dirt * (0.62 + 0.3 * fine), trodden(p) * (1.0 - so) * (1.0 - z.plaza) * (1.0 - upland) * 0.62);
 	// Trampled soil under buildings.

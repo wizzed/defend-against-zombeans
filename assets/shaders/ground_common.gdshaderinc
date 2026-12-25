@@ -18,6 +18,8 @@ uniform float land_half = 256.0;                              // Half the grid i
 uniform float longer = 0.0;                                   // Metres this canyon is longer than the small one, see Land.drawn()
 uniform float valley = 238.0;                                 // Where the round valley ends
 uniform sampler2D edge_tex : repeat_disable, filter_linear;   // The canyon's cliffs by distance north: r west, g east
+uniform float omen = 0.0;                                     // Boss time: how far the cracks have come from the enemy's end, see BossOmen
+uniform vec3 omen_col = vec3(1.0);
 uniform bool ring_map = false;                                // The round valley, see docs/MAPS.md
 
 float ground_h(vec2 p) { return textureLod(height_tex, ((p + land_half) * 0.5 + 0.5) / (land_half + 1.0), 0.0).r; }
@@ -46,6 +48,14 @@ float path_lat(vec2 p) {
 	return p.y > 0.0 ? 99.0 : p.x - path_offset(-p.y, path_phase.w);
 }
 vec3 grade(vec3 c) { return max(vec3(0.0), mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, mood_sat)) * mood_tint; }
+
+// How wide the cracks of boss time gape here, 0..1 (big: the widest paint, so they come in veins and not as a net): they run south from the enemy's end, and a slow swell of light follows them.
+float omen_at(vec2 p, float big) {
+	float top = ring_map ? valley : 200.0 + longer; float low = ring_map ? -valley : -44.0;
+	float line = mix(top + 30.0, low - 30.0, omen);
+	return smoothstep(line, line + 26.0, -p.y) * mix(0.55, 1.0, smoothstep(20.0, 120.0, -p.y)) * mix(0.22, 1.0, smoothstep(0.36, 0.56, big));
+}
+float omen_swell(vec2 p) { return 0.66 + 0.50 * pow(0.5 + 0.5 * sin(-p.y * 0.045 + TIME * 1.1), 5.0); }
 
 struct Zones { float r; float plaza; float path; float pine; float rust; float scorch; float needles; float big; float mid; float own; float home; float eaten; float danger; };
 Zones zones(vec2 p, float big, float mid) {

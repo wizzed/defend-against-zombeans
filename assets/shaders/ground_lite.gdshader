@@ -55,6 +55,11 @@ void fragment() {
 	col = mix(col, mix(vec3(0.075, 0.150, 0.060), vec3(0.175, 0.265, 0.085), dab) * mood_grass, zc.y);
 	col = mix(col, mix(vec3(0.200, 0.150, 0.145), vec3(0.370, 0.290, 0.250), dab), zc.z); em *= (1.0 - zc.y) * (1.0 - zc.z);
 	col = mix(col, dirt * 0.75, zc.w);
+	if (omen > 0.0) {
+		float crack = texture(paint_tex, p / 24.0).a; float rip = omen_at(p, b.r) * (1.0 - zc.y) * (1.0 - zc.z); float wide = 1.0 - smoothstep(0.02, 0.34, crack);
+		col = mix(col, vec3(0.020, 0.020, 0.045), wide * rip * 0.7 * (1.0 - plaza));
+		em = em * (1.0 - rip * 0.7) + omen_col * (1.0 - smoothstep(0.03, 0.13, crack) + wide * wide * 0.30) * rip * omen_swell(p) * mix(1.45, 0.55, plaza) * (1.0 - 0.6 * smoothstep(40.0, 150.0, length(VERTEX)));
+	}
 	ALBEDO = grade(col); EMISSION = em; ROUGHNESS = 0.95;
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, step(0.001, plaza)));
 }

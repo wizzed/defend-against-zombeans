@@ -9,6 +9,8 @@ signal overdrive_changed(on: bool)
 signal unlocked_changed(count: int)
 ## A command from this machine's player was refused. Text is player-facing.
 signal denied(reason: String)
+## The emergency stop, and who pressed it.
+signal stopped(peer: int)
 ## One horn blast. Strength 0..1. Audio and environment can follow the rhythm.
 signal pulsed(strength: float)
 ## Finale: the redline starts, then the housing blows.
@@ -129,7 +131,18 @@ func cap() -> int: return DB.siren.levels[level - 1].cap
 ## The top of the dial is painted red: more than a fresh tower of that level can expect to hold, and every kill pays more.
 const RED_FROM := 0.75
 const RED_PAY := 0.25
-func in_red() -> bool: return volume > cap() * RED_FROM and not dead
+## While a boss is around nobody hides from it: the dial goes no lower than this share of its end.
+const BOSS_LEAST := 0.5
+## Host: what the crew wants below that, LEAVE when nothing. It comes back when the last boss has fallen.
+var own := LEAVE
+## Rung for and on its way counts as well.
+func boss_here() -> bool:
+	var m := Game.bosses
+	return m != null and not dead and GameState.active() and (m.fighting() or m.called or m.finale != BossManager.Finale.NONE)
+## The lowest the dial goes right now. The dial moves in tens, but half of 430 is 215 all the same.
+func lowest() -> int: return ceili(cap() * BOSS_LEAST) if boss_here() else 0
+func lowest_text() -> String: return "A boss is here: %d%% is the lowest" % lowest()
+func in_red(v := volume) -> bool: return v > cap() * RED_FROM and not dead
 ## Meters from the Town Hall that this tower can call from.
 func pull() -> float: return DB.siren.levels[level - 1].pull
 ## Volume after Overdrive and Amplifiers. This drives spawning.
@@ -140,12 +153,12 @@ func effective() -> float:
 	return volume * call_mult()
 ## Everything that comes on top of the dial, in zombies: "+50%" is half as many again on every level. The dial alone picks the
 ## place on the curve, so a brave player or an Amplifier never counts as a whole tower level.
-func call_mult() -> float: return (1.0 + _amp_vol) * (1.0 + DANGER * danger) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if overdrive > 0.0 else 1.0)
+func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0 + DANGER * danger) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if over else 1.0)
 func pay() -> float: return float((WaveDirector.LANE_PAY if Terrain.canyon() else RingDirector.PAY)[clampi(level, 0, 6)])
-## Coin multiplier for kills right now.
-func usd_mult() -> float:
+## Coin multiplier for kills right now, or with another volume and Overdrive.
+func usd_mult(v := volume, over := overdrive > 0.0) -> float:
 	if dead: return 1.0
-	return (1.0 + (float(DB.siren.overdrive.usd_bonus) if overdrive > 0.0 else 0.0) + (RED_PAY if in_red() else 0.0) + _amp_usd) * pay()
+	return (1.0 + (float(DB.siren.overdrive.usd_bonus) if over else 0.0) + (RED_PAY if in_red(v) else 0.0) + _amp_usd) * pay()
 ## Cost of the next tower level, {} at the top.
 func upgrade_cost() -> Dictionary: return Boons.cheaper(GameState.priced(DB.siren.levels[level].cost, level >= 3), &"siren_cost") if level < DB.siren.levels.size() else {}
 ## Cost of the next frequency channel, {} when all are open.
@@ -182,6 +195,73 @@ func _jam_cells_stale() -> void: _jam_cells.clear()
 ## Tests and the build side can report Town Hall damage directly; hp is watched as well.
 func note_hall_damage() -> void: _hall_hurt = 0.0
 
+# ---------------------------------------------------------------- what a setting would bring
+
+## The console asks this about what somebody is about to set, so nothing here reads the dial itself.
+## Zombeans a second once the horde has caught up with that setting, not the ramp on the way there.
+func due(v: int, m: PackedInt32Array, over: bool) -> float:
+	if v <= 0 or dead: return 0.0
+	var d := Game.director; var more := 1.0
+	# The director answers for the dial as it stands. The end of the scale has a flood of its own.
+	if d: more = d.supply() * d.flood * (WaveDirector.FLOOD if v >= cap() else 1.0) / (WaveDirector.FLOOD if d.full else 1.0)
+	return WaveDirector.kills_per_second(v, level, SeedTwist.crowd(m)) * call_mult(over) * more
+## Coins of an average one of them.
+func due_usd(v: int, m: PackedInt32Array, over: bool) -> float:
+	var c := SeedTwist.crowd(m); var usd := 0.0
+	for t in 5: usd += c[t] * 0.01 * float(DB.tiers[t].usd)
+	return usd * usd_mult(v, over)
+
+enum Risk { QUIET, STEADY, BUSY, DANGEROUS }
+const RISK: Array[String] = ["Quiet", "Steady", "Busy", "Dangerous"]
+## Where each word after the first begins, as a share of what the village can take. Measured, see measure_risk.gd.
+const RISK_AT: Array[float] = [0.3, 0.6, 0.95]
+## How that setting would go for this village right now.
+func risk(v: int, m: PackedInt32Array, over: bool) -> Risk:
+	var k := strain(v, m, over)
+	# Paper is patient: a hall that is being hit right now cannot take as much, whatever the sums say.
+	if k > 0.0 and v >= volume and volume > 0 and _hall_hurt < 4.0 and Game.build and is_instance_valid(Game.build.town_hall) and Game.build.town_hall.ratio() < SirenKeeper.SCRATCH: return Risk.DANGEROUS
+	return RISK_AT.filter(func(at: float) -> bool: return k >= at).size() as Risk
+## Health that walks in every second over the health the village can shoot away in that time.
+func strain(v: int, m: PackedInt32Array, over: bool) -> float:
+	var n := due(v, m, over)
+	if n <= 0.0 or Game.horde == null: return 0.0
+	var c := SeedTwist.crowd(m); var hp := 0.0
+	for t in 5: if c[t] > 0: hp += c[t] * 0.01 * Game.horde.birth_hp(t) / (1.0 - DB.tiers[t].armor)
+	return n * hp / maxf(1.0, strength(n))
+
+## Damage a second of all turrets, soldiers and players against n zombeans a second. A gun that hits many needs many to hit. On
+## paper: measured, what misses is about made up for by heads, fire, cold and walls.
+func strength(n: float) -> float:
+	var out := 0.0; var crowd := 1.0 + n
+	if Game.turrets:
+		for r: TurretRig in Game.turrets._rigs:
+			if r.gone or not is_instance_valid(r.b) or not r.b.powered: continue
+			out += r.shot * r.rate * r.boost * minf(_wide(r), crowd)
+	if Game.units:
+		for x: Soldier in Game.units._men: if x.st != Soldier.St.DEAD: out += x.shot * x.rate * minf(3.0 if x.mode == 1 else 1.0, crowd)
+	out *= Game.horde.fury
+	for peer: int in Game.players: out += _hand(peer, crowd) * Game.horde.hand_fury()
+	return out
+## How many a turret hurts at once when enough of them come.
+static func _wide(r: TurretRig) -> float:
+	match r.fx:
+		TurretRig.Fx.FLAME, TurretRig.Fx.FROST, TurretRig.Fx.SHELL: return maxf(1.0, r.cap * 0.35)
+		TurretRig.Fx.ARC: return maxf(1.0, r.jumps * 0.7)
+		TurretRig.Fx.LASER: return (1.0 + (r.pierce - 1) * 0.5) * lerpf(1.0, r.ramp, 0.5)
+	return 1.0 + (r.pierce - 1) * 0.5
+## The best gun a player owns, magazines and reloading included.
+static func _hand(peer: int, crowd: float) -> float:
+	var who: Node = Game.players[peer] if is_instance_valid(Game.players[peer]) else null
+	if who == null or who.get(&"downed") or Game.gadgets == null: return 0.0
+	var best := 0.0
+	for id: String in Game.gadgets.loadout(peer).weapons:
+		var w: WeaponData = Game.gadgets.gun_of(peer, id)
+		if w == null: continue
+		var many := 6.0 if w.mode == "spray" or float(w.p("aoe")) > 0.0 else 1.0 + float(w.p("pierce")) * 0.5 + float(w.p("chain")) * 0.5
+		var busy := (w.mag / w.rate) / (w.mag / w.rate + w.reload) if w.mag > 0 and w.rate > 0.0 else 1.0
+		best = maxf(best, w.volley() * w.rate * busy * minf(many, crowd))
+	return best
+
 # ---------------------------------------------------------------- commands (host)
 
 ## code tells the machines what kind of refusal it was: &"jam" or nothing. The text is only for reading.
@@ -194,20 +274,59 @@ func cmd_ring() -> void:
 	GameState.stat(Net.cmd_sender, "siren")
 	if Game.bosses == null: return
 	if GameState.kills >= GameState.goal: Game.bosses.start_finale()
-	else: Game.bosses.ring_gate()
+	else: ring()
+## Host: calls the boss of this gate. The bell itself nudges a silent dial, so the crew's own setting is read before it.
+func ring() -> void:
+	var was := volume; Game.bosses.ring_gate()
+	if own == LEAVE and was < lowest(): own = was
+	_mind_boss()
 
-func cmd_set_volume(v: int) -> void:
+## Host: nobody sits a boss out at 10%. The dial is lifted while one is around, and goes back to what the crew had chosen after
+## the last one, unless somebody has set it again meanwhile.
+func _mind_boss() -> void:
+	if not Net.is_host() or dead or RunSave.loading: return
+	var low := lowest(); var v := volume
+	if low > 0:
+		if volume >= low: return
+		if own == LEAVE: own = volume
+		v = low
+	elif own != LEAVE: v = mini(own, cap()); own = LEAVE
+	if v == volume: return
+	Net.broadcast(&"siren", &"ev_boss", [v, low > 0]); _tell_keeper()
+## The Keeper takes a dial that moved by itself for a new wish. This was none.
+func _tell_keeper() -> void: if Game.auto: Game.auto.keeper.moved(volume)
+
+## The console sends all it has changed in one go: a mix (empty: as it is) and Overdrive along with the volume (LEAVE: as it is).
+## All of it happens or nothing does. It is one command under its old name, so the crew's log tells it as one change, and a host who
+## keeps the dial to himself keeps this as well.
+const LEAVE := -1
+func cmd_set_volume(v: int, m := PackedInt32Array(), over := false) -> void:
 	if not _open(): return
-	v = clampi(int(roundf(v / float(STEP))) * STEP, 0, cap())
-	if v == volume:
-		if Game.auto: Game.auto.dial_by_hand(v)
-		return
-	if v == 0:
+	var dial := v != LEAVE or (m.is_empty() and not over)
+	v = clampi(int(roundf(v / float(STEP))) * STEP, 0, cap()) if dial else volume
+	var low := lowest(); var wish := v
+	if dial: v = maxi(v, low)
+	var turned := dial and v != volume
+	if turned and v == 0:
 		var why := jam_reason()
 		if why != "": _deny(why, &"jam"); return
-	GameState.stat(Net.cmd_sender, "siren")
-	if Game.auto: Game.auto.dial_by_hand(v)
-	Net.broadcast(&"siren", &"ev_volume", [v])
+	if over and overdrive <= 0.0:
+		var why := overdrive_why(v)
+		if why != "": _deny(why); return
+	else: over = false
+	var mixed := m.size() == mix.size() and unlocked > 1
+	if mixed: m = _normalized(m.duplicate(), unlocked); mixed = m != mix
+	if turned or mixed or over: GameState.stat(Net.cmd_sender, "siren")
+	if dial:
+		own = wish if wish < low else LEAVE
+		if Game.auto: Game.auto.dial_by_hand(wish)
+	if mixed: _new_mix(m)
+	if turned: Net.broadcast(&"siren", &"ev_volume", [v])
+	if over: Net.broadcast(&"siren", &"ev_overdrive", [true])
+	if dial and wish < low: _tell_keeper(); _deny(lowest_text())
+func _new_mix(m: PackedInt32Array) -> void:
+	Net.broadcast(&"siren", &"ev_mix", [m])
+	if Game.auto: Game.auto.mix_by_hand()
 
 ## The emergency stop. Nobody new comes from this moment on, whatever is going on in the base. Those already here still have
 ## to be dealt with: as soon as the base is clear the Siren winds down and the rest lie down to sleep.
@@ -216,6 +335,9 @@ func cmd_cut() -> void:
 	if volume <= 0: _deny("The Siren is already resting"); return
 	GameState.stat(Net.cmd_sender, "siren")
 	if Game.auto: Game.auto.dial_by_hand(0)
+	# Not with a boss around: down as far as it goes, and the rest once that one is dead. The horde keeps its heart, or pressing
+	# this again and again would empty the field.
+	if lowest() > 0: own = 0; Net.broadcast(&"siren", &"ev_lowest", [Net.cmd_sender, mini(volume, lowest())]); _tell_keeper(); return
 	if Game.director: Game.director.scatter()
 	Net.broadcast(&"siren", &"ev_cut", [Net.cmd_sender])
 
@@ -225,8 +347,7 @@ func cmd_shift_mix(tier: int, delta: int) -> void:
 	var m := shifted(mix, tier, delta, unlocked)
 	if m == mix: return
 	GameState.stat(Net.cmd_sender, "siren")
-	Net.broadcast(&"siren", &"ev_mix", [m])
-	if Game.auto: Game.auto.mix_by_hand()
+	_new_mix(m)
 
 ## The same by its new share, for the sliders.
 func cmd_set_mix(tier: int, share: int) -> void:
@@ -271,15 +392,19 @@ func cmd_upgrade() -> void:
 	if not Economy.spend(upgrade_cost()): _deny("Need %s" % Economy.cost_text(upgrade_cost())); return
 	Net.broadcast(&"siren", &"ev_level", [level + 1])
 
+## "" when Overdrive may start at that volume, else why not.
+func overdrive_why(v: int) -> String:
+	var o: Dictionary = DB.siren.overdrive
+	if level < int(o.min_level): return "Overdrive needs a level %d Siren" % int(o.min_level)
+	if v <= 0: return "Turn the Siren on first"
+	# One rush at a time: the boss drives them on already. Bosses come by the bell alone, see cmd_ring.
+	if Game.bosses and Game.bosses.fighting(): return "Not while a boss is here"
+	return "Overdrive ready in %d s" % ceili(overdrive_cd) if overdrive_cd > 0.0 else ""
 func cmd_overdrive() -> void:
 	if not _open(): return
-	var o: Dictionary = DB.siren.overdrive
-	if level < int(o.min_level): _deny("Overdrive needs a level %d Siren" % int(o.min_level)); return
-	if volume <= 0: _deny("Turn the Siren on first"); return
+	var why := overdrive_why(volume) if overdrive <= 0.0 else ""
+	if why != "": _deny(why); return
 	if overdrive > 0.0: return
-	# One rush at a time: the boss drives them on already. Bosses come by the bell alone, see cmd_ring.
-	if Game.bosses and Game.bosses.fighting(): _deny("Not while a boss is here"); return
-	if overdrive_cd > 0.0: _deny("Overdrive ready in %d s" % ceili(overdrive_cd)); return
 	GameState.stat(Net.cmd_sender, "siren")
 	Net.broadcast(&"siren", &"ev_overdrive", [true])
 
@@ -313,10 +438,22 @@ func ev_volume(v: int) -> void:
 ## True from the emergency stop until everything is quiet, or somebody turns the dial up again.
 var cut := false
 func ev_cut(peer: int) -> void:
-	ev_volume(0); cut = true
+	ev_volume(0); cut = true; stopped.emit(peer)
 	Audio.play_at(&"siren_jammed", _top()); Audio.play_at(&"siren_relax", _top())
 	if Game.fx: Game.fx.shockwave(global_position + Vector3.UP * 0.4, 14.0, Color("#8fd14f"), 0.8)
 	if Game.hud: Game.hud.toast(("Siren stopped by %s. " % Net.name_of(peer) if Net.roster.size() > 1 else "Siren stopped. ") + "Clear the base and the rest fall asleep.", Color("#8fd14f"))
+
+## The stop with a boss around. Whoever pressed it reads why that is all.
+func ev_lowest(peer: int, v: int) -> void:
+	if v != volume: ev_volume(v)
+	stopped.emit(peer)
+	if peer == Net.my_id(): ev_denied(lowest_text())
+## A boss lifts the dial, or the last one is gone and it goes back.
+func ev_boss(v: int, here: bool) -> void:
+	ev_volume(v)
+	# Back to silence is like the emergency stop: they lie down once the base is clear.
+	if v == 0: cut = true
+	if Game.hud: Game.hud.toast("A boss is here: Siren up to %d%%" % v if here else "The boss is gone: Siren back to %d%%" % v if v > 0 else "The boss is gone: the Siren goes quiet", Color("#ffc93c"))
 
 var _told := {}
 ## Host: somebody shoots sleepers from inside.
@@ -394,7 +531,7 @@ func net_apply(d: Dictionary) -> void:
 	if d.d: dead = true; _wreck(false)
 	volume_changed.emit(volume); level_changed.emit(level); mix_changed.emit()
 ## Saves. Loading is no way around the jam after a blow to the hall.
-func save_state() -> Dictionary: return RunSave.pick(self, ["_hall_hurt"])
+func save_state() -> Dictionary: return RunSave.pick(self, ["_hall_hurt", "own"])
 func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
 
 # ---------------------------------------------------------------- ticking
@@ -402,7 +539,7 @@ func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
 func _physics_process(dt: float) -> void:
 	if Game.horde and Game.horde.relaxed != relaxed: Game.horde.relaxed = relaxed
 	if not GameState.active(): return
-	_smell(dt)
+	_mind_boss(); _smell(dt)
 	_hall_hurt += dt
 	if Game.build and is_instance_valid(Game.build.town_hall):
 		var hp := Game.build.town_hall.hp

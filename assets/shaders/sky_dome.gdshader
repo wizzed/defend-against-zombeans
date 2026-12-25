@@ -18,6 +18,10 @@ uniform float flash = 0.0;
 uniform vec3 flash_dir = vec3(0.0, 0.4, -1.0);
 uniform vec3 flash_col = vec3(0.8, 0.85, 1.0);
 uniform float clock = 0.0;
+uniform float omen = 0.0;      // Boss time: a huge moon behind the shape that waits, see EnvironmentController.omen
+uniform vec3 omen_dir = vec3(0.0, 0.3, -1.0);
+uniform vec3 omen_col = vec3(1.0);
+uniform float omen_size = 0.2; // radians
 
 float puff(vec2 uv, float lod) {
 	float a = textureLod(noise_tex, uv, lod).r;
@@ -45,7 +49,15 @@ void fragment() {
 		col += vec3(1.0, 0.93, 0.85) * smoothstep(0.09, 0.02, r) * step(0.72, h.x) * stars * (0.6 + 0.4 * sin(clock * 2.0 + h.y * 60.0)) * smoothstep(0.05, 0.4, d.y);
 	}
 	float disc = smoothstep(0.99885, 0.99925, sd);
-	col = mix(col, sun_col * 3.2, disc);
+	col = mix(col, sun_col * 3.2, disc * (1.0 - omen));
+	float bare = 0.0;
+	if (omen > 0.0) {
+		float away = acos(clamp(dot(d, omen_dir), -1.0, 1.0)); float edge = away / omen_size;
+		float blot = textureLod(noise_tex, vec2(atan(d.x, -d.z), d.y) * 1.7 + 0.2, 2.0).r;
+		vec3 face = (omen_col * 0.95 + 0.10) * (0.78 + 0.5 * smoothstep(0.35, 0.65, blot)) * (1.12 - 0.35 * edge * edge);
+		col += omen_col * omen * (exp(-max(edge - 1.0, 0.0) * 3.4) * 0.40 + exp(-max(edge - 1.0, 0.0) * 14.0) * 0.45);
+		col = mix(col, face, smoothstep(1.0, 0.975, edge) * omen); bare = omen * smoothstep(1.7, 0.95, edge) * 0.8;  // Clouds part in front of it.
+	}
 	if (d.y > 0.015) {
 		vec2 uv = d.xz / (d.y + 0.16) * 0.105 + clock * vec2(0.0011, 0.0004) * (1.0 + storm * 3.0);
 		float n = puff(uv, 0.0);
@@ -60,7 +72,7 @@ void fragment() {
 		cc += vec3(1.0, 0.08, 0.05) * beacon * sweep * (0.25 + 0.75 * n) * smoothstep(0.75, 0.05, d.y) * 0.9;
 		float fl = pow(max(dot(d, normalize(flash_dir)), 0.0), 5.0);
 		cc += flash_col * flash * (fl * 2.2 + 0.25) * (0.4 + n);
-		col = mix(col, cc, m * smoothstep(0.015, 0.14, d.y) * 0.96);
+		col = mix(col, cc, m * smoothstep(0.015, 0.14, d.y) * 0.96 * (1.0 - bare));
 	}
 	col += flash_col * flash * 0.12;
 	if (d.y < 0.0) col = mix(horizon, ground, smoothstep(0.0, -0.12, d.y));

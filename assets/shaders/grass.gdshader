@@ -7,6 +7,7 @@ uniform float span = 80.0;
 uniform vec3 eye = vec3(0.0);
 uniform bool flower = false;
 varying vec3 tone;
+varying float lit;   // By the cracks of boss time
 
 void vertex() {
 	vec2 w = INSTANCE_CUSTOM.xy * span;
@@ -27,6 +28,12 @@ void vertex() {
 	else size *= mix(0.65, 1.25, patchy) * mix(0.75, 1.25, INSTANCE_CUSTOM.w);
 	float dist = distance(w, eye.xz);
 	size *= 1.0 - smoothstep(span * 0.36, span * 0.49, dist);
+	lit = 0.0;
+	if (omen > 0.0) {
+		// No blade stands in a crack, and those beside it catch its light.
+		float crack = textureLod(paint_tex, w / 24.0, 1.0).a; float rip = omen_at(w, big * 0.5 + md.r * 0.5);
+		size *= 1.0 - rip * (1.0 - smoothstep(0.06, 0.18, crack)); lit = rip * (1.0 - smoothstep(0.12, 0.42, crack)) * omen_swell(w);
+	}
 	float tread = trodden(w); size *= 1.0 - tread * step(rnd, 0.7) * 0.8;
 	float yaw = rnd * 40.0;
 	vec3 v = VERTEX * size;
@@ -55,4 +62,5 @@ void fragment() {
 	ALBEDO = grade(tone);
 	ROUGHNESS = 0.95;
 	BACKLIGHT = ALBEDO * 0.35;
+	EMISSION = omen_col * lit * 0.35;
 }

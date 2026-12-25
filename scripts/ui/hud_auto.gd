@@ -122,6 +122,8 @@ func _read() -> void:
 # ---------------------------------------------------------------- how long still
 
 const SHARE := 0.6
+## This is a short game. A pace that needs longer than this is one the crew is about to change, so nothing is said about it.
+const LONG := 3600.0
 func _estimate(dt: float) -> void:
 	var d := Game.dawn
 	# The rush after First Light is not the pace of the rest of the run.
@@ -137,13 +139,14 @@ func _estimate(dt: float) -> void:
 	# Every boss still to come stops the count for about a minute.
 	left = (GameState.goal - GameState.kills) / rate + 70.0 * (GameState.boss_count() - GameState._next_ms) if rate > 5.0 else INF
 	eta = ""
-	if left == INF: return
+	if left > LONG: left = INF
+	if left == INF: left_idle = INF; left_best = INF; return
 	# The call says what the same village does with nobody at the guns, or with everybody. Not one to one: whole games with
 	# about 1.9 times the crowd had about 1.5 times the kills (SHARE).
 	var more := DawnEngine.CALL_STEP * maxi(0, d.b.level - DawnEngine.LIT) if is_instance_valid(d.b) else 0.0; var call_ := d.call_now() + more
 	left_idle = left * pow(call_ / (DawnEngine.CALL_IDLE + more), SHARE); left_best = left * pow(call_ / (DawnEngine.CALL + more), SHARE)
 	var what := GameState.goal_words(); var rest := span(left_idle); var best := span(left_best)
-	if Game.hype and Game.hype.value >= 0.35 and rest != span(left): eta = "%s in %s, %s if you rest" % [what, span(left), rest]
+	if Game.hype and Game.hype.value >= 0.35 and rest != span(left) and left_idle <= LONG: eta = "%s in %s, %s if you rest" % [what, span(left), rest]
 	elif best != span(left): eta = "%s in %s, %s if you shoot" % [what, span(left), best]
 	else: eta = "%s in about %s" % [what, span(left)]
 ## Rounded the way a person would say it.

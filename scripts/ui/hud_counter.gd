@@ -12,6 +12,9 @@ var _last_kills := 0
 var _x: Array[float] = []
 ## A cheer when the drums roll over: 1 for every hundredth of the goal (10,000), 2 for every tenth (100,000). Fades to 0.
 var _cheer := 0.0; var _cheer_big := false; var _cheered := false; var _step := -1
+## The count is held for a boss: 0 free, 1 held. The drums go dark, the number takes the colour of the boss, and the row below
+## says what to do instead of how fast it goes.
+var _held := Vector2.ZERO; var _held_col := UI.RED
 
 func _ready() -> void:
 	_win = Control.new(); _win.clip_contents = true; _win.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_win); _win.draw.connect(_draw_digits)
@@ -36,7 +39,9 @@ func _process(dt: float) -> void:
 	position.y = 26.0 - _away.x * 240.0
 	if str(GameState.goal).length() != _n: _layout()
 	var k := GameState.kills
-	if not GameState.full(): _after = GameState.after
+	var held := GameState.full()
+	if held and _held.x < 0.05: _held_col = BossOmen.color_now(); _kick.y += 5.0
+	_held = UI.spring(_held, float(held), dt, 170, 17) if absf(_held.x - float(held)) + absf(_held.y) > 0.002 else Vector2(float(held), 0.0)
 	if k < shown - 5: shown = k
 	var d := k - shown
 	shown = k if absf(d) < 0.02 else shown + d * (1.0 - exp(-dt * 9.0))
@@ -51,21 +56,24 @@ func _process(dt: float) -> void:
 	_step = st; _cheer = maxf(0.0, _cheer - dt * (0.5 if _cheer_big else 1.1))
 	_kick = UI.spring(_kick, 0.0, dt, 300, 14)
 	_kps = lerpf(_kps, GameState.kps, 1.0 - exp(-dt * 4.0))
-	if _win.get_meta("v", -1.0) != shown: _win.set_meta("v", shown); _win.queue_redraw()
+	var look := Vector2(shown, snappedf(_held.x, 0.02))
+	if _win.get_meta("v", Vector2(-1, 0)) != look: _win.set_meta("v", look); _win.queue_redraw()
 	if _cheer > 0.0 or _cheered: _cheered = _cheer > 0.0; _over.queue_redraw()
-	sig([snappedf(shown / GameState.goal, 0.0005), roundi(_kps * (10 if _kps < 10 else 1)), roundi(_kick.x * 30), GameState.goal, roundi(_cheer * 40.0), snappedf(Game.hud.show_.k("track"), 0.01), Game.hud.auto.eta, Game.hype != null and Game.hype.step >= 3])
+	sig([snappedf(shown / GameState.goal, 0.0005), roundi(_kps * (10 if _kps < 10 else 1)), roundi(_kick.x * 30), GameState.goal, roundi(_cheer * 40.0), snappedf(Game.hud.show_.k("track"), 0.01), Game.hud.auto.eta, Game.hype != null and Game.hype.step >= 3, snappedf(_held.x, 0.02), ask() if held else "", roundi(sin(clock * 4.0) * 6.0) if held else 0])
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var w := DRUM_AT.x + _win.size.x + 196
-	UI.plate(ci, Rect2(0, 0, w, 106), UI.PLUM, {"r": 24, "inset": UI.PLUM_3.lerp(UI.GOLD, minf(1.0, _cheer * 1.6)), "inset_gap": 6.0, "wonk": 3.0, "seed": 11, "shine": false})
-	Glyphs.draw(ci, "zed", Vector2(48, 48 - _kick.x * 3.0), 70, UI.tier_color(0), 5, _kick.x * 0.12 - 0.08)
+	UI.plate(ci, Rect2(0, 0, w, 106), UI.PLUM, {"r": 24, "inset": UI.PLUM_3.lerp(UI.GOLD, minf(1.0, _cheer * 1.6)).lerp(_held_col, hold()), "inset_gap": 6.0, "wonk": 3.0, "seed": 11, "shine": false})
+	if hold() < 0.5: Glyphs.draw(ci, "zed", Vector2(48, 48 - _kick.x * 3.0), 70, UI.tier_color(0), 5, _kick.x * 0.12 - 0.08)
+	else: Glyphs.draw(ci, "horns", Vector2(48, 46 - _kick.x * 3.0), 74 + sin(clock * 4.0) * 2.5, _held_col, 5, _kick.x * 0.12)
 	for i in _n:
 		var r := Rect2(DRUM_AT + Vector2(_x[i], 0), CELL)
 		UI.rr(ci, r.grow(4), 10, UI.INK)
-		UI.rr(ci, r, 7, UI.CREAM)
+		UI.rr(ci, r, 7, UI.CREAM.lerp(UI.PLUM_2, hold()))
 		if (_n - i - 1) % 3 == 0 and i < _n - 1: UI.text(ci, r.position + Vector2(CELL.x + 3.5, CELL.y - 15), ",", 44, UI.CREAM, 0, UI.black)
 	UI.text(ci, DRUM_AT + Vector2(_win.size.x + 14, 20), "of", 22, UI.MUTE)
 	UI.text(ci, DRUM_AT + Vector2(_win.size.x + 14, 46), UI.commas(GameState.goal), 28, UI.CREAM, 0, UI.black)
+	if hold() > 0.02: _draw_hold(ci, w)
 	# The road to the end, once there is something on it.
 	var tr := Game.hud.show_.k("track")
 	if tr < 0.02: return
@@ -83,6 +91,7 @@ func _draw_road(ci: RID, w: float) -> void:
 		var p := Vector2(rail.position.x + rail.size.x * (i + 1.0) / (GameState.boss_count() + 1.0), rail.get_center().y)
 		Glyphs.draw(ci, "check" if done else "horns", p + Vector2(0, -1), 20 if done else 27, UI.GREEN if done else UI.RED, 3.5)
 	Glyphs.draw(ci, "crown", Vector2(rail.end.x - 4, rail.get_center().y - 3), 38, UI.GOLD, 4.5)
+	if hold() > 0.02: return
 	# Kills per second: grows and warms with the pace.
 	var heat := clampf(_kps / 600.0, 0, 1); var size := int(30 + clampf(log(maxf(1.0, _kps / 60.0)) / log(30.0), 0, 1) * 16)
 	var col := UI.CREAM.lerp(UI.GOLD, minf(1, heat * 2.0)) if heat < 0.5 else UI.GOLD.lerp(UI.RED.lightened(0.15), heat * 2.0 - 1.0)
@@ -92,15 +101,29 @@ func _draw_road(ci: RID, w: float) -> void:
 	# How long at this pace. Gold while your own shooting makes it shorter.
 	var eta := Game.hud.auto.eta; var es := 25
 	if eta == "":
-		# Still coming, no longer counted.
-		if GameState.full():
-			if GameState.after > _after: UI.text(ci, Vector2(w - 12, 171), "+%s not counted" % UI.commas(GameState.after - _after), MIN_TEXT, UI.CREAM_3, 2, UI.black, 5)
-			return
 		# Early on: the next number worth a banner, so there is always one within reach.
 		UI.text(ci, Vector2(w - 12, 171), "Next: %s" % UI.commas(HudMessages.next_mile()), MIN_TEXT, UI.CREAM, 2, UI.black, 5)
 		return
 	while es > 18 and UI.width(UI.steady(eta), es, UI.black) > w - 30.0 - tw + UI.width(t, size, UI.black) - UI.width(UI.steady(t), size, UI.black): es -= 1
 	UI.text(ci, Vector2(w - 12, 171), eta, es, UI.GOLD if Game.hype and Game.hype.step >= 3 else UI.CREAM, 2, UI.black, 5)
+
+func hold() -> float: return clampf(_held.x, 0.0, 1.0)
+## What sets the count free. The key only while it does something: too far out nobody hears it.
+func ask() -> String:
+	if not GameState.waiting(): return "Beat the boss"
+	var p := Game.player; var near := not Game.hud.status.outside or p == null or p.has_remote()
+	return "[siren_console] Ring for the boss" if near and HudStatus.key() != "" else "Ring the Siren"
+## A lock on the drums, and one row in place of the pace. Kills do not count now, so no number moves here at all.
+func _draw_hold(ci: RID, w: float) -> void:
+	var k := clampf(_held.x, 0.0, 1.15); var r := Rect2(10, 148, w - 20, 46)
+	Glyphs.draw(ci, "lock", DRUM_AT + Vector2(_win.size.x + 66, 16), 38 * k, _held_col, 4, _kick.x * 0.2)
+	UI.tilt(ci, Transform2D(0.0, Vector2(k, k), 0.0, Vector2(r.get_center().x, r.position.y) * (1.0 - k)))
+	UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 21, "shine": false, "inset": _held_col, "inset_gap": 4.0})
+	var tw := UI.rich(ci, Vector2(r.position.x + 18, r.position.y + 20), ask(), MIN_TEXT, UI.CREAM); var why := "Kills don't count"
+	# Short games have a short plate.
+	if tw + UI.width(why, MIN_TEXT, UI.black) > r.size.x - 56.0: why = "On hold"
+	if tw + UI.width(why, MIN_TEXT, UI.black) < r.size.x - 56.0: UI.text(ci, Vector2(r.end.x - 18, r.position.y + 20), why, MIN_TEXT, _held_col, 2, UI.black)
+	UI.tilt(ci)
 
 func _draw_digits() -> void:
 	var ci := _win.get_canvas_item(); var lead := true
@@ -110,15 +133,13 @@ func _draw_digits() -> void:
 		var roll := f if k == 0 else maxf(0.0, (f - (1.0 - 1.0 / unit)) * unit)
 		var d := int(base) % 10
 		if base > 0 or k == 0: lead = false
-		var col := UI.INK if not lead else Color(UI.CREAM_3, 0.8)
+		var ink := UI.INK.lerp(_held_col, hold()); var col := ink if not lead else Color(UI.CREAM_3, 0.8 - 0.55 * hold())
 		for j in 2:
 			var y := CELL.y * 0.5 + (j - roll) * CELL.y
 			if j == 1 and roll <= 0.001: break
-			UI.text(ci, Vector2(_x[i] + CELL.x * 0.5, y), str((d + j) % 10), 52, col if j == 0 or not lead else UI.INK, 1, UI.black)
+			UI.text(ci, Vector2(_x[i] + CELL.x * 0.5, y), str((d + j) % 10), 52, col if j == 0 or not lead else ink, 1, UI.black)
 
 ## The rail is a road with a boss at every bend, not a ruler: equal stretches between the marks, so some part of it always moves.
-## Uncounted kills before this gate.
-var _after := 0
 static func along(k: float) -> float:
 	var n := GameState.boss_count() + 1; var lo := 0.0
 	for i in n:

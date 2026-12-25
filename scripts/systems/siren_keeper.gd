@@ -70,6 +70,8 @@ func by_hand(v: int) -> void:
 	hush = 0; want = v; _last = v; _known = true; _hand_t = RESPECT; _hold_t = 0.0; _bad_t = 0.0; _down = false; _calm = true
 	_fails.clear(); _ceil = 9999; _rest = REST
 	if soft: _harden()
+## The dial moved for a reason that is nobody's wish: a boss came or went, see SirenController._mind_boss.
+func moved(v: int) -> void: _last = v
 func mix_by_hand() -> void: mix = Game.siren.mix.duplicate(); soft = false
 
 func lost_one() -> void: _losses.append(GameState.run_time)
@@ -99,7 +101,7 @@ func tick(dt: float, here: bool) -> void:
 	if hush > 0: _wait(dt, bad, lit, away); return
 	if _hand_t > 0.0: return
 	if lit and away and want < most: want = most; auto.say("away", want)
-	if away and _raging() and s.volume > AWAY_BOSS: _down = true; _dial(AWAY_BOSS); return
+	if away and _raging() and s.volume > _least(AWAY_BOSS): _down = true; _dial(AWAY_BOSS); return
 	if s.volume <= 0:
 		if _clear_t >= 5.0: _dial(mini(30, goal(lit, away)))
 	elif bad > 0: _back_off(bad)
@@ -122,7 +124,7 @@ func _ring(dt: float, bad: int, lit: bool, away: bool) -> void:
 	var hall := Game.build.town_hall if Game.build else null
 	var fit := GameState.waiting() and GameState.kills < GameState.goal and away and (lit or auto.running()) and bad == 0 and hall != null and hall.ratio() > 0.85
 	_ring_t = _ring_t + dt if fit else 0.0
-	if _ring_t >= RING_AFTER: _ring_t = 0.0; auto.say("ring", 0); Game.bosses.ring_gate()
+	if _ring_t >= RING_AFTER: _ring_t = 0.0; auto.say("ring", 0); Game.siren.ring()
 
 func _back_off(bad: int) -> void:
 	if _hold_t > 0.0 or (bad == 1 and _bad_t < 3.0): return
@@ -133,7 +135,7 @@ func _back_off(bad: int) -> void:
 		if Game.siren.danger <= LURED: _learn(v)
 	if not _down: _down = true; auto.say("down", v)
 	_hold_t = 6.0
-	if v > FLOOR: _dial(int(v * (0.5 if bad == 2 else 0.75) / 10.0) * 10)
+	if v > _least(FLOOR): _dial(int(v * (0.5 if bad == 2 else 0.75) / 10.0) * 10)
 	elif _bad_t > 20.0 and not soft: _soften()
 
 func _come_back(lit: bool, away: bool) -> void:
@@ -148,14 +150,17 @@ func _come_back(lit: bool, away: bool) -> void:
 func goal(lit: bool, away: bool) -> int:
 	# Nobody is there: a notch below the end, or every portal would pour (WaveDirector.full).
 	var g := mini(mini(want, _ceil), Game.siren.cap() - (10 if away else 0))
-	if away and _raging(): return mini(g, AWAY_BOSS)
+	if away and _raging(): return mini(g, _least(AWAY_BOSS))
 	return g if lit or not away else mini(g, maxi(AWAY_DARK, Game.siren.volume))
 
 static func _raging() -> bool: return Game.bosses != null and Game.bosses.rage() > 0.0
 
+## A boss keeps the dial up for the Keeper as well.
+static func _least(v: int) -> int: return maxi(v, Game.siren.lowest())
 func _dial(v: int) -> void:
-	v = clampi(v, FLOOR, Game.siren.cap())
+	v = clampi(v, _least(FLOOR), Game.siren.cap())
 	if v == Game.siren.volume: return
+	Game.siren.own = SirenController.LEAVE
 	auto.work.count("turns")
 	_last = v; Net.broadcast(&"siren", &"ev_volume", [v])
 
@@ -199,10 +204,12 @@ func room() -> float: return (8.0 + 0.6 * Game.build.of_kind("turret").size()) *
 func status() -> Array:
 	var s := Game.siren; var now := GameState.run_time
 	if s == null or s.dead or GameState.phase != GameState.Phase.PLAYING: return [DONE, 0, 0, 0, 0, "", 0, 0]
-	if hush > 0:
+	if hush > 0 and s.volume <= 0:
 		var left := maxf(AWAY - auto.crew_idle(), CLEAR - _quiet_t)
 		return [CUT if hush == 1 else HUSH, 0, want, 0, ceili(maxf(0.0, left)), "rest" if hush == 1 or auto.running() else "", 0, 0]
 	if want <= 0: return [OFF, 0, 0, 0, 0, "", 0, 0]
+	var low := s.lowest()
+	if low > 0 and s.volume <= low and (want > low or hush > 0): return [LOW, s.volume, mini(want, s.cap()), 0, 0, "boss", 0, 0]
 	var full := mini(want, s.cap()); var lid := _ceil if _ceil < full else 0
 	return [HOLD if s.volume >= full else LOW, s.volume, full, lid, ceili(_ceil_until - now) if lid > 0 else 0, String(why), _n, _room]
 static func line(st: Array) -> String:
@@ -219,6 +226,7 @@ static func line(st: Array) -> String:
 		"hall": out += "Town Hall hurt"
 		"inside": out += "%d inside, limit %d" % [st[6], st[7]]
 		"losses": out += "%d buildings lost" % st[6]
+		"boss": out += "a boss is here"
 		"dark": out += "the sun is out"
 		_: out += "climbing"
 	return out

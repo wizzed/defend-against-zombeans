@@ -38,6 +38,14 @@ const DAWN := {
 	"top": Color("4c9be6"), "hor": Color("ffe2a0"), "gnd": Color("c9b27a"), "disc_col": Color(1.0, 0.90, 0.60), "c_lit": Color("fff3d2"), "c_shade": Color("e6b98f"),
 	"cover": 0.26, "stars": 0.0, "storm": 0.0, "fog": Color("f5d9a0"), "fog_d": 0.50, "fog_a": 110.0, "fog_b": 640.0,
 	"tint": Vector3(1.05, 0.99, 0.88), "grass": Vector3(1.04, 1.02, 0.90), "sat": 1.08, "ember": 0.6, "gsat": 1.12, "exp": 1.0, "glow": 0.34, "motes": 1.0, "embers": 0.0, "mote_col": Color(1.0, 0.88, 0.50, 0.9)}
+## Boss time, see BossOmen: a cold night with the moon of whoever waits standing behind it, laid over everything else until somebody
+## rings. No other look is blue. DYED: how much of the boss's own colour goes into each of them.
+const OMEN := {
+	"sun": Color(0.66, 0.74, 1.0), "sun_e": 1.15, "amb": Color(0.50, 0.56, 0.96), "amb_e": 0.80,
+	"top": Color("080b24"), "hor": Color("4a55a8"), "gnd": Color("1a1d42"), "disc_col": Color("20264c"), "c_lit": Color("6f7cc4"), "c_shade": Color("12152f"),
+	"cover": 0.46, "stars": 1.0, "storm": 0.45, "beacon": 0.0, "fog": Color("343c82"), "fog_d": 0.74, "fog_a": 80.0, "fog_b": 470.0,
+	"tint": Vector3(0.54, 0.60, 0.86), "grass": Vector3(0.82, 0.92, 1.05), "sat": 0.62, "con": 1.07, "gsat": 1.10, "exp": 1.06, "glow": 0.45, "motes": 1.0, "embers": 0.0, "mote_col": Color(1, 1, 1, 0.9)}
+const DYED := {"hor": 0.12, "fog": 0.09, "c_lit": 0.16, "mote_col": 1.0, "amb": 0.05}
 const ORDER: Array[String] = ["relax", "low", "high", "boss"]
 
 ## Current blend, sums to 1. Audio and UI may read it.
@@ -62,6 +70,9 @@ var _applied := Vector4.ZERO
 var dawn := 0.0
 var _day := 0.0
 var _day_applied := 0.0
+## Set by BossOmen, which eases it: how much of the night is there, whose colour, and where and how big (metres) its moon stands.
+var omen := 0.0; var omen_col := Color.WHITE; var omen_at := Vector3.ZERO; var omen_r := 60.0
+var _omen_applied := 0.0
 var _p := {}
 
 ## Machines without Vulkan or Metal fall back to OpenGL, which draws the same world darker. This evens it out.
@@ -117,6 +128,7 @@ func lightning() -> void:
 
 ## Jump to the current target mood without blending.
 func snap() -> void: mood = _target(); _day = _day_goal(); _apply()
+func _night() -> float: return omen if pinned == "" else 0.0
 func _day_goal() -> float: return clampf(dawn, 0.0, 1.0) * (0.9 - 0.55 * mood.w)
 
 # ---------------------------------------------------------------- mood
@@ -134,7 +146,7 @@ func _process(dt: float) -> void:
 	_clock += dt
 	mood = mood.lerp(_target(), 1.0 - exp(-dt * 0.9))
 	_day = lerpf(_day, _day_goal(), 1.0 - exp(-dt * 0.7))
-	if (mood - _applied).length_squared() > 1e-7 or absf(_day - _day_applied) > 0.0005: _apply()
+	if (mood - _applied).length_squared() > 1e-7 or absf(_day - _day_applied) > 0.0005 or _night() != _omen_applied: _apply()
 	var stormy := (mood.z * 0.5 + mood.w) * (1.0 - _day * 0.9)
 	_bolt_t -= dt * stormy
 	if _bolt_t < 0.0: _bolt_t = randf_range(2.5, 9.0); lightning()
@@ -146,9 +158,15 @@ func _process(dt: float) -> void:
 	env.ambient_light_energy = (_num("amb_e") + f * 0.45) * _old_e
 	for c in _clouds:
 		c.rotation.y += dt * float(c.get_meta("v")) * (1.0 + stormy * 3.0)
+		# None of them may sail across the face of whoever waits in the north.
+		if _omen_applied > 0.0 or c.position.y > 0.0: c.position.y = 120.0 * _omen_applied * (1.0 - smoothstep(0.14, 0.42, absf(wrapf(c.rotation.y, -PI, PI))))
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		_motes.global_position = cam.global_position; _embers.global_position = cam.global_position
+		# The moon stays right behind the shape, wherever one looks from.
+		if _omen_applied > 0.0:
+			var to := omen_at - Vector3.UP * omen_r * 2.0 * (1.0 - _omen_applied) - cam.global_position
+			_sky.set_shader_parameter("omen_dir", to.normalized()); _sky.set_shader_parameter("omen_size", clampf(atan(omen_r / maxf(1.0, to.length())), 0.10, 0.42))
 
 func _num(k: String) -> float: return _p[k]
 static func _v(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
@@ -176,6 +194,14 @@ func _apply() -> void:
 			var v = DAWN[k]
 			if v is Color: v = (v as Color).srgb_to_linear()
 			_p[k] = _p[k] * (1.0 - _day) + v * _day
+	_omen_applied = _night(); _sky.set_shader_parameter("omen", _omen_applied)
+	if _omen_applied > 0.0:
+		var dye := omen_col.srgb_to_linear(); _sky.set_shader_parameter("omen_col", _v(dye))
+		for k: String in OMEN:
+			var v = OMEN[k]
+			if v is Color:
+				var a: float = v.a; v = (v as Color).srgb_to_linear().lerp(dye, DYED.get(k, 0.0)); v.a = a
+			_p[k] = _p[k] * (1.0 - _omen_applied) + v * _omen_applied
 	sun.light_color = (_p.sun as Color).linear_to_srgb(); sun.light_energy = _p.sun_e
 	sun.rotation_degrees = Vector3(_p.sun_rot.x, _p.sun_rot.y, 0)
 	var disc := Basis.from_euler(Vector3(deg_to_rad(_p.disc.x), deg_to_rad(_p.disc.y), 0)).z

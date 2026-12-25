@@ -87,6 +87,11 @@ func million() -> void:
 	banner(GameState.goal_words().to_upper(), "Every single one. Ring the Siren for The Colossus", UI.GOLD, "crown", 10, &"")
 	for q in _queue: if q.pri == 10: q.huge = true
 
+## The count stands still: who waits, in the colour of its moon. The roar comes with it, so the sign itself is silent.
+func boss_time(names: String, col: Color) -> void:
+	banner("BOSS TIME", "%s. Ring the Siren" % names, col, "horns", 8, &"")
+	for q in _queue: if q.head == "BOSS TIME": q.dark = true
+
 ## Milestones already passed are not news: a late join or a loaded run starts from here.
 func catch_up() -> void:
 	_skip_miles(); _queue.clear(); _banner = {}; _call = {}
@@ -181,13 +186,13 @@ func _draw_banner(ci: RID, c: Vector2) -> void:
 	# A wide sign on a big HUD would cover the clock and the front panel.
 	else: k *= minf(1.0, side * 2.0 / (w + 124.0))
 	UI.tilt(ci, Transform2D(0.0, Vector2(k, k), 0.0, c * (1.0 - k)))
-	var r := Rect2(c.x - w * 0.5, c.y - 62, w, 124); var dk := UI.RED_2 if col != UI.RED else UI.RED
+	var r := Rect2(c.x - w * 0.5, c.y - 62, w, 124); var dark: bool = col == UI.RED or _banner.get("dark", false); var dk := UI.RED_2 if not dark else col.darkened(0.25) if col != UI.RED else UI.RED
 	# Ribbon tails
 	for d in [-1, 1]:
 		var x: float = c.x + d * w * 0.5
 		var tail := PackedVector2Array([Vector2(x - d * 30, c.y - 30), Vector2(x + d * 62, c.y - 24), Vector2(x + d * 36, c.y + 18), Vector2(x + d * 62, c.y + 62), Vector2(x - d * 30, c.y + 56)])
 		UI.poly(ci, UI.inflate(tail, 6), UI.INK); UI.poly(ci, tail, dk)
-	UI.plate(ci, r, UI.RED if col != UI.RED else UI.PLUM, {"r": 22, "inset": UI.CREAM if col != UI.RED else UI.RED, "wonk": 3.0, "seed": 8, "lip": 9.0, "inset_w": 3.0})
+	UI.plate(ci, r, UI.RED if not dark else UI.PLUM, {"r": 22, "inset": UI.CREAM if not dark else col, "wonk": 3.0, "seed": 8, "lip": 9.0, "inset_w": 3.0})
 	var gx := 0.0
 	if _banner.g != "": Glyphs.draw(ci, _banner.g, Vector2(r.position.x + 76, c.y - 4), 88, col, 6, sin(t * 7.0) * 0.12); gx = 42
 	UI.title(ci, Vector2(c.x + gx, c.y - (20 if _banner.sub != "" else 5)), _banner.head, 78 if _banner.sub != "" else 88, col, 1)
@@ -224,16 +229,30 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 	if list.size() > 1: UI.text(ci, Vector2(bar.end.x + 34, bar.get_center().y), "+%d" % (list.size() - 1), 24, UI.CREAM, 1, UI.black, 5)
 	return y + (112.0 if main else 96.0)
 
+## The emergency stop works while you lie there too (PlayerController._stop_key). "" while there is nothing to stop.
+## With a boss about it only turns the Siren down, see SirenController.lowest().
+static func down_stop() -> String:
+	var s := Game.siren
+	if s == null or s.dead or GameState.phase != GameState.Phase.PLAYING or s.volume <= s.lowest(): return ""
+	var boss := s.lowest() > 0
+	if Settings.key_text("siren_cut") != "": return "[siren_cut] %s right now" % ("turns the Siren down" if boss else "stops the Siren")
+	return "Hold [siren_console] to %s right now" % ("turn the Siren down" if boss else "stop the Siren") if Pad.active else ""
 func _draw_down(ci: RID) -> void:
 	var p := Game.player
 	if p == null: return
 	var c := size * 0.5 + Vector2(0, 40.0 + (1.0 - _down.x) * 300.0); var solo := Net.player_count() <= 1; var total := 10.0 if p.dead else (8.0 if solo else 25.0)
-	var f := clampf(p.down_t / total, 0, 1)
-	UI.plate(ci, Rect2(c.x - 330, c.y - 40, 660, 236), UI.PLUM, {"r": 34, "inset": UI.RED, "wonk": 5.0, "seed": 14, "screws": true, "shine": false})
+	var f := clampf(p.down_t / total, 0, 1); var stop := down_stop(); var out := not solo and not p.dead
+	# Giving up and stopping the Siren both need a line of their own. It grows upwards: the prompt stands below.
+	if stop != "" and out: c.y -= 44.0
+	UI.plate(ci, Rect2(c.x - 330, c.y - 40, 660, 236 + (44 if stop != "" and out else 0)), UI.PLUM, {"r": 34, "inset": UI.RED, "wonk": 5.0, "seed": 14, "screws": true, "shine": false})
 	UI.circle(ci, c + Vector2(-216, 76), 78, UI.INK); UI.circle(ci, c + Vector2(-216, 76), 70, UI.PLUM_2)
 	UI.band(ci, c + Vector2(-216, 76), 60, 14, -PI / 2, -PI / 2 + TAU * f, UI.RED if not p.dead else UI.GOLD)
 	Glyphs.draw(ci, "bean_down", c + Vector2(-216, 76), 88, UI.CREAM, 4, sin(clock * 4.0) * 0.1)
 	UI.title(ci, c + Vector2(-108, 34), "OUT COLD" if p.dead else "DOWN", 66, UI.RED)
 	UI.text(ci, c + Vector2(-106, 92), ("Back at the Town Hall in %d" if solo or p.dead else "A teammate can get you up: %d") % maxi(0, ceili(p.down_t)), 27)
-	if not solo and not p.dead: UI.rich(ci, c + Vector2(-106, 140), "Hold [interact] to give up", 25, UI.MUTE)
-	else: UI.text(ci, c + Vector2(-106, 136), "You keep every gun and coin.", 24, UI.MUTE)
+	if out: UI.rich(ci, c + Vector2(-106, 140), "Hold [interact] to give up", 25, UI.MUTE)
+	if stop != "":
+		var fs := 27
+		while fs > 20 and UI.rich(RID(), Vector2.ZERO, stop, fs, Color.TRANSPARENT) > 412.0: fs -= 1
+		UI.rich(ci, c + Vector2(-106, 184 if out else 140), stop, fs, UI.GOLD)
+	elif not out: UI.text(ci, c + Vector2(-106, 136), "You keep every gun and coin.", 24, UI.MUTE)

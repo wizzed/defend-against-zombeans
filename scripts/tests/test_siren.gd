@@ -58,7 +58,7 @@ func _volume() -> void:
 func _mix() -> void:
 	s.cmd_shift_mix(0, -10); check(s.mix[0] == 100, "one channel cannot be mixed")
 	Economy.bank.usd = 0; s.cmd_unlock(); check(s.unlocked == 1, "unlock refused when broke")
-	Economy.bank.usd = 260; s.cmd_unlock(); check(s.unlocked == 2 and Economy.bank.usd == 10, "Runner channel costs $250")
+	var fee: int = s.unlock_cost().usd; Economy.bank.usd = fee + 10; s.cmd_unlock(); check(s.unlocked == 2 and Economy.bank.usd == 10, "Runner channel costs $%d" % fee)
 	s.cmd_shift_mix(1, 10); check(s.mix[0] == 90 and s.mix[1] == 10, "90/10 %s" % s.mix)
 	s.cmd_shift_mix(2, 10); check(s.mix[2] == 0, "locked tier refused")
 	Economy.bank = {"usd": 0}
@@ -114,12 +114,13 @@ func _overdrive() -> void:
 
 func _spawns() -> void:
 	s.level = 1; s.cmd_set_volume(10)
+	# On the way they stop at everything the village starts with and smash it first.
 	var t := 0.0; var first := -1.0; var arrive := -1.0
-	while t < 60.0 and arrive < 0.0:
+	while t < 80.0 and arrive < 0.0:
 		step(0.1); t += 0.1
 		if first < 0.0 and h.alive_count > 0: first = t
 		if not h.in_radius(Vector3.ZERO, 14.0, 1).is_empty(): arrive = t
-	check(first > 0.0 and first < 1.0 and arrive > 0.0 and arrive < (40.0 if TestMap.canyon() else 22.0), "first zombie out at %.1f s, at the hall at %.1f s" % [first, arrive])
+	check(first > 0.0 and first < 1.0 and arrive > 0.0 and arrive < 70.0, "first zombie out at %.1f s, at the hall at %.1f s" % [first, arrive])
 	step(20.0); check(h.alive_count <= WaveDirector.live_cap(10) + 1, "volume 10 stays gentle (%d alive after 30 s)" % h.alive_count)
 	quiet()
 	if TestMap.canyon(): _births()
