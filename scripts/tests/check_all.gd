@@ -8,4 +8,5 @@ func _walk(dir: String, bad: PackedStringArray) -> void:
 		if f.get_extension() == "gd":
 			var s: GDScript = load(dir + "/" + f)
 			if s == null or not s.can_instantiate() and not s.is_abstract(): bad.append(f)
+		elif f.get_extension() == "gdshader": (load(dir + "/" + f) as Shader).get_shader_uniform_list()  # Asking for them compiles it; the error is printed.
 	for d in DirAccess.get_directories_at(dir): _walk(dir + "/" + d, bad)
