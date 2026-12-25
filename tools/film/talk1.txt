@@ -1,178 +1,174 @@
 // First half: title, the first run, defeat, the tree. A plays, B sits next to it. "# event[:n][+s] name" is resolved by tools/film/when.py.
-# title+1.4 hello
-A: Hey, hello, hi. Okay, so tonight we're playing something neither of us has ever seen.
-B -0.4: Never. Not even a screenshot.
-A -0.1: It's called Defend Against Zom-beans.
-B: Zom-beans?
-A -0.2: Zom-beans.
-B: (laughs) Okay. I'm in.
-# click:1-3.6 solo
-A: Look at them all down there. They're just waiting for us.
-# goal:1+1.2 fifty
-A: Okay, so you pick how many you want to kill. Fifty thousand.
-B: That's the easy one?
-A -0.2: Yeah! And then three hundred thousand, one million...
-B -0.3: And five million, with a padlock on it.
-# map:1+0.6 maps
-B: They come from every side. Nope.
-A -0.2: Nope. One side is plenty.
-# start+0.2 crank
-A: Crank the siren! Sure!
-# run+1.0 look
-B: Oh, this is cute! It's a tiny village.
-# tower+0.4 tower
-A: And that thing up there is the siren. That's the big loud horn.
-B: Why would you have a horn, if there's zombies?
-A: That's a really good question.
-# console:1+0.3 console
+// A scene is spoken in one breath and never cut; it has to end before the next one starts (tools/film/fit.py).
+# title+1.0 hello
+A: Hey, hello, hi! Okay, so tonight we're playing something that neither of us has ever seen.
+B: Never. I haven't even seen a screenshot.
+A: It's called, um, Defend Against Zom-beans.
+B: Zom-beans? Like, beans?
+A: Beans. Dead beans.
+B: Okay, yeah. I'm in.
+# menu+0.4 fifty
+A: Right, so you pick how many you want to kill. Um, fifty thousand?
+B: Fifty thousand! That's the small one?
+A: That's the easy one, yeah. Then it's three hundred thousand, one million...
+B: And five million, with a padlock on it. Good. Leave it locked.
+# map:1+0.4 maps
+B: That one, they come from every side.
+A: Nope. One side is plenty.
+# run+0.9 look
+B: Oh, this is cute! It's a tiny little village!
+A: Aw, look at it. And that thing up there is the siren. It's, like, a massive horn.
+B: Why would you have a horn if there's zombies?
+A: Yeah, that's, um, a really good question.
+# console:1+0.2 console
 B: Whoa. Okay, that's a lot of buttons.
-A: Louder means more of them.
-# columns+0.2 columns
-B: You choose which ones show up? It's a menu!
-# dial:1+0.3 ten
-A: One helping of the green ones, please.
-# dial:1+4.5 wait
+A: So louder means more of them. And you choose which ones show up.
+B: What, like a menu?
+# dial:1+0.2 ten
+A: One helping of the green ones, please. Okay. Ten percent. Let's go.
 B: Nothing's happening.
 A: Give it a second.
-B: Is it broken? Did you break it?
-A -0.2: Shh, listen. You hear that?
-# dial:1+17 come
-B: Oh, there they are. Oh, look at his little arms!
-A: Hi, buddy! Hi! Sorry about this.
+B: Is it broken? I think you broke it.
+A: I didn't break it! Shh, shh. Listen. You hear that?
+B: Oh! Oh, there they are! Oh, look at his little arms!
+A: Hi, buddy! Hi! I'm so sorry about this.
 B: You missed.
 A: I'm warming up!
-# dial:1+27.5 got
-A: Got one! Okay. Okay, I can do this.
-B: They pop! And they drop money!
-# build_open:1+0.3 build
-A: Now it wants a tower. Let me just read what they all do.
-B: Um. They're getting closer.
-A -0.2: One second, I'm reading.
-B: Read faster!
-# built:1+0.5 tower1
-A: There! Tower! Oh, there's a little guy in it!
-B: Hello, little guy!
-# built:1+8 what
-B: So what are you defending, exactly?
-A: The town hall. The big one behind me. If that goes, it's over.
-B: Who's in there?
+B: You missed again.
+A: Okay, got one! There we go. I can do this.
+B: They just go pop! And they drop money, look, get the money!
+# build_open:1+0.2 build
+A: Okay, now it wants me to build a tower. Let me just read what they all do.
+B: Um, they're getting closer.
+A: One second, I'm reading.
+B: Well, read faster!
+# built:1+0.3 tower1
+A: There! Tower! Oh my gosh, there's a little guy in it!
+B: Hello, little guy! What's his name?
+A: Um, Steve.
+B: Steve. Okay, good. So what are you defending, exactly?
+A: The town hall, that big one behind me. If that goes, it's over.
+B: And who's in there?
 A: I don't know. The mayor?
 B: Mayor Bean.
-A -0.2: Mayor Mung Bean.
-B: Get out.
-# built:1+25 money
-A: Ooh, and I need the gold. Come here, gold.
-# shop+0.4 shop
-A: Okay, two hundred and twenty-two dollars.
-B: Shotgun! Two hundred and twenty!
-# eyes:1+0.4 pump
-A: Done!
-B -0.1: Ooh, what's the minigun?
-# eyes:2+0.7 mini
-A: Thirteen thousand. And I've got two.
-B: Two thousand?
-A: Two dollars.
-# console:2+0.7 thirty
-A: And the horn goes up a bit. Thirty.
-# dial:2+2.0 boom
-A: Oh, that is a completely different game.
-B: (laughs) They're flying!
-# dial:2+11 calm
-A: You know what, this is weirdly relaxing. They walk up, they go pop, I get paid.
+A: Mayor Mung Bean.
+B: Oh, get out.
+A: No, that's his name, I don't make the rules. Ooh, wait, I need that gold. Come here, gold.
+B: You're leaving Steve on his own?
+A: Steve's fine! Steve's a professional.
+# shop+0.3 shop
+A: Okay, guns. I've got two hundred and twenty-two dollars.
+B: Shotgun, two hundred and twenty! Get it, get it!
+A: Done! Ooh, and there's a minigun for, um, thirteen thousand.
+B: And how much have you got?
+A: Two.
+# console:2+0.4 thirty
+A: And we turn the horn up a bit. Thirty.
+B: Thirty? You were struggling with ten.
+A: I had a pistol! This is, okay, watch this. Boom!
+B: Oh, wow! They're flying!
+A: Right? That's a completely different game!
+B: Do that one. Do the one in front.
+A: Boom! You know what, this is weirdly relaxing. They walk up, they go pop, I get paid.
 B: That's what you said about bowling.
-A: Nobody got hurt.
-B -0.2: Dave got hurt!
-A -0.3: Dave was standing in the lane!
-# dial:2+32 tower2
-B: Your tower guy is doing more than you are.
-A: He's got the high ground! It's not a competition.
-B: He's winning it, though.
-# dial:2+47 close
-B: That one's just standing there, looking at you.
-A: I can't shoot him now. He's got such a nice face.
-B: He's got three teeth.
-A: And I like all of them.
-# dial:2+61 save
-B: You should save up for something big.
-A: I'm saving. Look at me, saving.
-# armory:2+0.4 rich
-A: Okay, I'm done saving.
-# bought:1+0.3 smg
-A: Submachine gun!
-B: You've got seven dollars left.
-A: Worth it.
-# bought:1+9 good
-B: Okay, that one's really good.
-A: I think I might be really good.
-B: You say that, and I get nervous.
-# max_hover-1.4 maxask
-A: So. There's a button here that says max.
-B -0.1: No. Do not.
-# max+0.3 max
+A: Nobody got hurt at bowling.
+B: Dave got hurt!
+A: Dave was standing in the lane!
+B: He was getting his ball!
+# dial:2+33 tower2
+B: You know Steve's got more of them than you have, right?
+A: He's got the high ground. It's not a competition.
+B: No, but if it was, he's winning.
+A: Oh, look at this one. He's just standing there, looking at me.
+B: Aw. He's got such a nice face.
+A: I can't shoot him now.
+B: He's got, what, three teeth?
+A: And I like all of them. Okay, sorry. Sorry, buddy.
+B: You monster.
+A: He was going to eat the mayor! Um, how much money is that now?
+B: You should save up for something big. Like, really big.
+A: I am. I'm saving. Look at me, being responsible.
+# armory:2+0.3 smg
+A: Okay, I'm done saving. Submachine gun!
+B: You had three hundred dollars! You've got seven left!
+A: Worth it. Oh, listen to that! Oh, that's so much better.
+B: Okay, no, that's actually really good.
+A: I think I might be really good at this.
+B: See, whenever you say that, I get nervous.
+A: No, come on, look at them. They're not even getting close. Bring me more beans!
+B: Don't say that. Why would you say that out loud?
+A: Because I'm a professional. Like Steve.
+# console:3+0.3 maxask
+A: So, there's a button here that says max.
+B: No. Don't.
+# max+0.2 max
 A: I pressed it.
-B: Why would you press it!
-# max+6 fine
+B: Why would you press it?
 A: See? It's fine. Nothing happened.
-B: It said a hundred and twenty percent. How is that even a percent?
-A: It's extra percent.
-# max+18 hum
-B: The music changed. I don't like that the music changed.
-A: No, that's good, that's hero music.
-# max+28 more
-B: Um. That's quite a lot of them.
-A: That's fine.
-B: The hill is moving. The whole hill is green, and it's moving.
-# max+40 more2
-A: Okay, there's a few.
+B: It says a hundred and twenty percent. How is that even a percent?
+A: It's, like, extra percent.
+B: And the music's changed. I don't like that the music's changed.
+A: No, no, that's good! That's hero music. That's for me.
+B: That is not for you. That's for them.
+A: Okay, there's a few coming, that's fine. That's fine! I've got loads of bullets.
+# max+27.5 more
+B: Um, that's quite a lot of them.
+A: It's fine.
+B: No, look up. The hill is moving. The whole hill is green, and it's moving.
+A: Okay, yeah, I see it. I see it. There's a few.
 B: A few? There's two hundred!
-A -0.2: I've got a thousand dollars and no time to spend it!
+A: Okay, so, I've got a thousand dollars and no time to spend it!
+B: Then stop shooting and go and buy something!
+A: If I stop shooting, I die!
 # max+51 oh
-A: Oh no. Oh no, no, no.
-# down:1+0.4 down
-B: You're down! Get up, get up!
-A -0.2: I'm trying! Come on, little guy!
-# up:1+0.3 hall
-B: They're eating the town hall!
-A: Get off! Get off the mayor!
-# down:2+0.4 down2
-B: Turn the horn down!
-A -0.3: I can't, I'm on the floor!
-# down:3+0.5 down3
-A: Why did I press it?
+A: Oh no. Oh no, no, no, no.
+# down:1+0.3 down
+B: You're down! Get up, get up, get up!
+A: I'm trying! It says five seconds!
+B: They're all over the place! They're in the village!
+A: Okay, okay, I'm up! Where are they?
+B: Everywhere! They're everywhere!
+# down:2+0.3 down2
+A: Oh, come on! I just got up!
+B: They're eating the town hall! They're eating the mayor!
+A: Get off him! Get off the mayor!
+B: Turn the horn down! Turn it down!
+A: I can't, I'm on the floor again! Why did I press that button?
 B: I said that! I said that at the time!
 # panic:1-0.2 panic
-A: Tower. I'm buying a big tower.
-B: Behind you!
-# panic:2-1.0 again
-A: One tower! Just let me have one tower!
-# built:2+0.2 gotit
-A: I got a tower!
-B -0.1: And you're dead.
-# down:6+0.5 rich2
-B: You're the richest dead bean in the village!
-# hall:8-1.2 over
-A: No, no, no, not the mayor!
-B: Ten percent! It's going!
-# fell+0.5 fell
+A: Tower. I'm buying a tower. Any tower!
+B: Behind you, behind you!
+A: Just let me have one tower! Please! There! I got it! I got a tower!
+# down:5+0.3 gotit
+B: And you're dead again.
+A: How much money have I got?
+B: Two thousand six hundred! You're the richest dead bean in the village!
+# down:6+1.2 over
+A: This is so bad. This is so, so bad.
+B: Is Steve okay? Where's Steve?
+A: I don't know where Steve is! Okay, I'm up, I'm up!
+B: Ten percent! It's going, it's going!
+A: No, no, no! Not the mayor!
+# fell+0.4 fell
 A: Aw! The house!
-B: Oh no, look at that one. He's dancing!
-A -0.2: He's dancing on my house!
-# defeat+1.2 score
+B: Oh no, look at that one. Look at him! He's dancing!
+A: He's dancing on my house!
+B: He's got moves, though.
+# defeat+0.9 score
 B: Five hundred and sixty-nine. Out of fifty thousand.
-A: So, about one percent.
-B: And look, your tower guy got more of them than you did.
+A: Okay, so that's, um, about one percent.
+B: And look, Steve got more of them than you did.
 A: I don't want to talk about it.
-# tree+0.6 tree2
-B: Oh, wow. That is a huge tree.
-A: Fire, frost, storm... You buy these with seeds, I guess. How many have we got?
-B: One.
-A: One what?
-B: One seed.
-# too_poor-3.4 poor
-A: Okay, this one. How much is it?
+B: He was a professional.
+# tree+0.4 tree2
+B: Oh, wow. Okay, that is a huge tree.
+A: Fire, frost, storm... Ooh, that's, like, a power for every gun. And you buy them with seeds, I guess.
+B: How many have we got?
+A: Um, one.
+B: One what?
+A: One seed. How much is this little one?
 B: Four.
-# too_poor-0.5 poor1
 A: I'm clicking it anyway.
-# too_poor+2.2 poor2
-B: (laughs) It shook its head at you!
-A: That's fair. Okay. Again. And this time, nobody touches the max button.
+# too_poor+0.7 poor2
+B: It shook its head at you!
+A: Yeah, that's fair. Okay, again. Let's go again. And this time, nobody touches the max button.
