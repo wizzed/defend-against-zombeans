@@ -32,7 +32,7 @@ func _process(dt: float) -> void: super(dt); _t += dt; stage.queue_redraw()
 static func seeds(ci: RID, at: Vector2, t: float) -> void:
 	var k := clampf((t - 0.9) * 4.0, 0.0, 1.0)
 	if k <= 0.0: return
-	var n := "+%d seeds" % Talents.gained; var w := UI.width(n, 34, UI.black) + 96.0; var pop := 1.0 + sin(k * PI) * 0.25
+	var n := "+%d seed%s" % [Talents.gained, "" if Talents.gained == 1 else "s"]; var w := UI.width(n, 34, UI.black) + 96.0; var pop := 1.0 + sin(k * PI) * 0.25
 	UI.tilt(ci, Transform2D(0.03, Vector2(pop, pop), 0.0, at - Vector2(w * 0.5, 0)))
 	UI.plate(ci, Rect2(-w * 0.5, -34, w, 68), UI.GREEN, {"r": 28, "lip": 9.0, "ink": 7.0, "wonk": 2.0, "seed": 15}); Glyphs.draw(ci, "seed", Vector2(-w * 0.5 + 42, -4), 46, UI.GOLD, 4); UI.text(ci, Vector2(-w * 0.5 + 74, -4), n, 34, UI.INK, 0, UI.black)
 	UI.tilt(ci)

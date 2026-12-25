@@ -45,6 +45,8 @@ if [ -z "${NOMIRROR:-}" ]; then
   [ -d "$BOX/p/.godot" ] || [ ! -f "$TPL/ready" ] || copy_tree "$TPL/p" "$BOX/p"
   mirror
 fi
+# MOVIE=1920x1080: the size of a recorded film comes from the project settings, not from --resolution.
+[ -z "${MOVIE:-}" ] || printf '[display]\nwindow/size/window_width_override=%s\nwindow/size/window_height_override=%s\nwindow/size/borderless=true\n[editor]\nmovie_writer/video_quality=0.9\nmovie_writer/ogv/encoding_speed=4\nmovie_writer/ogv/audio_quality=0.8\n' "${MOVIE%x*}" "${MOVIE#*x}" >"$BOX/p/override.cfg"
 export APPDATA="$(cygpath -w "$BOX/appdata")" LOCALAPPDATA="$(cygpath -w "$BOX/appdata")"
 cd "$BOX/p" || exit 1
 if [ -z "${NOIMPORT:-}" ]; then

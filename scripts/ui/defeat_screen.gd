@@ -80,7 +80,7 @@ func _draw_card() -> void:
 	Glyphs.draw(ci, "star", Vector2(580, 730), 44, UI.GOLD, 4)
 	var tip: String = _story.get("tip", HudTale.TIPS.none); var lines := UI.rich_lines(tip, 25, 760)
 	UI.rich_para(ci, Vector2(618, 730 - (lines.size() - 1) * 16.0), tip, 760, 25, UI.INK, 0, 0, 1.28)
-	if Talents.gained > 0: SummaryScreen.seeds(ci, Vector2(1440, 330), _t)
+	if Talents.gained > 0: SummaryScreen.seeds(ci, Vector2(1452, 296), _t)
 	UI.text(ci, Vector2(548, 802), _line, 22, UI.MUTE)
 	UI.text(ci, Vector2(1246, 802), "World " + GameState.seed_text(), 26, UI.CREAM, 2, UI.black)
 	if Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Game.boons.grades, Vector2(1630, 400), 390, _t, UI.CREAM, stage.get_local_mouse_position())

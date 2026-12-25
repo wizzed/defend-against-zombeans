@@ -1,0 +1,127 @@
+// Second half: another try, fast forward, the Siege Hulk, goodbye.
+# click:1-1.8 again
+A: Okay. Round two. Older, and wiser.
+# dial:1+0.4 ten
+A: Ten percent. Like a responsible adult.
+B: And we're not touching the max button.
+A: What max button?
+# dial:1+13 hello
+B: There they are again. Do you think they remember us?
+A: The dancing one does.
+B: (laughs) I'm going to see that dance in my sleep.
+# build_open:1+0.3 build
+A: Tower first this time. See? I'm learning.
+# built:1+0.6 tower
+A: Hey, tower guy! Welcome back!
+B: That's a different guy.
+A: What happened to the other guy?
+B: You know what happened to the other guy.
+# built:1+17 aim
+B: Your aim's actually better now, you know.
+A: I've been practicing. For, um, four minutes.
+# built:1+30 beans
+B: Okay, serious question. Would you eat one?
+A: A zom-bean?
+B: I mean, it's green, it's fresh...
+A -0.3: It's got feet!
+B: Potatoes have eyes.
+A: That's, um... okay, that's actually a good point.
+# armory:1+0.4 shop
+A: Shopping! But quickly.
+# bought:1+0.5 guns
+B: The cowboy's back!
+# dial:2+0.6 thirty
+A: Thirty. And that's as loud as I go.
+# dial:2+11 smooth
+B: Look at you, though. That's really smooth.
+A: Don't say it. Every time somebody says it, I die.
+B: I didn't say anything! I said nothing!
+# dial:2+25 coins
+A: I love that little coin sound. Every time, I'm like, ooh, money.
+B: That's how they get you.
+# built:2+0.6 two
+A: Two towers. We're a city now.
+# built:2+6 name
+B: Can we name them?
+A: Um, left one's Steve.
+B: And the right one?
+A: Also Steve.
+# built:2+17 cousin
+B: They're looking at each other. They look so awkward up there.
+A: They're not allowed to talk at work.
+# built:3+0.5 wall
+A: And a wall! With pointy bits!
+B: That's a fence.
+A: It's a wall, if you believe in it.
+# built:3+11 warn
+B: So, um, how many was it we need?
+A: Fifty thousand.
+B: And we've got?
+A: Two hundred.
+# lapse+1.0 fast
+A: Okay, so we're going to speed this bit up, because I'm just going to be building for a while.
+# lapse+12 fast2
+B: So for everybody watching, this is about twenty minutes of one person going, just one more tower.
+A: Just one more tower!
+# lapse+25 fast3
+B: Look at them all, though. Oh my god.
+A: And they're all going pop! All of them!
+# lapse+37 fast4
+B: How's the mayor doing?
+A: The mayor's fine! The mayor's never been better!
+# lapse_over+0.3 back
+A: And we're back. Down with the horn, please!
+# gate+2.2 gate
+B: Wait. The counter stopped. Ten thousand, and it just stopped.
+A: It says I have to ring for something.
+B: Ring for what?
+A: I don't think it's pizza.
+# down:2+0.5 oops
+B: And you're on the floor.
+A: I was reading!
+# up:2+2.2 prep
+A: Okay, okay. First we go shopping, then we ring.
+B: Who are you, and what have you done with my friend?
+# bought:2+6 rocket
+A: I bought a rocket launcher, by the way.
+B: You buried the lead there!
+# built:4+0.6 laser
+B: Hang on, is that a laser?
+A: That's a laser! We've got a laser!
+# built:4+9 laserb
+B: Two minutes ago you had a fence.
+A: A wall.
+# built:5+0.6 laser2
+A: And that's another one.
+B: The Steves are going to be so jealous.
+# dial:5+0.2 hover
+A: Okay. There's a really shiny button here.
+B: The last button killed everybody!
+A: This one's gold, though.
+# intro+0.8 hulk
+B: Oh, he's big! Oh, he's so big!
+# intro_over+0.2 fight
+A: That's not a bean, that's a potato with a gym membership!
+B: Watch his arms! When he winds up, you move!
+# intro_over+9.0 fight2
+A: Shoot him! Everybody! Steve! Shoot him!
+B: Which one?
+A: All the Steves!
+# intro_over+19 fight3
+B: Keep going, keep going, he's nearly there!
+A: Come on, come on, come on...
+# boss_over+0.3 won
+A: Yes! Yes! We got him!
+B -0.4: Oh my god! We actually did it!
+A: The potato is down!
+# boss_over+6.4 after
+B: So that's it? We won?
+A: Um. No. There's forty thousand to go.
+B: (laughs) Of course there is.
+# outro+4.2 bye
+A: But look at that. The village is still standing.
+B: The mayor lives!
+A: The mayor lives! Okay, that's all we've got time for tonight. It's called Defend Against Zom-beans, so if you think you can last longer than we did, give it a go.
+B: And tell us what you named your towers.
+A: Thanks for watching, everybody!
+B -0.4: Bye! Bye, Steve!

@@ -199,7 +199,7 @@ func _summary_coop() -> void:
 	Net.roster = {1: {"name": "Pim", "color": 1, "in_run": false}, 7: {"name": "Gravy", "color": 3, "in_run": false}, 9: {"name": "Professor Toast", "color": 6, "in_run": false}} as Dictionary[int, Dictionary]
 	GameState.stats = {1: {"kills": 21430.0, "built": 214.0, "siren": 31.0}, 7: {"kills": 45100.0, "looted": 40.0, "name": "Gravy"}, 9: {"kills": 8000.0, "looted": 9100.0, "built": 20.0, "name": "Professor Toast"}} as Dictionary[int, Dictionary]
 	hud._open(SummaryScreen.new(), "summary"); await get_tree().create_timer(0.8).timeout
-func _defeat() -> void: await _mid(); hud._open(DefeatScreen.new(), "defeat")
+func _defeat() -> void: await _mid(); hud.tale.story = {"cause": "Hundreds of zombeans, mostly Shamblers,", "tip": "Too many at once: turn the Siren down before it is too late, or hit the emergency stop.", "side": "middle", "time": 342.0, "volume": 120, "loud": 120, "who": ""}; Talents.gained = 1; hud._open(DefeatScreen.new(), "defeat")
 ## The tip below a run length, as if somebody pointed at it.
 func _goal_tips(k: int) -> void:
 	await _menu("solo"); var n := 0
