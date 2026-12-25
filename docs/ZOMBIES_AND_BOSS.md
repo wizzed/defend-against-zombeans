@@ -35,7 +35,7 @@ When **Siren Volume crosses `100%+`** (or inside Rings 3–4), a small percentag
 
 ## 3. Mini-Bosses
 
-Each gate of the count (`GameState.boss_at`) stops the score until somebody rings the Siren and whoever comes is dead. The full million has six, at 5,000, 25,000, 75,000, 200,000, 450,000 and 750,000 kills. Numbers live in `boss_manager.gd` and the three files next to it.
+Each gate of the count (`GameState.boss_at`) stops the score until somebody rings the Siren (or three minutes have passed) and whoever comes is dead. The full million has six, at 5,000, 25,000, 75,000, 200,000, 450,000 and 750,000 kills. Numbers live in `boss_manager.gd` and the three files next to it.
 
 | Kills | Who | What they are after |
 | --- | --- | --- |

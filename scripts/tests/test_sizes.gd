@@ -76,6 +76,8 @@ func _flood() -> void:
 		s.cmd_set_volume(s.cap() - 10); d.heard = float(s.volume); await secs(1.0); var calm := d.spawn_rate(); check(not d.full, "%s: one notch below is no flood" % size); h.clear()
 		s.cmd_set_volume(s.cap()); d.heard = float(s.volume); await secs(1.0); check(d.full and d.spawn_rate() > calm * 1.3, "%s: at the end of the dial %.0f a second come instead of %.0f" % [size, d.spawn_rate(), calm])
 		if not Terrain.canyon(): await _burrows(size); continue
+		for uid: int in Game.objectives.items.keys(): if Game.objectives.items[uid].zone >= 0: Game.objectives.items.erase(uid)  # The portals open with the last flag.
+		await steps(3); h.clear(); check(not d.on_land(), "%s: no land left" % size)
 		var born := PackedInt32Array(); born.resize(24); var gaps := PackedInt32Array(); gaps.resize(24); var longest := 0
 		for k in 12:
 			var now := PackedInt32Array(); now.resize(24); var was := d.spawned_bodies

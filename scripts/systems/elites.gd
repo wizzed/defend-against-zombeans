@@ -117,7 +117,7 @@ func ev_health(ids: PackedInt32Array, part: PackedFloat32Array) -> void:
 
 # ---------------------------------------------------------------- arriving
 
-## Host only: the squad steps out of one portal or burrow, a big one out of two.
+## Host only: the squad comes up in one place on their nearest land, out of one portal or burrow, a big one in two.
 func _send() -> void:
 	var h := Game.horde; var d := Game.director; var k := n; var q := squad(k)
 	var many := mini(count(k, Net.player_count()), int(data.most) - left()); many = mini(many, h.capacity_left() - 32)
@@ -135,7 +135,9 @@ func _send() -> void:
 ## Places to come from: x, z and how far around.
 func _doors(want: int) -> Array[Vector3]:
 	var out: Array[Vector3] = []
-	if Terrain.canyon():
+	if Game.director.on_land():
+		for x: float in Terrain.GATES: if not (Game.objectives and Game.objectives.shut_gate(x)): out.append(Vector3(x, Game.director.land_z - 8.0, 5.0))
+	elif Terrain.canyon():
 		for x: float in Terrain.GATES: if not (Game.objectives and Game.objectives.shut_gate(x)): out.append(Vector3(x, WaveDirector.SPAWN_NEAR - 5.0, 5.0))
 	else:
 		for s: Vector4 in Game.terrain.sources(): if Game.director._open_source(s): out.append(Vector3(s.x, s.y, maxf(3.0, s.z * 0.6)))

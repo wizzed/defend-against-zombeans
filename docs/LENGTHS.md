@@ -6,11 +6,11 @@
 - Every step of a run is written in kills of the full million; `GameState.mile(k)` says where it falls. Shorter runs shrink all steps alike. 5M starts with the same beat and only then stretches: first card at 1,000 kills, last boss right before the end.
 - `GameState.price_share()`: smooth, 0.07 at 50K, 0.30 at 300K, 1.0 from 1M on. Colossus health: `BossManager.goal_scale()`.
 
-## Gates: no boss comes by itself
+## Gates: every boss waits for the bell, for three minutes
 The owner: "all the mini bosses have to spawn using the siren", "those milestone kills, if user past it, those won't be counted into the score".
 
 - At every milestone (`boss_at`, six of them, nine in 5M) the count stops: `cap()`, `full()`, `waiting()`. The horde keeps coming and paying, the clock runs, the kills go into `after` and count for nothing.
-- Somebody rings the Siren (`cmd_ring`, the red button on the console). The boss comes, and when all of that gate are dead the count goes on (`BossManager.called`, `ev_gate_open`).
+- Somebody rings the Siren (`cmd_ring`, the gold button on the console). If nobody does it comes by itself after `BossManager.PATIENCE` (180 s), The Colossus too: `wait_t` counts down on every machine, the host decides, and the counter, the goal and the console show it. The boss comes, and when all of that gate are dead the count goes on (`BossManager.called`, `ev_gate_open`).
 - The goal is the last gate, with The Colossus behind it.
 - A village that runs itself with nobody there: the Siren Keeper rings for the mini-bosses, never for The Colossus. The last one needs a person.
 - With `--test` the gates are off (`GameState._gated`) unless a suite sets `BossManager.patient`. `test_ring` covers them.

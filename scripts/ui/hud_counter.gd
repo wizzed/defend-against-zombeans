@@ -59,7 +59,7 @@ func _process(dt: float) -> void:
 	var look := Vector2(shown, snappedf(_held.x, 0.02))
 	if _win.get_meta("v", Vector2(-1, 0)) != look: _win.set_meta("v", look); _win.queue_redraw()
 	if _cheer > 0.0 or _cheered: _cheered = _cheer > 0.0; _over.queue_redraw()
-	sig([snappedf(shown / GameState.goal, 0.0005), roundi(_kps * (10 if _kps < 10 else 1)), roundi(_kick.x * 30), GameState.goal, roundi(_cheer * 40.0), snappedf(Game.hud.show_.k("track"), 0.01), Game.hud.auto.eta, Game.hype != null and Game.hype.step >= 3, snappedf(_held.x, 0.02), ask() if held else "", roundi(sin(clock * 4.0) * 6.0) if held else 0])
+	sig([snappedf(shown / GameState.goal, 0.0005), roundi(_kps * (10 if _kps < 10 else 1)), roundi(_kick.x * 30), GameState.goal, roundi(_cheer * 40.0), snappedf(Game.hud.show_.k("track"), 0.01), Game.hud.auto.eta, Game.hype != null and Game.hype.step >= 3, snappedf(_held.x, 0.02), ask() + left() if held else "", roundi(sin(clock * 4.0) * 6.0) if held else 0])
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var w := DRUM_AT.x + _win.size.x + 196
@@ -108,6 +108,9 @@ func _draw_road(ci: RID, w: float) -> void:
 	UI.text(ci, Vector2(w - 12, 171), eta, es, UI.GOLD if Game.hype and Game.hype.step >= 3 else UI.CREAM, 2, UI.black, 5)
 
 func hold() -> float: return clampf(_held.x, 0.0, 1.0)
+## Until the boss comes by itself: "2:41".
+static func left() -> String:
+	var t := ceili(Game.bosses.wait_t) if Game.bosses else 0; @warning_ignore("integer_division") return "%d:%02d" % [t / 60, t % 60]
 ## What sets the count free. The key only while it does something: too far out nobody hears it.
 func ask() -> String:
 	if not GameState.waiting(): return "Beat the boss"
@@ -119,7 +122,13 @@ func _draw_hold(ci: RID, w: float) -> void:
 	Glyphs.draw(ci, "lock", DRUM_AT + Vector2(_win.size.x + 66, 16), 38 * k, _held_col, 4, _kick.x * 0.2)
 	UI.tilt(ci, Transform2D(0.0, Vector2(k, k), 0.0, Vector2(r.get_center().x, r.position.y) * (1.0 - k)))
 	UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 21, "shine": false, "inset": _held_col, "inset_gap": 4.0})
-	var tw := UI.rich(ci, Vector2(r.position.x + 18, r.position.y + 20), ask(), MIN_TEXT, UI.CREAM); var why := "Kills don't count"
+	var clocked := GameState.waiting() and Game.bosses != null
+	var tw := UI.rich(ci, Vector2(r.position.x + 18, r.position.y + (16 if clocked else 20)), ask(), MIN_TEXT, UI.CREAM); var why := "Kills don't count"
+	if clocked:
+		# Its patience: a number and a bar that runs empty, red and beating at the end.
+		var hurry := Game.bosses.wait_t < 30.0; var col := UI.RED.lerp(UI.CREAM, 0.5 + 0.5 * sin(clock * 9.0)) if hurry else _held_col
+		UI.text(ci, Vector2(r.end.x - 18, r.position.y + 16), "or in %s" % left(), MIN_TEXT, col, 2, UI.black)
+		UI.bar(ci, Rect2(r.position.x + 20, r.end.y - 11, r.size.x - 40, 4), Game.bosses.wait_t / BossManager.PATIENCE, col); return
 	# Short games have a short plate.
 	if tw + UI.width(why, MIN_TEXT, UI.black) > r.size.x - 56.0: why = "On hold"
 	if tw + UI.width(why, MIN_TEXT, UI.black) < r.size.x - 56.0: UI.text(ci, Vector2(r.end.x - 18, r.position.y + 20), why, MIN_TEXT, _held_col, 2, UI.black)

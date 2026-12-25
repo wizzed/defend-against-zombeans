@@ -30,7 +30,7 @@ static func pick(keep := "") -> Dictionary:
 	var big := beast()
 	if big: return {"id": "beast", "g": "horns", "t": "Stop the %s" % big.display_name, "d": aim(big), "cost": {}, "key": ""}
 	if Game.bosses and Game.bosses.called: return {"id": "beast", "g": "horns", "t": "Get ready", "d": "Something big is on its way", "cost": {}, "key": ""}
-	if GameState.waiting(): return {"id": "ring", "g": "horns", "t": "Ring the Siren", "d": who_next(GameState.gates()), "cost": {}, "key": "siren_console"}
+	if GameState.waiting(): return {"id": "ring", "g": "horns", "t": "Ring the Siren  %s" % HudCounter.left(), "d": who_next(GameState.gates()), "cost": {}, "key": "siren_console"}
 	var j := Game.journey; var last := {"id": "count", "g": "crown", "t": "Finish the count", "d": "%s to go" % UI.commas(GameState.goal - GameState.kills), "cost": {}, "key": "", "f": GameState.kills / float(maxi(1, GameState.goal))}
 	if j == null or s.dead: return last
 	# Ground that was won and lost comes before everything else.

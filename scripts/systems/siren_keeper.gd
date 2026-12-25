@@ -117,7 +117,7 @@ func _wait(dt: float, bad: int, lit: bool, away: bool) -> void:
 	_dial(mini(AGAIN, goal(lit, away))); auto.say("again", want)
 
 ## Nobody is here and the count stands at a milestone: a village that runs itself rings for that boss too, once it is whole.
-## Never for The Colossus. That one waits for a person.
+## Never for The Colossus. That one is left to its own clock.
 const RING_AFTER := 20.0
 var _ring_t := 0.0
 func _ring(dt: float, bad: int, lit: bool, away: bool) -> void:

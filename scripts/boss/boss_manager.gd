@@ -166,6 +166,23 @@ func ev_gate_open() -> void:
 	called = false; GameState.pass_gate()
 	if GameState.grit() > 1.0 and Game.hud: Game.hud.toast("The horde learned from that: %d%% tougher now" % roundi((GameState.grit() - 1.0) * 100.0), UI.RED)
 
+## Seconds a boss waits for somebody to ring. Then it comes by itself, The Colossus too.
+const PATIENCE := 180.0
+const HURRY := 10.0
+## What is left of them, on every machine. Full while nobody waits.
+var wait_t := PATIENCE
+var _wait_sync := 0.0
+func _patience(dt: float) -> void:
+	if not GameState.waiting() or finale != Finale.NONE: wait_t = PATIENCE; return
+	var was := wait_t; wait_t = maxf(0.0, wait_t - dt)
+	if Game.hud and was > 60.0 and wait_t <= 60.0: Game.hud.toast("One minute and the boss comes by itself", UI.RED)
+	if wait_t < HURRY and ceili(was) != ceili(wait_t): Audio.play(&"tick", 4.0, 0.7)
+	if not Net.is_host(): return
+	_wait_sync -= dt
+	if _wait_sync <= 0.0 and Net.is_online(): _wait_sync = 3.0; Net.broadcast_others(&"bosses", &"ev_wait", [wait_t])
+	if wait_t <= 0.0 and Game.siren: Game.siren.call_boss()
+func ev_wait(t: float) -> void: wait_t = t
+
 func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
 	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
@@ -294,7 +311,7 @@ func war_horn(haste: float, seconds: float) -> void: _horn_haste = haste; _horn_
 ## Suites that are about the fight itself do not ring: with --test (or --ring) the Siren goes off with the last kill.
 static var patient := false
 ## The last kill. Nothing changes but the score, which is closed: the horde keeps coming until somebody rings
-## (SirenController.cmd_ring). Host only.
+## (SirenController.cmd_ring) or its patience ends. Host only.
 func count_full() -> void:
 	if not Net.is_host() or finale != Finale.NONE or not GameState.active(): return
 	host_event(&"ev_counted", [])
@@ -342,13 +359,13 @@ func _raise_colossus() -> void:
 	# With a scene the camera gives the sign for it.
 	if not is_instance_valid(BossIntro.now): host_event(&"ev_act", [_uid, &"roar", pos, 0.0])
 
-## It roars and they come: a wave out of every gate, or from behind it on every side it can see. Host only.
+## It roars and they come: a wave off their nearest land, out of every gate once they hold none, or from behind it on every side it can see. Host only.
 func surge_up() -> void:
 	var d := Game.director
 	if d == null or colossus == null or not Net.is_host(): return
 	var n := SURGE * might_scale(); var t := clampi(colossus.phase - 1, 0, 1); n *= SURGE_RAGE if t else 1.0; var at := colossus.global_position
 	for k in 3:
-		var from := Vector3((k - 1) * 28.0, 0, WaveDirector.SPAWN_NEAR - 6.0)
+		var from := Vector3((k - 1) * 28.0, 0, d.land_z - 10.0 if d.on_land() else WaveDirector.SPAWN_NEAR - 6.0)
 		if not Terrain.canyon():
 			from = Vector3(at.x, 0, at.z).rotated(Vector3.UP, (k - 1) * 0.4); from = from.normalized() * minf(from.length() + 14.0, Land.valley - 23.0)
 		d.spawn_group(from, 12.0, roundi(n * 0.24), t); d.spawn_group(from, 12.0, roundi(n * 0.1), t + 1)
@@ -381,6 +398,7 @@ func _physics_process(dt: float) -> void:
 	_tell_rage(dt)
 	_horn_t = maxf(0.0, _horn_t - dt)
 	if Game.horde: Game.horde.rage = rage(); Game.horde.haste = _haste()
+	_patience(dt)
 	if colossus and is_instance_valid(colossus) and colossus.dead: _sweep(dt)
 	for i in range(_corpses.size() - 1, -1, -1):
 		if _corpses[i].act_t > _corpses[i].act_len + 0.2: _bury(_corpses[i]); _corpses.remove_at(i)
@@ -439,7 +457,7 @@ func save_state() -> Dictionary:
 		var weak := {}
 		for p in b.parts: if p.weak: weak[p.name] = [p.hp, p.on]
 		bigs[b.uid] = [RunSave.pick(b, SAVED_BIG), weak, b.keep()]
-	return {"goal": GameState.goal_time, "own": RunSave.pick(self, ["_uid", "called", "_calls", "_horn_haste", "_horn_t", "_crew", "_hall_room", "_alone", "_spared", "_income", "_income_t", "_purses"]), "bigs": bigs}
+	return {"goal": GameState.goal_time, "own": RunSave.pick(self, ["_uid", "called", "wait_t", "_calls", "_horn_haste", "_horn_t", "_crew", "_hall_room", "_alone", "_spared", "_income", "_income_t", "_purses"]), "bigs": bigs}
 func save_apply(s: Dictionary) -> void:
 	RunSave.put(self, s.own); GameState.goal_time = s.get("goal", -1.0)
 	for uid: int in s.bigs:

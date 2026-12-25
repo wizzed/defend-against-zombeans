@@ -267,11 +267,14 @@ static func _hand(peer: int, crowd: float) -> float:
 ## code tells the machines what kind of refusal it was: &"jam" or nothing. The text is only for reading.
 func _deny(why: String, code := &"") -> void: Net.send_to(Net.cmd_sender, &"siren", &"ev_denied", [why, code])
 func _open() -> bool: return Net.is_host() and not dead and GameState.phase == GameState.Phase.PLAYING
-## The count stands at a gate: this calls the boss behind it. Nothing else does.
+## The count stands at a gate: this calls the boss behind it, before it runs out of patience (BossManager.PATIENCE).
 func cmd_ring() -> void:
 	if not Net.is_host() or dead: return
 	if not GameState.waiting(): _deny("Nobody to ring for yet" if not GameState.full() else "It is already here"); return
 	GameState.stat(Net.cmd_sender, "siren")
+	call_boss()
+## Host: whoever waits behind this gate comes now, The Colossus included.
+func call_boss() -> void:
 	if Game.bosses == null: return
 	if GameState.kills >= GameState.goal: Game.bosses.start_finale()
 	else: ring()
@@ -397,7 +400,7 @@ func overdrive_why(v: int) -> String:
 	var o: Dictionary = DB.siren.overdrive
 	if level < int(o.min_level): return "Overdrive needs a level %d Siren" % int(o.min_level)
 	if v <= 0: return "Turn the Siren on first"
-	# One rush at a time: the boss drives them on already. Bosses come by the bell alone, see cmd_ring.
+	# One rush at a time: the boss drives them on already. Bosses have a bell and a clock of their own, see cmd_ring.
 	if Game.bosses and Game.bosses.fighting(): return "Not while a boss is here"
 	return "Overdrive ready in %d s" % ceili(overdrive_cd) if overdrive_cd > 0.0 else ""
 func cmd_overdrive() -> void:

@@ -30,14 +30,25 @@ func _land() -> void:
 		var line := await _take(taken); Game.director.heard = 300.0; var all := await births(14.0); var land := all.filter(func(q: Vector2) -> bool: return q.y > WaveDirector.SPAWN_NEAR + 1.0)
 		var lanes := {}; var top := -INF; var wall := 0
 		for q: Vector2 in land: lanes[clampi(int((q.x + 50.0) / 10.0), 0, 9)] = true; top = maxf(top, q.y); wall += int(not Terrain.inside(q.x, q.y, 1.0) or h.nav.block[FlowField.cell_of(q.x, q.y)] != 0)
-		check(land.size() > all.size() * 0.6, "%d zones taken: %d of %d climb out of their land, the rest leave the portals" % [taken, land.size(), all.size()])
+		if taken == 4:
+			var doors := {}; for q: Vector2 in all: doors[HordeFx.gate_of(q.x)] = true
+			check(all.size() > 30 and land.is_empty() and doors.size() >= 2, "every flag is ours: all %d leave the portals (%d of them)" % [all.size(), doors.size()])
+			check(line < was, "%.0f to %.0f" % [was, line]); await secs(2.0); check(Game.dread.gates.all(func(g: Dictionary) -> bool: return g.wide > 0.9), "which stand open"); break
+		check(all.size() > 60 and land.size() == all.size(), "%d zones taken: %d of %d climb out of their nearest land" % [taken, land.size(), all.size()])
+		check(Game.dread.gates.all(func(g: Dictionary) -> bool: return g.wide < 0.1), "the portals are sealed")
 		check(lanes.size() >= 9 and wall == 0, "from cliff to cliff: %d of 10 lanes, %d in a wall" % [lanes.size(), wall])
 		check(top <= line + 1.0 and top > line - 12.0, "the first of them %.0f m behind the line at %.0f" % [line - top, line])
 		if was > -INF: check(line < was - 3.0, "taken land pushes them back: %.0f to %.0f" % [was, line])
 		was = line
-	s.cmd_set_volume(s.cap()); Game.director.heard = float(s.volume); var full := await births(8.0); var gates := {}
+	# Elites and what the last boss calls keep to the same ground. A boss itself starts at the back.
+	await fresh(); rich(); p.teleport(ground(0, 20)); await steps(3); var d := Game.director; var away := 0
+	for q: Vector3 in Game.elites._doors(9): away += int(absf(q.y - (d.land_z - 8.0)) > 0.1)
+	check(away == 0 and d.on_land(), "elites come off the same land"); check(d.pick_site().z < Terrain.DREAD - 5.0, "a boss from the back (%.0f)" % d.pick_site().z)
+	s.level = 5; s.unlocked = 5; s.cmd_set_volume(s.cap()); d.heard = float(s.volume); var loud := await births(8.0)
+	check(loud.size() > 200 and loud.all(func(q: Vector2) -> bool: return q.y > WaveDirector.SPAWN_NEAR + 1.0), "the dial at its end, land left: all %d off it" % loud.size())
+	await _take(4); s.cmd_set_volume(s.cap()); d.heard = float(s.volume); var full := await births(8.0); var gates := {}
 	for q in full: if q.y < WaveDirector.SPAWN_NEAR: gates[HordeFx.gate_of(q.x)] = true
-	check(gates.size() == Terrain.GATES.size(), "the dial at its end: %d of %d portals pour as well" % [gates.size(), Terrain.GATES.size()]); s.cmd_set_volume(0)
+	check(gates.size() == Terrain.GATES.size(), "no land left: %d of %d portals pour" % [gates.size(), Terrain.GATES.size()]); s.cmd_set_volume(0)
 ## n zones are ours. Returns the edge of the nearest land that is not.
 func _take(n: int) -> float:
 	var o := Game.objectives; for uid: int in o.items.keys(): if o.items[uid].zone >= 0 and o.items[uid].zone < n: o.items.erase(uid)

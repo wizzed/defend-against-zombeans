@@ -135,8 +135,8 @@ func add_kills(n: int, peer := 0) -> void:
 	if kills >= goal: goal_reached.emit()
 	elif kills >= cap(): gate_reached.emit()
 
-## The count stops at every milestone until its boss is beaten, and no boss comes by itself: somebody rings the Siren for it
-## (SirenController.cmd_ring). Until then the horde comes, coins fall and the clock runs as always, but no kill counts for the
+## The count stops at every milestone until its boss is beaten, and somebody rings the Siren for it
+## (SirenController.cmd_ring), or it comes by itself after BossManager.PATIENCE. Until then the horde comes, coins fall and the clock runs as always, but no kill counts for the
 ## score: they go into `after`. The goal is the last of these gates, with The Colossus behind it.
 func cap() -> int: return boss_at(_next_ms) if _gated and _next_ms < boss_count() else goal
 func full() -> bool: return phase == Phase.PLAYING and kills >= cap()

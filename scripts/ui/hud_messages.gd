@@ -84,12 +84,12 @@ func banner(head: String, sub := "", col := UI.GOLD, glyph := "", pri := -1, sou
 static func _life(b: Dictionary) -> float: return 5.0 if b.get("huge", false) else 3.2
 ## The number on the box. The Siren blows up under it, so it says that too.
 func million() -> void:
-	banner(GameState.goal_words().to_upper(), "Every single one. Ring the Siren for The Colossus", UI.GOLD, "crown", 10, &"")
+	banner(GameState.goal_words().to_upper(), "Every single one. Ring for The Colossus, or it comes in 3 minutes", UI.GOLD, "crown", 10, &"")
 	for q in _queue: if q.pri == 10: q.huge = true
 
 ## The count stands still: who waits, in the colour of its moon. The roar comes with it, so the sign itself is silent.
 func boss_time(names: String, col: Color) -> void:
-	banner("BOSS TIME", "%s. Ring the Siren" % names, col, "horns", 8, &"")
+	banner("BOSS TIME", "%s. Ring the Siren, or wait 3 minutes" % names, col, "horns", 8, &"")
 	for q in _queue: if q.head == "BOSS TIME": q.dark = true
 
 ## Milestones already passed are not news: a late join or a loaded run starts from here.

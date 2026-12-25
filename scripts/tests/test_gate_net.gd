@@ -10,6 +10,8 @@ func play() -> void:
 	if host: rich(); hall().hp = 1e9; cmd(&"siren", &"cmd_set_volume", [10])
 	await meet("full"); if host: GameState.add_kills(6_000, 1)
 	check(await soon(func() -> bool: return GameState.kills == 5_000 and GameState.waiting()), "both stand at 5,000 (%d)" % GameState.kills); check(await soon(func() -> bool: return GameState.after >= 1_000), "with %d uncounted" % GameState.after)
+	if host: m.wait_t = 100.0
+	check(await soon(func() -> bool: return m.wait_t < 100.5, 6.0), "both see the same clock (%.0f s)" % m.wait_t)
 	await meet("ring"); if not host: cmd(&"siren", &"cmd_ring")
 	check(await soon(func() -> bool: return m.called and m.active.size() == 1), "the guest rings and it comes"); check(await soon(func() -> bool: return BossIntro.now != null and get_tree().paused, 3.0), "the world stops here")
 	check(await soon(func() -> bool: return BossIntro.now == null and not get_tree().paused, 9.0), "and goes on"); var big := m.active[0]; var at := big.global_position; await meet("seen"); await wait(2.0); check(big.global_position.distance_to(at) > 0.5, "it walks here"); check(not GameState.waiting() and GameState.full(), "nobody can ring twice")

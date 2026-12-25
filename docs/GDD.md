@@ -44,7 +44,7 @@ flowchart TD
     I --> B
     D --> J{"Kills == 1,000,000?"}
     J -->|No| D
-    J -->|Yes| K["A PLAYER RINGS THE SIREN → The Colossus Spawns"]
+    J -->|Yes| K["A PLAYER RINGS THE SIREN, OR 3 MINUTES PASS → The Colossus Spawns"]
     K --> L{"Kill Boss Before Town Hall HP = 0?"}
     L -->|Yes| M["VICTORY — Record Split Time & Run Stats"]
     L -->|No| N["DEFEAT — Instant Fresh Run"]
@@ -91,7 +91,7 @@ The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). I
 ### 3.2 Anti-Cheese Safety Rules
 1. **5-Second Spin-Down:** Dropping Siren from active to `0%` triggers a 5-second echoing reverb wind-down. Zombies already sprinting inside the inner ring remain aggressive for those 5 seconds before calming down.
 2. **Breach Jam Lock:** The Master Siren **cannot be dropped to `0%`** while any hostile enemy is within `12m` of the Town Hall (or actively damaging the Town Hall). Clear the breach first, *then* calm the village.
-3. **Rung Finale:** At `1,000,000` kills nothing happens by itself. More kills no longer count, the clock runs on, and a player rings the Master Siren when ready: it spikes past redline, explodes and stays dead while **The Colossus** marches. The mini-bosses at the milestones before are called the same way (see [LENGTHS.md](LENGTHS.md)).
+3. **Rung Finale:** At `1,000,000` kills the count is full. More kills no longer count, the clock runs on, and a player rings the Master Siren when ready, or it goes off by itself after three minutes: it spikes past redline, explodes and stays dead while **The Colossus** marches. The mini-bosses at the milestones before are called the same way (see [LENGTHS.md](LENGTHS.md)).
 
 ### 3.3 Acoustic Frequency Mixer (Zombie Tier Control)
 Instead of abstract difficulty sliders, players unlock **5 distinct siren horn channels** and allocate a **100% spawn mix** in **10% increments** (sum always equals `100%`):

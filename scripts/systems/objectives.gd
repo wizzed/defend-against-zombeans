@@ -17,7 +17,7 @@ signal banked(peer: int, loot: Dictionary)
 ## Where each zone starts, and what it is called.
 static var ZONES: Array[float] = [-30.0, -52.0, -74.0, -96.0]  # Terrain.measure() moves them in a longer canyon.
 const ZONE_NAMES: Array[String] = ["Meadow", "Pines", "Scrap yard", "Hilltop"]
-const GIFTS: Array[String] = ["The watch posts shoot for you now", "The stone guardian slows the horde", "Two more watch posts shoot for you", "The second guardian slows the Dread Towers"]
+const GIFTS: Array[String] = ["The watch posts shoot for you now", "The stone guardian slows the horde", "Two more watch posts shoot for you", "No land left for them. From now on they come through the portals"]
 ## What the next zone taken will give, said when somebody walks into one.
 const PRIZES: Array[String] = ["its watch posts will shoot for you", "the stone guardian will slow the horde", "two more watch posts will shoot for you", "the second guardian will slow the Dread Towers"]
 const COMPASS: Array[String] = ["North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"]

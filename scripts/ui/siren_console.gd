@@ -88,7 +88,8 @@ func _draw_ring_face() -> void:
 	var ci := _face.get_canvas_item(); var w := RING_AT.size.x; var t := BossManager.next_names(); var fs := 34
 	while fs > 20 and UI.width(t, fs, UI.black) > w - 330.0: fs -= 1
 	UI.text(ci, Vector2(w * 0.5, 62), "RING FOR THE BOSS", 58, UI.INK, 1, UI.black)
-	UI.text(ci, Vector2(w * 0.5, 118), t, fs, UI.RED_2, 1, UI.black)
+	UI.text(ci, Vector2(w * 0.5, 112), t, fs, UI.RED_2, 1, UI.black)
+	UI.text(ci, Vector2(w * 0.5, 147), "or it comes by itself in %s" % HudCounter.left(), 24, UI.INK, 1, UI.black)
 	Glyphs.draw(ci, "horns", Vector2(84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, 0.08 * sin(clock * 9.0))
 	Glyphs.draw(ci, "horns", Vector2(w - 84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, -0.08 * sin(clock * 9.0))
 func _draw_ring(ci: RID) -> void:

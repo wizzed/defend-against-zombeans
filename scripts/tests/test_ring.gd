@@ -6,6 +6,7 @@ func play() -> void:
 	if want("early"): await _early()
 	if want("wait"): await _wait()
 	if want("ring"): await _ring()
+	if want("alone"): await _alone()
 
 func _full() -> void:
 	await fresh(10_000); rich(); p.max_hp = 1e8; p.hp = 1e8; cmd(&"siren", &"cmd_set_volume", [100]); await secs(12.0)
@@ -33,6 +34,16 @@ func _ring() -> void:
 		if c.dead: break
 		Game.horde.damage(c.horde_id, 1e9, 0, HordeManager.Src.CHEAT); await secs(0.5)
 	check(await until(func() -> bool: return GameState.phase == GameState.Phase.VICTORY, 40.0), "victory"); check(absf(float(Records.current().time) - GameState.run_time) < 0.1, "the wait is part of the time")
+
+## Nobody rings: it comes by itself when its patience ends, the first boss and The Colossus alike.
+func _alone() -> void:
+	await fresh(); rich(); p.max_hp = 1e8; p.hp = 1e8; hall().hp = 1e8; var m := Game.bosses; GameState.add_kills(5_000, 1); await secs(3.0)
+	check(absf(m.wait_t - (BossManager.PATIENCE - 3.0)) < 0.5 and BossManager.PATIENCE == 180.0, "the clock runs: %s left" % HudCounter.left()); check(HudCounter.left() in HudGoal.pick().t, "the goal shows it: %s" % HudGoal.pick().t)
+	Game.hud.open_siren(); await steps(4); check((Game.hud.screen as SirenConsole)._ring.visible, "the bell is there"); Game.hud.close_all(); await steps(2)
+	m.wait_t = 5.0; await secs(4.0); check(m.active.is_empty() and not m.called, "not a second early"); check(await until(func() -> bool: return m.active.size() == 1, 5.0) and m.called, "then it comes by itself")
+	await secs(1.0); check(m.wait_t == BossManager.PATIENCE, "and the clock is full again"); await _fell(); await secs(1.0); check(GameState.cap() == 25_000, "it falls and the count goes on")
+	await _full(); await secs(2.0); check(Game.bosses.wait_t < BossManager.PATIENCE - 1.0 and Game.bosses.finale == BossManager.Finale.NONE, "The Colossus waits as long"); Game.bosses.wait_t = 1.0
+	check(await until(func() -> bool: return Game.bosses.colossus != null and GameState.phase == GameState.Phase.BOSS, 30.0), "and comes by itself as well")
 
 func _fell() -> void:
 	for k in 60:

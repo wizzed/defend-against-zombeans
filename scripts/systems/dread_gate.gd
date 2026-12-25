@@ -52,12 +52,12 @@ func _ready() -> void:
 		var g := ModelLib.make("dread/dread_gate", Vector3(32, 18, 6), Color("3a2b45")); add_child(g)
 		# Models face -Z; the fortress looks south at the village.
 		g.position = Vector3(x, _y(x * 0.84, Terrain.GATE_Z) - 0.6 + q.y, Terrain.GATE_Z - (7.0 if q.y == 0.0 else 12.0)); g.rotation.y = PI; g.scale = Vector3.ONE * q.z
-		var m := ShaderMaterial.new(); m.shader = load("res://assets/shaders/portal.gdshader")
+		var m := ShaderMaterial.new(); m.shader = load("res://assets/shaders/portal.gdshader"); m.set_shader_parameter("open", 0.0)
 		var p := g.find_child("Portal", true, false) as MeshInstance3D
 		if p: p.material_override = m
 		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.25, 0.6); l.omni_range = 26.0; l.light_energy = 0.0; l.shadow_enabled = false
 		add_child(l); l.position = g.position + Vector3(0, 5.5, 5.0)
-		gates.append({"mat": m, "light": l, "power": 0.0, "since": 9.0})
+		gates.append({"mat": m, "light": l, "power": 0.0, "since": 9.0, "wide": 0.0})
 		if q.y == 0.0: _solid(g.position + Vector3(0, 9, 0), Vector3(33.4, 20, 6))
 	var list := spots()
 	for i in list.size():
@@ -91,6 +91,11 @@ func _build_line() -> void:
 	_line = MeshInstance3D.new(); _line.mesh = s.commit(); var m := ShaderMaterial.new(); m.shader = BuildBorder.SHADER
 	m.set_shader_parameter("energy", 1.3); m.set_shader_parameter("heat", 1.0); m.set_shader_parameter("cover", 0.0)
 	_line.material_override = m; _line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_line)
+
+## The portals stay sealed while the horde still holds land to climb out of. Only the middle one opens for a boss.
+func _is_open(g: int) -> bool:
+	if Game.director == null or not Game.director.on_land(): return true
+	@warning_ignore("integer_division") return g == (Terrain.GATES.size() - 1) / 2 and Game.bosses != null and (GameState.waiting() or Game.bosses.fighting())
 
 ## Something came through gate g (0 west, 1 middle, 2 east): the surface ripples and the arch lights up.
 func splash(g: int, power: float) -> void:
@@ -261,10 +266,13 @@ func save_apply(s: Array) -> void:
 func _process(dt: float) -> void:
 	var s := Game.siren; var loud := 0.0 if s == null or s.relaxed or fallen else clampf(s.effective() / 400.0, 0.12, 1.0)
 	_heat = lerpf(_heat, loud, minf(1.0, dt))
-	for g in gates:
-		g.since += dt
+	for i in gates.size():
+		var g := gates[i]; g.since += dt
+		if not fallen:
+			var want := float(_is_open(i))
+			if g.wide != want: g.wide = move_toward(g.wide, want, dt * 0.7); g.mat.set_shader_parameter("open", smoothstep(0.0, 1.0, g.wide))
 		g.mat.set_shader_parameter("heat", _heat); g.mat.set_shader_parameter("since", g.since); g.mat.set_shader_parameter("splash", g.power)
-		g.light.light_energy = lerpf(g.light.light_energy, 0.0 if fallen else 1.2 * _heat + 5.0 * g.power * exp(-g.since * 3.0), minf(1.0, dt * 12.0))
+		g.light.light_energy = lerpf(g.light.light_energy, 0.0 if fallen else 1.2 * _heat * g.wide + 5.0 * g.power * exp(-g.since * 3.0), minf(1.0, dt * 12.0))
 	if not fallen:
 		for t in towers: _face(t, dt)
 	_fog -= dt
