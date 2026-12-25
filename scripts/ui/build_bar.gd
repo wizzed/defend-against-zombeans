@@ -177,12 +177,12 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The keys stand on a strip of their own above the card: the card is only about the building.
-	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Pick one    [build_cam] %s    [build_mode] Close" % ("On foot" if Game.player.overhead else "Overhead")
+	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Pick one    [build_mode] Close"
 	_strip(ci, Vector2(at.x + _moved.x, r.position.y - 27.0), keys)
 
 static func _keys(d: BuildingData) -> String:
 	var p := Game.player; var shelf := p != null and p.menu_open()
-	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    Hold [sell] Sell    [build_cam] %s    %s[%s] Done" % ["On foot" if p and p.overhead else "Overhead", "" if shelf else "[build_mode] Menu    ", "dash" if Pad.active else "build_mode" if shelf else "alt_fire"]
+	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    Hold [sell] Sell    %s[%s] Done" % ["" if shelf else "[build_mode] Menu    ", "dash" if Pad.active else "build_mode" if shelf else "alt_fire"]
 static func _strip(ci: RID, at: Vector2, keys: String) -> void:
 	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT)
 	UI.plate(ci, Rect2(at.x - kw * 0.5 - 20, at.y - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})

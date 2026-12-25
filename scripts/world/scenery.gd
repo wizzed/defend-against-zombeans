@@ -148,11 +148,10 @@ func _village() -> void:
 	_try("cart", -14.5, 9.0, 0.9, 1.0, 3.0)
 	for p: Vector2 in [Vector2(-17.5, 7.5), Vector2(-16.8, 11.5), Vector2(-18.8, 10.3)]: _try("hay_bale", p.x, p.y, INF, 1.0, 3.0)
 	_try("signpost", 4.4, -19.5, 0.3, 1.0, 2.0)
-	# Picket fence: the back and both sides of the yard, and what is left of it along the old front.
+	# Picket fence: the back and both sides of the yard. The one along the front moves with it, see BuildBorder.
 	for k in 36:
 		var x := -44.0 + k * 2.45
 		_put("fence", x, 35.5, 0.0)
-		if terrain.path_dist(x, -28.5) > 5.5 and rng.randf() < 0.45: _put("fence_broken" if rng.randf() < 0.5 else "fence", x, -28.5 + rng.randf_range(-0.4, 0.4), rng.randf_range(-0.1, 0.1))
 	for k in 24:
 		var z := 33.0 - k * 2.45
 		for x: float in [-45.5, 45.5]:

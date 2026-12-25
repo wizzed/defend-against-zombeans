@@ -71,15 +71,14 @@ func _zones() -> void:
 	for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == 0):
 		p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(await hold_e(q.uid), "a banner falls")
 	await steps(3); check(o.taken == 1, "the Meadow is taken by hand"); gifts.append(o.view._posts.size() + 10 * o.guardians().size())
-	# A relay pushes the line out at once, whatever stands there. What it runs over is ours.
-	var n := 0
-	while b.front() > Terrain.FRONT_MAX + 1.0 and n < 8:
-		n += 1; var line := b.front(); var told := b.push_of(DB.building("relay"), Vector3(6, 0, line - 7.0)); var was := o.taken
-		cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(6, 0, line - 7.0), "relay", 0), 0]); await steps(4); var r: Building = b.of_kind("relay")[-1]
-		check(r.connected and b.front() < line - minf(8.0, line - Terrain.FRONT_MAX - 0.5) and absf(line - b.front() - told) < 1.6, "relay %d moves the line from %.0f to %.0f, as promised (%.0f)" % [n, line, b.front(), told])
-		check(o.items.values().all(func(q: Dictionary) -> bool: return q.zone < 0 or q.pos.z <= b.front()), "no enemy banner is left behind it")
-		for k in range(was, o.taken): gifts.append(o.view._posts.size() + 10 * o.guardians().size())
-	check(n <= 5 and o.taken == 4, "%d relays to the end of the canyon, %d zones" % [n, o.taken])
+	# Nothing can be built beyond the line, and only pulling flags moves it.
+	for k in [1, 2, 3]:
+		var line := b.front(); var out_there := b.snap(Vector3(6, 0, line - 7.0), "relay", 0)
+		check(b.why_not("relay", out_there, 0) == BuildSystem.NOT_OURS and b.why_not("wood_wall", b.snap(Vector3(-8, 0, line - 7.0), "wood_wall", 0), 0) == BuildSystem.NOT_OURS, "nothing goes up beyond %.0f" % line)
+		cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(6, 0, line + 9.0), "relay", 0), 0]); await steps(4); check(b.count("relay") == k and b.front() == line, "a relay inside it leaves it where it is")
+		for q in o.items.values().filter(func(q: Dictionary) -> bool: return q.zone == k):
+			p.teleport(q.pos + Vector3(2.2, 0.3, 0)); await secs(0.3); check(await hold_e(q.uid), "a flag of zone %d falls" % k)
+		await steps(4); check(o.taken == k + 1 and b.front() < line - 8.0, "zone %d is ours: from %.0f to %.0f" % [k, line, b.front()]); gifts.append(o.view._posts.size() + 10 * o.guardians().size())
 	check(gifts == [2, 12, 14, 24], "watch posts and guardians %s" % str(gifts)); check(b.front() <= Terrain.FRONT_MAX + 12.0, "the line is near its end (%.0f)" % b.front()); check(o.tower_rest() > 1.5 and o.rate_at(ground(-40, -44)) > 0.1, "the guardians work")
 	# The posts shoot, the guardian slows.
 	wake(); var at := ground(30, -62); var id := still(0, at.x, at.z, 50.0); await secs(4.0); check(not h.alive(id), "a watch post shot it")
@@ -87,9 +86,12 @@ func _zones() -> void:
 
 func _grace() -> void:
 	var q := Vector3(12, 0, Terrain.FRONT - 7.0) if Terrain.canyon() else Vector3(0, 0, -46.0); var r := b.place_free("relay", q); await steps(4); var edge := ground(q.x, q.z)
+	if Terrain.canyon():
+		b.damage(r.uid, 1e6); await secs(2.0); check(b.inside_border(edge) and b.failing.is_empty(), "a relay falls: won land stays won"); _names(); return
 	check(b.inside_border(edge), "a relay holds its ground"); b.damage(r.uid, 1e6); await secs(2.0); check(b.inside_border(edge) and b.failing.size() == 1, "it fell: the ground still holds")
 	b.place_free("relay", q); await secs(3.0); check(b.inside_border(edge) and b.failing.is_empty(), "rebuilt in time: nothing is lost"); b.damage(b.of_kind("relay")[0].uid, 1e6); b.clock += 298.0; await secs(1.0); check(b.inside_border(edge), "299 s"); await secs(1.5); check(not b.inside_border(edge), "after five minutes the line falls back")
-	r = b.place_free("relay", q); await steps(3); cmd(&"build", &"cmd_sell", [r.uid]); await steps(3); check(not b.inside_border(edge), "one that is sold goes at once")
+	r = b.place_free("relay", q); await steps(3); cmd(&"build", &"cmd_sell", [r.uid]); await steps(3); check(not b.inside_border(edge), "one that is sold goes at once"); _names()
+func _names() -> void:
 	for x in ([Vector3(12, 0, -37), Vector3(-12, 0, -37), Vector3(12, 0, -58)] if Terrain.canyon() else [Vector3(0, 0, -44), Vector3(44, 0, 0), Vector3(0, 0, -84)]): b.place_free("relay", x)
 	var names := Objectives.relay_names(b.of_kind("relay")).values(); note("relays are called %s" % str(names)); check(names.size() == 3 and names[0] != names[1] and names[1] != names[2] and names[0] != names[2] and not names.any(func(t: String) -> bool: return t.contains("1") or t.contains("2")), "every relay has a name of its own")
 
@@ -110,7 +112,7 @@ func _save() -> void:
 	b.place_free("relay", Vector3(6, 0, -37) if Terrain.canyon() else Vector3(0, 0, -46)); o.open("raid", out(26.0)); o.done = 7; await secs(1.0); var line := b.front(); var d := RunSave.gather(); var n := o.items.size(); var tk := o.taken
 	check(d.own.has("+Objectives") and d.net.sys.has(&"objectives"), "part of the save"); RunSave.restore(bytes_to_var(var_to_bytes(d))); await steps(5); grab(); o = Game.objectives; check(o.items.size() == n and o.taken == tk and o.done == 7 and absf(b.front() - line) < 0.1 and o.raids().size() == 1, "back as it was: %d objectives, %d zones, line %.0f" % [o.items.size(), o.taken, b.front()])
 	# From before there were banners.
-	d.net.sys.erase(&"objectives"); d.own.erase("+Objectives"); RunSave.restore(bytes_to_var(var_to_bytes(d))); await steps(5); grab(); o = Game.objectives; check(absf(b.front() - line) < 0.1, "an old save keeps its land (%.0f)" % b.front())
+	d.net.sys.erase(&"objectives"); d.own.erase("+Objectives"); RunSave.restore(bytes_to_var(var_to_bytes(d))); await steps(5); grab(); o = Game.objectives; check(b.inside_border(ground(0, -46)), "an old save keeps the land around its relays (%.0f)" % b.front())
 
 ## The valley: everybody climbs out of a hole, no nearer than 40 m.
 func _sources() -> void:

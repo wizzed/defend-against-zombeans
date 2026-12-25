@@ -436,7 +436,7 @@ func _coin_pitch(now: int) -> float:
 	_coin_i = 0 if now - _coin_t > 900 else _coin_i + 1
 	_coin_t = now
 	var top := PENTA.size() - 1
-	var k := PENTA[_coin_i] if _coin_i <= top else PENTA[top - [0, 2, 1, 3][_coin_i % 4]]
+	var k := PENTA[_coin_i] if _coin_i <= top else PENTA[top - [0, 2, 1, 3, 0, 1, 3, 2][_coin_i % 8]]
 	return pow(2.0, k / 12.0)
 
 # ---------------------------------------------------------------- loops
@@ -537,7 +537,7 @@ func _tick_duck(dt: float) -> void:
 func _tick_coin(dt: float) -> void:
 	_coin_heat = minf(_coin_heat * exp(-dt / 0.4), 400.0)
 	var rate := _coin_heat / 0.4   # coins a second
-	if rate > 14.0: loop_start("~shimmer", &"coin_shimmer", null, lerpf(-14.0, 0.0, clampf(log(rate / 14.0) / log(20.0), 0.0, 1.0)))
+	if rate > 8.0: loop_start("~shimmer", &"coin_shimmer", null, lerpf(-14.0, -5.0, clampf((rate - 8.0) / 5.0, 0.0, 1.0)))
 	else: loop_stop("~shimmer")
 
 # ---------------------------------------------------------------- the siren song

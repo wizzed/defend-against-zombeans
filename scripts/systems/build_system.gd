@@ -193,8 +193,6 @@ func border_distance(pos: Vector3) -> float:
 	var y := Terrain.yard_at(pos.z)
 	var d := Vector2(maxf(y.x - pos.x, pos.x - y.y), maxf(_yard.position.y - pos.z, pos.z - _yard.end.y))
 	var best := d.max(Vector2.ZERO).length() + minf(maxf(d.x, d.y), 0.0)
-	# An outpost is home too.
-	for r in of_kind("relay"): best = minf(best, BuildPassives._flat(r.position, pos) - power_radius(r.data))
 	return best
 
 ## The box around the village's ground, and where its north edge stands now. Its sides follow the cliffs, see Terrain.yard_at.
@@ -205,6 +203,8 @@ func outward(pos: Vector3) -> Vector3:
 	if Terrain.canyon() or pos.x * pos.x + pos.z * pos.z < 0.01: return Vector3.FORWARD
 	return Vector3(pos.x, 0, pos.z).normalized()
 func front() -> float: return _yard.position.y
+## In the canyon a zone is ours once its flags are down, and nothing can be built on land that is not.
+const NOT_OURS := "Not your land yet. Pull down its red flags first"
 
 func rate_bonus(pos: Vector3) -> float: return passives.rate_bonus(pos)
 func pay_bonus(pos: Vector3) -> float: return passives.pay_bonus(pos)
@@ -316,7 +316,8 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 	if not Terrain.inside(pos.x, pos.z, 1.5 if Terrain.canyon() else 13.0): return "Too close to the cliffs"
 	if Terrain.canyon() and pos.z < Terrain.FRONT_MAX - 12.0: return "The Dread Towers would flatten it"
 	if d.kind == "dawn" and DawnEngine.why_not(pos) != "": return DawnEngine.why_not(pos)
-	var out := border_distance(pos); var allow := float(d.p("outside", 0.0))
+	var out := border_distance(pos); var allow := float(d.p("outside", 0.0)) if not Terrain.canyon() else 0.0
+	if Terrain.canyon() and pos.z < front() - 0.05: return NOT_OURS
 	# The last wall of a row may touch the cliff, a step past the yard. Else every line has a hole at both ends.
 	if Terrain.canyon() and is_wall(d) and (pos.x < Terrain.yard_at(pos.z).x or pos.x > Terrain.yard_at(pos.z).y) and pos.z >= front() and pos.z <= Terrain.YARD_BACK: allow = maxf(allow, 1.1)
 	if d.kind == "relay":
@@ -324,7 +325,7 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 		if not Terrain.canyon() and Land.old(Vector2(pos.x, pos.z).length()) > RELAY_FAR: return "Too close to their burrows"
 	elif thirsty(d) and not _dry:
 		if not powered_at(pos): return "No power here. Build a relay close by"
-	elif out > allow and not (_dry or powered_at(pos)): return "Too far out. Build a relay first"
+	elif out > allow and not (_dry or powered_at(pos)): return "Too far out. Build a relay first" if not Terrain.canyon() else "Too close to the cliffs"
 	if not is_wall(d) and Terrain.on_spur(pos.x, pos.z, 6.0):
 		var y := lie(pos, d.size, rot * PI * 0.25)
 		if y.y - y.x > STEEP: return "Too steep here. The top of the rocks is flat"
@@ -653,7 +654,8 @@ func ev_lost(list: Array) -> void: plan.on_lost(list)
 func ev_removed(uid: int, destroyed: bool) -> void:
 	var b: Building = buildings.get(uid)
 	if b == null: return
-	if destroyed and b.data.kind == "relay" and b.connected and grace > 0.0:
+	# The canyon's line stands where the flags were, relay or not.
+	if destroyed and b.data.kind == "relay" and b.connected and grace > 0.0 and not Terrain.canyon():
 		failing.append({"uid": uid, "z": b.position.z, "center": Vector2(b.position.x, b.position.z), "border": carry(b.data), "until": clock + grace})
 		_fell = b
 	_forget(b)
@@ -919,6 +921,8 @@ func _make_body(b: Building) -> void:
 	if not _solid(b.data): return
 	var sides: Array[float] = [0.0]
 	var size := Vector3(b.data.size.x, b.height() + 0.6, b.data.size.y)
+	# A little inside the model, and never so wide that nobody fits between two that stand side by side. Walls leave no gap.
+	if not is_wall(b.data) and b.data.kind != "gate" and b.data.id != "mega_grinder": size.x = _slim(size.x, b.data.art.x); size.z = _slim(size.z, b.data.art.z)
 	if b.data.id == "mega_grinder": sides = [-b.data.size.x * 0.375, b.data.size.x * 0.375]; size.x = b.data.size.x * 0.25
 	elif is_wall(b.data): size.z = minf(size.z, 1.6)
 	var key := "%s_%d" % [b.data.id, b.level]
@@ -935,6 +939,8 @@ func _make_body(b: Building) -> void:
 	for i in sides.size():
 		var c: CollisionShape3D = b.body.get_child(i)
 		c.shape = _bodies[key]; c.position = Vector3(sides[i], b.height() * 0.5 - 0.3, 0)
+
+static func _slim(w: float, art: float) -> float: return maxf(0.4, minf(w * art - 0.2, w - 0.84))
 
 func _nav() -> FlowField: return Game.horde.nav if Game.horde else null
 
@@ -1029,15 +1035,10 @@ func _sync_cells(list: PackedInt32Array) -> void:
 ## The hall holds the first line. Each relay standing on it, or just ahead, carries it further north.
 func _update_border() -> void:
 	if not Terrain.canyon(): _update_bubbles(); return
-	var line := home_line()
-	var rest: Array[Building] = of_kind("relay").duplicate()
-	rest.sort_custom(func(a: Building, b: Building) -> bool: return a.position.z > b.position.z)
-	for b in rest:
-		var to := b.position.z - carry(b.data)
-		b.connected = b.position.z > line - float(b.data.p("outside", 10.0)) - 1.5 and (to < line - 0.5 or b.position.z > line + 1.0)
-		if b.connected: line = minf(line, to)
-	for f in failing: if f.z > line - 19.5: line = minf(line, f.z - f.border)
-	line = maxf(line, Terrain.FRONT_MAX)
+	# The land is what the flags say. A relay powers it, it wins none.
+	var line := maxf(Game.objectives.land_line() if Game.objectives else Terrain.FRONT, Terrain.FRONT_MAX)
+	for b in of_kind("relay"): b.connected = true
+	border.circles()
 	var ends := Terrain.yard_at(line); var box := Rect2(minf(-47.0, ends.x), line, maxf(47.0, ends.y) - minf(-47.0, ends.x), Terrain.YARD_BACK - line)
 	if box == _yard and _yard_done: return
 	_yard = box; _yard_done = true
@@ -1056,10 +1057,10 @@ var failing: Array[Dictionary] = []
 ## Seconds that takes. Tests that want the line to fall at once set it to 0.
 var grace := 300.0
 
-## Meters a relay built here would move things out: the canyon's front line, or the edge of the round base on this side.
+## Meters a relay built here would move the edge of the round base out on this side. In the canyon only flags do that.
 func push_of(d: BuildingData, pos: Vector3) -> float:
 	var r := carry(d)
-	return maxf(0.0, front() - maxf(pos.z - r, Terrain.FRONT_MAX)) if Terrain.canyon() else maxf(0.0, border_distance(pos + outward(pos) * r))
+	return 0.0 if Terrain.canyon() else maxf(0.0, border_distance(pos + outward(pos) * r))
 
 ## The hall's circle and one for every relay.
 func _update_bubbles() -> void:

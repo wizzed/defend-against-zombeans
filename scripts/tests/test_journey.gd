@@ -27,13 +27,14 @@ func _jobs() -> void:
 	# Up to eight in small steps, each with the price of the next turret.
 	Economy.bank = {"usd": 7}; await secs(0.5); var g := HudGoal.pick(); check(g.t == "Have 2 turrets" and g.n == "0 of 2" and int(g.cost.usd) == int(b.price("watchtower").usd), "first two of them: %s, %s, %s" % [g.t, g.n, g.cost])
 	var card := Game.hud.goal; await secs(1.0); _towers(0, 2); check(await until(func() -> bool: return card._tick > 0.0 and card.goal.t == "Have 2 turrets", 2.0), "two stand: it says well done"); await secs(3.5); g = card.goal
-	check(g.t == "Have 4 turrets" and g.n == "2 of 4" and g.id == "job0_0" and not j.is_done(0), "then four: %s, %s" % [g.t, g.n]); _towers(2, 5); g = HudGoal.pick(); check(g.t == "Have 8 turrets" and g.n == "5 of 8", "then eight: %s, %s" % [g.t, g.n]); rich()
+	check(g.t == "Have 4 turrets" and g.n == "2 of 4" and g.id == "job0_0" and not j.is_done(0), "then four: %s, %s" % [g.t, g.n]); _towers(2, 5); await secs(0.8); g = HudGoal.pick(); check(g.id == "job0_1", "four are enough: on to %s" % g.t); rich()
 	for uid: int in b.of_kind("turret").map(func(q: Building) -> int: return q.uid): b.ev_removed(uid, false)
 	for k in 8: var a := k * TAU / 8.0; b.place_free("watchtower", ground(cos(a) * 14.0, 8.0 + sin(a) * 9.0), 0, 1)
 	await secs(1.0); check(j.is_done(0) and not j.is_done(1), "eight turrets: the first job is done"); check(HudGoal.pick().id == "job0_1", "on to the next: %s" % HudGoal.pick().t)
 	for x: Building in b.of_kind("turret").duplicate().slice(0, 5): b.ev_removed(x.uid, false)
 	await secs(1.0); check(j.is_done(0), "a job stays done when guns are lost")
-	var bank: int = Economy.bank.usd; s.unlocked = 2; s.level = 2; await secs(1.0); var got: int = Economy.bank.usd - bank
+	var bank: int = Economy.bank.usd; for i in 4: b.place_free("wood_wall", ground(-9.0 + i * 5.0, -18), 0, 1)
+	var gun := Guide.first_gun(); bank -= int(gun.cost.usd); p.teleport(b.of_kind("armory")[0].position + Vector3(0, 0.3, 4)); await steps(3); cmd(&"gadgets", &"cmd_buy_weapon", [gun.id]); await secs(1.2); var got: int = Economy.bank.usd - bank
 	check(j.ready_for_boss() and got > 0, "all three: a purse of $%d" % got); bank = Economy.bank.usd; await secs(2.0); check(Economy.bank.usd == bank, "paid once"); check(HudGoal.pick().id.begins_with("small"), "then something small: %s" % HudGoal.pick().t); GameState.kills = int(GameState.boss_at(0) * 0.9); check(HudGoal.pick().id == "fill0", "and near the boss: %s, %s" % [HudGoal.pick().t, HudGoal.pick().d])
 	GameState.pass_gate(); Game.bosses._calls.clear(); await secs(1.0); check(j.at == 1 and j.got & 1 == 0 and HudGoal.pick().id == "job1_0", "the boss falls, chapter two: %s" % HudGoal.pick().t)
 	check(Game.hud.goal.for_banners() == bool(HudGoal.pick().get("banner", false)) or await until(func() -> bool: return Game.hud.goal.for_banners() == bool(HudGoal.pick().get("banner", false)), 5.0), "banners shine when they are the job")
@@ -79,7 +80,6 @@ func _fits() -> void:
 	await _new(); var was := GameState.goal; var bad := []; var wide := func(t: String, least: int, f: Font, key: bool) -> bool: return UI.width(UI.steady(t), least, f) > (244.0 if key else 306.0)
 	for g in [50_000, 300_000, 1_000_000, 5_000_000]:
 		GameState.goal = g
-		for k in GameState.boss_count() + 1: var t := HudGoal.who_next(k); if wide.call(t, 17, null, true): bad.append(t)
 		for k in Journey.road().size(): for q: Array in Journey.chapter(k).jobs:
 			if Journey.met(q) or (q[0] == "siren" and s.level >= DB.siren.levels.size()): continue
 			var x := HudGoal._way(q, b, s); if wide.call(x.t, 18, UI.black, false): bad.append(x.t)

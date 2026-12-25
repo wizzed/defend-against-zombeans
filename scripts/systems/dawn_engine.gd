@@ -111,7 +111,7 @@ static func ground_won() -> bool:
 static func why_not(pos: Vector3) -> String:
 	if Game.build and Game.build.count("dawn_engine") > 0: return "One sun is enough"
 	if Game.siren and Game.siren.level < SIREN_TO_BUILD: return "Needs a level %d Siren" % SIREN_TO_BUILD
-	if not ground_won(): return "Push the front line to the foot of the hill first" if canyon() else "Grow the base %d m out first" % int(RING_REACH)
+	if not ground_won(): return "Take all four enemy areas first" if canyon() else "Grow the base %d m out first" % int(RING_REACH)
 	if canyon() and pos.z > Terrain.FRONT_MAX + 34.0: return "Build it at the front, facing the hill"
 	if not canyon() and Vector2(pos.x, pos.z).length() < RING_REACH - 32.0: return "Build it far out, at the edge of the base"
 	return ""

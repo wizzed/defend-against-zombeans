@@ -15,7 +15,6 @@ var _stamp := 9.0; var _stamp_mk := 1
 var _bars := {}
 var _grid: Control; var _pegs: Control
 ## On a pad A buys whatever is lit up. The first press after opening only asks, so a leftover tap never spends the bank.
-var _ask := true
 
 func _ready() -> void:
 	stage.draw.connect(_draw_board)
@@ -73,14 +72,14 @@ func pad_button(b: int) -> bool:
 func _input(e: InputEvent) -> void:
 	super(e)
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_U and _up.visible and is_visible_in_tree(): get_viewport().set_input_as_handled(); _on_upgrade()
-func pad_hints() -> String: return ("[X] Upgrade     " if _up and _up.visible and not _up.disabled else "") + "[A] %s     [LB] [RB] Shelf     [B] Back" % ("Equip" if _sel and _sel.owned() else ("Pick, then again to buy" if _ask else "Buy"))
+func pad_hints() -> String: return ("[X] Upgrade     " if _up and _up.visible and not _up.disabled else "") + "[A] %s     [LB] [RB] Shelf     [B] Back" % ("Pick" if not Pad.focus_on(_buy) else "Equip" if _sel and _sel.owned() else "Buy")
 func _add(id: String, kind: String, level: int, r: Rect2) -> void:
 	var c := ArmoryCard.new(); c.id = id; c.kind = kind; c.level = level; UI.place(c, _grid, r); _cards.append(c)
 	c.pressed.connect(func() -> void:
-		if _ask and Pad.active and not c.owned(): _ask = false; Audio.ui(&"ui_slider"); return
-		if _sel == c and not c.owned(): _on_buy()
-		elif _sel == c: _on_buy()
-		else: _select(c); Audio.ui(&"ui_slider"))
+		# A click on a card only looks at it. Paying is what the button is for; on a pad the first press walks over to it.
+		if _sel != c: _select(c)
+		Audio.ui(&"ui_slider")
+		if Pad.active and not _buy.disabled: _buy.grab_focus())
 func _select(c: ArmoryCard) -> void:
 	if _sel and is_instance_valid(_sel): _sel.selected = false
 	_sel = c; c.selected = true; _preview.show_model("" if c.kind == "gear" else "weapons/" + c.id, maxi(1, c.mk())); _stamp = 9.0; _refresh()

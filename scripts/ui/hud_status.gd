@@ -3,7 +3,7 @@ class_name HudStatus extends HudPart
 ## Beside the pill: what that key is good for while the Siren rests, and how to stop it while it calls.
 ## Clock and hall come with the first horn, see HudShow; until then the pill stands at the top.
 const H := 200.0
-## Seconds the pill says JAMMED after the dial refused to go to zero.
+## Seconds the pill says CAN'T RELAX after the dial refused to go to zero.
 const JAM_SHOWN := 3.0
 var _jam_t := 0.0
 var _stop_t := 0.0
@@ -27,7 +27,7 @@ func _process(dt: float) -> void:
 	paint(dt, 20.0)
 
 ## Is the way out on screen? The toasts keep clear of it.
-func stop_shown() -> bool: return _stop_t > 0.0 and Game.siren != null and Game.siren.volume > 0 and not Game.siren.dead
+func stop_shown() -> bool: return _stop_t > 0.0 and not outside and Game.siren != null and Game.siren.volume > 0 and not Game.siren.dead
 ## On a controller the Siren button does it, held down.
 static func stop_text() -> String: return "Hold [siren_console] to stop it" if Pad.active else "[siren_cut] Emergency stop"
 ## The words beside the pill, "" for none.
@@ -35,6 +35,8 @@ func side_text() -> String:
 	var s := Game.siren; var p := Game.player
 	if s == null or s.dead or not GameState.active(): return ""
 	if stop_shown(): return stop_text()
+	# There is no stop for somebody out there.
+	if s.volume > 0 and outside and not GameState.waiting(): return ""
 	if s.volume > 0 and not GameState.waiting(): return "Hold [siren_console] Stop" if Pad.active else "[siren_cut] Stop"
 	if Game.bosses and Game.bosses.fighting(): return ""
 	# Too far out nobody hears the key.
@@ -81,7 +83,7 @@ func _call(ci: RID, pill: Rect2) -> void:
 		var f := fposmod(clock * 0.7 + i / 3.0, 1.0)
 		UI.rr(ci, pill.grow(4.0 + f * 26.0), 30 + int(f * 20.0), Color(UI.GOLD, (1.0 - f) * 0.45))
 
-## RELAX, SIREN, OVERDRIVE or STOPPING: what the Siren does. JAMMED only right after the dial refused.
+## RELAX, SIREN, OVERDRIVE or STOPPING: what the Siren does. CAN'T RELAX only right after the dial refused.
 func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	var face := UI.GREEN; var txt := "RELAX"; var big := "0%"; var g := "horn_off"; var zeds := false
 	var od: Dictionary = DB.siren.overdrive; var on := s.overdrive > 0.0 and not s.dead; var n := Game.horde.alive_count if Game.horde else 0
@@ -89,7 +91,7 @@ func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	elif GameState.waiting() and not (Game.bosses and Game.bosses.fighting()): face = UI.GOLD.lerp(UI.CREAM, 0.35 + 0.35 * sin(clock * 6.0)); txt = "BOSS"; big = "READY"; g = "horns"; _call(ci, pill)
 	elif s.volume > 0:
 		face = UI.RED.lerp(UI.RED.lightened(0.28), 0.5 + 0.5 * sin(clock * (4.0 + s.effective() * 0.012))); txt = "SIREN"; big = "%d%%" % roundi(s.effective()); g = "horn"
-		if _jam_t > 0.0: txt = "JAMMED"; g = "warn"
+		if _jam_t > 0.0: txt = "CAN'T RELAX"; g = "warn"
 		elif Game.horde and Game.horde.rage > 0.0: txt = "RAGE +%d%%" % roundi(Game.horde.rage * 100.0); g = "horns"
 		elif on: face = Color("e8661a"); txt = "OVERDRIVE"; g = "bolt"
 	elif not s.relaxed: face = UI.GOLD; txt = "STOPPING"; big = UI.commas(n); g = "warn"; zeds = true
@@ -99,7 +101,7 @@ func _pill(ci: RID, pill: Rect2, s: SirenController) -> void:
 	var fg := UI.on(face) if face in [UI.GREEN, UI.GOLD, UI.PLUM_3] else UI.INK if big == "READY" else UI.CREAM
 	Glyphs.draw(ci, g, pill.position + Vector2(54, 26), 46, (UI.RED if face == UI.GOLD else UI.GOLD) if g in ["bolt", "warn"] else UI.RED if big == "READY" else UI.CREAM, 4, amp * 0.05)
 	UI.keycap(ci, pill.position + Vector2(4, 27), key(), 44, 1)
-	var tw := UI.text(ci, pill.position + Vector2(84, 26 if not on else 21), txt, 23 if on else 28, fg, 0, UI.black)
+	var tw := UI.text(ci, pill.position + Vector2(84, 26 if not on else 21), txt, 23 if on or txt.length() > 9 else 28, fg, 0, UI.black)
 	# How many are still on their way, or how many sleep out there.
 	var right := pill.end.x - 22.0
 	if zeds: Glyphs.draw(ci, "zed", Vector2(right - 12, pill.position.y + 25), 40, UI.tier_color(0), 4); right -= 38.0

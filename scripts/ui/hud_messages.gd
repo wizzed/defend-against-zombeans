@@ -89,7 +89,7 @@ func million() -> void:
 
 ## The count stands still: who waits, in the colour of its moon. The roar comes with it, so the sign itself is silent.
 func boss_time(names: String, col: Color) -> void:
-	banner("BOSS TIME", "%s. Ring the Siren, or wait 3 minutes" % names, col, "horns", 8, &"")
+	banner("BOSS TIME", HudCounter.soon(), col, "horns", 8, &"")
 	for q in _queue: if q.head == "BOSS TIME": q.dark = true
 
 ## Milestones already passed are not news: a late join or a loaded run starts from here.
@@ -233,7 +233,7 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 ## With a boss about it only turns the Siren down, see SirenController.lowest().
 static func down_stop() -> String:
 	var s := Game.siren
-	if s == null or s.dead or GameState.phase != GameState.Phase.PLAYING or s.volume <= s.lowest(): return ""
+	if s == null or s.dead or GameState.phase != GameState.Phase.PLAYING or s.volume <= s.lowest() or SirenController.is_out(Net.my_id()): return ""
 	var boss := s.lowest() > 0
 	if Settings.key_text("siren_cut") != "": return "[siren_cut] %s right now" % ("turns the Siren down" if boss else "stops the Siren")
 	return "Hold [siren_console] to %s right now" % ("turn the Siren down" if boss else "stop the Siren") if Pad.active else ""

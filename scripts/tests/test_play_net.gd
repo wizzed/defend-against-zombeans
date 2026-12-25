@@ -110,7 +110,7 @@ func _front() -> void:
 	if not host: cmd(&"build", &"cmd_place", ["relay", b.snap(Vector3(12, 0, first - 6.0), "relay", 0), 0])
 	check(await soon(func() -> bool: return b.count("relay") == relays + 1), "the client plants a relay"); await wait(0.3); check(b.front() < first - 10.0 and absf(Game.horde.pace_at(0, b.front() + 4.0) - 1.0) < 0.03, "both have the line at %.0f" % b.front()); await meet(50)
 	if host: b.damage(b.of_kind("relay")[0].uid, 1e6)
-	check(await soon(func() -> bool: return b.count("relay") == relays), "it falls"); await wait(0.3); check(b.front() > first - 8.0, "and both fall back to %.0f" % b.front()); await meet(51)
+	check(await soon(func() -> bool: return b.count("relay") == relays), "it falls"); await wait(0.3); check(b.front() < first - 10.0, "and both keep the land at %.0f" % b.front()); await meet(51)
 	if not host: p.max_hp = 1000; p.hp = 1000; p.teleport(ground(0, Terrain.DREAD + 14.0))
 	check(await soon(func() -> bool: return not Game.dread._bolts.is_empty(), 6.0), "both see the bolts"); await wait(2.5)
 	if not host: check(p.hp < 1000.0, "which hurt the client (%.0f of 1000)" % p.hp); p.teleport(ground(0, 20)); p.max_hp = 100; p.hp = 100

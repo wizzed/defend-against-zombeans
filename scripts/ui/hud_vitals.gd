@@ -89,7 +89,7 @@ func _draw() -> void:
 		var a := bar.size.x * base / pl.max_hp; var r := Rect2(bar.position.x + a, bar.position.y, bar.size.x * _hp - a, bar.size.y)
 		if r.size.x > 6: UI.rr(ci, r, 8, UI.BLUE_2); UI.rr(ci, Rect2(r.position, Vector2(r.size.x, r.size.y * 0.76)), 7, UI.BLUE)
 	if _flash > 0.0: UI.rr(ci, bar, 17, Color(1, 1, 1, _flash * 0.6))
-	var tw := UI.text(ci, bar.get_center() + Vector2(10, 0), "%d / %d" % [ceili(pl.hp), roundi(pl.max_hp)], 25, UI.CREAM, 1, UI.black, 5)
+	var tw := UI.text(ci, bar.get_center() + Vector2(10, 0), "%d / %d" % [mini(ceili(pl.hp), roundi(pl.max_hp)), roundi(pl.max_hp)], 25, UI.CREAM, 1, UI.black, 5)
 	if glow > 0.0 and _more >= 1.0: UI.text(ci, bar.get_center() + Vector2(22 + tw * 0.5, 0), "+%d" % roundi(_more), 25, Color(UI.GOLD, glow), 0, UI.black, 5, Color(UI.INK, glow))
 	var beat := absf(sin(clock * 6.0)) * 14.0 if low else 0.0
 	Glyphs.draw(ci, "heart", Vector2(34, h - 64), 74 + beat, UI.RED, 5, -0.08)

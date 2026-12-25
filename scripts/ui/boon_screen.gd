@@ -32,7 +32,24 @@ func _link() -> void:
 	if Game.boons == null: return
 	Game.boons.offered.connect(_on_offer); Game.boons.taken_changed.connect(_on_taken)
 	if not Game.boons.offer.is_empty(): _on_offer()
-func _on_offer() -> void: _cards.assign(Game.boons.offer); _grade = Boons.grade_of(Game.boons.offer_n); _peek = PEEK; _won = -1
+## New cards for old: the old ones drop away one after another, then the new ones fly in.
+const SWAP_OUT := 0.32
+const SWAP_IN := 0.42
+const SWAP_GAP := 0.08
+var _old: Array[String] = []
+var _swap := 9.0
+var _offer_n := -1
+func _swap_len() -> float: return SWAP_OUT + SWAP_IN + SWAP_GAP * 4.0
+## Where card i is during that, in the row's own units. old: the one that leaves.
+func _fly(i: int, old: bool) -> Transform2D:
+	var mid := Vector2(i * (CARD.x + GAP), 0.0) + CARD * 0.5; var t := _swap - i * SWAP_GAP; var side := float(i - 1); var off := Vector2.ZERO; var turn := 0.0; var z := 1.0
+	if old: var a := clampf(t / SWAP_OUT, 0.0, 1.0); var e := a * a; off = Vector2(side * 90.0 * e, 330.0 * e - 46.0 * sin(a * PI)); turn = (side * 0.5 + 0.12) * e; z = 1.0 - 0.25 * e
+	else: var a := clampf((t - SWAP_OUT) / SWAP_IN, 0.0, 1.0); var e := 1.0 + 2.2 * pow(a - 1.0, 3.0) + 1.2 * pow(a - 1.0, 2.0); off = Vector2(side * 60.0 * (1.0 - e), 330.0 * (1.0 - e)); turn = -side * 0.4 * (1.0 - e); z = 0.75 + 0.25 * e
+	return Transform2D(turn, Vector2(z, z), 0.0, mid + off) * Transform2D(0.0, -mid)
+func _on_offer() -> void:
+	if Game.boons.rerolled and Game.boons.offer_n == _offer_n and not _cards.is_empty(): _old = _cards.duplicate(); _swap = 0.0; Audio.ui(&"ui_slider")
+	else: _old.clear(); _swap = 9.0
+	_offer_n = Game.boons.offer_n; _cards.assign(Game.boons.offer); _grade = Boons.grade_of(Game.boons.offer_n); _peek = PEEK; _won = -1
 func _on_taken(id: String) -> void: _won = _cards.find(id); _won_t = 0.9
 
 ## Is there something to pick, and nothing in the way?
@@ -57,7 +74,7 @@ func _input(e: InputEvent) -> void:
 		Net.send_cmd(&"boons", &"cmd_pick", [b.offer_n, k])
 
 func _process(dt: float) -> void:
-	clock += dt; _peek -= dt; _won_t -= dt
+	clock += dt; _peek -= dt; _won_t -= dt; _swap = minf(9.0, _swap + dt)
 	var b := Game.boons
 	if b == null: visible = false; return
 	var open := waiting(); var crew := open and b.voters().size() > 1
@@ -68,7 +85,7 @@ func _process(dt: float) -> void:
 	for i in 3: _hot[i] = UI.spring(_hot[i], 1.0 if (b.votes.get(Net.my_id(), -1) == i and open) or (_won == i and _won_t > 0.0) else 0.0, dt, 300, 17)
 	_lift = move_toward(_lift, 1.0 if Game.hud.outside.says() else 0.0, dt * 5.0)
 	visible = _up.x > 0.02 or _badge.x > 0.02
-	if visible: paint(dt, 60.0 if absf(_up.y) > 0.05 or absf(_badge.y) > 0.05 or _won_t > 0.0 else 20.0)
+	if visible: paint(dt, 60.0 if absf(_up.y) > 0.05 or absf(_badge.y) > 0.05 or _won_t > 0.0 or _swap < _swap_len() else 20.0)
 
 func _draw() -> void:
 	var ci := get_canvas_item(); var b := Game.boons
@@ -101,7 +118,12 @@ func _draw_row(ci: RID, b: Boons) -> void:
 			var rx := ROW - 4.0; rx -= UI.cost(ci, Vector2(rx, -21), {"usd": Boons.reroll_price(b.offer_n)}, 21, UI.CREAM, 2) + 10.0
 			rx -= UI.text(ci, Vector2(rx, -21), "New cards", 22, UI.CREAM, 2, null, 5) + 10.0
 			UI.keycap(ci, Vector2(rx, -21), "D-pad down" if Pad.active else Settings.key_text("slot_4"), 30.0, 2)
+	if _swap < _swap_len():
+		for i in _old.size(): if _swap - i * SWAP_GAP < SWAP_OUT: UI.tilt(ci, at * _fly(i, true)); _draw_card(ci, Rect2(Vector2(i * (CARD.x + GAP), 0.0), CARD), _old[i], 0.0, i, true)
 	for i in _cards.size():
+		if _swap < _swap_len():
+			if _swap - i * SWAP_GAP < SWAP_OUT: continue
+			UI.tilt(ci, at * _fly(i, false))
 		var lift := _hot[i].x; var r := Rect2(Vector2(i * (CARD.x + GAP), -lift * 9.0), CARD)
 		if over and i != _won: r.position.y += (0.9 - _won_t) * 500.0
 		_draw_card(ci, r, _cards[i], lift, i, over)

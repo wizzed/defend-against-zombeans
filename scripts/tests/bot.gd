@@ -80,7 +80,7 @@ func _plan_yard() -> void:
 			var n := int(TAU * r / 6.0)
 			for k in n: _spots.append(Vector3(cos(TAU * k / n + r) * r, 0, sin(TAU * k / n + r) * r))
 		return
-	var line := Game.build.front()
+	var line := _wall_z() - 2.0
 	for r in 40:
 		var z := line + 6.0 + r * 4.6
 		if z > Terrain.YARD_BACK - 3.0: break
@@ -524,7 +524,7 @@ func _trap_one() -> bool:
 			var d := DB.building(id); var off := d.size.y * 0.5 + (4.0 if id == "tar_pit" else 0.0)
 			if not _spare(b.price(id)): continue
 			if _canyon():
-				if _try(id, Vector3((k / 2 + 0.5) * 4.0 * (1 if k % 2 == 0 else -1), 0, b.front() - off)): return true
+				if _try(id, Vector3((k / 2 + 0.5) * 4.0 * (1 if k % 2 == 0 else -1), 0, _wall_z() - 1.0 - off)): return true
 			else:
 				var dir := Vector2.from_angle(_side_a + (k / 2) * 0.12 * (1 if k % 2 == 0 else -1)); var r := 12.0
 				while r < 130.0 and b.border_distance(Vector3(dir.x * r, 0, dir.y * r)) < off - 1.0: r += 1.0
@@ -561,7 +561,7 @@ func _put(plan: String) -> bool:
 	if not _spare(b.price(plan)): return false
 	if _canyon() and d.kind == "hazard":
 		for x: float in [0.0, -12.0, 12.0, -24.0, 24.0]:
-			if _try(plan, Vector3(x, 0, b.front() - d.size.y * 0.5)): return true  # Against the outside of the wall.
+			if _try(plan, Vector3(x, 0, _wall_z() - 1.0 - d.size.y * 0.5)): return true  # Against the outside of the wall.
 	elif not _canyon() and plan != "amplifier":
 		# An outpost without guns is a gift: six for every relay before the village gets more.
 		if d.kind == "turret" and TurretRig.lv(d.raw.turret.range, 1) < 60.0:
@@ -688,10 +688,10 @@ func _move_up() -> bool:
 	return false
 
 ## Canyon: the next zone is held by enemy banners. Go out and tear them down, one after the other, then plant the relay.
-var _tear := 0.0; var _raid_rest := 0.0
+var _tear := 0.0; var _raid_rest := 0.0; var _had := 0
 func _start_raid(line: float) -> bool:
 	var o: Objectives = Game.objectives
-	if o == null or o.held_line() < line - 6.0 or GameState.run_time < _raid_rest or not Game.player.can_act() or Game.player.hp < Game.player.max_hp * 0.8: return false
+	if o == null or o.banners_left() == 0 or GameState.run_time < _raid_rest or not Game.player.can_act() or Game.player.hp < Game.player.max_hp * 0.8: return false
 	_errand = "banner"; _tear = 0.0; print("BOT RAID %s at %.0f s" % [o.zone_name(), GameState.run_time]); return true
 func _raid(here: Vector2, dt: float) -> Vector2:
 	var o: Objectives = Game.objectives; var best := {}; var bd := INF; var p := Game.player
@@ -701,7 +701,9 @@ func _raid(here: Vector2, dt: float) -> Vector2:
 	# Nothing left to do, or things go wrong: home again, and another try in a while.
 	if best.is_empty() or p.downed or p.hp < p.max_hp * 0.35 or _alarmed():
 		print("BOT RAID over at %.0f s, %d zones, %d banners left" % [GameState.run_time, o.taken, o.banners_left()])
-		_errand = ""; _raid_rest = GameState.run_time + (0.0 if best.is_empty() else 25.0); return here
+		_errand = ""; _raid_rest = GameState.run_time + (0.0 if best.is_empty() else 25.0)
+		if best.is_empty() or o.taken > _had: _pushes += 1; _push_t = GameState.run_time
+		_had = o.taken; return here
 	_tear = _tear + dt if bd < 3.8 else 0.0
 	if _tear > float(Objectives.cfg().hold.banner): _tear = 0.0; _cmd(&"objectives", &"cmd_take", [best.uid])
 	return Vector2(best.pos.x, best.pos.z) if bd > 2.5 else here
@@ -716,20 +718,11 @@ func _light() -> bool:
 			for z: float in [9.0, 14.0, 5.0]: if _try("relay", Vector3(x + dx, 0, b.front() + z)): return true
 	return false
 
-## One relay just ahead of the line. A second one stands beside it, so losing one does not lose the ground.
-func _expand(push: bool) -> bool:
+## Canyon: land is won by pulling down its flags, nothing else. Surrounded: by relays.
+func _expand(_push: bool) -> bool:
 	if not _canyon(): return _bubble()
-	var b := Game.build; var line := b.front()
-	if line <= Terrain.FRONT_MAX + 1.0 or not _spare(b.price("relay")): return false
-	if _start_raid(line): return false
-	for x: float in [22.0, -22.0, 17.0, -17.0, 27.0, -27.0, 12.0, -12.0, 7.0, -7.0]:
-		if _try("relay", Vector3(x, 0, line - 7.0)):
-			if push:
-				_pushes += 1; _push_t = GameState.run_time
-				# Less noise while the hammers move north.
-				_cmd(&"siren", &"cmd_set_volume", [maxi(10, int(Game.siren.volume * 0.85 / 10) * 10)])
-			return true
-	return false
+	var line := Game.build.front()
+	return line > Terrain.FRONT_MAX + 1.0 and _start_raid(line)
 
 ## Surrounded: a relay wherever the border is nearest, up to ten of them.
 func _bubble() -> bool:
@@ -746,7 +739,8 @@ func _bubble() -> bool:
 func _wall_id() -> String:
 	if Economy.bank.usd > 400000: return "titan_wall"
 	return "steel_wall" if Economy.bank.usd > 12000 else "wood_wall"
-func _wall_z() -> float: return Game.build.front() + 2.0
+## Room for traps in front of it: nothing can be built beyond the line.
+func _wall_z() -> float: return Game.build.front() + 8.0
 func _walls_missing() -> int:
 	if not _canyon(): return 0
 	var n := 0; var z := _wall_z()

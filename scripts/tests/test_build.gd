@@ -21,6 +21,7 @@ func _ready() -> void:
 	add_child(Terrain.new())
 	h = HordeManager.new(); add_child(h); h.set_physics_process(false)
 	b = BuildSystem.new(); b.grace = 0.0; add_child(b); b.set_physics_process(false); b.passives.set_physics_process(false)
+	if TestMap.canyon(): add_child(Objectives.new())
 	add_child(LootManager.new()); add_child(SirenController.new())
 	Economy.reset(); b.setup()
 	GameState.phase = GameState.Phase.PLAYING
@@ -38,10 +39,10 @@ func _placement() -> void:
 	check(put("watchtower", Vector3(0, 0, 15)) == null and Economy.bank.usd == 10, "poor bank builds nothing and pays nothing")
 	rich()
 	check(b.why_not("watchtower", Vector3(1, 0, 1), 0) == "Blocked by Town Hall", "overlap reason")
-	check(b.why_not("watchtower", Vector3(1, 0, -35), 0) == "No power here. Build a relay close by" and b.why_not("wood_wall", Vector3(1, 0, -35), 0) == "Too far out. Build a relay first", "border reason")
+	var cn := TestMap.canyon(); check(b.why_not("watchtower", Vector3(1, 0, -35), 0) == (BuildSystem.NOT_OURS if cn else "No power here. Build a relay close by") and b.why_not("wood_wall", Vector3(1, 0, -35), 0) == (BuildSystem.NOT_OURS if cn else "Too far out. Build a relay first"), "border reason")
 	check(b.why_not("town_hall", Vector3(15, 0, 15), 0) != "", "no second Town Hall")
 	if TestMap.canyon():
-		check(b.why_not("relay", Vector3(0, 0, b.front() - 60.0), 0) == "" and b.why_not("relay", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "", "a relay may stand anywhere, only not under the Evil Towers")
+		check(b.why_not("relay", Vector3(0, 0, b.front() - 20.0), 0) == BuildSystem.NOT_OURS and b.why_not("relay", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "", "no relay on their land, nor under the Evil Towers")
 		check(b.why_not("wood_wall", Vector3(49.5, 0, 0), 0) == "Too close to the cliffs" and b.why_not("wood_wall", Vector3(0, 0, Terrain.BACK + 3.0), 0) == "Too close to the cliffs", "nothing in the cliffs")
 	else:
 		check(b.why_not("relay", Vector3(50, 0, 0), 0) == "", "relay may sit outside")
@@ -124,31 +125,18 @@ func _border() -> void:
 	var n := [0]; b.border_changed.connect(func() -> void: n[0] += 1)
 	var reach: float = DB.building("relay").p("border"); var first := b.front()
 	check(is_equal_approx(first, Terrain.FRONT) and b.inside_border(Vector3(40, 0, -29)) and not b.inside_border(Vector3(0, 0, -31)) and b.border_distance(Vector3(0, 0, -40)) == 10.0, "the first line stands at %.0f, cliff to cliff" % first)
-	var r1 := put("relay", Vector3(11, 0, -37)); var r2 := put("relay", Vector3(-5, 0, -57))
-	check(r1 and r2 and n[0] == 2 and is_equal_approx(b.front(), r2.position.z - reach), "two relays carry it to %.0f" % b.front())
-	check(b.inside_border(Vector3(40, 0, -60)) and h.nav.border[FlowField.cell_of(40, -60)] == 1, "over the whole width, and the border bytes follow")
+	check(b.why_not("relay", b.snap(Vector3(11, 0, -37), "relay", 0), 0) == BuildSystem.NOT_OURS, "nothing beyond it, not even a relay")
+	var r1 := b.place_free("relay", Vector3(11, 0, -37)); b._update_border()
+	check(n[0] >= 1 and b.front() < first - reach * 0.5, "land that is won carries it to %.0f" % b.front())
+	check(b.inside_border(Vector3(40, 0, -45)) and h.nav.border[FlowField.cell_of(40, -45)] == 1, "over the whole width, and the border bytes follow")
 	check(h.nav.sources.has(r1.uid) and h.nav.sources[r1.uid].offset > 5.0, "relay is a flow source")
 	h.tick(); check(absf(h.pace_at(0, b.front() + 4.0) - 1.0) < 0.03 and h.pace_at(0, Terrain.DREAD) > 1.45, "zombies run by the portal and walk at the line")
 	var alarm := [0]; b.breached.connect(func(_x: Building) -> void: alarm[0] += 1)
 	for k in 10: b.damage(r1.uid, 5.0)
-	check(alarm[0] == 1, "breach alarm is rate limited")
-	b.damage(r1.uid, 1e6)
-	check(not b.buildings.has(r1.uid) and b.front() == first and not r2.connected, "losing the first cuts off the second: back to %.0f" % b.front())
-	check(not h.nav.sources.has(r1.uid) and h.nav.border[FlowField.cell_of(40, -60)] == 0, "source and bytes cleared")
-	var r3 := put("relay", Vector3(11, 0, -37))
-	check(r2.connected and is_equal_approx(b.front(), r2.position.z - reach), "rebuilding reconnects the chain")
-	# As far as it goes: a chain that would reach the towers stops at the last line.
-	var chain: Array[Building] = []
-	for k in 12:
-		var x := put("relay", Vector3([-31.0, 1.0, 31.0][k % 3], 0, b.front() - 5.0))
-		if x: chain.append(x)
-	check(is_equal_approx(b.front(), Terrain.FRONT_MAX), "however many, never past %.0f (%d more relays, at %.0f)" % [Terrain.FRONT_MAX, chain.size(), b.front()])
+	check(alarm[0] == 1, "breach alarm is rate limited"); var line := b.front(); b.damage(r1.uid, 1e6)
+	check(not b.buildings.has(r1.uid) and b.front() == line and not h.nav.sources.has(r1.uid), "losing the relay costs no land")
+	Game.objectives.claim_to(-900.0); b._update_border(); check(is_equal_approx(b.front(), Terrain.FRONT_MAX), "all of it won: %.0f" % b.front())
 	check(b.why_not("artillery", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "" and b.why_not("citadel", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0).begins_with("The Dread Towers"), "nothing goes up under the Evil Towers")
-	for x in chain: b.cmd_sell(x.uid)
-	b.cmd_sell(r2.uid); b.cmd_sell(r3.uid)
-	check(b.front() == first, "selling them all brings the first line back")
-	b.ev_upgraded(1, 2, 1)
-	check(b.front() < first - 3.0 and b.town_hall.max_hp() == float(b.town_hall.data.hp[1]), "a Town Hall upgrade gains %.0f m" % (first - b.front()))
 
 func _border_ring() -> void:
 	var n := [0]; b.border_changed.connect(func() -> void: n[0] += 1)
@@ -304,6 +292,7 @@ func _snapshot() -> void:
 func _scale() -> void:
 	rich(); Economy.bank.usd = 1_000_000_000_000_000; var t0 := Time.get_ticks_usec(); var n := 0
 	if TestMap.canyon():
+		Game.objectives.claim_to(-900.0); BuildSystem.mains = true; b._update_border()
 		for r: Vector3 in [Vector3(4, 0, -42), Vector3(-4, 0, -72), Vector3(4, 0, -102)]: b.place_free("citadel", r)
 		for z in range(-116, 36, 5):
 			for x in range(-43, 44, 5):

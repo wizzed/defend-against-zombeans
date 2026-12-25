@@ -89,7 +89,7 @@ func _draw_ring_face() -> void:
 	while fs > 20 and UI.width(t, fs, UI.black) > w - 330.0: fs -= 1
 	UI.text(ci, Vector2(w * 0.5, 62), "RING FOR THE BOSS", 58, UI.INK, 1, UI.black)
 	UI.text(ci, Vector2(w * 0.5, 112), t, fs, UI.RED_2, 1, UI.black)
-	UI.text(ci, Vector2(w * 0.5, 147), "or it comes by itself in %s" % HudCounter.left(), 24, UI.INK, 1, UI.black)
+	UI.text(ci, Vector2(w * 0.5, 147), HudCounter.soon(), 24, UI.INK, 1, UI.black)
 	Glyphs.draw(ci, "horns", Vector2(84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, 0.08 * sin(clock * 9.0))
 	Glyphs.draw(ci, "horns", Vector2(w - 84, 84), 112 + 8.0 * sin(clock * 6.0), UI.RED, 6, -0.08 * sin(clock * 9.0))
 func _draw_ring(ci: RID) -> void:
@@ -399,7 +399,7 @@ func _draw_dial(ci: RID, s: SirenController) -> void:
 		if small != "": UI.text(ci, c + Vector2(0, 74), small, 23, UI.PLUM_3, 1, UI.black)
 	# While the Keeper has the dial it says what it is up to. The top of the scale shows the maximum anyway.
 	var keeps := SirenKeeper.line(Game.auto.work.now.get("keeper", [])) if Game.auto and Game.auto.running() else ""
-	if low > 0: UI.text(ci, c + Vector2(0, 214), "Boss here: %d%% is the lowest" % low, 21, UI.RED_2, 1, UI.black)
+	if low > 0: UI.text(ci, c + Vector2(0, 214), ("Boss here: %d%% is the lowest" if s.boss_here() else "Somebody is outside: %d%% is the lowest") % low, 21, UI.RED_2, 1, UI.black)
 	elif keeps == "": UI.text(ci, c + Vector2(0, 214), "max %d%% at level %d" % [cap, s.level], 24, UI.PLUM_3, 1)
 	else: keeps = "Keeper: " + keeps.left(1).to_lower() + keeps.substr(1); UI.text(ci, c + Vector2(0, 214), keeps, HudAuto._fit(keeps, 24, 440.0), UI.PLUM_3, 1)
 	# Jam lamp hangs below the dial

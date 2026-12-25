@@ -229,7 +229,7 @@ func _draw() -> void:
 func _chip_now() -> Dictionary:
 	var s := Game.siren; var h := Game.hud
 	if s == null or h == null or not GameState.active() or h.quiet > 0.5: return {}
-	var more := roundi(SirenController.DANGER * 100.0 * s.danger); var loud := not s.relaxed and not s.dead and s.volume > 0; var out := {}
+	var more := roundi(s.stir() * 100.0); var loud := not s.relaxed and not s.dead and s.volume > 0; var out := {}
 	var hot := UI.GOLD.lerp(UI.RED.lightened(0.15), s.danger)
 	# up: one to three arrows by how fast it climbs, -1 while it goes back.
 	if h.status.outside: out = {"g": "warn", "c": hot, "t": "OUTSIDE  +%d%%" % more if loud else ("OUTSIDE: sleepers wake" if s.relaxed else "OUTSIDE"), "f": s.danger, "up": speed(bold)}

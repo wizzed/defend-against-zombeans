@@ -1,6 +1,6 @@
 class_name Journey extends Node
-## The road of a run. Every stretch up to a boss is a chapter with a name, a reason and three jobs that get the village ready for
-## whoever comes at its end; the last one ends with The Colossus. HudGoal shows one job at a time, the pause screen all of it.
+## The checklists of a run. Every stretch up to a boss has one with a name, a reason and three easy steps that show a new player what
+## to do next; the last one ends with The Colossus. HudGoal shows one step at a time, the pause screen the whole list with how to do it.
 ## Nobody is forced: a chapter ends when its boss falls, done or not. All three jobs done pays a purse, once.
 ## The host ticks the jobs off (a job stays done even if the thing is lost later), everybody shows them. Words and numbers: data/journey.json.
 signal ticked(i: int)
@@ -46,6 +46,11 @@ static func measure(job: Array) -> Array:
 		"guns": return [b.of_kind("turret").size(), int(n)]
 		"big": return [_built(cfg().big), int(n)]
 		"build": return [b.count(n), 1]
+		"wall": return [b.of_kind("wall").size(), int(n)]
+		"relay": return [relays(), int(n)]
+		# The best of the crew counts.
+		"gun": return [_guns(func(peer: int) -> int: return Game.gadgets.loadout(peer).weapons.size() - 1), int(n)]
+		"mark": return [_guns(func(peer: int) -> int: return Game.gadgets.loadout(peer).weapons.reduce(func(m: int, w: String) -> int: return maxi(m, Game.gadgets.mk_of(peer, w)), 1)), int(n)]
 		"tier": return [s.unlocked, int(n)]
 		"siren": return [s.level, int(n)]
 		"hall": return [b.town_hall.level if b.town_hall else 0, int(n)]
@@ -54,6 +59,10 @@ static func measure(job: Array) -> Array:
 		"ground": return [Game.objectives.taken if Game.objectives else 0, int(n)] if Terrain.canyon() else [relays(), int(cfg().relays[int(n)])]
 		"dawn": return [b.of_kind("dawn")[0].level if not b.of_kind("dawn").is_empty() else 0, int(n)]
 	return [0, 1]
+static func _guns(f: Callable) -> int:
+	var best := 0
+	if Game.gadgets: for peer: int in Game.players: best = maxi(best, f.call(peer))
+	return best
 ## A big number is reached in small steps: the next one after this many.
 const STEPS: Array[int] = [2, 4, 8, 15, 25, 40, 55, 70, 90]
 static func rung(have: int, of: int) -> int:
@@ -66,6 +75,10 @@ static func words(job: Array) -> Dictionary:
 	match String(job[0]):
 		"guns": return {"g": "cat5", "t": "Have %d turrets" % n}
 		"big": return {"g": "cat5", "t": "Have %d big turrets" % n}
+		"wall": return {"g": "cat4", "t": "Have %d walls" % n}
+		"relay": return {"g": "cat3", "t": "Have %d relays" % n}
+		"gun": return {"g": "bag", "t": "Buy a new gun" if int(n) == 1 else "Buy %d new guns" % n}
+		"mark": return {"g": "up", "t": "Upgrade a gun to %s" % WeaponData.mark(int(n))}
 		"build": return {"g": "hammer", "t": "Build the %s" % DB.building(n).name}
 		"tier": return {"g": "tier%d" % n, "t": "Call %s" % HudGoal.more(DB.tiers[int(n) - 1].name)}
 		"siren": return {"g": "horn", "t": "Siren to level %d" % n}
@@ -79,6 +92,25 @@ static func words(job: Array) -> Dictionary:
 			return {"g": "flag", "t": ("Take %d of %d enemy areas" % [int(n), Objectives.ZONES.size()]) if Terrain.canyon() else "Grow the base: %d relays" % int(cfg().relays[int(n)])}
 		"dawn": return {"g": "star", "t": "Build the Dawn Engine" if int(n) <= 1 else "Light the Dawn Engine"}
 	return {"g": "star", "t": ""}
+
+## How it is done, in one short line. For the list on the pause screen.
+static func how(job: Array) -> String:
+	var n: Variant = job[1]; var canyon := Terrain.canyon()
+	match String(job[0]):
+		"guns": return "Press [build_mode] and pick a turret. It shoots for you."
+		"big": return "[build_mode], then a sniper, coil, mortar or laser turret."
+		"wall": return "Press [build_mode], pick a wall and drag a row of them."
+		"relay": return "[build_mode], then the relay. It powers machines around it."
+		"gun": return "Walk up to the Armory and press [interact]."
+		"mark": return "At the Armory, pick your gun and press Upgrade."
+		"build": return "Press [build_mode] and find it on the shelves."
+		"tier": return "Open the Siren with [siren_console] and unlock it. They pay more."
+		"siren": return "Open the Siren with [siren_console]. Louder means more gold."
+		"hall": return "Press [build_mode], point at the Town Hall, then [build_upgrade]."
+		"auto": return "Press [build_mode] and build the %s." % DB.building({"collect": "scavenger_hub", "repair": "repair_bay", "rebuild": "repair_bay", "upgrade": "auto_upgrader", "siren": "siren_keeper"}[String(n)]).name
+		"ground": return "Run out and pull down the red flags on your map." if canyon else "[build_mode], then relays close to the edge of the base."
+		"dawn": return "Own all the land, then build it from the last shelf." if canyon else "Grow the base, then build it from the last shelf."
+	return ""
 
 # ---------------------------------------------------------------- the host
 
@@ -109,10 +141,11 @@ func ev_road(k: int, bits: int, paid_: int, pay: int) -> void:
 func _tell() -> void:
 	var h := Game.hud
 	if h == null or h.guide == null or h.guide.busy() or RunSave.loading or GameState.phase != GameState.Phase.PLAYING: return
+	if not Settings.get_v("checklist"): return
 	if _told == at or at != mini(GameState.gates(), road().size() - 1): return
 	# Halfway through (joined, loaded): no news.
 	var late := _told < 0 and (at > 0 or GameState.kills > 0.5 * GameState.boss_at(0)) and Game.hud.goal != null; _told = at
 	if not late: h.banner(String(now().t).to_upper(), now().why, UI.GOLD, now().g, 4)
 
-func net_state() -> Dictionary: return {"at": at, "got": got, "paid": paid}
-func net_apply(s: Dictionary) -> void: at = int(s.get("at", 0)); got = int(s.get("got", 0)); paid = int(s.get("paid", 0)); _told = at
+func net_state() -> Dictionary: return {"at": at, "got": got, "paid": paid, "v": int(cfg().v)}
+func net_apply(s: Dictionary) -> void: at = int(s.get("at", 0)); got = int(s.get("got", 0)) if int(s.get("v", 1)) == int(cfg().v) else 0; paid = int(s.get("paid", 0)); _told = at

@@ -111,11 +111,11 @@ func hold() -> float: return clampf(_held.x, 0.0, 1.0)
 ## Until the boss comes by itself: "2:41".
 static func left() -> String:
 	var t := ceili(Game.bosses.wait_t) if Game.bosses else 0; @warning_ignore("integer_division") return "%d:%02d" % [t / 60, t % 60]
-## What sets the count free. The key only while it does something: too far out nobody hears it.
-func ask() -> String:
-	if not GameState.waiting(): return "Beat the boss"
-	var p := Game.player; var near := not Game.hud.status.outside or p == null or p.has_remote()
-	return "[siren_console] Ring for the boss" if near and HudStatus.key() != "" else "Ring the Siren"
+## The only words at boss time: "Arriving in 3 minutes", and seconds in the last one.
+static func soon() -> String:
+	var t := ceili(Game.bosses.wait_t) if Game.bosses else 0; var n := t if t < 60 else ceili(t / 60.0)
+	return "Arriving in %d %s%s" % [n, "second" if t < 60 else "minute", "" if n == 1 else "s"]
+func ask() -> String: return soon() if GameState.waiting() else "Beat the boss"
 ## A lock on the drums, and one row in place of the pace. Kills do not count now, so no number moves here at all.
 func _draw_hold(ci: RID, w: float) -> void:
 	var k := clampf(_held.x, 0.0, 1.15); var r := Rect2(10, 148, w - 20, 46)
@@ -123,12 +123,12 @@ func _draw_hold(ci: RID, w: float) -> void:
 	UI.tilt(ci, Transform2D(0.0, Vector2(k, k), 0.0, Vector2(r.get_center().x, r.position.y) * (1.0 - k)))
 	UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 1.5, "seed": 21, "shine": false, "inset": _held_col, "inset_gap": 4.0})
 	var clocked := GameState.waiting() and Game.bosses != null
-	var tw := UI.rich(ci, Vector2(r.position.x + 18, r.position.y + (16 if clocked else 20)), ask(), MIN_TEXT, UI.CREAM); var why := "Kills don't count"
 	if clocked:
-		# Its patience: a number and a bar that runs empty, red and beating at the end.
+		# Its patience: how long, and a bar that runs empty, red and beating at the end.
 		var hurry := Game.bosses.wait_t < 30.0; var col := UI.RED.lerp(UI.CREAM, 0.5 + 0.5 * sin(clock * 9.0)) if hurry else _held_col
-		UI.text(ci, Vector2(r.end.x - 18, r.position.y + 16), "or in %s" % left(), MIN_TEXT, col, 2, UI.black)
-		UI.bar(ci, Rect2(r.position.x + 20, r.end.y - 11, r.size.x - 40, 4), Game.bosses.wait_t / BossManager.PATIENCE, col); return
+		UI.text(ci, Vector2(r.get_center().x, r.position.y + 16), soon(), MIN_TEXT + 2, col if hurry else UI.CREAM, 1, UI.black)
+		UI.bar(ci, Rect2(r.position.x + 20, r.end.y - 11, r.size.x - 40, 4), Game.bosses.wait_t / BossManager.PATIENCE, col); UI.tilt(ci); return
+	var tw := UI.rich(ci, Vector2(r.position.x + 18, r.position.y + 20), ask(), MIN_TEXT, UI.CREAM); var why := "Kills don't count"
 	# Short games have a short plate.
 	if tw + UI.width(why, MIN_TEXT, UI.black) > r.size.x - 56.0: why = "On hold"
 	if tw + UI.width(why, MIN_TEXT, UI.black) < r.size.x - 56.0: UI.text(ci, Vector2(r.end.x - 18, r.position.y + 20), why, MIN_TEXT, _held_col, 2, UI.black)

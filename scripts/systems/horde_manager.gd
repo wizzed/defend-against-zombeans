@@ -493,11 +493,15 @@ var _from := Vector3.INF
 
 ## Returns true when this killed the target. armor_ignore is 0..1.
 func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, armor_ignore := 0.0, part := "") -> bool:
-	if not Net.is_host(): return false
+	var tell := src == Src.TURRET and Game.fx != null and Game.fx.tower_numbers
+	if not Net.is_host():
+		if tell and alive(id): Game.fx.turret_hit(id, _number_at(id), amount * fury)
+		return false
 	if id <= -2:
 		var b := big(id)
 		if b == null or (b.global_position.z <= veil_z and src != Src.CHEAT): return false
 		var weak := src == Src.PLAYER and b.exposed(part); var fell := b.take_damage(amount, part, flags, src, peer)
+		if tell and b.took > 0.0: Game.fx.turret_hit(id, _number_at(id), b.took)
 		if _tally.has(id): _tally[id][0] += b.took; _tally[id][1] = _tally[id][1] or weak
 		if peer > 0 and (src == Src.PLAYER or src == Src.BLAST) and Game.hype: Game.hype.hit(peer, amount, fell, false, weak)
 		return fell
@@ -514,6 +518,7 @@ func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, ar
 	amount *= hand_fury() if src == Src.PLAYER else fury
 	if rage > 0.0 and src != Src.CHEAT: amount /= 1.0 + rage
 	hp[id] -= amount
+	if tell: Game.fx.turret_hit(id, _number_at(id), amount)
 	# A blink, sized by how much the hit hurt. Never refreshed mid-blink, or steady fire turns a crowd solid white.
 	var blink := clampf(amount / (DB.tiers[tier[id]].hp if not elite(id) else birth_hp(tier[id], ELITE)) * 2.5, 0.25, 0.9)
 	if flash[id] <= 0.0 or blink > flash[id] + 0.3: flash[id] = blink
@@ -525,6 +530,9 @@ func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, ar
 		return true
 	if tier[id] == 4 and peer > 0 and (src == Src.PLAYER or src == Src.BLAST): brawl.poise(id, amount)
 	return false
+
+func _number_at(id: int) -> Vector3:
+	var p := pos_of(id); p.y += DB.tiers[tier[id]].height * 0.9 if id >= 0 else 5.0; return p
 
 ## The Dawn Engine's bonus counts double for what a player fires: x2.5 for the village is x4 in the hand.
 func hand_fury() -> float: return 1.0 + (fury - 1.0) * 2.0

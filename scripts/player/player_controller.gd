@@ -567,7 +567,7 @@ func _place_camera(dt: float) -> void:
 		var e := smoothstep(0.0, 1.0, _over)
 		var top := Transform3D(Basis.from_euler(Vector3(-1.22, yaw, 0)), _over_pos + Vector3.UP * OVERHEAD + Basis(Vector3.UP, yaw) * Vector3(0, 0, 10))
 		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(top.basis.get_rotation_quaternion(), e)), t.origin.lerp(top.origin, e))
-	camera.global_transform = t
+	camera.global_transform = t; _show_me(_over, body)
 	var want := base_fov()
 	var zoom := weapons.zoom_amount()
 	want = rad_to_deg(2.0 * atan(tan(deg_to_rad(want) * 0.5) / zoom))
@@ -578,6 +578,33 @@ func _place_camera(dt: float) -> void:
 	camera.fov = clampf(_fov + _kick_fov, 5.0, 140.0)
 	rig.visible = _over < 0.15 and not dead and not away
 	rig.update(dt)
+
+## Seen from above there is a bean where the hands were, with a ring and an arrow over it: this is you.
+var _me: Node3D; var _me_top: Node3D; var _me_t := 0.0
+func _show_me(k: float, at: Vector3) -> void:
+	if k < 0.3 or dead:
+		if _me: _me.visible = false
+		return
+	if _me == null:
+		_me = Node3D.new(); _me.top_level = true; add_child(_me)
+		var col := HAND_COLORS[posmod(int(Settings.get_v("hand_color")), HAND_COLORS.size())]
+		var m := ModelLib.make("characters/player", Vector3(0.9, 1.7, 0.9)); m.scale *= 1.25; _me.add_child(m)
+		for f: Node3D in m.find_children("Face_*", "", true, false): f.visible = f.name == &"Face_happy"
+		var scarf := m.find_child("Scarf", true, false) as MeshInstance3D
+		if scarf: var s := StandardMaterial3D.new(); s.albedo_color = col; s.roughness = 0.85; scarf.material_override = s
+		_me_top = Node3D.new(); _me.add_child(_me_top)
+		var glow := func(mesh: Mesh, y: float, c: Color, order: int) -> MeshInstance3D:
+			var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = c; mat.no_depth_test = true; mat.render_priority = order; mat.disable_fog = true
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; mi.position.y = y; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
+		for q: Array in [[1.02, 1.42, Color("241b22"), 4], [1.1, 1.34, Color("ffc93c"), 5]]:
+			var ring := TorusMesh.new(); ring.inner_radius = q[0]; ring.outer_radius = q[1]; ring.rings = 32; ring.ring_segments = 6
+			var mi: MeshInstance3D = glow.call(ring, 0.08, q[2], q[3]); mi.scale.y = 0.05; _me.add_child(mi)
+		var l := Label3D.new(); l.text = "You"; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.fixed_size = true; l.pixel_size = 0.00072; l.font_size = 60; l.outline_size = 18; l.outline_modulate = Color("241b22")
+		l.modulate = Color("ffc93c"); l.render_priority = 12; l.outline_render_priority = 11; l.offset = Vector2(0, 165)
+		if ResourceLoader.exists("res://assets/ui/fonts/tinbean_black.ttf"): l.font = load("res://assets/ui/fonts/tinbean_black.ttf")
+		_me_top.add_child(l)
+	_me_t += get_process_delta_time(); _me.visible = true; _me.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	(_me_top.get_child(0) as Label3D).offset.y = 160.0 + absf(sin(_me_t * 3.2)) * 22.0  # From above, so it hops up the screen.
 
 func bob_phase() -> float: return _bob
 ## For the hands, which sway with the view.
@@ -917,6 +944,8 @@ func ray(from: Vector3, to: Vector3, mask := 3) -> Dictionary:
 func set_build_mode(on: bool) -> void:
 	if on == build_mode: return
 	build_mode = on; picking = false; _mouse_dirty = true
+	# Building is done from above, always.
+	if on: _set_overhead(true)
 	if on and (not virtual_input or Game.flag("film")) and not Pad.active: open_menu()
 	_run_from = Vector3.INF; _held.clear(); orders = {}; note_ok = false; _sale = ""; _sale_b = null; _sold_uid = -1; hold_progress = 0.0
 	if not on: _set_overhead(false); _hide_ghost()
@@ -956,9 +985,6 @@ func _build_input(dt: float) -> void:
 	if just("build_mode"):
 		if build_mode and not menu_open(): open_menu(); Audio.ui(&"ui_slider")
 		else: set_build_mode(not build_mode)
-	if just("build_cam"):
-		if not build_mode: set_build_mode(true); _set_overhead(true)
-		else: _set_overhead(not overhead)
 	if not build_mode or Game.build == null: return
 	if build_id != _shown_id: _shown_id = build_id; rig.build_changed()
 	if overhead:
@@ -967,15 +993,11 @@ func _build_input(dt: float) -> void:
 		_over_pos = Terrain.hold(_over_pos); _over_pos.y = _ground(_over_pos)
 	if just("dash") and _pad_on():
 		if _run_from != Vector3.INF: _run_from = Vector3.INF; _run_wait = true; return
-		if overhead: _set_overhead(false)
-		else: set_build_mode(false)
-		return
+		set_build_mode(false); return
 	if _run_from != Vector3.INF and just("alt_fire"): _run_from = Vector3.INF; _run_wait = true; Audio.play(&"build_rotate", -6.0, 0.7); return
 	_orders(dt)
 	if just("alt_fire"):
-		if overhead and not picking: _set_overhead(false)
-		else: set_build_mode(false)
-		return
+		set_build_mode(false); return
 	if build_id == "" or picking and not _pad_on(): _hide_ghost(); return
 	# The pointer is on the menu, not on the ground behind it.
 	if overhead and _run_from == Vector3.INF and not _pad_on() and Game.hud and Game.hud.build_bar.covers(_cursor): _hide_ghost(); _say(""); return

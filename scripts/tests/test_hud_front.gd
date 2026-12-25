@@ -81,9 +81,7 @@ func _breach() -> void:
 func _ground() -> void:
 	await _new(); var r := lay("relay", Vector3(4, 0, Terrain.FRONT - 6.0) if Terrain.canyon() else Vector3(0, 0, -44)); var said := await listen(5.0)
 	check(("PUSHED FORWARD" if Terrain.canyon() else "BASE GREW") in said, "a relay at the front is news: %s" % str(said))
-	hud.guide.off = true; b.grace = 0.0; b.damage(r.uid, 1e6); said = await listen(5.0); check("BASE SHRANK" in said, "so is losing it: %s" % str(said))
-	if Terrain.canyon():
-		s.level = 1; s.unlocked = 2; Economy.bank.usd = 0; await secs(1.0); check(str(HudGoal.pick().get("t", "")).begins_with("Win back"), "and the goal is to win it back (%s)" % HudGoal.pick().get("t", ""))
+	hud.guide.off = true; b.grace = 0.0; b.damage(r.uid, 1e6); said = await listen(5.0); check(("BASE SHRANK" in said) != Terrain.canyon(), "losing it costs ground only in the valley: %s" % str(said))
 
 func _banner() -> void:
 	await _new(); hud.banner("SMALL NEWS"); await secs(0.6); check(hud.messages._banner.get("head", "") == "SMALL NEWS", "news shows"); hud.banner("THE COLOSSUS")

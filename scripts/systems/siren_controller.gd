@@ -126,6 +126,22 @@ func _smell(dt: float) -> void:
 		var p: Node3D = Game.players[id] if is_instance_valid(Game.players[id]) else null
 		if p and p.is_inside_tree() and not p.get(&"downed") and not DreadGate._spared(id, p): top = maxf(top, danger_at(p.global_position))
 	danger = minf(1.0, danger + dt * lerpf(1.0 / STIR.x, 1.0 / STIR.y, top)) if top > 0.0 else maxf(0.0, danger - dt / CALM)
+	_out_t = minf(OUT_AFTER, _out_t + dt) if top > 0.0 else maxf(0.0, _out_t - dt * OUT_AFTER / HOME_AFTER)
+	if _out_t >= OUT_AFTER: _out = true
+	elif _out_t <= 0.0: _out = false
+## Somebody of the crew is out there: that alone calls like a dial at 10%, at rest as well, and up to 50% the longer and the further
+## out they are. A step over the line and back is not worth a horn blast yet.
+const OUT_LEAST := 10
+const OUT_MOST := 50
+const OUT_AFTER := 1.0
+const HOME_AFTER := 3.0
+var _out_t := 0.0
+var _out := false
+func outing() -> int: return mini(OUT_LEAST + int(danger * (OUT_MOST - OUT_LEAST) / STEP) * STEP, OUT_MOST) if _out and not dead and GameState.phase == GameState.Phase.PLAYING else 0
+## Is this player beyond the line right now?
+static func is_out(peer: int) -> bool:
+	var p: Node3D = Game.players[peer] if is_instance_valid(Game.players.get(peer)) else null
+	return p != null and p.is_inside_tree() and danger_at(p.global_position) > 0.0
 
 func cap() -> int: return DB.siren.levels[level - 1].cap
 ## The top of the dial is painted red: more than a fresh tower of that level can expect to hold, and every kill pays more.
@@ -140,8 +156,8 @@ func boss_here() -> bool:
 	var m := Game.bosses
 	return m != null and not dead and GameState.active() and (m.fighting() or m.called or m.finale != BossManager.Finale.NONE)
 ## The lowest the dial goes right now. The dial moves in tens, but half of 430 is 215 all the same.
-func lowest() -> int: return ceili(cap() * BOSS_LEAST) if boss_here() else 0
-func lowest_text() -> String: return "A boss is here: %d%% is the lowest" % lowest()
+func lowest() -> int: return maxi(ceili(cap() * BOSS_LEAST) if boss_here() else 0, outing())
+func lowest_text() -> String: return ("A boss is here: %d%% is the lowest" if boss_here() else "Somebody is outside: %d%% is the lowest") % lowest()
 func in_red(v := volume) -> bool: return v > cap() * RED_FROM and not dead
 ## Meters from the Town Hall that this tower can call from.
 func pull() -> float: return DB.siren.levels[level - 1].pull
@@ -153,7 +169,9 @@ func effective() -> float:
 	return volume * call_mult()
 ## Everything that comes on top of the dial, in zombies: "+50%" is half as many again on every level. The dial alone picks the
 ## place on the curve, so a brave player or an Amplifier never counts as a whole tower level.
-func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0 + DANGER * danger) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if over else 1.0)
+func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0 + stir()) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if over else 1.0)
+## A tenth more from the first step outside, half as many again at the worst.
+func stir() -> float: return lerpf(0.1, DANGER, danger) if danger > 0.0 or _out else 0.0
 func pay() -> float: return float((WaveDirector.LANE_PAY if Terrain.canyon() else RingDirector.PAY)[clampi(level, 0, 6)])
 ## Coin multiplier for kills right now, or with another volume and Overdrive.
 func usd_mult(v := volume, over := overdrive > 0.0) -> float:
@@ -169,16 +187,16 @@ func jam_reason() -> String:
 	if dead: return "The Siren is kaput"
 	var r: float = DB.siren.jam_radius
 	if Game.horde:
-		if not Game.horde.in_radius(Vector3.ZERO, r, 1).is_empty(): return "Jammed: zombeans at the Town Hall"
+		if not Game.horde.in_radius(Vector3.ZERO, r, 1).is_empty(): return "Can't relax yet: zombeans at the Town Hall"
 		for b in Game.horde.bigs:
 			if b and not b.dead and Vector2(b.global_position.x, b.global_position.z).length() - b.radius < r:
-				return "Jammed: a boss is at the Town Hall"
-	if _hall_hurt < HURT_JAM: return "Jammed: the Town Hall is under attack"
+				return "Can't relax yet: a boss is at the Town Hall"
+	if _hall_hurt < HURT_JAM: return "Can't relax yet: Town Hall under attack"
 	if Game.horde and Game.build:
 		for c in _near_base():
-			if Game.horde._count[c] > 0: return "Jammed: zombeans in or near the base"
+			if Game.horde._count[c] > 0: return "Can't relax yet: zombeans in or near the base"
 		for b in Game.horde.bigs:
-			if b and not b.dead and Game.build.border_distance(b.global_position) - b.radius < JAM_BORDER: return "Jammed: a boss in or near the base"
+			if b and not b.dead and Game.build.border_distance(b.global_position) - b.radius < JAM_BORDER: return "Can't relax yet: a boss in or near the base"
 	return ""
 
 ## The HUD asks many times a second, so the cells are picked once and again when the border moves.
@@ -285,7 +303,8 @@ func ring() -> void:
 	_mind_boss()
 
 ## Host: nobody sits a boss out at 10%. The dial is lifted while one is around, and goes back to what the crew had chosen after
-## the last one, unless somebody has set it again meanwhile.
+## the last one, unless somebody has set it again meanwhile. The same goes for somebody outside, see outing().
+var _boss_was := false
 func _mind_boss() -> void:
 	if not Net.is_host() or dead or RunSave.loading: return
 	var low := lowest(); var v := volume
@@ -295,7 +314,8 @@ func _mind_boss() -> void:
 		v = low
 	elif own != LEAVE: v = mini(own, cap()); own = LEAVE
 	if v == volume: return
-	Net.broadcast(&"siren", &"ev_boss", [v, low > 0]); _tell_keeper()
+	if low > 0: _boss_was = boss_here()
+	Net.broadcast(&"siren", &"ev_boss" if _boss_was else &"ev_outing", [v, low > 0]); _tell_keeper()
 ## The Keeper takes a dial that moved by itself for a new wish. This was none.
 func _tell_keeper() -> void: if Game.auto: Game.auto.keeper.moved(volume)
 
@@ -336,6 +356,8 @@ func _new_mix(m: PackedInt32Array) -> void:
 func cmd_cut() -> void:
 	if not _open(): return
 	if volume <= 0: _deny("The Siren is already resting"); return
+	# They smell whoever is out there. Nobody hushes that from the meadow.
+	if is_out(Net.cmd_sender): _deny("No emergency stop out here. Get back to the base first"); return
 	GameState.stat(Net.cmd_sender, "siren")
 	if Game.auto: Game.auto.dial_by_hand(0)
 	# Not with a boss around: down as far as it goes, and the rest once that one is dead. The horde keeps its heart, or pressing
@@ -457,6 +479,14 @@ func ev_boss(v: int, here: bool) -> void:
 	# Back to silence is like the emergency stop: they lie down once the base is clear.
 	if v == 0: cut = true
 	if Game.hud: Game.hud.toast("A boss is here: Siren up to %d%%" % v if here else "The boss is gone: Siren back to %d%%" % v if v > 0 else "The boss is gone: the Siren goes quiet", Color("#ffc93c"))
+
+## Somebody went out and the dial went up for it, or they are all home and it goes back.
+func ev_outing(v: int, out: bool) -> void:
+	var was := volume; ev_volume(v)
+	if v == 0: cut = true
+	if Game.hud == null or (out and was >= OUT_LEAST): return
+	var me := is_out(Net.my_id())
+	Game.hud.toast("%s outside: they smell %s. Siren at %d%%" % ["You are" if me else "A friend is", "you" if me else "them", v] if out else "Everybody is home: Siren back to %d%%" % v if v > 0 else "Everybody is home: the Siren goes quiet", Color("#ffc93c"))
 
 var _told := {}
 ## Host: somebody shoots sleepers from inside.

@@ -175,7 +175,7 @@ var _wait_sync := 0.0
 func _patience(dt: float) -> void:
 	if not GameState.waiting() or finale != Finale.NONE: wait_t = PATIENCE; return
 	var was := wait_t; wait_t = maxf(0.0, wait_t - dt)
-	if Game.hud and was > 60.0 and wait_t <= 60.0: Game.hud.toast("One minute and the boss comes by itself", UI.RED)
+	if Game.hud and was > 60.0 and wait_t <= 60.0: Game.hud.toast("Boss arriving in 1 minute", UI.RED)
 	if wait_t < HURRY and ceili(was) != ceili(wait_t): Audio.play(&"tick", 4.0, 0.7)
 	if not Net.is_host(): return
 	_wait_sync -= dt

@@ -9,6 +9,34 @@ var _heat := 0.0
 var _wave := 0.0
 var _t := 0.0
 
+## Pickets along the edge of the land that is ours, so everybody sees where it ends. They stand in nobody's way.
+var _fence: Array[MultiMeshInstance3D] = []
+const PICKET := 2.45
+func _pickets() -> void:
+	if _fence.is_empty():
+		for id: String in ["fence", "fence_broken"]:
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = MultiMesh.new(); mi.multimesh.transform_format = MultiMesh.TRANSFORM_3D; mi.multimesh.mesh = PropLib.mesh(id)
+			mi.visibility_range_end = 190.0; add_child(mi); _fence.append(mi)
+	var rows: Array[Array] = [[], []]; var t := Game.terrain
+	var put := func(x: float, z: float, yaw: float) -> void:
+		# The road stays open, and a post here and there has seen better days.
+		if t == null or t.path_dist(x, z) < 4.5 or not Terrain.inside(x, z, 0.8): return
+		var worn := posmod(hash(Vector2i(roundi(x * 3.0), roundi(z * 3.0))), 100)
+		rows[1 if worn < 18 else 0].append(Transform3D(Basis(Vector3.UP, yaw + (worn % 7 - 3) * 0.012), Vector3(x, t.height_at(x, z), z)))
+	if Terrain.canyon():
+		var z := sys.front() - 0.9; var e := Terrain.yard_at(z); var n := int((e.y - e.x) / PICKET)
+		for k in n: put.call((k - (n - 1) * 0.5) * PICKET + (e.x + e.y) * 0.5, z, 0.0)
+	else:
+		var list := sys.bubbles()
+		for i in list.size():
+			var c: Vector2 = list[i].center; var r: float = list[i].radius + 0.9
+			for span: Vector2 in open_arcs(list, i):
+				var n := int((span.y - span.x) * r / PICKET)
+				for k in n: var a := span.x + (k + 0.5) * (span.y - span.x) / n; put.call(c.x + cos(a) * r, c.y + sin(a) * r, PI * 0.5 - a)
+	for k in 2:
+		_fence[k].multimesh.instance_count = rows[k].size()
+		for i in rows[k].size(): _fence[k].multimesh.set_instance_transform(i, rows[k][i])
+
 func _ready() -> void:
 	mat.shader = SHADER
 	material_override = mat
@@ -18,11 +46,13 @@ func _ready() -> void:
 ## Canyon: the circles the relays power, thin, only where they leave the village's own ground.
 var _rings: MeshInstance3D
 var _drawn := []
+var _cut := 0.0
 func circles() -> void:
 	var list: Array[Dictionary] = []
 	for r in sys.of_kind("relay"): list.append({"center": Vector2(r.position.x, r.position.z), "radius": BuildSystem.power_radius(r.data)})
-	if list == _drawn: return
-	_drawn = list
+	var north := sys.front()
+	if list == _drawn and is_equal_approx(north, _cut): return
+	_drawn = list; _cut = north
 	if _rings == null: _rings = MeshInstance3D.new(); _rings.material_override = mat; _rings.cast_shadow = cast_shadow; _rings.extra_cull_margin = 4.0; add_child(_rings)
 	var im := Strip.new(); var home := sys.home_line()
 	for i in list.size():
@@ -31,11 +61,12 @@ func circles() -> void:
 			var from := span.x
 			while from < span.y - 0.01:
 				var to := minf(from + 0.15, span.y); var q := c + Vector2.from_angle((from + to) * 0.5) * r
-				if q.y < home and Terrain.inside(q.x, q.y, 0.5): im.arc(c, r, from, to, 0.35, 0.8)
+				if q.y < home and q.y > north and Terrain.inside(q.x, q.y, 0.5): im.arc(c, r, from, to, 0.35, 0.8)
 				from = to
 	_rings.mesh = im.commit()
 
 func rebuild() -> void:
+	_pickets()
 	if not Terrain.canyon(): _rebuild_round(); return
 	var y := sys.yard(); var im := Strip.new(); var front := y.position.y; var back := y.end.y; var e := Terrain.yard_at(front); var f := Terrain.yard_at(back)
 	im.line(Vector2(e.x, front), Vector2(e.y, front), 0.7, 2.4); im.line(Vector2(f.y, back), Vector2(f.x, back), 0.3, 0.9)

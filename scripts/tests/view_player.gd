@@ -54,7 +54,7 @@ func _pose(id: String, pose: String) -> void:
 	elif pose == "sprint": p.bot_move(Vector2(0, -1)); p.bot_hold("sprint", true); await _wait(0.7)
 	elif pose == "relax": await _wait(2.6, true)
 	elif pose.begins_with("build"): p.select_building(pose.trim_prefix("build")); p.bot_look(PI - 0.15, -0.2); await _wait(0.8)
-	elif pose == "over": p.select_building("wood_wall"); p.bot_press("build_cam"); await _wait(1.0)
+	elif pose == "over": p.select_building("wood_wall"); await _wait(1.0)
 	elif pose == "clap": p.select_building("watchtower"); await _wait(0.6); p.rig.slam(); await _wait(0.09)
 	elif pose == "toss": p.bot_press("gadget"); await _wait(0.2)
 	elif pose == "swing": p.bot_hold("fire", true); await _wait(0.12)

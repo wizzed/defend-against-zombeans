@@ -8,6 +8,8 @@ const SPRAYS := {&"fire": 0, &"flame": 0, &"frost": 1, &"cryo": 1, &"ice": 1, &"
 const LIGHTS := 10
 const NUMBERS := 44
 const TEXTS := 18
+## Numbers of the turrets: fewer, smaller and blue, so nobody takes them for their own.
+const TOWERS := 16
 ## Seconds of targeting laser before the orbital column lands.
 const ORBITAL_CHARGE := 0.6
 
@@ -51,7 +53,8 @@ func _enter_tree() -> void:
 	for k in LIGHTS:
 		var l := OmniLight3D.new(); l.visible = false; l.shadow_enabled = false; l.omni_attenuation = 1.4; add_child(l); _lights.append(l)
 	_light_t.resize(LIGHTS); _light_life.resize(LIGHTS); _light_e.resize(LIGHTS)
-	for k in NUMBERS + TEXTS: _labels.append(_label(k >= NUMBERS))
+	for k in NUMBERS + TEXTS + TOWERS: _labels.append(_label(k >= NUMBERS and k < NUMBERS + TEXTS))
+	_heed(); Settings.changed.connect(func(_k: String) -> void: _heed())
 	for k in 2: _strikes.append(_strike_rig())
 
 ## Bursts in the colours the badges use, colourblind sets included.
@@ -101,7 +104,7 @@ func _process(dt: float) -> void:
 		_light_t[k] += dt; var a := _light_t[k] / _light_life[k]
 		if a >= 1.0: l.visible = false
 		else: l.light_energy = _light_e[k] * (1.0 - a) * (1.0 - a)
-	_tick_labels(dt)
+	_tick_dealt(dt); _tick_labels(dt)
 	_tick_flares(dt)
 	for s in _strikes:
 		if s.on: _tick_strike(s, dt)
@@ -380,6 +383,27 @@ func damage_number(pos: Vector3, amount: float, crit := false) -> void:
 	_labels[best].amount = amount; _labels[best].crit = crit
 	# Clear of the body and of the sights, further up the further away: the letters keep their size, the gap has to as well.
 	var cam := get_viewport().get_camera_3d(); _labels[best].lift = 0.3 + (cam.global_position.distance_to(pos) if cam else 0.0) * 0.022
+
+## What turrets do to each target is added up and shown a few times a second, for those close to the eye.
+var tower_numbers := true
+var _dealt := {}; var _dealt_t := 0.0
+const DEALT_EVERY := 0.3
+const DEALT_FAR := 48.0
+func _heed() -> void: tower_numbers = bool(Settings.get_v("damage_numbers")) and bool(Settings.get_v("turret_numbers"))
+func turret_hit(id: int, pos: Vector3, amount: float) -> void:
+	var d: Array = _dealt.get(id, [])
+	if not d.is_empty(): d[0] += amount; d[1] = pos; return
+	if _dealt.size() >= TOWERS or _far(pos, DEALT_FAR) or _hidden(pos, 0.0): return
+	_dealt[id] = [amount, pos]
+func _tick_dealt(dt: float) -> void:
+	_dealt_t -= dt
+	if _dealt_t > 0.0 or _dealt.is_empty(): return
+	_dealt_t = DEALT_EVERY; var k := NUMBERS + TEXTS
+	for id: int in _dealt:
+		while k < _labels.size() and _labels[k].t < 0.35: k += 1
+		if k >= _labels.size(): break
+		var pos: Vector3 = _dealt[id][1]; _show(_labels[k], pos + Vector3(randf_range(-0.4, 0.4), 0.1, randf_range(-0.4, 0.4)), _short(_dealt[id][0]), Color("9fdcff"), 0.6, 0.78); _labels[k].lift = 0.2 + _eye.distance_to(pos) * 0.018
+	_dealt.clear()
 
 func text(pos: Vector3, words: String, color := Color.WHITE) -> void:
 	var best := NUMBERS; var cam := get_viewport().get_camera_3d(); var eye := cam.global_position if cam else pos

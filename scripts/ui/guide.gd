@@ -225,7 +225,7 @@ func _time_for(id: String) -> bool:
 	if s == null or p == null or Game.build == null: return false
 	var ammo := int(p.weapons.ammo.get(w.id, 0)) if w else 0; var left := int(p.weapons.reserve.get(w.id, 0)) if w else 0; var counts := w != null and not w.endless and w.mag > 0 and not p.weapons.refilling
 	match id:
-		"stop": return s.volume > s.lowest() and not s.dead and (h.front.state == HudFront.BREAK or s._hall_hurt < 1.0)
+		"stop": return s.volume > s.lowest() and not SirenController.is_out(Net.my_id()) and not s.dead and (h.front.state == HudFront.BREAK or s._hall_hurt < 1.0)
 		"sleep": return s.relaxed and Game.horde != null and Game.horde.alive_count > 0 and not h.status.outside and Game.build.border_distance(p.global_position) > -7.0
 		"edge": return h.status.outside and not s.relaxed and s.volume > 0
 		"pistol": return counts and ammo == 0 and left == 0

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Zombeans sound picker</title>
+<meta name="claude:search" content="A list of every sound in the game Defend against Zombeans, in groups such as guns, bosses and menus. Each has a play button, a checkbox and a note field; ticked sounds become a prompt to copy. Plum, cream and gold cartoon look. Also: sound board, audio review checklist.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Tinbean;src:url(data:font/ttf;base64,/*FONT*/)}
+:root{color-scheme:light dark;--bg:light-dark(#fff4dc,#241b22);--ink:light-dark(#2b1d29,#fbf0dc);--soft:light-dark(#6d5768,#c9b3bf);--row:light-dark(#fffaf0,#33262f);--on:light-dark(#ffe08a,#5a4320);--line:light-dark(#e6d3b1,#4a3843);--plum:#3c2737;--gold:#ffc93c;--red:#e8423a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:110px}
+h1,h2,button,.num{font-family:Tinbean,"Arial Black",system-ui,sans-serif;font-weight:400}
+header{background:var(--plum);color:#fbf0dc;padding:34px max(16px,calc((100vw - 1100px)/2)) 26px}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin:0 0 10px}
+header p{margin:0 0 18px;max-width:60ch}
+.tools{display:flex;flex-wrap:wrap;gap:10px}
+#find{flex:1 1 220px;height:48px;border:3px solid #241b22;border-radius:14px;padding:0 14px;font:16px system-ui;background:#fff4dc;color:#2b1d29}
+button{min-height:48px;border:3px solid #241b22;border-radius:14px;padding:0 18px;font-size:17px;background:#fff4dc;color:#2b1d29;cursor:pointer;box-shadow:0 4px 0 #241b22}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #241b22}
+button[aria-pressed=true]{background:var(--gold)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{padding:0 max(16px,calc((100vw - 1100px)/2))}
+h2{font-size:27px;line-height:1.1;margin:38px 0 2px}
+section>p{margin:0 0 12px;color:var(--soft)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:8px;align-items:start}
+.row{display:grid;grid-template-columns:44px 1fr 52px;align-items:center;gap:6px;background:var(--row);border:2px solid var(--line);border-radius:14px;padding:6px 8px 6px 4px}
+.row.on{background:var(--on);border-color:var(--gold)}
+.row input[type=checkbox]{width:26px;height:26px;margin:9px;accent-color:var(--red);cursor:pointer}
+.row label{cursor:pointer;line-height:1.3;padding:6px 0}
+.row small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.play{min-height:44px;width:48px;padding:0;border-radius:50%;background:var(--gold);display:grid;place-items:center}
+.play svg{width:20px;height:20px;fill:#2b1d29}
+.play.now{background:var(--red)}.play.now svg{fill:#fff}
+.note{grid-column:1/-1;margin:0 4px 6px 8px;height:44px;border:2px solid var(--line);border-radius:10px;padding:0 12px;font:16px system-ui;background:var(--bg);color:var(--ink)}
+#bar{position:fixed;inset:auto 0 0;background:var(--plum);color:#fbf0dc;padding:14px max(16px,calc((100vw - 1100px)/2)) max(18px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#bar .num{font-size:21px;margin-right:auto}
+#copy{background:var(--gold)}#copy:disabled{opacity:.45;cursor:default}
+#out{display:none;flex-basis:100%;width:100%;height:150px;font:14px/1.4 ui-monospace,Consolas,monospace;border-radius:10px;border:0;padding:10px;background:#fff4dc;color:#2b1d29}
+#none{display:none;padding:40px 0;font-size:18px}
+@media(max-width:480px){button{padding:0 13px;font-size:16px}}
+</style></head><body>
+<header><h1>Which sounds should change?</h1>
+<p>Press play to listen. Many sounds have a few versions; each press plays the next one. Tick what you want changed, write how it should sound if you like, then copy the prompt and paste it to Claude.</p>
+<div class="tools"><input id="find" type="search" placeholder="Find a sound, such as coin or boss" aria-label="Find a sound"><button id="only" aria-pressed="false">Show ticked only</button><button id="clear">Untick all</button></div></header>
+<main id="main"></main><p id="none" style="text-align:center">No sound matches.</p>
+<div id="bar"><span class="num" id="count" aria-live="polite">Nothing ticked yet</span><button id="see">See prompt</button><button id="copy" disabled>Copy prompt</button><textarea id="out" readonly aria-label="The prompt"></textarea></div>
+<script>{
+const groups=/*GROUPS*/[];const audio=/*AUDIO*/{};
+const $=i=>document.getElementById(i),KEY='zombeans-sounds',PLAY='<svg viewBox="0 0 20 20"><path d="M5 2.5v15l13-7.5z"/></svg>',STOP='<svg viewBox="0 0 20 20"><path d="M4 4h12v12H4z"/></svg>';
+let pick={};try{pick=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+const saved=()=>{try{localStorage.setItem(KEY,JSON.stringify(pick))}catch{}};
+$('main').innerHTML=groups.map(g=>`<section><h2>${g.t}</h2><p>${g.s}</p><div class="list">${g.r.map(r=>`<div class="row" id="r-${r.k}" data-k="${r.k}"><input type="checkbox" id="c-${r.k}"><label for="c-${r.k}">${r.n}<small>${r.k}${r.c.length>1?`, ${r.c.length} versions`:''}</small></label><button class="play" id="p-${r.k}" aria-label="Play ${r.n}">${PLAY}</button></div>`).join('')}</div></section>`).join('');
+const all=Object.fromEntries(groups.flatMap(g=>g.r.map(r=>[r.k,{...r,g:g.t,i:0}])));
+for(const k in pick)if(!all[k])delete pick[k];
+const prompt=()=>{const ks=Object.keys(all).filter(k=>k in pick);return `Please change these ${ks.length} sound${ks.length===1?'':'s'} in Defend against Zombeans. The word in brackets is the sound's file name in assets/audio; replace all its numbered versions. Leave every other sound as it is.\n\n`+ks.map(k=>`- ${all[k].n} [${k}]${pick[k].trim()?': '+pick[k].trim():''}`).join('\n')+'\n\nWhere I wrote nothing, make a clearly different and better one that fits the game.'};
+const sync=()=>{const n=Object.keys(pick).length;$('count').textContent=n?`${n} sound${n===1?'':'s'} ticked`:'Nothing ticked yet';$('copy').disabled=!n;$('out').value=n?prompt():'Tick a sound first.'};
+const mark=k=>{const r=$('r-'+k),on=k in pick;r.classList.toggle('on',on);$('c-'+k).checked=on;let t=$('n-'+k);if(on&&!t){t=document.createElement('input');t.className='note';t.id='n-'+k;t.placeholder='How should it sound? (optional)';t.setAttribute('aria-label','How should '+all[k].n+' sound?');t.value=pick[k];t.oninput=()=>{pick[k]=t.value;saved();sync()};r.append(t)}else if(!on&&t)t.remove()};
+const show=()=>{const q=$('find').value.trim().toLowerCase(),only=$('only').getAttribute('aria-pressed')==='true';let any=0;for(const s of document.querySelectorAll('section')){let n=0;const head=s.querySelector('h2').textContent.toLowerCase();for(const r of s.querySelectorAll('.row')){const k=r.dataset.k,ok=(!q||head.includes(q)||k.includes(q)||all[k].n.toLowerCase().includes(q))&&(!only||k in pick);r.style.display=ok?'':'none';n+=ok}s.style.display=n?'':'none';any+=n}$('none').style.display=any?'none':'block'};
+let ctx,src,now;const bufs={};
+const stop=()=>{if(src){src.onended=null;try{src.stop()}catch{}src=null}if(now){const b=$('p-'+now);b.classList.remove('now');b.innerHTML=PLAY}now=null};
+const play=async k=>{const same=now===k,long=all[k].c[0][1]>5;stop();if(same&&long)return;
+ if(!ctx){ctx=new(window.AudioContext||webkitAudioContext)();try{navigator.audioSession.type='playback'}catch{}}
+ if(ctx.state!=='running')ctx.resume();now=k;const b=$('p-'+k);b.classList.add('now');b.innerHTML=STOP;
+ try{if(!bufs[k]){const s=atob(audio[k]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);bufs[k]=await ctx.decodeAudioData(a.buffer)}}catch{stop();return}
+ if(now!==k)return;const r=all[k],c=r.c[r.i++%r.c.length];src=ctx.createBufferSource();src.buffer=bufs[k];src.connect(ctx.destination);src.onended=stop;src.start(0,Math.max(0,c[0]-.01),c[1]+.08)};
+$('main').addEventListener('click',e=>{const b=e.target.closest('.play');if(b)play(b.id.slice(2))});
+$('main').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const k=e.target.id.slice(2);if(e.target.checked)pick[k]='';else delete pick[k];mark(k);saved();sync()});
+$('find').oninput=show;$('only').onclick=()=>{$('only').setAttribute('aria-pressed',$('only').getAttribute('aria-pressed')!=='true');show()};
+let sure=0;$('clear').onclick=()=>{if(!Object.keys(pick).length)return;if(!sure){sure=1;$('clear').textContent='Really untick all?';setTimeout(()=>{sure=0;$('clear').textContent='Untick all'},3000);return}sure=0;$('clear').textContent='Untick all';const ks=Object.keys(pick);pick={};ks.forEach(mark);saved();sync();show()};
+$('see').onclick=()=>{const o=$('out'),open=o.style.display==='block';o.style.display=open?'none':'block';$('see').textContent=open?'See prompt':'Hide prompt'};
+$('copy').onclick=async()=>{const say=t=>{$('copy').textContent=t;setTimeout(()=>$('copy').textContent='Copy prompt',2200)};try{await navigator.clipboard.writeText(prompt());say('Copied!')}catch{const o=$('out');o.style.display='block';$('see').textContent='Hide prompt';o.focus();o.select();let ok=false;try{ok=document.execCommand('copy')}catch{}say(ok?'Copied!':'Copy it by hand')}};
+Object.keys(pick).forEach(mark);sync();
+}</script></body></html>

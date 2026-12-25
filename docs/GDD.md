@@ -125,7 +125,7 @@ The world is a stylized radial valley centered on the **Town Hall `(0, 0, 0)`**,
 
 ### How Expansion Works
 1. You can **only build structures inside your connected Build Border** (shown as a glowing ground ring + on the minimap).
-2. **Forward Relays** work like pylons and can stand anywhere on the map.
+2. **Forward Relays** work like pylons: a circle of power to build in. In the canyon nothing at all, not even a relay, can be built on land whose red flags still fly; pulling down all flags of an area is the only thing that moves the border. In the valley a relay can stand anywhere and grows the base. Fences mark the edge on both maps.
 3. Building a **Forward Relay** immediately:
    - Powers a circle (`24m`, on the round map `28m`) in which everything can be built.
    - Creates a **fast-travel pad** (`Hold E` → pick any Relay or Town Hall, `0.8s` zip) so returning to base never becomes a tedious jogging chore.

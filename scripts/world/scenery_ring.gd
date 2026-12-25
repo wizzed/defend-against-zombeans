@@ -65,11 +65,6 @@ func _village() -> void:
 	_try("cart", -14.5, 9.0, 0.9, 1.0, 3.0)
 	for p: Vector2 in [Vector2(-17.5, 7.5), Vector2(-16.8, 11.5), Vector2(-18.8, 10.3)]: _try("hay_bale", p.x, p.y, INF, 1.0, 3.0)
 	_try("signpost", 4.4, 19.5, 0.3, 1.0, 2.0)
-	# Picket fence around the green, with gaps where it rotted away.
-	for k in 72:
-		var a := k * TAU / 72.0; var x := cos(a) * 27.5; var z := sin(a) * 27.5
-		if terrain.path_dist(x, z) < 4.5 or sin(a * 5.0 + 1.0) > 0.35: continue
-		_put("fence_broken" if rng.randf() < 0.22 else "fence", x, z, -a + PI * 0.5)
 	# A ring of shrubs softens the edge of the cobbles.
 	for k in 15:
 		var a := rng.randf() * TAU; var r := rng.randf_range(16.5, 19.0)

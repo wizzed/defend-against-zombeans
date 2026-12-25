@@ -2,10 +2,10 @@ class_name SettingsPanel extends Control
 ## Every option in Settings.values, on five tabs, plus key rebinding. Used by the main and pause menus.
 const TABS := [["Game", "gear"], ["Controls", "keyboard"], ["Controller", "gamepad"], ["Sound", "horn"], ["Video", "screen"]]
 const ACTIONS := [["move_forward", "Forward"], ["move_back", "Back"], ["move_left", "Left"], ["move_right", "Right"], ["sprint", "Sprint"], ["jump", "Jump"], ["dash", "Dash"], ["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["reload", "Reload"], ["interact", "Interact"],
-	["siren_console", "Siren console"], ["siren_cut", "Emergency stop"], ["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["watch", "Watch the village"], ["rotate_build", "Rotate building"], ["sell", "Sell building"], ["build_upgrade", "Upgrade (hold: line)"], ["build_fix", "Rebuild and repair"], ["build_move", "Move wall line"], ["build_undo", "Take back"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Slot 4"], ["next_item", "Next item"], ["prev_item", "Previous item"],
+	["siren_console", "Siren console"], ["siren_cut", "Emergency stop"], ["build_mode", "Build mode"], ["watch", "Watch the village"], ["rotate_build", "Rotate building"], ["sell", "Sell building"], ["build_upgrade", "Upgrade (hold: line)"], ["build_fix", "Rebuild and repair"], ["build_move", "Move wall line"], ["build_undo", "Take back"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Slot 4"], ["next_item", "Next item"], ["prev_item", "Previous item"],
 	["gadget", "Throw gadget"], ["ping", "Ping"], ["emote", "Emote"], ["recall", "Recall to base (hold)"], ["scoreboard", "Scoreboard"], ["boons", "Boon cards (hold)"], ["pause", "Pause"]]
 const PAD_ACTIONS := [["fire", "Fire / place"], ["alt_fire", "Aim / alt fire"], ["jump", "Jump"], ["dash", "Dash / back out"], ["reload", "Reload (tap)"], ["interact", "Interact (hold)"], ["next_item", "Next weapon"], ["prev_item", "Previous weapon"], ["slot_1", "Slot 1"], ["slot_2", "Slot 2"], ["slot_3", "Slot 3"], ["slot_4", "Gadget in hand"], ["gadget", "Throw gadget"], ["sprint", "Sprint"], ["siren_console", "Siren console"], ["siren_cut", "Emergency stop"],
-	["build_mode", "Build mode"], ["build_cam", "Overhead camera"], ["build_prev", "Build: previous"], ["build_next", "Build: next"], ["tab_prev", "Build: last shelf"], ["tab_next", "Build: next shelf"], ["rotate_build", "Build: turn"], ["sell", "Build: sell (hold)"], ["build_undo", "Build: take back (tap)"], ["build_move", "Build: move line (hold)"], ["build_fix", "Build: fix (tap)"], ["build_upgrade", "Upgrade (hold: line)"], ["ping", "Ping (tap)"], ["emote", "Emote"], ["scoreboard", "Scoreboard"], ["pause", "Pause"]]
+	["build_mode", "Build mode"], ["build_prev", "Build: previous"], ["build_next", "Build: next"], ["tab_prev", "Build: last shelf"], ["tab_next", "Build: next shelf"], ["rotate_build", "Build: turn"], ["sell", "Build: sell (hold)"], ["build_undo", "Build: take back (tap)"], ["build_move", "Build: move line (hold)"], ["build_fix", "Build: fix (tap)"], ["build_upgrade", "Upgrade (hold: line)"], ["ping", "Ping (tap)"], ["emote", "Emote"], ["scoreboard", "Scoreboard"], ["pause", "Pause"]]
 const FPS := [0, 30, 40, 45, 60, 90, 120, 144, 240]
 var tab := 0
 var _tabs: Array[TinButton] = []
@@ -61,7 +61,7 @@ var _pct := func(v: float) -> String: return "%d%%" % roundi(v * 100)
 func _head(text: String) -> void:
 	UI.place(UI.label(text, 30, UI.GOLD, true), _into, Rect2(12, _row * _gap + 14, 460, 40)); _row += 1
 func _game() -> void:
-	_row = 0; _gap = 62.0; _into = _list(20 * _gap, 624)
+	_row = 0; _gap = 62.0; _into = _list(22 * _gap, 624)
 	var e := LineEdit.new(); e.max_length = 20; e.text = str(Settings.get_v("player_name")); e.text_changed.connect(func(t: String) -> void: _put("player_name", t)); _line("Name", e, "Shown to your teammates")
 	var p := TinPicker.make(["Bean", "Lime", "Clay", "Sky", "Plum", "Gold", "Rose", "Chalk"], int(Settings.get_v("hand_color")), func(i: int) -> void: _put("hand_color", i)); p.chips = PlayerController.HAND_COLORS; _line("Hand color", p)
 	var b := TinPicker.make(["Red", "Gold", "Green", "Blue"], int(Settings.get_v("banner")) % 4, func(i: int) -> void: _put("banner", i)); b.chips = [UI.RED, UI.GOLD, UI.GREEN, UI.BLUE]; _line("Village banner", b)
@@ -74,7 +74,8 @@ func _game() -> void:
 	_line("HUD size", _slider("hud_scale", 0.8, 1.5, 0.05, _pct), "Counters, map and messages")
 	_line("Colorblind zombean colors", _toggle("colorblind"), "Zombeans always differ by shape too")
 	_head("Playing")
-	_line("Damage numbers", _toggle("damage_numbers")); _line("Hide network addresses", _toggle("hide_addresses"), "For streams and recordings")
+	_line("Damage numbers", _toggle("damage_numbers"), "What you hit"); _line("Turret damage numbers", _toggle("turret_numbers"), "What your turrets hit, in blue")
+	_line("Checklist", _toggle("checklist"), "Easy steps at the top left"); _line("Hide network addresses", _toggle("hide_addresses"), "For streams and recordings")
 	_line("Pause while shopping", _toggle("pause_shopping"), "Armory and Siren console, when you play alone")
 	_line("Play with the window away", TinPicker.make(["Never", "Until the finale", "Always"], int(Settings.get_v("background_play")), func(i: int) -> void: _put("background_play", i)), "Only while your village runs itself")
 	var g := TinButton.make("Show again", UI.CREAM, Callable(), "", 24)
@@ -193,7 +194,7 @@ func _input(e: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if code != KEY_ESCAPE:
 		# One key, one job: whoever had it before swaps to our old key. Build mode shares keys with combat on purpose.
-		var mine: Array = Settings.custom_binds.get(_wait, Settings.BINDS[_wait]); var build := ["rotate_build", "sell", "build_cam", "build_upgrade", "build_fix", "build_move", "build_undo"]
+		var mine: Array = Settings.custom_binds.get(_wait, Settings.BINDS[_wait]); var build := ["rotate_build", "sell", "build_upgrade", "build_fix", "build_move", "build_undo"]
 		for o in Settings.BINDS:
 			var c: Array = Settings.custom_binds.get(o, Settings.BINDS[o])
 			if o != _wait and code in c and ((o in build) == (_wait in build) or "siren_cut" in [o, _wait]): Settings.rebind(o, [mine[0]])

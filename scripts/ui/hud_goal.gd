@@ -1,5 +1,6 @@
 class_name HudGoal extends HudPart
-## The road of the run in one quiet card under the tally: which chapter this is, and the one job to do next (see Journey).
+## The checklist in one quiet card under the tally: which one this is, and the step to do next (see Journey). It can be turned off:
+## then only bosses are left on it.
 ## When all three are done there is a small thing worth doing at a time, and close to the boss how far it is; when the count is
 ## full, that somebody has to ring; while a boss lives, where to shoot it.
 ## It is worked out from the state of the run every time, so losing ground brings the ground back.
@@ -30,22 +31,15 @@ static func pick(keep := "") -> Dictionary:
 	var big := beast()
 	if big: return {"id": "beast", "g": "horns", "t": "Stop the %s" % big.display_name, "d": aim(big), "cost": {}, "key": ""}
 	if Game.bosses and Game.bosses.called: return {"id": "beast", "g": "horns", "t": "Get ready", "d": "Something big is on its way", "cost": {}, "key": ""}
-	if GameState.waiting(): return {"id": "ring", "g": "horns", "t": "Ring the Siren  %s" % HudCounter.left(), "d": who_next(GameState.gates()), "cost": {}, "key": "siren_console"}
+	if GameState.waiting(): return {"id": "ring", "g": "horns", "t": "Ring the Siren", "d": HudCounter.soon(), "cost": {}, "key": "siren_console"}
 	var j := Game.journey; var last := {"id": "count", "g": "crown", "t": "Finish the count", "d": "%s to go" % UI.commas(GameState.goal - GameState.kills), "cost": {}, "key": "", "f": GameState.kills / float(maxi(1, GameState.goal))}
 	if j == null or s.dead: return last
-	# Ground that was won and lost comes before everything else.
-	if Terrain.canyon() and Game.hud and Game.hud.front and b.front() > Game.hud.front.best + 3.0:
-		return {"id": "back%d" % roundi(b.front()), "g": "flag", "t": "Win back the %s" % HudFront.zone(maxf(b.front() - 24.0, Terrain.FRONT_MAX)), "cost": b.price("relay"), "key": "build_mode"}
 	for i in j.jobs().size():
 		if j.is_done(i): continue
 		var x := _way(j.jobs()[i], b, s); x.id = "job%d_%d" % [j.at, i]; return x
 	var out := last if GameState.gates() >= GameState.boss_count() else _fill(j)
 	var small := {} if _leg() > NEAR else _pick_small(keep)
 	return out if small.is_empty() else small
-## Who waits behind gate k, by name when the names fit beside the key.
-static func who_next(k: int) -> String:
-	var t := BossManager.names_at(k)
-	return t if UI.width(t, 17) <= 244.0 else "%s bosses at once" % ["Two", "Three"][clampi(BossManager.who_at(k).size() - 2, 0, 1)]
 static func _fill(j: Journey) -> Dictionary:
 	var from := GameState.boss_at(GameState.gates() - 1) if GameState.gates() > 0 else 0; var to := GameState.boss_at(GameState.gates())
 	return {"id": "fill%d" % j.at, "g": "horns", "t": "Ready for the boss", "d": "%s more, then ring for it" % UI.commas(maxi(0, to - GameState.kills)), "cost": {}, "key": "", "f": clampf((GameState.kills - from) / float(maxi(1, to - from)), 0.0, 1.0)}
@@ -130,6 +124,15 @@ static func _way(job: Array, b: BuildSystem, s: SirenController) -> Dictionary:
 			var to := Journey.rung(m[0], m[1]); out.t = Journey.words([job[0], to]).t; out.step = to; out.n = "%d of %d" % [m[0], to]; out.key = "build_mode"
 			out.cost = _cheapest(b, Journey.cfg().big if job[0] == "big" else DB.buildings.keys().filter(func(id: String) -> bool: return DB.buildings[id].kind == "turret"))
 		"build": out.cost = b.price(n); out.key = "build_mode"
+		"wall": out.n = "%d of %d" % m; out.cost = b.price("wood_wall"); out.key = "build_mode"
+		"relay": out.n = "%d of %d" % m; out.cost = b.price("relay"); out.key = "build_mode"
+		"gun": out.n = "Armory"; var next := Guide.first_gun(); out.cost = SeedTwist.gun_cost(next) if next else {}; out.d = "At the Armory" if out.cost.is_empty() else ""
+		"mark":
+			# The gun that is closest to it.
+			var best := ""; var w_ := Game.player.weapons if Game.player else null
+			if w_: for id: String in w_.owned: if best == "" or w_.level(id) >= w_.level(best): best = id
+			out.n = "Armory"; out.cost = w_.next_cost(best) if best != "" else {}; out.d = "At the Armory" if out.cost.is_empty() else ""
+			if best != "" and not out.cost.is_empty(): out.t = "%s to %s" % [DB.weapon(best).name, WeaponData.mark(w_.level(best) + 1)]
 		"tier": out.t = "Call %s: $%d each" % [more(DB.tiers[s.unlocked].name), int(DB.tiers[s.unlocked].usd)]; out.g = "tier%d" % (s.unlocked + 1); out.cost = s.unlock_cost(); out.key = "siren_console"
 		"siren": out.t = "Siren to level %d" % (s.level + 1); out.cost = s.upgrade_cost(); out.key = "siren_console"
 		"hall": out.t = "Town Hall to level %d" % (b.town_hall.level + 1); out.cost = b.town_hall.data.upgrade_cost(b.town_hall.level)
@@ -167,12 +170,13 @@ static func _sun(b: BuildSystem, s: SirenController) -> Dictionary:
 	if why != "": return {"g": "horn", "t": "Siren to level %d" % (s.level + 1), "d": why, "cost": s.upgrade_cost(), "key": "siren_console"}
 	return {"t": "Light the Dawn Engine" if x.level == DawnEngine.LIT - 1 else "Raise the Dawn Engine", "cost": x.data.upgrade_cost(x.level), "key": ""}
 
-## The next piece of land: a relay pushes the line. The banners shine meanwhile, for whoever wants the zone early.
+## The next piece of land: pull down its flags, they shine meanwhile. On the round map a relay makes the base bigger.
 static func _ground(b: BuildSystem, far := false) -> Dictionary:
 	if not Terrain.canyon():
 		var n := Journey.relays(); return {"g": "flag", "t": "Make the base bigger" if far else "Grow the base: relay %d" % (n + 1), "cost": b.price("relay"), "key": "build_mode"}
-	var o := Game.objectives; var z := b.front()
-	return {"g": "flag", "banner": o != null and o.banners_left() > 0, "t": "Build a relay further out", "cost": b.price("relay"), "key": "build_mode"}
+	var o := Game.objectives
+	if o == null or o.banners_left() <= 0: return {"g": "flag", "t": "All the land is yours", "d": "Keep it", "cost": {}, "key": ""}
+	return {"g": "flag", "banner": true, "t": "Pull down %d red flag%s" % [o.banners_left(), "" if o.banners_left() == 1 else "s"], "d": "In the %s, see your map" % o.zone_name(), "cost": {}, "key": ""}
 
 ## The key that gets you there, "" while it would do something else: a pad changes tabs with the Siren button when building,
 ## and the build key would stop building.
@@ -187,7 +191,6 @@ func _reached(was: Dictionary) -> bool:
 	if id.begins_with("job"):
 		var q := id.trim_prefix("job").split("_"); var i := int(q[1])
 		return int(q[0]) == j.at and (j.is_done(i) or (was.has("step") and int(Journey.measure(j.jobs()[i])[0]) >= int(was.step)))
-	if id.begins_with("back"): return b.front() < int(id.trim_prefix("back")) - 3.0
 	return false
 static func _same(a: Dictionary, b: Dictionary) -> bool: return a.get("id", "") == b.get("id", "") and a.get("step", 0) == b.get("step", 0)
 
@@ -197,6 +200,7 @@ func _process(dt: float) -> void:
 	if h == null or h.guide.busy() or h.guide.tip_on(): visible = false; return
 	if _t <= 0.0 and _tick <= 0.0:
 		_t = 0.25; var g := pick(goal.get("id", "") if _since < HOLD else "")
+		if not Settings.get_v("checklist") and not g.get("id", "") in ["boss", "beast", "ring"]: g = {}; goal = {}
 		# Praised once, then on to the next.
 		if not goal.is_empty() and not _same(g, goal) and not _same(_praised, goal) and _reached(goal): _tick = 2.5; _praised = goal
 		else:
@@ -207,6 +211,7 @@ func _process(dt: float) -> void:
 	_s = UI.spring(_s, 1.0 if on else 0.0, dt, 170, 22); visible = _s.x > 0.02
 	# The tally slides away for The Colossus: move up into its place.
 	position.y = 222.0 - clampf(h.counter._away.x, 0.0, 1.0) * 194.0
+	visible = visible and not goal.is_empty()
 	if visible: paint(dt, 30.0 if _tick > 0.0 or absf(_s.y) > 0.02 else 5.0)
 
 func _draw() -> void:

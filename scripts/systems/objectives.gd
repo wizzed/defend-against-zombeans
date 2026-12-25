@@ -5,8 +5,8 @@ class_name Objectives extends Node3D
 ## What they give is carried: it counts once you are back inside the base and lies where you fell if you go down.
 ##
 ## In the canyon there are four zones between the village and the hill, each marked by three enemy flags. A zone is taken when they
-## are down: a relay that pushes the front line past them flattens them, or somebody runs out and pulls them down early, in any
-## order. The first zone taken hands over the first gift, whichever it is. Flags never hold the line back. No other flags stand
+## are down: somebody runs out and pulls them, in any order. The base reaches as far as the zones from the village on are ours, and
+## nobody builds beyond that, relay or not. The first zone taken hands over the first gift, whichever it is. No other flags stand
 ## out there, so every one that looks like the enemy's can be pulled down.
 ##
 ## The host decides everything (cmd_), every machine shows it (ev_). Numbers: data/objectives.json.
@@ -92,6 +92,8 @@ static func danger_pay(peer: int) -> float:
 
 ## Where the next zone nobody has taken begins. -INF once the canyon is ours, and on the round map.
 func held_line() -> float: return ZONES[next_zone()] if Terrain.canyon() and next_zone() < ZONES.size() else -INF
+## How far north the land is ours: up to the first zone with a flag in it, and to the foot of the hill once all are down.
+func land_line() -> float: return ZONES[next_zone()] if next_zone() < ZONES.size() else Terrain.FRONT_MAX
 ## Flags still up in a zone.
 func flags_in(k: int) -> int: return items.values().filter(func(o: Dictionary) -> bool: return o.zone == k).size()
 ## The one closest to home that is not ours yet.
@@ -303,7 +305,7 @@ func _refresh() -> void: if Game.build: Game.build._after_change()
 func relay_fell(b: Building, dark := 0) -> void:
 	if Game.hud == null or RunSave.loading: return
 	var names := relay_names([b] as Array[Building])
-	Game.hud.banner("%s DOWN" % String(names[b.uid]).to_upper(), ("%d machines lost power. Rebuild it" % dark if dark > 1 else "Rebuild it, or the base shrinks"), Color("e8423a"), "flag", 4, &"front_lost")
+	Game.hud.banner("%s DOWN" % String(names[b.uid]).to_upper(), ("%d machines lost power. Rebuild it" % dark if dark > 1 else "Rebuild it, or the base shrinks" if not Terrain.canyon() else "What it powered stands still"), Color("e8423a"), "flag", 4, &"front_lost")
 
 # ---------------------------------------------------------------- running (host)
 

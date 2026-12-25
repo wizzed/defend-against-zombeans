@@ -48,7 +48,7 @@ func _move() -> void:
 ## Citadel, Breach Squad, Medic Tent and Rally Flag are shown at work in economy, travel, guns and camp.
 func _shelf() -> void:
 	_posts(false); await sweep(); rich(); wake(); p.teleport(ground(0, 26)); await steps(2)
-	var cn := Terrain.canyon(); var edge := b.front() if cn else -20.0; var wall: Array[Building] = []
+	var cn := Terrain.canyon(); var edge := b.front() + 8.0 if cn else -20.0; var wall: Array[Building] = []
 	while not cn and b.border_distance(ground(0, edge)) < 0.0: edge -= 1.0  # Wherever the parts before left it.
 	for k in 5: wall.append(b.place_free("wood_wall", Vector3(-8 + k * 4, 0, edge + 1.0)))
 	# An apron in front of the wall: teeth at its foot, tar further out. The grid may add a metre, and 6 m is the most.

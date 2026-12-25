@@ -18,7 +18,7 @@ var values := {
 	# detail: 0 the least a scene can do with, 3 everything: ground, grass, edges, far things. steady: fewer pixels while a scene is too heavy.
 	# auto_quality: the game still picks the quality by itself, see Thrift. Touching any of these rows ends that.
 	"detail": 2, "steady": true, "auto_quality": true, "quality_picked": false,
-	"glow": true, "fog": true, "damage_numbers": true, "show_fps": false, "colorblind": false,
+	"glow": true, "fog": true, "damage_numbers": true, "turret_numbers": true, "checklist": true, "show_fps": false, "colorblind": false,
 	"pad_sens_x": 1.0, "pad_sens_y": 1.0, "pad_deadzone": 0.15, "pad_invert_y": false, "aim_assist": 1, "rumble": 1.0,
 	# pad_icons: 0 by the name of the pad, 1 Xbox, 2 PlayStation, 3 Nintendo.
 	"pad_icons": 0,
@@ -36,7 +36,7 @@ const BINDS := {
 	"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "dash": [KEY_CTRL, -8], "fire": [-1], "alt_fire": [-2],
 	"reload": [KEY_R], "interact": [KEY_E], "siren_console": [KEY_F, KEY_TAB], "siren_cut": [KEY_X],
 	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
-	"build_mode": [KEY_B], "build_cam": [KEY_V], "watch": [KEY_L], "ping": [KEY_Q], "gadget": [KEY_G],
+	"build_mode": [KEY_B], "watch": [KEY_L], "ping": [KEY_Q], "gadget": [KEY_G],
 	"rotate_build": [KEY_R], "sell": [KEY_T], "build_upgrade": [KEY_E], "build_fix": [KEY_C], "build_move": [KEY_G], "build_undo": [KEY_Z], "next_item": [-5], "prev_item": [-4], "emote": [KEY_T],
 	"pause": [KEY_ESCAPE], "scoreboard": [KEY_CAPSLOCK], "recall": [KEY_N], "boons": [KEY_ALT],
 }
@@ -48,7 +48,7 @@ const PAD_BINDS := {
 	"alt_fire": [-209], "fire": [-211],
 	"jump": [-100], "dash": [-101], "reload": [-102], "interact": [-102], "next_item": [-103], "rotate_build": [-103], "sell": [-102],
 	"scoreboard": [-104], "pause": [-106], "sprint": [-107], "ping": [-108], "gadget": [-109], "siren_console": [-110],
-	"build_mode": [-111], "build_cam": [-112], "prev_item": [-113], "slot_4": [-114], "build_prev": [-113], "build_next": [-114],
+	"build_mode": [-111], "prev_item": [-113], "slot_4": [-114], "build_prev": [-113], "build_next": [-114],
 	"build_undo": [-102], "build_move": [-103], "build_fix": [-107], "build_upgrade": [-100],  # Tap and hold pairs, see PlayerController._orders().
 	"tab_prev": [-109], "tab_next": [-110], "slot_1": [], "slot_2": [], "slot_3": [], "emote": [], "recall": [], "siren_cut": [],  # Hold the Siren button, or LB in the console.
 }

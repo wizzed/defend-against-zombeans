@@ -2,15 +2,16 @@ class_name PauseMenu extends UiScreen
 var _menu: Control; var _settings: SettingsPanel; var _sure := false
 ## This run is saved on the way out, so leaving costs nothing.
 var _keep := false
-## The list of all keys instead of the report. A new player gets it first.
-var _keys := false; var _keys_b: TinButton
+## What the right side shows: the list of steps, the cards taken, all keys, or who is here. A new player gets the keys first.
+var _page := ""; var _tabs: Dictionary = {}; var _list_b: TinButton
+const PAGES := {"crew": "Players", "list": "Checklist", "cards": "Your cards", "keys": "Keys"}
 var _team: Control; var _who := ""; var _sure_of := 0
 func _ready() -> void:
 	dim = 0.7; stage.draw.connect(_draw_stage)
 	_menu = Control.new(); _menu.mouse_filter = MOUSE_FILTER_IGNORE; UI.place(_menu, stage, Rect2(0, 0, 1920, 1080))
 	var solo := Net.player_count() <= 1; var y := 400.0; var next := Net.name_of(Net.move.heir) if Net.move.can_hand_over() else ""
-	var items := [["Keep going", UI.GREEN, close, "play"], ["Settings", UI.CREAM, _show_settings, "gear"], ["Keys", UI.CREAM, _show_keys, "keyboard"]]
-	_keys = Game.hud.guide.busy()
+	var items := [["Keep going", UI.GREEN, close, "play"], ["Settings", UI.CREAM, _show_settings, "gear"]]
+	_page = "keys" if Game.hud.guide.busy() else "crew" if Net.online else "list"
 	# Coming back in the middle of a fight one has forgotten is no fun.
 	if RunSave.fresh and solo and Game.siren and Game.siren.volume > 0: items.insert(1, ["Keep going, Siren off", UI.CREAM, func() -> void: close(); Net.send_cmd(&"siren", &"cmd_cut"), "horn"])
 	# The only way to the Watch key for a pad, whose buttons are all taken.
@@ -22,12 +23,16 @@ func _ready() -> void:
 	var step := minf(118.0, 572.0 / maxi(1, items.size() - 1))
 	for i in items.size():
 		var it: Array = items[i]; var b := TinButton.make(it[0], it[1], it[2], it[3], 36); b.tilt = [-0.8, 0.7, -0.5, 0.9, -0.6, 0.5, -0.7, 0.6][i]
-		if it[3] == "keyboard": _keys_b = b; b.text = "Report" if _keys else "Keys"
 		if next != "" and it[0] == "Leave the game": b.sub = "%s takes over" % next.left(16)
 		UI.place(b, _menu, Rect2(250, y, 470, 96)); y += step; UI.slide(b, Vector2(-300, 0), 0.4, i * 0.04)
 		if i == 0: focus(b)
 	_team = Control.new(); _team.mouse_filter = MOUSE_FILTER_IGNORE; UI.place(_team, stage, Rect2(0, 0, 1920, 1080))
 	Net.peers_changed.connect(_crew); _crew()
+	var tabs := PAGES.keys().filter(func(k: String) -> bool: return k != "crew" or Net.online)
+	for i in tabs.size():
+		var k: String = tabs[i]; var b := TinButton.make(PAGES[k], UI.CREAM, _turn.bind(k), "", 27); UI.place(b, _menu, Rect2(1300 + (i - tabs.size() * 0.5) * 226.0 + 6.0, 118, 214, 62)); _tabs[k] = b
+	_list_b = TinButton.make("", UI.CREAM_2, func() -> void: Settings.set_v("checklist", not Settings.get_v("checklist")); _mark(), "", 24)
+	UI.place(_list_b, _menu, Rect2(1190, 846, 220, 58)); _mark()
 
 # ---------------------------------------------------------------- who is here
 
@@ -39,11 +44,11 @@ func _rows() -> Array:
 	return out.slice(0, 5)
 ## The host's buttons. Built again whenever somebody comes or goes.
 func _crew() -> void:
-	var rows := _rows() if Net.online else []; var sig := str(rows.map(func(r: Array) -> Array: return r.slice(0, 2))) + str(_sure_of) + str(_settings != null) + str(_keys)
+	var rows := _rows() if Net.online else []; var sig := str(rows.map(func(r: Array) -> Array: return r.slice(0, 2))) + str(_sure_of) + str(_settings != null) + _page
 	if sig == _who: return
 	_who = sig
 	for c in _team.get_children(): c.queue_free()
-	if not Net.online or not Net.is_host() or _settings or _keys: return
+	if not Net.online or not Net.is_host() or _settings or _page != "crew": return
 	var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM_2, func() -> void: Net.set_dial("host" if dial == "all" else "all"); _who = ""; _crew(), "horn", 20), _team, Rect2(940, 738, 230, 52))
 	UI.place(TinButton.make("Copy address", UI.CREAM_2, func() -> void: DisplayServer.clipboard_set(MainMenu.address()), "", 20), _team, Rect2(1186, 738, 200, 52))
 	for i in rows.size():
@@ -53,10 +58,27 @@ func _crew() -> void:
 func _kick(id: int) -> void:
 	if _sure_of != id: _sure_of = id; _crew(); return
 	_sure_of = 0; Net.remove_player(id)
-func _show_keys() -> void:
-	if _settings: _show_settings(); _keys = true
-	else: _keys = not _keys
-	_keys_b.text = "Report" if _keys else "Keys"; _crew()
+func _turn(k: String) -> void:
+	if _settings: _show_settings()
+	_page = k; Audio.ui(&"ui_slider"); _mark(); _crew()
+func _mark() -> void:
+	for k: String in _tabs: _tabs[k].color = UI.GOLD if k == _page and _settings == null else UI.CREAM
+	_list_b.visible = _page == "list" and _settings == null; _list_b.text = "Turn it off" if Settings.get_v("checklist") else "Turn it on"
+## Every card taken in this run, with what it does.
+func _draw_cards(ci: RID) -> void:
+	var r := Rect2(780, 196, 1100, 836); var list: Array = Game.boons.taken if Game.boons else []
+	UI.plate(ci, r, UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.GOLD, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
+	UI.text(ci, Vector2(r.get_center().x, 250), "Your cards" if list.is_empty() else "Your cards: %d" % list.size(), 44, UI.INK, 1, UI.black)
+	if list.is_empty(): UI.text(ci, r.get_center(), "None yet. You pick one every few levels.", 28, UI.PLUM_3, 1); return
+	var rows := maxi(6, ceili(list.size() / 2.0)); var gap := 700.0 / rows
+	for i in list.size():
+		var id: String = list[i]; var g := Game.boons.grade(i); var c := Rect2(r.position.x + 44 + (i % 2) * 512, 296 + (i / 2) * gap, 500, gap - 10.0); var col: Color = BoonScreen.RARITY[Boons.by_id[id].rarity][1]; var d := minf(74.0, c.size.y - 22.0)
+		UI.rr(ci, c, 18, UI.INK); UI.rr(ci, c.grow(-3.0), 15, col); UI.rr(ci, c.grow(-7.0), 12, UI.CREAM)
+		BoonScreen.pin_at(ci, id, Vector2(c.position.x + 56, c.get_center().y), d, 0.0, g if g > 1 else 0)
+		var x := c.position.x + 104.0; var w := c.size.x - 122.0; UI.text(ci, Vector2(x, c.position.y + 27), Boons.title(id, g), 25, UI.INK, 0, UI.black)
+		var ts := 20; var lines := UI.rich_lines(Boons.text(id, g), ts, w); var most := maxi(1, int((c.size.y - 46.0) / 23.0))
+		while lines.size() > most and ts > 15: ts -= 1; lines = UI.rich_lines(Boons.text(id, g), ts, w)
+		for k in lines.size(): UI.text(ci, Vector2(x, c.position.y + 55 + k * (ts + 3.0)), lines[k], ts, UI.PLUM_3)
 ## Every key there is, as it is bound right now, or every button while a pad is in hand.
 func _draw_keys(ci: RID) -> void:
 	var list: Array = SettingsPanel.PAD_ACTIONS if Pad.active else SettingsPanel.ACTIONS; var r := Rect2(780, 196, 1100, 836)
@@ -71,8 +93,8 @@ func _draw_keys(ci: RID) -> void:
 		else: var w := UI.keycap(ci, at, k, 33, 2); if pre != "": UI.text(ci, at - Vector2(w + 8, 0), pre.strip_edges(), 22, UI.PLUM_3, 2)
 		UI.text(ci, at + Vector2(22, 0), list[i][1], 24, UI.INK)
 func _show_settings() -> void:
-	if _settings: _settings.queue_free(); _settings = null; _crew(); return
-	_settings = SettingsPanel.new(); UI.place(_settings, stage, Rect2(790, 200, 1080, 800)); UI.slide(_settings, Vector2(200, 0), 0.4); _crew()
+	if _settings: _settings.queue_free(); _settings = null; _crew(); _mark(); return
+	_settings = SettingsPanel.new(); UI.place(_settings, stage, Rect2(790, 200, 1080, 800)); UI.slide(_settings, Vector2(200, 0), 0.4); _crew(); _mark()
 	Pad.nav.refocus()
 func pad_default() -> Control: return _settings.pad_first() if _settings else _menu.get_child(0)
 func pad_back() -> void:
@@ -94,21 +116,18 @@ func _draw_stage() -> void:
 	UI.title(ci, Vector2(250, 250), ("READY?" if RunSave.fresh else "PAUSED") if not Net.online else "MENU", 118, UI.CREAM)
 	UI.text(ci, Vector2(256, 340), "%s zombeans in %s" % [UI.commas(GameState.kills), GameState.clock(GameState.run_time, false)] if Net.player_count() <= 1 else "The horde does not wait for menus", 30, UI.GOLD, 0, UI.black, 5)
 	if GameState.active(): UI.text(ci, Vector2(256, 376), RunSave.status(), 22, UI.CREAM, 0, null, 5)
-	if _settings == null and _keys: _draw_keys(ci); return
-	if _settings == null: _draw_recent(ci)
-	if _settings == null and Game.boons: BoonScreen.shelf(ci, Game.boons.taken, Game.boons.grades, Vector2(1240, 140), 620, Time.get_ticks_msec() / 1000.0, UI.CREAM, stage.get_local_mouse_position(), 46)
-	if _settings == null and Net.online: _draw_crew(ci)
-	elif _settings == null and RunSave.fresh: _draw_next(ci)
-	elif _settings == null:
-		RoadPage.draw(ci, Rect2(940, 270, 720, 560))
-## A saved run was just opened: what was I doing?
-func _draw_next(ci: RID) -> void: RoadPage.draw(ci, Rect2(940, 270, 720, 560))
+	if _settings: return
+	match _page:
+		"keys": _draw_keys(ci)
+		"cards": _draw_cards(ci)
+		"crew": _draw_recent(ci); _draw_crew(ci)
+		_: _draw_recent(ci); RoadPage.draw(ci, Rect2(940, 220, 720, 610))
 
 ## The last few messages, for whoever was busy when they came by. The HUD keeps them: [text, color], newest last.
 func _draw_recent(ci: RID) -> void:
 	var log_: Variant = Game.hud.messages.get("recent") if Game.hud and Game.hud.messages else null
 	if not log_ is Array or log_.is_empty(): return
-	var low := Game.hud.auto.reports(); var y := 1000.0 if low else 872.0; var gap := 29.0 if low else 36.0
+	var low := Game.hud.auto.reports(); var y := 1000.0 if low else 940.0 if _page == "list" else 872.0; var gap := 29.0 if low else 36.0
 	UI.text(ci, Vector2(940, y), "Recent", 26, UI.GOLD, 0, UI.black, 5); var last: Array = log_.slice(-3 if low else -4)
 	for i in last.size(): UI.text(ci, Vector2(1060, y + i * gap), str(last[i][0]).left(64), 23, last[i][1], 0, null, 5)
 ## Would the others find the next host? See HostMove.

@@ -240,6 +240,7 @@ func tick(dt: float) -> void:
 	_ramp = clampf(_ramp + (dt / 2.5 if _since < 0.2 else -dt * 1.2), 0.0, 1.0)
 	for k in _cds: _cds[k] = maxf(0.0, _cds[k] - dt)
 	if not _owed.is_empty() and Game.horde: _collect(dt)
+	if not _clouds.is_empty(): _drift(dt)
 	# Letting go in time cools faster than being vented.
 	heat = maxf(0.0, heat - dt * (WeaponData.COOL_VENT if overheated else (WeaponData.COOL_REST if _since > 0.35 else 0.0)))
 	if overheated and heat <= WeaponData.COOL_BACK: overheated = false
@@ -566,15 +567,39 @@ func _spray(w: WeaponData) -> void:
 	var wall := _shot_ray(from, from + dir * reach)
 	if not wall.is_empty(): reach = maxf(2.0, from.distance_to(wall.position) + 0.8)
 	_jet = reach
-	if hd == null: return
-	_begin(w)
-	# Hottest at the nozzle, half as much at the end of the jet.
-	var wet := Array(hd.in_cone(player.global_position, dir, reach, w.spread))
-	if wet.size() > w.soaks():
-		wet.sort_custom(func(a: int, b: int) -> bool: return hd.pos_of(a).distance_squared_to(from) < hd.pos_of(b).distance_squared_to(from)); wet.resize(w.soaks())
-	for i: int in wet:
-		var at := hd.pos_of(i)
-		_hit(i, _dmg(w, i, false) * lerpf(1.0, 0.5, clampf(at.distance_to(from) / far, 0.0, 1.0)), false, "", at, true, dir)
+	if hd: _clouds.append({"w": w, "from": from, "dir": dir, "t": 0.0, "life": CLOUD_LIFE.get(SPRAY_KIND.get(w.id, &"fire"), 0.6), "reach": reach, "far": far, "wet": {}, "pool": randf_range(0.35, 0.95)})
+
+## What a sprayer throws out travels, and only what it reaches gets hurt, when it gets there. Every bite of the gun sends one cloud
+## down the jet, as fast as the balls on screen fly (fx_spray), and where it ends the range ends.
+const CLOUD_LIFE := {&"fire": 0.62, &"frost": 0.58, &"acid": 0.72}
+## How deep a cloud is, as a share of its whole way.
+const CLOUD_DEEP := 0.3
+var _clouds: Array[Dictionary] = []
+var _cloud_t := 0.0
+static func cloud_at(c: Dictionary) -> float: return float(c.reach) * (1.0 - pow(1.0 - clampf(float(c.t) / float(c.life), 0.0, 1.0), 1.7))
+func _drift(dt: float) -> void:
+	if Game.horde == null: _clouds.clear(); return
+	_cloud_t += dt
+	for c in _clouds: c.t += dt
+	# All clouds of one gun bite together, as often as it fires: more orders than that the host would not take.
+	var w: WeaponData = _clouds[0].w
+	if _cloud_t < 1.0 / fire_rate(w) - 0.001: return
+	_cloud_t = 0.0
+	var hd := Game.horde; _begin(w)
+	for c in _clouds:
+		if c.w != w: continue
+		var from: Vector3 = c.from; var dir: Vector3 = c.dir; var flat := Vector2(dir.x, dir.z).length(); var front := cloud_at(c); var back := front - float(c.far) * CLOUD_DEEP
+		for i in hd.in_cone(from, dir, front * maxf(flat, 0.15) + 0.5, w.spread):
+			# One bite a body for each cloud, and one a body at a time. Behind the cloud there is nothing left to burn.
+			if c.wet.size() >= w.soaks() or c.wet.has(i) or _batch.has(i): continue
+			var at := hd.pos_of(i); var girth: float = hd.big(i).radius if i <= -2 else 0.4; var d := Vector2(at.x - from.x, at.z - from.z).length()
+			if d + girth < back: continue
+			# Over their heads is over their heads.
+			var high: float = 6.0 if i <= -2 else 1.0
+			if absf(from.y + dir.y * d / maxf(flat, 0.15) - at.y - high * 0.8) > high + 0.6 + d * tan(deg_to_rad(w.spread)): continue
+			c.wet[i] = true
+			# Hottest at the nozzle, half as much at the end of the jet.
+			_hit(i, _dmg(w, i, false) * lerpf(1.0, 0.5, clampf(d / float(c.far), 0.0, 1.0)), false, "", at, true, dir)
 	var e := {}
 	if w.p("burn") > 0.0: e.burn = [float(w.p("burn")) * damage_mult() * _sun(), float(w.p("burn_time"))]
 	if w.p("slow") > 0.0: e.slow = [float(w.p("slow")), float(w.p("slow_time"))]
@@ -582,9 +607,11 @@ func _spray(w: WeaponData) -> void:
 	Boons.linger(e)
 	if w.fx.has("freeze"): e.stun = float(w.fx.freeze.time)
 	_after(w, _flush(0.0, e), false)
-	if w.fx.has("zone") and _pool_t <= 0.0:
-		_pool_t = float(w.fx.zone.every)
-		GadgetSystem.cmd(&"cmd_zone", [w.id, player.global_position + Vector3(dir.x, 0, dir.z).normalized() * reach * randf_range(0.35, 0.95)])
+	for c in _clouds:
+		if w.fx.has("zone") and _pool_t <= 0.0 and c.w == w and cloud_at(c) >= float(c.reach) * float(c.pool):
+			_pool_t = float(w.fx.zone.every); c.pool = 9.0
+			GadgetSystem.cmd(&"cmd_zone", [w.id, c.from + Vector3(c.dir.x, 0, c.dir.z).normalized() * cloud_at(c) - Vector3.UP * 1.5])
+	_clouds = _clouds.filter(func(c: Dictionary) -> bool: return c.t < c.life)
 
 func _launch(w: WeaponData, muzzle: Vector3, k: int, n: int) -> void:
 	var from := player.eye_pos(); var dir := _scatter(w.spread + (1.1 if n > 1 else 0.0))

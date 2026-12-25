@@ -32,7 +32,7 @@ func _draw() -> void:
 		var v: Array = facts[k][1]; var fy := low + 2.0 + k * 23.0; var now: String = v[clampi(_b.level - 1, 0, v.size() - 1)]; var then: String = v[clampi(_b.level, 0, v.size() - 1)]
 		UI.text(ci, Vector2(x + 24, fy), facts[k][0], 19, UI.MUTE)
 		var nw := UI.text(ci, Vector2(x + 172, fy), now, 20, UI.CREAM, 0, UI.black)
-		if then != now: UI.text(ci, Vector2(x + 184 + nw, fy), "then " + then, 19, UI.GREEN, 0, UI.black)
+		if then != now: UI.text(ci, Vector2(x + 180 + nw, fy), "> " + then, 20, UI.GREEN, 0, UI.black)
 	var f := _b.hp / _b.max_hp()
 	UI.bar(ci, Rect2(x + 134, 90, w - 162, 18), f, UI.GREEN if f > 0.6 else (UI.GOLD if f > 0.3 else UI.RED))
 	UI.text(ci, Vector2(x + 134 + (w - 162) * 0.5, 99), ("%s / %s" % [UI.commas(ceili(_b.hp)), UI.commas(int(_b.max_hp()))] if _b.data.id != "town_hall" else "%d%%" % ceili(f * 100.0)), 18, UI.CREAM, 1, UI.black, 4)
