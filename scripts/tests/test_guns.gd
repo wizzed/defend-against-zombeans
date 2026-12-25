@@ -236,8 +236,10 @@ func _perk_autopistol() -> void:
 	w.fired.disconnect(on); perk_ok("autopistol", 3, got == [3, 5] and n.t1 - n.t0 < 0.36, "%s rounds per pull, five in %.2f s" % [str(got), n.t1 - n.t0])
 	var a: Array = await one("autopistol", 4, cluster.bind(8.0, 5.0)); var c: Array = await one("autopistol", 5, cluster.bind(8.0, 5.0)); perk_ok("autopistol", 5, a[0] == 1 and c[0] >= 6, "a kill hurts %d, %d at Mk IV" % [c[0], a[0]])
 func _perk_pump() -> void:
-	var a: Array = await one("pump", 2, line.bind(8, 4.0)); var c: Array = await one("pump", 3, line.bind(8, 4.0))
-	var down := stunned(0.45); await one("pump", 2, line.bind(8, 4.0)); perk_ok("pump", 3, c[1] > a[1] * 1.5 and c[0] >= 2 and down >= 2 and stunned(0.45) == 0, "%.0f damage down a line and %d on the floor, %.0f and %d at Mk II" % [c[1], down, a[1], stunned(0.45)])
+	# Pellets fly where the dice say, so five shells of each are weighed, not one.
+	var a: Array; var c: Array; var dmg := [0.0, 0.0]
+	for q in 5: a = await one("pump", 2, line.bind(8, 4.0)); dmg[0] += a[1] / 5.0; c = await one("pump", 3, line.bind(8, 4.0)); dmg[1] += c[1] / 5.0
+	a[1] = dmg[0]; c[1] = dmg[1]; var down := stunned(0.45); await one("pump", 2, line.bind(8, 4.0)); perk_ok("pump", 3, c[1] > a[1] * 1.5 and c[0] >= 2 and down >= 2 and stunned(0.45) == 0, "%.0f damage down a line and %d on the floor, %.0f and %d at Mk II" % [c[1], down, a[1], stunned(0.45)])
 	var s := await pulls("pump", 5, 3, cluster.bind(5.0)); perk_ok("pump", 5, h.burn_t[ids[0]] > 2.0 and s[2][0] >= s[0][0] + 4, "burns %.1f s at %.0f/s; hurt per shell %s" % [h.burn_t[ids[0]], h.burn_v[ids[0]], str(s.map(func(x: Array) -> int: return x[0]))])
 func _cone() -> void:
 	put(0, 6.0)

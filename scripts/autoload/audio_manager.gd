@@ -24,7 +24,7 @@ const RULES := [
 	["dread_loop", 1, 0, 3, 260.0, 0.0], ["dread_", 1, 700, 9, 900.0, 0.02], ["stampede", 4, 0, 9, 300.0, 0.0], ["horde_far", 1, 0, 9, 420.0, 0.0],
 	["horde_howl", 2, 900, 4, 330.0, 0.06], ["horde_close", 1, 3000, 10, 260.0, 0.02], ["front_", 1, 900, 10, 100.0, 0.0], ["act_rise", 1, 3000, 10, 100.0, 0.0], ["dawn_", 1, 500, 10, 900.0, 0.0],
 	["gun_sub", 2, 90, 7, 90.0, 0.02], ["minigun_spinup", 1, 250, 8, 60.0, 0.0], ["minigun_spindown", 1, 250, 8, 60.0, 0.0], ["gun_", 4, 34, 7, 90.0, 0.03], ["kill_confirm", 3, 45, 8, 60.0, 0.0], ["kill_crowd", 2, 110, 8, 60.0, 0.04], ["kill_streak", 2, 200, 8, 60.0, 0.0], ["heartbeat", 1, 300, 9, 60.0, 0.0], ["critical", 1, 2000, 10, 60.0, 0.0], ["upgrade", 1, 100, 9, 60.0, 0.0],
-	["fire_", 5, 28, 8, 150.0, 0.02], ["reload", 2, 80, 6, 25.0, 0.02], ["hit_head", 4, 32, 6, 60.0, 0.03],
+	["fire_", 5, 28, 8, 150.0, 0.02], ["reload", 2, 80, 6, 25.0, 0.02], ["hit_head", 4, 32, 6, 60.0, 0.0],
 	["hit_", 4, 38, 4, 60.0, 0.05], ["kill_pop_big", 3, 60, 5, 120.0, 0.05], ["kill_pop", 7, 20, 3, 90.0, 0.07],
 	["explosion_big", 4, 70, 9, 420.0, 0.05], ["explosion_medium", 4, 60, 8, 260.0, 0.05], ["explosion_", 4, 50, 7, 190.0, 0.05],
 	["turret_shell", 3, 70, 4, 220.0, 0.05], ["turret_rail", 3, 60, 4, 170.0, 0.04], ["turret_", 5, 36, 2, 100.0, 0.05],
@@ -33,7 +33,7 @@ const RULES := [
 	["footstep", 3, 60, 2, 25.0, 0.06], ["wall_hit", 4, 60, 3, 80.0, 0.06], ["wall_break", 3, 80, 7, 160.0, 0.05],
 	["alarm", 1, 2500, 10, 500.0, 0.0], ["siren_pulse", 2, 200, 3, 260.0, 0.03], ["siren_", 2, 200, 10, 900.0, 0.0],
 	["colossus_", 3, 110, 10, 900.0, 0.03], ["miniboss", 3, 150, 10, 500.0, 0.03], ["boss", 2, 200, 10, 900.0, 0.0],
-	["orbital", 2, 300, 9, 500.0, 0.0], ["rib_open", 1, 500, 10, 900.0, 0.0], ["herald", 2, 300, 7, 200.0, 0.02], ["shield", 3, 90, 5, 120.0, 0.03],
+	["orbital", 2, 300, 9, 500.0, 0.0], ["rib_open", 1, 500, 10, 900.0, 0.0], ["herald", 2, 300, 7, 200.0, 0.02], ["shield", 3, 90, 5, 120.0, 0.0], ["build_upgrade", 4, 30, 5, 90.0, 0.0], ["build_sell", 4, 30, 5, 90.0, 0.0], ["harvest", 4, 30, 5, 90.0, 0.0],
 	["victory", 1, 4000, 10, 100.0, 0.0], ["defeat", 1, 4000, 10, 100.0, 0.0], ["milestone", 1, 600, 10, 100.0, 0.0],
 	["ui_", 4, 16, 9, 100.0, 0.02], ["thunder", 2, 300, 4, 900.0, 0.05], ["drone_", 3, 60, 1, 40.0, 0.04], ["soldier_", 3, 60, 2, 60.0, 0.05],
 	["", 4, 30, 5, 90.0, 0.04],
@@ -51,10 +51,10 @@ const HORN_UP := 3.0
 const WARN_GAP := 30.0
 ## Warnings push the battle, the music and the siren down for as long as they sound.
 const ALERTS: Array[String] = ["alarm", "miniboss_warn", "horde_close", "dread_wake", "sapper_fuse", "critical", "heartbeat"]
-## Music layers per act: bass and drums, their hot layer (follows _heat), thin, drive, anthem. tools/audio/mixcheck.py measures these.
+## Music layers per act: bass and drums, their hot layer (follows _heat), thin, drive, anthem. Row by row these were weighed against the siren.
 const ACTS := [
 	[0.22, 0.30, 1.00, 0.00, 0.00],   # act 1
-	[0.90, 0.80, 0.35, 0.00, 0.00],   # act 2
+	[0.90, 0.80, 0.60, 0.00, 0.00],   # act 2
 	[0.75, 0.75, 0.00, 0.95, 0.00],   # act 3
 	[0.45, 0.35, 0.00, 0.55, 1.00],   # act 4
 ]
@@ -80,10 +80,13 @@ const ALIAS := {
 	&"close": [&"ui_close", 0.0, 1.0], &"task": [&"shop_ping", 3.0, 1.0], &"dial": [&"ui_slider", 4.0, 0.85], &"unlock": [&"ui_unlock", 0.0, 1.0],
 }
 ## Big moments push the music and siren down: [dB, hold seconds].
-const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 3.5], &"siren_blowout": [16.0, 2.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 2.0],
-	&"boss_die": [12.0, 5.0], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 1.6], &"dread_open": [4.0, 2.5],
+const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_blowout": [16.0, 2.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 2.0],
+	&"boss_die": [12.0, 6.5], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 1.6], &"dread_open": [4.0, 2.5],
 	&"victory": [30.0, 7.0], &"defeat": [30.0, 5.5]}
-const PENTA: Array[int] = [0, 2, 4, 7, 9, 12]
+## The minor ladder over D, the key of everything that plays: coins climb it. TICKS are the same notes from F, for the kill tick.
+const PENTA: Array[int] = [0, 3, 5, 7, 10, 12]
+const TICKS: Array[int] = [0, 2, 4, 7, 9, 12]
+## The chords of the siren and the battle go round every eight bars. The songs themselves are longer: whole rounds, new verses.
 const SIREN_LOOP := 8.0 * 4.0 * 60.0 / 90.0
 const BEAT := 60.0 / 90.0
 
@@ -142,7 +145,7 @@ var _warned_at := {}
 
 ## The Dawn Engine is lit: music goes to act 4, the anthem. Set it from anywhere; it clears itself when a run ends.
 var dawn := false
-var _act := 0; var _stomping := false; var _verse := 0; var _beat_was := 0.0; var _anthem := 0.0
+var _act := 0; var _stomping := false; var _verse := 0; var _beat_was := 0.0; var _anthem := 0.0; var _hold := 0.0
 var _layer := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var _later: Array[Array] = []                # [seconds left, Callable]
 # The crowd by bearing (north, east, south, west of the listener), so the hill and an all-round siege both sound right.
@@ -336,7 +339,7 @@ func _volumes() -> void:
 
 func _mix_buses() -> void:
 	var hush := -5.0 if is_inside_tree() and _stopped() else 0.0
-	_set_bus(&"Music", _level("music"), -2.0 - _duck_now + hush); _set_bus(&"Siren", _level("siren_comfort"), -_duck_now * 0.8 + hush * 2.0 - 3.5 * _anthem)   # in act 4 you drown out the Siren
+	_set_bus(&"Music", _level("music"), -2.0 - _duck_now + hush); _set_bus(&"Siren", _level("siren_comfort"), -_duck_now * 0.8 + hush * 2.0 - 3.5 * _anthem - 4.0 * _hold)   # in act 4 you drown out the Siren
 
 func _index() -> void:
 	var tail := RegEx.create_from_string("_\\d+$")
@@ -377,6 +380,7 @@ func _stream(s: Snd, i: int) -> AudioStream:
 		if s.loop and st is AudioStreamWAV:
 			var w: AudioStreamWAV = st
 			w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate)
+		elif s.loop and st is AudioStreamOggVorbis: (st as AudioStreamOggVorbis).loop = true
 		s.streams[i] = st
 	return st
 
@@ -525,7 +529,7 @@ func _tick_duck(dt: float) -> void:
 	if _duck_hold > 0.0: _duck_hold -= dt
 	else: _duck = move_toward(_duck, 0.0, dt * 9.0)
 	_duck_now = lerpf(_duck_now, _duck, 1.0 - exp(-dt * (30.0 if _duck > _duck_now else 6.0)))
-	var key := _duck_now + _anthem + (100.0 if _stopped() else 0.0)
+	var key := _duck_now + _anthem + 3.0 * _hold + (100.0 if _stopped() else 0.0)
 	if absf(key - _mixed) > 0.02: _mixed = key; _mix_buses()
 
 func _tick_coin(dt: float) -> void:
@@ -572,7 +576,7 @@ func _tick_siren(dt: float) -> void:
 	var key := hash([s.volume, s.mix, s.overdrive > 0.0])
 	if key != _tired_key: _tired_key = key; _tired = 0.0
 	_tired = minf(_tired + dt / 90.0, 1.0)
-	var loud := lerpf(0.32, 1.0, sqrt(e / 700.0)) * db_to_linear(-4.0 * _tired) if live else 0.0
+	var loud := lerpf(0.15, 1.0, sqrt(e / 700.0)) * db_to_linear(-4.0 * _tired) if live else 0.0
 	var fall := 3.0 if live else (0.55 if spin else 1.6)
 	if _redline >= 0.0: loud = 0.8 if _redline < 2.0 else 0.0; fall = 14.0; _redline += dt
 	var any := 0.0
@@ -637,48 +641,59 @@ func _tick_act() -> void:
 	if beat >= 0.0:
 		if beat < _beat_was - 16.0: _verse += 1
 		_beat_was = beat
-	if want == _act or (_act > 0 and beat >= 0.0 and fmod(beat, 4.0) > 0.4): return
+	# The anthem begins at its first bar, and that belongs on the first of eight.
+	if want == _act or (_act > 0 and beat >= 0.0 and fmod(beat, 32.0 if want == 4 else 4.0) > 0.4): return
 	var was := _act; _act = want
-	if want == 4: _verse = 0
+	if want == 4:
+		_verse = 0; var t: Track = _tracks.get(&"tense")
+		if t and t.p.playing and _horn and _horn.playing: t.p.seek(fposmod(_horn.get_playback_position(), SIREN_LOOP))
 	if was > 0 and want > was and want < 5 and (not _snd.has(&"dawn_horn") or Time.get_ticks_msec() - _snd[&"dawn_horn"].last > 12000): play(&"act_rise")
 	act_changed.emit(want)
 
 func _tick_layers(dt: float) -> void:
-	var row: Array = ACTS[clampi(_act, 1, 4) - 1]; var v := _verse % 5   # two verses each of both anthems, then one of only the machine: it has to last a quarter of an hour
-	var hot := maxf(_heat, 0.35) if _act >= 3 else _heat
-	var goal := [row[0], row[1] * hot, row[2], row[3], row[4] if v < 2 else 0.0, row[4] if v == 2 or v == 3 else 0.0]
+	var row: Array = ACTS[clampi(_act, 1, 4) - 1]; var v := _verse % 18   # eight bars each: one anthem to its end, the other one, sixteen bars of only the machine, and back into the hymn
+	var hot := maxf(_heat, 0.35) if _act >= 2 else _heat
+	# A lone whistler and a hummer sing in the middle of the anthems: there the machine and the siren hold their breath.
+	var small := _act == 4 and (v == 3 or v == 8 or v == 14); _hold = move_toward(_hold, 1.0 if small else 0.0, dt * 0.8)
+	var goal := [row[0], minf(row[1] * hot, 0.15 if small else 9.0), row[2], minf(row[3], 0.15 if small else 9.0), row[4] if v < 6 else 0.0, row[4] if v >= 6 and v < 12 or v >= 14 else 0.0]
 	for i in _layer.size():
 		_layer[i] = move_toward(_layer[i], goal[i], dt * (1.6 if i > 3 and goal[i] > _layer[i] else 0.4))
 		if _tense: _tense.set_sync_stream_volume(i, maxf(linear_to_db(maxf(_layer[i], 0.001)), -60.0))
 	_anthem = move_toward(_anthem, 1.0 if _act == 4 and _tracks.has(&"tense") and _tracks.tense.want > 0.0 else 0.0, dt * 0.5)
 
+## How long a sound is, if it is there.
+func _long(n: StringName, or_else: float) -> float:
+	var st: AudioStream = _stream(_snd[n], 0) if _snd.has(n) and _arrived([n]) else null
+	return st.get_length() if st else or_else
+func _tune() -> float: var one := maxf(_long(&"music_calm", 50.0), 10.0); return ceilf(90.0 / one) * one
+
 func _tick_music(dt: float) -> void:
 	var ph := GameState.phase; var s := Game.siren
 	if ph != _phase:
-		if _phase >= 0 and ph == GameState.Phase.VICTORY: play(&"victory"); _jingle_t = 8.0
-		elif _phase >= 0 and ph == GameState.Phase.DEFEAT: play(&"defeat"); _jingle_t = 6.5
+		if _phase >= 0 and ph == GameState.Phase.VICTORY: play(&"victory"); _jingle_t = _long(&"victory", 8.0)
+		elif _phase >= 0 and ph == GameState.Phase.DEFEAT: play(&"defeat"); _jingle_t = _long(&"defeat", 6.5)
 		if ph == GameState.Phase.MENU or ph == GameState.Phase.PLAYING: _calm_t = 0.0
 		_phase = ph
 	_jingle_t = maxf(_jingle_t - dt, 0.0)
-	var calm := _track(&"calm", &"music_calm", &"Music", 0.35, 0.6); var tense := _track(&"tense", &"tense", &"Music", 0.8, 0.35, -1.0)
-	var boss := _track(&"boss", &"music_boss", &"Music", 0.5, 0.5)
+	var calm := _track(&"calm", &"music_calm", &"Music", 1.5, 0.6); var tense := _track(&"tense", &"tense", &"Music", 0.8, 0.35, -1.0)
+	var boss := _track(&"boss", &"music_boss", &"Music", 1.5, 0.5, 2.0)
 	var relax := _track(&"relax", &"relax", &"Ambience", 0.3, 0.7); var storm := _track(&"storm", &"storm", &"Ambience", 0.5, 0.3)
 	var crimson := _track(&"crimson", &"crimson", &"Ambience", 0.4, 0.4)
 	for t: Track in _tracks.values(): t.want = 0.0
-	if ph == GameState.Phase.BOSS: boss.want = 1.0; crimson.want = 1.0
+	if ph == GameState.Phase.BOSS: boss.want = 1.0; crimson.want = 0.35   # the wind stays under the theme
 	elif ph == GameState.Phase.PLAYING and s and not s.relaxed and not s.dead:
 		var e := s.effective(); var spin := clampf(s.spin_down / 5.0, 0.0, 1.0) if s.spin_down > 0.0 else (1.0 if s.volume > 0 else 0.0)
 		var hot := smoothstep(260.0, 520.0, e)
 		tense.want = (0.6 + 0.4 * smoothstep(0.0, 200.0, e)) * spin
-		storm.want = (0.45 + 0.55 * smoothstep(0.0, 250.0, e)) * (1.0 - hot) * spin; crimson.want = hot * spin
+		storm.want = (0.2 + 0.8 * smoothstep(0.0, 300.0, e)) * (1.0 - hot) * spin; crimson.want = hot * spin
 		_heat = lerpf(_heat, clampf(smoothstep(90.0, 380.0, e) * 0.8 + smoothstep(40.0, 600.0, GameState.kps) * 0.4, 0.0, 1.0), 1.0 - exp(-dt * 0.5))
 		_calm_t = 0.0
 	elif ph == GameState.Phase.PLAYING and s and s.dead: crimson.want = 0.8   # the hush before The Colossus
 	elif _jingle_t <= 0.0:
 		relax.want = 1.0 if ph != GameState.Phase.MENU else 0.6
-		# Two passes of the tune, then half a minute of only birds: Relax Mode can last an hour.
+		# At least a minute and a half of the tune, to the end of a pass, then half a minute of only birds: Relax Mode can last an hour.
 		_calm_t += dt
-		calm.want = 1.0 if ph == GameState.Phase.MENU or fmod(_calm_t, 135.0) < 101.0 else 0.0
+		calm.want = 1.0 if ph == GameState.Phase.MENU or fmod(_calm_t, _tune() + 34.0) < _tune() else 0.0
 		if ph == GameState.Phase.DEFEAT: calm.want = 0.0
 	_tick_layers(dt)
 	_music_lp.cutoff_hz = lerpf(_music_lp.cutoff_hz, 900.0 if _stopped() or (Game.player and Game.player.downed) else 20000.0, 1.0 - exp(-dt * 6.0))

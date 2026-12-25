@@ -329,7 +329,8 @@ func _party(dt: float) -> void:
 		if Game.env: Game.env.flash(1.0, Color(1.0, 0.86, 0.5))
 		if Game.units: Game.units.cheer(8.0)
 		if Game.fx: Game.fx.orbital(global_position + forward() * height * 0.4, 13.0, 4.0); Game.fx.shake(1.8)
-		Audio.play(&"dawn_horn", 2.0)
+		# Its last breath, and what one small bean has to say about it, come first.
+		get_tree().create_timer(3.9, false).timeout.connect(func() -> void: Audio.play(&"dawn_horn", 2.0))
 	_party_t -= dt
 	if _party_t > 0.0 or _party_n > 70 or Game.fx == null: return
 	# Fireworks, but slower than an eye can be hurt by: 71 of them over a dozen seconds.

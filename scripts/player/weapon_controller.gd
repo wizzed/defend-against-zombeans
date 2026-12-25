@@ -422,7 +422,7 @@ func _bang(w: WeaponData, heft: float) -> void:
 	Audio.play(StringName("fire_" + w.id), 0.5 * (w.mk - 1), randf_range(0.97, 1.05) - 0.018 * (w.mk - 1))
 	if w.mode == "spray": return
 	Audio.play(&"gun_crack", lerpf(-15.0, -6.0, heft), lerpf(1.18, 0.9, heft))
-	if heft >= 0.3: Audio.play(&"gun_thump", lerpf(-13.0, 0.0, heft) + 0.6 * (w.mk - 1), lerpf(1.3, 0.82, heft))
+	if heft >= 0.3: Audio.play(&"gun_thump", lerpf(-13.0, -4.0, heft) + 0.6 * (w.mk - 1), lerpf(1.3, 0.82, heft))
 	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-14.0, -5.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
 
 ## The talents at the tips that look at the single shot.
@@ -766,12 +766,12 @@ func _feedback(kills: int, head: bool, armor: bool, cheap := false) -> void:
 		# A dry tick for every kill, climbing while they keep falling. Every so many the climb is crowned with a note of its own.
 		var was := _streak if _streak_t > 0.0 else 0
 		_streak = was + kills; _streak_t = 0.7
-		Audio.play(&"kill_confirm", -6.0 if head else -8.0, 0.7 if cheap else 1.0 + 0.035 * mini(_streak - 1, 12))
+		Audio.play(&"kill_confirm", -6.0 if head else -8.0, 0.7 if cheap else pow(2.0, Audio.TICKS[clampi((_streak - 1) / 2, 0, 5)] / 12.0))
 		for k in range(STREAKS.size() - 1, -1, -1):
 			if was < STREAKS[k] and _streak >= STREAKS[k]: Audio.play(&"kill_streak", -5.0, pow(2.0, [0, 2, 4, 7, 9, 12][k] / 12.0)); break
 	if _snd_hit > 0.0 and kills == 0: return
 	_snd_hit = 0.045
-	Audio.play(&"hit_head" if head else (&"hit_armor" if armor else &"hit_flesh"), -4.0, randf_range(0.95, 1.08))
+	Audio.play(&"hit_head" if head else (&"hit_armor" if armor else &"hit_flesh"), -4.0, randf_range(0.99, 1.01))
 
 ## Kills of ours that did not come through _flush: shells, rockets, frags, blasts and lightning.
 func blast_kills(kills: int) -> void: if kills > 0: _feedback(kills, false, false)

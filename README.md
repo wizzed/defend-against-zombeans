@@ -92,7 +92,7 @@ The design documents hold the original numbers. **`data/*.json` is what the game
 | `data/` | Every weapon, building, zombean, Siren level and achievement |
 | `scripts/` | Game code, grouped by system |
 | `tools/blender/` | Python that builds every model; re-run a script to regenerate its GLBs |
-| `tools/audio/` | Python that synthesizes the sound and music |
+| `tools/sound/` | Physical models of instruments, voices and guns, and the village band that plays the music |
 | `tools/test_all.sh` | All automated suites |
 | `tools/net_test.sh` | Host plus clients on one PC |
 | `tools/lost_test.sh` `tools/save_test.sh` | Dropped connections; saving and continuing |

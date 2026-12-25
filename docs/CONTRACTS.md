@@ -114,7 +114,7 @@ Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), pe
 - `player.take_damage(amount, source, from)`: pass where it came from, or the arrow round the crosshair stays away.
 - `hud.hitmarker(kill, head, n, cheap)`: n zombies died of it, cheap for a sleeper. Blasts report through `weapons.blast_kills(n)`.
 - Player shots pass village walls (kind `wall`): `GadgetSystem.shot_ray(space, from, to, skip)`. Terrain and every other building still stop them, and so are thrown gadgets stopped by walls.
-- Trim: `WeaponKit.dress(model, id, mk)` bolts on `weapons/<id>_mk3` and `_mk5`, built by `tools/blender/weapon_kits.py`. Run it again after changing a gun model or its glow. Extra sound layers: `tools/audio/gun_layers.py`.
+- Trim: `WeaponKit.dress(model, id, mk)` bolts on `weapons/<id>_mk3` and `_mk5`, built by `tools/blender/weapon_kits.py`. Run it again after changing a gun model or its glow. Extra sound layers: `tools/sound/make/guns.py`.
 
 ## Outside (`scripts/systems/objectives.gd`, `data/objectives.json`)
 - `Game.objectives.items` holds everything one can do out there: wrecks, fissures, Dread Banners, supply drops, craters, dropped bags and, in the Canyon, three banners per zone. Host opens, everybody sees; `cmd_take(uid)` finishes one.
@@ -146,7 +146,13 @@ Every gun goes from Mk I to Mk V and then on in endless levels (V+1 to V+20), pe
 
 **Buses:** own trigger (2D `fire_ gun_ hit_ reload` and so on) plays on `Guns`, warnings on `Alerts`, the battle on `SFX`. The battle steps back while you shoot; battle, music and Siren step back for a warning. A new warning belongs in `ALERTS`, a new gun sound in `OWN`.
 
-**Making sounds:** `python tools/audio/build.py [filter]`, then `analyze.py` (each file), `audit.py` (files against each other) and `mixcheck.py` (music per act, worst-case second). Register one-shots with `@S`, long music in a `REG`. The build caps the painful 2.5-6 kHz band for you.
+**Making sounds:** nothing is sampled or bought. `tools/sound/` models how things sound: strings, reeds, brass lips, skins, metal, wood, throats and gunpowder, and a village band plays them. Read `BRIEF.md` first, it holds the key (D minor), the grid and the house rules.
+
+1. `python tools/sound/make/<guns|hands|blasts|creatures|village|siren>.py [filter]` for sounds, `python tools/sound/songs/<battle|anthem|quiet>.py [name]` for music. Everything waits in `build/sound/out`.
+2. `python tools/sound/desk.py [filter]` measures it against `targets.json`: loudness, peaks, clicks, loop seams, lengths. A new family needs a line there.
+3. `python tools/sound/ship.py` puts it into `assets/audio` and takes the old takes out. Then `test_audio`.
+
+**The band and the Siren share one clock:** 90 BPM, the chords go round every 8 bars (`SIREN_LOOP`). Siren stems are 24 bars, battle and anthems 48. A stem must be a whole number of rounds, to the sample. Notes that climb use `Audio.PENTA` (sounds built on D) or `Audio.TICKS` (built on F).
 
 ## Art
 

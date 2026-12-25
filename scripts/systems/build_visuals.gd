@@ -152,7 +152,7 @@ func arrive(b: Building, delay: float, leveled: bool, i: int) -> void:
 func _thump(b: Building, leveled: bool, i: int) -> void:
 	if leveled: b.flash = 1.0; _heat(b); b.model.scale = Vector3(stretch(b.data, b.rot), 1, 1) * Vector3(1.22, 0.62, 1.22)
 	# A long row overlaps with itself, so only every other wall speaks.
-	if i % 2 == 0: Audio.play_at(&"build_upgrade" if leveled else &"build_place", b.position, -2.0 if i > 0 else 0.0, minf(1.35, 0.94 + i * 0.018))
+	if i % 2 == 0: Audio.play_at(&"build_upgrade" if leveled else &"build_place", b.position, -2.0 if i > 0 else 0.0, pow(2.0, Audio.PENTA[mini(i / 4, 5)] / 12.0) if leveled else minf(1.35, 0.94 + i * 0.018))
 	if Game.fx: Game.fx.build_puff(b.position, b.data.size); Game.fx.shake(0.05, b.position)
 
 ## Repaired from afar.

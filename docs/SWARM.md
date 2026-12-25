@@ -34,7 +34,7 @@ A builder's report ends with **"How to check it"**: the exact steps, commands or
 | Build feel | build mode in `player_controller.gd`, `build_ghost.gd`, `build_bar.gd`, `inspect_card.gd` |
 | Defenders | `turret_system.gd`, `turret_shells.gd`, `turret_rig.gd`, `unit_manager.gd`, `soldier*.gd`, `drone*.gd` |
 | World art | `scenery.gd`, `terrain.gd` looks, `environment_controller.gd`, new models |
-| Sound | `audio_manager.gd`, `tools/audio/*`, `assets/audio/*` |
+| Sound | `audio_manager.gd`, `tools/sound/*`, `assets/audio/*` |
 | Enemies | `scripts/boss/{hulk,broodmother,dreadnought,big_enemy}.gd`, `dread_gate.gd`, zombie looks |
 | Save | new `scripts/autoload/run_save.gd` and its menu entry |
 | HUD | `hud.gd`, `hud_status.gd`, `hud_counter.gd`, `hud_messages.gd` |

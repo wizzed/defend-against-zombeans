@@ -87,7 +87,6 @@ func _begin(a: StringName) -> void:
 		&"smash": blow_ring(global_position, SMASH_R, 1.0, float(ACTS[a][1]), 260.0, 0.35)
 		&"charge": _hunt = not _hunt; _chase_t = 0.0; _run = 0.0; _from = global_position; _mown.clear(); struck = true
 		&"bash": blow_disc(global_position + forward() * (radius + 1.0), 3.6, float(ACTS[a][1]), 1000.0, 0.4); _chase_t = 0.0
-		&"die": Audio.play_at(&"miniboss_roar", aim_point(), 4.0, 0.7)
 	if a == &"windup":
 		_unlane(); _lane = GroundWarn.lane(get_parent(), global_position + forward() * radius, global_position + forward() * (CHARGE_RANGE + radius), radius + 0.4)
 	elif a != &"charge": _unlane()

@@ -1,0 +1,1748 @@
+{
+"crimson": {
+"dir": "ambience",
+"n": 1,
+"sec": 18.0,
+"lufs": -23.1,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"relax": {
+"dir": "ambience",
+"n": 1,
+"sec": 22.0,
+"lufs": -27.1,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"storm": {
+"dir": "ambience",
+"n": 1,
+"sec": 15.0,
+"lufs": -25.2,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_boss": {
+"dir": "music",
+"n": 1,
+"sec": 32.0,
+"lufs": -18.7,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_calm": {
+"dir": "music",
+"n": 1,
+"sec": 51.2,
+"lufs": -21.1,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_dawn": {
+"dir": "music",
+"n": 1,
+"sec": 21.33,
+"lufs": -19.3,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_drive": {
+"dir": "music",
+"n": 1,
+"sec": 21.33,
+"lufs": -20.6,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_hero": {
+"dir": "music",
+"n": 1,
+"sec": 21.33,
+"lufs": -19.4,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_tense_1": {
+"dir": "music",
+"n": 1,
+"sec": 21.33,
+"lufs": -20.7,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_tense_2": {
+"dir": "music",
+"n": 1,
+"sec": 21.33,
+"lufs": -21.7,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_thin": {
+"dir": "music",
+"n": 1,
+"sec": 21.33,
+"lufs": -24.7,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"alarm_breach": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.47,
+"lufs": -10.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"artillery_whistle": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.77,
+"lufs": -18.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"boss_die": {
+"dir": "sfx",
+"n": 1,
+"sec": 6.22,
+"lufs": -7.9,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"build_deny": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.3,
+"lufs": -19.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"build_place": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.69,
+"lufs": -14.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"build_sell": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.52,
+"lufs": -16.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"build_upgrade": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.15,
+"lufs": -14.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"chest": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.52,
+"lufs": -16.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"chicken": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.44,
+"lufs": -23.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"coin": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.29,
+"lufs": -19.7,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"coin_shimmer": {
+"dir": "sfx",
+"n": 1,
+"sec": 3.0,
+"lufs": -22.4,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"colossus_hurt": {
+"dir": "sfx",
+"n": 4,
+"sec": 1.24,
+"lufs": -10.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"colossus_roar": {
+"dir": "sfx",
+"n": 3,
+"sec": 4.01,
+"lufs": -8.1,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"colossus_step": {
+"dir": "sfx",
+"n": 4,
+"sec": 1.28,
+"lufs": -9.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"core": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.66,
+"lufs": -18.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"critical": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.14,
+"lufs": -10.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dash": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.41,
+"lufs": -17.2,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dawn_beam": {
+"dir": "sfx",
+"n": 1,
+"sec": 7.15,
+"lufs": -10.0,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dawn_horn": {
+"dir": "sfx",
+"n": 1,
+"sec": 6.33,
+"lufs": -9.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"decoy_music": {
+"dir": "sfx",
+"n": 1,
+"sec": 6.86,
+"lufs": -16.3,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"downed": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.73,
+"lufs": -14.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_charge": {
+"dir": "sfx",
+"n": 3,
+"sec": 1.06,
+"lufs": -17.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_close": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.52,
+"lufs": -11.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_groan": {
+"dir": "sfx",
+"n": 3,
+"sec": 3.28,
+"lufs": -14.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_hit": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.84,
+"lufs": -11.1,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_loop": {
+"dir": "sfx",
+"n": 1,
+"sec": 6.0,
+"lufs": -21.0,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"dread_open": {
+"dir": "sfx",
+"n": 1,
+"sec": 4.99,
+"lufs": -11.9,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_shot": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.48,
+"lufs": -12.0,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dread_wake": {
+"dir": "sfx",
+"n": 1,
+"sec": 3.02,
+"lufs": -12.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"drone_deliver": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.53,
+"lufs": -22.9,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"drone_grab": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.11,
+"lufs": -23.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"dry_fire": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.07,
+"lufs": -22.3,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"emote": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.44,
+"lufs": -17.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"explosion_acid": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.67,
+"lufs": -11.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"explosion_big": {
+"dir": "sfx",
+"n": 4,
+"sec": 1.6,
+"lufs": -7.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"explosion_emp": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.8,
+"lufs": -11.3,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"explosion_frost": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.49,
+"lufs": -11.7,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"explosion_holy": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.17,
+"lufs": -10.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"explosion_medium": {
+"dir": "sfx",
+"n": 4,
+"sec": 1.03,
+"lufs": -9.0,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"explosion_small": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.45,
+"lufs": -10.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_acidhose": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.4,
+"lufs": -15.8,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"fire_arccannon": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.25,
+"lufs": -12.0,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_autoflak": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.4,
+"lufs": -10.8,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_autopistol": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.1,
+"lufs": -13.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_carbine": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.17,
+"lufs": -12.7,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_cryo": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.4,
+"lufs": -16.9,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"fire_doublebarrel": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.52,
+"lufs": -9.5,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_flamethrower": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.4,
+"lufs": -15.1,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"fire_grenadelauncher": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.24,
+"lufs": -11.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_magnum": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.43,
+"lufs": -10.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_marksman": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.39,
+"lufs": -11.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_minigun": {
+"dir": "sfx",
+"n": 6,
+"sec": 0.11,
+"lufs": -13.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_pistol": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.14,
+"lufs": -13.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_plasmasmgs": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.12,
+"lufs": -14.1,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_pulsedmr": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.29,
+"lufs": -11.9,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_pump": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.5,
+"lufs": -10.3,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_railgun": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.86,
+"lufs": -9.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_revolvers": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.22,
+"lufs": -12.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_rocketpod": {
+"dir": "sfx",
+"n": 3,
+"sec": 1.26,
+"lufs": -10.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_scrapsmg": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.11,
+"lufs": -14.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_sniper": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.79,
+"lufs": -8.9,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"fire_vector": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.07,
+"lufs": -14.3,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"flare": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.47,
+"lufs": -14.2,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"footstep": {
+"dir": "sfx",
+"n": 8,
+"sec": 0.17,
+"lufs": -26.3,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"gate": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.65,
+"lufs": -19.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"grenade_bounce": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.09,
+"lufs": -20.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"grinder_loop": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.6,
+"lufs": -19.1,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"groan_apex": {
+"dir": "sfx",
+"n": 4,
+"sec": 2.01,
+"lufs": -15.0,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"groan_bloater": {
+"dir": "sfx",
+"n": 5,
+"sec": 1.38,
+"lufs": -17.9,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"groan_heavy": {
+"dir": "sfx",
+"n": 5,
+"sec": 1.06,
+"lufs": -17.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"groan_runner": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.77,
+"lufs": -18.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"groan_shambler": {
+"dir": "sfx",
+"n": 5,
+"sec": 1.28,
+"lufs": -19.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"gun_body": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.16,
+"lufs": -14.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"gun_crack": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.04,
+"lufs": -16.0,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"gun_ricochet": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.2,
+"lufs": -19.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"gun_sub": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.63,
+"lufs": -12.7,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"gun_thump": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.32,
+"lufs": -12.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"harvest": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.32,
+"lufs": -17.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"heal": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.62,
+"lufs": -20.8,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"heart": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.96,
+"lufs": -16.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"heartbeat": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.3,
+"lufs": -13.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"herald_horn": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.45,
+"lufs": -15.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"hit_armor": {
+"dir": "sfx",
+"n": 6,
+"sec": 0.35,
+"lufs": -17.1,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"hit_flesh": {
+"dir": "sfx",
+"n": 6,
+"sec": 0.09,
+"lufs": -20.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"hit_head": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.09,
+"lufs": -15.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"horde_close": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.8,
+"lufs": -13.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"horde_far": {
+"dir": "sfx",
+"n": 1,
+"sec": 9.0,
+"lufs": -22.1,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"horde_howl": {
+"dir": "sfx",
+"n": 5,
+"sec": 2.96,
+"lufs": -18.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"horde_loop": {
+"dir": "sfx",
+"n": 1,
+"sec": 6.0,
+"lufs": -21.1,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"horde_roar": {
+"dir": "sfx",
+"n": 3,
+"sec": 2.95,
+"lufs": -11.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"hurt": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.32,
+"lufs": -15.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"jump": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.26,
+"lufs": -21.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"jump_pad": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.82,
+"lufs": -13.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"kill_confirm": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.06,
+"lufs": -17.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"kill_crowd": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.25,
+"lufs": -11.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"kill_pop": {
+"dir": "sfx",
+"n": 8,
+"sec": 0.14,
+"lufs": -17.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"kill_pop_big": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.27,
+"lufs": -12.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"kill_streak": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.66,
+"lufs": -14.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"land": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.24,
+"lufs": -19.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"leaper": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.69,
+"lufs": -16.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"mine_arm": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.58,
+"lufs": -19.0,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"miniboss_die": {
+"dir": "sfx",
+"n": 2,
+"sec": 2.21,
+"lufs": -9.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"miniboss_roar": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.9,
+"lufs": -10.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"miniboss_warn": {
+"dir": "sfx",
+"n": 1,
+"sec": 3.25,
+"lufs": -10.8,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"minigun_spin": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.0,
+"lufs": -20.1,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"minigun_spindown": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.8,
+"lufs": -20.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"minigun_spinup": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.42,
+"lufs": -19.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"orbital_beam": {
+"dir": "sfx",
+"n": 1,
+"sec": 5.38,
+"lufs": -9.1,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"overdrive_off": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.11,
+"lufs": -16.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"overdrive_on": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.62,
+"lufs": -10.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"overheat": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.3,
+"lufs": -16.2,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"ping": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.72,
+"lufs": -17.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"portal": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.51,
+"lufs": -13.9,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_done": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.3,
+"lufs": -19.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_energy": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.5,
+"lufs": -19.2,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_heavy": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.82,
+"lufs": -17.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_rifle": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.33,
+"lufs": -19.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_shotgun": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.23,
+"lufs": -19.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_sidearm": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.97,
+"lufs": -19.2,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_smg": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.07,
+"lufs": -19.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"reload_spray": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.76,
+"lufs": -19.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"repair": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.2,
+"lufs": -18.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"revive": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.09,
+"lufs": -14.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"rib_open": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.7,
+"lufs": -10.8,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"sapper_fuse": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.0,
+"lufs": -16.1,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"scrap": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.18,
+"lufs": -20.5,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"shield_break": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.03,
+"lufs": -10.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"shield_hit": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.37,
+"lufs": -17.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"shield_up": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.41,
+"lufs": -15.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"shop_ping": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.57,
+"lufs": -19.9,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_blowout": {
+"dir": "sfx",
+"n": 1,
+"sec": 3.09,
+"lufs": -7.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_explode": {
+"dir": "sfx",
+"n": 1,
+"sec": 4.79,
+"lufs": -7.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_jammed": {
+"dir": "sfx",
+"n": 1,
+"sec": 0.52,
+"lufs": -15.2,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_pulse": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.63,
+"lufs": -21.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_redline": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.77,
+"lufs": -10.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_relax": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.71,
+"lufs": -14.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_shift": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.45,
+"lufs": -18.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_start": {
+"dir": "sfx",
+"n": 1,
+"sec": 3.09,
+"lufs": -12.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"soldier_down": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.58,
+"lufs": -18.7,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"soldier_spawn": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.38,
+"lufs": -19.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"spit_land": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.54,
+"lufs": -17.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"spitter": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.67,
+"lufs": -16.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"stampede_loop": {
+"dir": "sfx",
+"n": 1,
+"sec": 6.0,
+"lufs": -17.0,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"throw": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.32,
+"lufs": -20.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"thunder": {
+"dir": "sfx",
+"n": 2,
+"sec": 3.73,
+"lufs": -14.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"turret_arc": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.24,
+"lufs": -14.1,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_bullet": {
+"dir": "sfx",
+"n": 6,
+"sec": 0.08,
+"lufs": -17.3,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_flame": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.56,
+"lufs": -18.4,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_flame_loop": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.2,
+"lufs": -20.2,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"turret_frost": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.51,
+"lufs": -17.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_heavy": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.14,
+"lufs": -14.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_laser": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.36,
+"lufs": -19.5,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_laser_loop": {
+"dir": "sfx",
+"n": 1,
+"sec": 2.0,
+"lufs": -21.2,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"turret_rail": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.42,
+"lufs": -12.8,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"turret_shell": {
+"dir": "sfx",
+"n": 4,
+"sec": 0.37,
+"lufs": -11.9,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"upgrade": {
+"dir": "sfx",
+"n": 1,
+"sec": 1.0,
+"lufs": -11.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"wall_break": {
+"dir": "sfx",
+"n": 3,
+"sec": 1.04,
+"lufs": -10.0,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"wall_hit": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.3,
+"lufs": -16.2,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"weapon_swap": {
+"dir": "sfx",
+"n": 3,
+"sec": 0.24,
+"lufs": -21.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"zip": {
+"dir": "sfx",
+"n": 2,
+"sec": 0.89,
+"lufs": -14.1,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"zombie_alert": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.52,
+"lufs": -18.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"zombie_attack": {
+"dir": "sfx",
+"n": 5,
+"sec": 0.35,
+"lufs": -17.5,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"zombie_calm": {
+"dir": "sfx",
+"n": 6,
+"sec": 1.1,
+"lufs": -22.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"siren_t1": {
+"dir": "siren",
+"n": 1,
+"sec": 21.33,
+"lufs": -14.7,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"siren_t2": {
+"dir": "siren",
+"n": 1,
+"sec": 21.33,
+"lufs": -14.9,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"siren_t3": {
+"dir": "siren",
+"n": 1,
+"sec": 21.33,
+"lufs": -13.3,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"siren_t4": {
+"dir": "siren",
+"n": 1,
+"sec": 21.33,
+"lufs": -14.9,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"siren_t5": {
+"dir": "siren",
+"n": 1,
+"sec": 21.33,
+"lufs": -12.3,
+"channels": 1,
+"loop": true,
+"fast": false
+},
+"act_rise": {
+"dir": "ui",
+"n": 1,
+"sec": 2.56,
+"lufs": -14.6,
+"channels": 2,
+"loop": false,
+"fast": false
+},
+"defeat": {
+"dir": "ui",
+"n": 1,
+"sec": 5.54,
+"lufs": -13.6,
+"channels": 2,
+"loop": false,
+"fast": false
+},
+"front_lost": {
+"dir": "ui",
+"n": 1,
+"sec": 3.52,
+"lufs": -12.7,
+"channels": 2,
+"loop": false,
+"fast": false
+},
+"front_push": {
+"dir": "ui",
+"n": 1,
+"sec": 2.99,
+"lufs": -12.1,
+"channels": 2,
+"loop": false,
+"fast": false
+},
+"milestone": {
+"dir": "ui",
+"n": 1,
+"sec": 1.85,
+"lufs": -12.6,
+"channels": 2,
+"loop": false,
+"fast": false
+},
+"ui_buy": {
+"dir": "ui",
+"n": 1,
+"sec": 0.84,
+"lufs": -16.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"ui_click": {
+"dir": "ui",
+"n": 3,
+"sec": 0.07,
+"lufs": -21.6,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"ui_close": {
+"dir": "ui",
+"n": 1,
+"sec": 0.26,
+"lufs": -21.4,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"ui_count": {
+"dir": "ui",
+"n": 2,
+"sec": 0.04,
+"lufs": -27.7,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"ui_deny": {
+"dir": "ui",
+"n": 1,
+"sec": 0.26,
+"lufs": -19.3,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"ui_hover": {
+"dir": "ui",
+"n": 3,
+"sec": 0.05,
+"lufs": -28.5,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"ui_open": {
+"dir": "ui",
+"n": 1,
+"sec": 0.39,
+"lufs": -20.5,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"ui_slider": {
+"dir": "ui",
+"n": 3,
+"sec": 0.04,
+"lufs": -28.6,
+"channels": 1,
+"loop": false,
+"fast": true
+},
+"ui_unlock": {
+"dir": "ui",
+"n": 1,
+"sec": 1.05,
+"lufs": -15.8,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"victory": {
+"dir": "ui",
+"n": 1,
+"sec": 7.54,
+"lufs": -11.5,
+"channels": 2,
+"loop": false,
+"fast": false
+}
+}

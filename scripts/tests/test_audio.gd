@@ -58,16 +58,18 @@ func _files() -> void:
 	var t := Time.get_ticks_usec(); var bad := []; var loops := 0; var n := 0; var worst := 0
 	for s in Audio._snd.values():
 		for i in s.paths.size():
-			var u := Time.get_ticks_usec(); var st: AudioStreamWAV = Audio._stream(s, i); worst = maxi(worst, Time.get_ticks_usec() - u); n += 1
+			var u := Time.get_ticks_usec(); var st := Audio._stream(s, i); worst = maxi(worst, Time.get_ticks_usec() - u); n += 1
 			if st == null: bad.append(s.paths[i]); continue
 			if s.loop:
 				loops += 1
-				if st.loop_mode != AudioStreamWAV.LOOP_FORWARD or absf(st.loop_end / float(st.mix_rate) - st.get_length()) > 0.001: bad.append("loop " + s.name)
+				if st is AudioStreamWAV and (st.loop_mode != AudioStreamWAV.LOOP_FORWARD or absf(st.loop_end / float(st.mix_rate) - st.get_length()) > 0.001) or st is AudioStreamOggVorbis and not st.loop: bad.append("loop " + s.name)
 	check(bad.is_empty(), "%d streams load, %d loops set (%.0f ms, worst %.1f ms) %s" % [n, loops, (Time.get_ticks_usec() - t) / 1000.0, worst / 1000.0, bad])
-	var len0 := 0
-	for i in 5: var w: AudioStreamWAV = Audio._stream(Audio._snd[StringName("siren_t%d" % (i + 1))], 0); len0 = w.loop_end if i == 0 else len0; check(w.loop_end == len0 and w.mix_rate == 22050, "stem %d is %d frames" % [i + 1, w.loop_end])
-	var tn: AudioStreamWAV = Audio._stream(Audio._snd[&"music_tense_2"], 0)
-	check(absf(tn.get_length() - len0 / 22050.0) < 0.0001, "drums and horns share one loop length (%.4f s)" % tn.get_length())
+	# Horns and drums run side by side for hours: every stem is a whole number of rounds of the chords, to the sample.
+	for g: Array in [["siren_t1", "siren_t2", "siren_t3", "siren_t4", "siren_t5"], Audio.STEMS]:
+		var one := 0.0
+		for n_: String in g:
+			var l := Audio._stream(Audio._snd[StringName(n_)], 0).get_length(); one = l if one == 0.0 else one; var r := l / Audio.SIREN_LOOP
+			check(absf(l - one) < 0.00005 and absf(r - roundf(r)) < 0.00001 and r > 0.5, "%s: %.5f s, %.5f rounds" % [n_, l, r])
 	Audio.play(&"no_such_sound"); Audio.play_at(&"nor_this", Vector3.ONE); Audio.ui(&"nope"); Audio.loop_start(1, &"nothing"); Audio.loop_stop(99)
 	await get_tree().process_frame
 	check(true, "missing sounds are silent")
