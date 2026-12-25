@@ -339,7 +339,7 @@ func _party(dt: float) -> void:
 	var sky := home + Vector3.UP * randf_range(14.0, 34.0)
 	Game.fx.explosion(sky, randf_range(4.0, 8.0), [&"holy", &"holy", &"fire", &"emp", &"frost"][randi() % 5])
 	for k in 4: Game.fx.glint(home + Vector3(randf_range(-8, 8), randf_range(1, 10), randf_range(-8, 8)), "usd")
-	if _party_n % 7 == 0: Audio.play_at(&"explosion_holy", sky, 4.0, randf_range(0.8, 1.2))
+	if _party_n % 7 == 0: Audio.play_at(&"explosion_holy", sky, 4.0, Audio.dice.randf_range(0.8, 1.2))
 	if _party_n % 3 == 0: Game.fx.explosion(global_position + forward() * randf_range(0.0, height) + Vector3(randf_range(-5, 5), 3, randf_range(-5, 5)), 8.0, &"holy")
 
 func _begin(a: StringName) -> void:

@@ -121,7 +121,7 @@ func _fly_rockets(dt: float) -> void:
 		var m: Vector3 = s.b.top() + s.side; var far := m.distance_to(s.to)
 		Game.units.rockets.launch(m, s.to, clampf(far / 42.0, 0.9, 2.4), clampf(far * 0.3, 9.0, 30.0), TurretShells.Kind.MORTAR, 5.0, s.dmg, HordeManager.Src.UNIT)
 		if Game.fx: Game.fx.muzzle(m, Vector3.UP, 2.6)
-		Audio.play_at(&"fire_rocketpod", m, 2.0, randf_range(0.8, 1.0))
+		Audio.play_at(&"fire_rocketpod", m, 2.0, Audio.dice.randf_range(0.8, 1.0))
 
 # ---------------------------------------------------------------- Breach Squad: shields down, everybody down
 

@@ -218,7 +218,7 @@ func ev_bolt(i: int, to: Vector3, peer: int) -> void:
 
 ## The Sound lane's own files when they are in, the old stand-ins until then.
 func _say(want: StringName, old: StringName, at: Vector3, db: float, pitch: float) -> void:
-	if Audio.has(want): Audio.play_at(want, at, db, randf_range(0.95, 1.05))
+	if Audio.has(want): Audio.play_at(want, at, db, Audio.dice.randf_range(0.95, 1.05))
 	elif old != &"": Audio.play_at(old, at, db, pitch)
 
 func _fly(dt: float) -> void:

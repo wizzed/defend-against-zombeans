@@ -113,7 +113,7 @@ func flash(strength := 1.0, color := Color(0.8, 0.86, 1.0)) -> void:
 ## Distant lightning with its thunder.
 func lightning() -> void:
 	flash(randf_range(0.5, 0.8))
-	get_tree().create_timer(randf_range(0.4, 1.6)).timeout.connect(func() -> void: Audio.play(&"thunder", -6.0, randf_range(0.85, 1.1)))
+	get_tree().create_timer(randf_range(0.4, 1.6)).timeout.connect(func() -> void: Audio.play(&"thunder", -6.0, Audio.dice.randf_range(0.85, 1.1)))
 
 ## Jump to the current target mood without blending.
 func snap() -> void: mood = _target(); _day = _day_goal(); _apply()

@@ -307,7 +307,7 @@ func _on_fired(n: int) -> void:
 					for k in mini(w.pellets, 4):
 						var jig := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * deg_to_rad(w.spread) * from.distance_to(end) if w.pellets > 1 else Vector3.ZERO
 						Game.fx.tracer(from, end + jig, tone, WeaponController.trace_width(w))
-	Audio.play_at(StringName("shot_" + w.id), from, -4.0, randf_range(0.96, 1.04))
+	Audio.play_at(StringName("shot_" + w.id), from, -4.0, Audio.dice.randf_range(0.96, 1.04))
 
 func emote(n: String) -> void:
 	_emote = n; _emote_t = RunSync.EMOTE_TIME

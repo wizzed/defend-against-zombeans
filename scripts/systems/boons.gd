@@ -526,7 +526,7 @@ func ev_pops(kinds: PackedInt32Array, pts: PackedVector3Array, r: PackedFloat32A
 	for k in pts.size():
 		if kinds[k] == POP: Game.fx.explosion(pts[k], r[k], &"fire", 0.15)
 		elif kinds[k] == GOO: Game.fx.explosion(pts[k], r[k], &"acid", 0.15)
-	Audio.play_at(&"explosion_small", pts[0], -8.0, randf_range(1.1, 1.4))
+	Audio.play_at(&"explosion_small", pts[0], -8.0, Audio.dice.randf_range(1.1, 1.4))
 
 # ---------------------------------------------------------------- what is taken
 

@@ -235,7 +235,7 @@ func hurt(b: Building, amount: float) -> void:
 	b.flash = clampf(0.35 + amount / b.max_hp() * 6.0, 0.35, 1.0)
 	b.shake = clampf(0.03 + amount / b.max_hp() * 1.5, 0.03, 0.22)
 	_heat(b)
-	Audio.play_at(&"build_hit", b.position, -6.0, randf_range(0.9, 1.1))
+	Audio.play_at(&"build_hit", b.position, -6.0, Audio.dice.randf_range(0.9, 1.1))
 
 func _heat(b: Building) -> void:
 	if not _hot.has(b): _hot.append(b)

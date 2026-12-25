@@ -539,7 +539,7 @@ func overkill() -> float:
 
 func _sfx(id: StringName, p: Vector3, cam_d: float, gap := 0.06, reach := 90.0) -> void:
 	if cam_d > reach or _t - _heard.get(id, -9.0) < gap: return
-	_heard[id] = _t; Audio.play_at(id, p, 0.0, randf_range(0.94, 1.07))
+	_heard[id] = _t; Audio.play_at(id, p, 0.0, Audio.dice.randf_range(0.94, 1.07))
 
 func _fire(r: TurretRig, t: int, p: Vector3, h: HordeManager) -> void:
 	var fx := Game.fx; var see := fx != null and (r.cam_d < 130.0 or force_near) and not (_hidden(r.eye) and _hidden(p))

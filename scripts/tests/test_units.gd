@@ -80,19 +80,19 @@ func _fight() -> void:
 		check(absf(got / row[1] - 1.0) < 0.15, "%s: %.1f dps each, design %.0f" % [row[0], got, row[1]])
 	_wipe(); bs.place_free("barracks", Vector3(0, 0, -40)); _run(4.0)
 	for k in 30: h.spawn(0, randf_range(-10, 10), -75)
-	var hp0 := 0.0
-	for k in 40:
-		_run(0.5)
-		# One that is tough enough to get a bite in.
-		if k == 6: h.hp[h.spawn(0, _men()[0].pos.x + 1.0, _men()[0].pos.z)] = 4000.0
-		for s in _men(): hp0 = maxf(hp0, s.max_hp - s.hp)
-	check(h.alive_count < 12, "three riflemen thin out a small wave (%d of 30 left)" % h.alive_count)
-	check(hp0 > 0.0, "zombies do fight back (worst wound %.0f)" % hp0)
+	_run(20.0); check(h.alive_count < 12, "three riflemen thin out a small wave (%d of 30 left)" % h.alive_count)
 	h.clear(); pins.clear(); h.relaxed = true; _run(16.0); var naps := 0
 	for s in _men(): naps += int(s.nap > 0.9)
 	check(naps >= 2, "they nap in Relax Mode (%d)" % naps)
 	var i := _dummy(0, -56); h.tick(); _run(3.0)
 	check(h.hp[i] > 1e7 - 1.0, "and do not shoot")
+	# Riflemen back away from one that comes close, so four tough ones close in from every side.
+	_wipe(); h.relaxed = false; bs.place_free("barracks", Vector3(0, 0, -40)); _run(4.0); var hp0 := 0.0
+	for q in 4: h.hp[h.spawn(0, _men()[0].pos.x + cos(q * PI / 2), _men()[0].pos.z + sin(q * PI / 2))] = 4000.0
+	for k in 20:
+		_run(0.5)
+		for s in _men(): hp0 = maxf(hp0, s.max_hp - s.hp)
+	check(hp0 > 0.0, "zombies do fight back (worst wound %.0f)" % hp0)
 
 func _posts() -> void:
 	print("--- posts and walls")
@@ -112,9 +112,9 @@ func _posts() -> void:
 	bs.place_free("citadel", Vector3(-14, 0, -38)); bs.place_free("citadel", Vector3(-14, 0, -54))
 	bs.place_free("barracks", Vector3(0, 0, -30))
 	for x in range(-24, 25, 4): bs.place_free("steel_wall", Vector3(x, 0, -44))
-	bs.place_free("rally_flag", Vector3(0, 0, -56)); _run(30.0); worst = 0.0
-	for p in um.soldier_positions(): worst = maxf(worst, Vector2(p.x, p.z + 56).length())
-	check(worst < 9.0, "they get past a wall (furthest %.1f m)" % worst)
+	bs.place_free("rally_flag", Vector3(0, 0, -56)); _run(30.0); worst = 0.0; var past := 0
+	for p in um.soldier_positions(): worst = maxf(worst, Vector2(p.x, p.z + 56).length()); past += int(p.z < -45.5)
+	check(past == um.soldier_count() and past > 0 and worst < 12.0, "they get past a wall (%d of %d, furthest %.1f m)" % [past, um.soldier_count(), worst])
 	_wipe()
 
 func _heal() -> void:

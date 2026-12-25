@@ -382,7 +382,7 @@ func _physics_process(dt: float) -> void:
 	_bob_amt = lerpf(_bob_amt, clampf(Vector2(velocity.x, velocity.z).length() / SPRINT, 0.0, 1.2) if is_on_floor() else 0.0, 1.0 - exp(-9.0 * dt))
 	var before := _bob
 	_bob += Vector2(velocity.x, velocity.z).length() * dt * 1.55
-	if is_on_floor() and _bob_amt > 0.15 and int(before / PI) != int(_bob / PI): Audio.play(&"step", -14.0 + (3.0 if sprinting else 0.0), randf_range(0.92, 1.08))
+	if is_on_floor() and _bob_amt > 0.15 and int(before / PI) != int(_bob / PI): Audio.play(&"step", -14.0 + (3.0 if sprinting else 0.0), Audio.dice.randf_range(0.92, 1.08))
 	if can_act():
 		# The horde needs this every tick or it forgets we exist.
 		if Game.horde and not left_alone(): Game.horde.add_attractor(global_position, HordeManager.sense(global_position), self, 0.6, true)
@@ -623,7 +623,7 @@ func take_damage(amount: float, source: StringName = &"contact", from := Vector3
 	Pad.rumble(clampf(amount / 30.0, 0.25, 0.8), clampf(amount / 45.0, 0.0, 0.9), 0.12 if amount < 12.0 else 0.28)
 	if amount >= 12.0: add_shake(clampf(amount * 0.012, 0.15, 0.6))
 	_hurt_snd -= amount
-	if _hurt_snd <= 0.0: _hurt_snd = 9.0; Audio.play(&"hurt", -3.0, randf_range(0.94, 1.06)); rig.flinch()
+	if _hurt_snd <= 0.0: _hurt_snd = 9.0; Audio.play(&"hurt", -3.0, Audio.dice.randf_range(0.94, 1.06)); rig.flinch()
 	if hp <= 0.0: _go_down()
 
 var _hurt_snd := 0.0
@@ -909,7 +909,7 @@ func ray(from: Vector3, to: Vector3, mask := 3) -> Dictionary:
 func set_build_mode(on: bool) -> void:
 	if on == build_mode: return
 	build_mode = on; picking = false; _mouse_dirty = true
-	if on and not virtual_input and not Pad.active: open_menu()
+	if on and (not virtual_input or Game.flag("film")) and not Pad.active: open_menu()
 	_run_from = Vector3.INF; _held.clear(); orders = {}; note_ok = false; _sale = ""; _sale_b = null; _sold_uid = -1; hold_progress = 0.0
 	if not on: _set_overhead(false); _hide_ghost()
 	_say("")
@@ -924,7 +924,7 @@ func open_menu() -> void:
 	if not overhead: _cursor = get_viewport().get_visible_rect().size * 0.5
 ## Something was chosen: the menu goes, the hologram comes.
 func picked() -> void: picking = false; _mouse_dirty = true
-func menu_open() -> bool: return build_mode and (picking or Pad.active or virtual_input)
+func menu_open() -> bool: return build_mode and (picking or Pad.active or (virtual_input and not Game.flag("film")))
 
 ## The build bar calls this for the card in front.
 func select_building(id: String) -> void:

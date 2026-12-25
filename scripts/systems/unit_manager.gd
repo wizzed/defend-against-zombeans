@@ -509,7 +509,7 @@ func _vault(s: Soldier, nx: float, nz: float, d: float) -> void:
 
 func _sfx(id: StringName, p: Vector3) -> void:
 	if _t - _heard.get(id, -9.0) < 0.07: return
-	_heard[id] = _t; Audio.play_at(id, p, -3.0, randf_range(0.93, 1.08))
+	_heard[id] = _t; Audio.play_at(id, p, -3.0, Audio.dice.randf_range(0.93, 1.08))
 
 func _shoot(q: Squad, s: Soldier, h: HordeManager, dt: float) -> void:
 	s.cd -= dt

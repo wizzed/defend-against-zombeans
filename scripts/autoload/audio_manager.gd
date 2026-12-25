@@ -83,6 +83,8 @@ const ALIAS := {
 const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_blowout": [16.0, 2.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 2.0],
 	&"boss_die": [12.0, 6.5], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 1.6], &"dread_open": [4.0, 2.5],
 	&"victory": [30.0, 7.0], &"defeat": [30.0, 5.5]}
+## Sound rolls its own dice. With the dice of the game, one sound more or less would change how a seed plays out.
+var dice := RandomNumberGenerator.new()
 ## The minor ladder over D, the key of everything that plays: coins climb it. TICKS are the same notes from F, for the kill tick.
 const PENTA: Array[int] = [0, 3, 5, 7, 10, 12]
 const TICKS: Array[int] = [0, 2, 4, 7, 9, 12]
@@ -387,14 +389,14 @@ func _stream(s: Snd, i: int) -> AudioStream:
 # ---------------------------------------------------------------- voices
 
 func _start(s: Snd, pool: Pool, now: int, vol: float, pitch: float, pos: Vector3, d: float) -> void:
-	var n := s.paths.size(); var v := randi() % n
+	var n := s.paths.size(); var v := dice.randi() % n
 	if n > 1 and v == s.last_var: v = (v + 1) % n
 	var st := _stream(s, v)
 	if st == null: return
 	var k := _voice(pool, s, now)
 	if k < 0: s.skipped += 1; return
 	if s.name == &"coin": pitch = _coin_pitch(now); vol -= clampf(_coin_heat * 0.12, 0.0, 6.0)
-	elif s.jitter > 0.0: pitch *= 1.0 + randf_range(-s.jitter, s.jitter)
+	elif s.jitter > 0.0: pitch *= 1.0 + dice.randf_range(-s.jitter, s.jitter)
 	# Voices we refused add a little weight to the one that speaks: 500 pops sound bigger than 5.
 	if s.skipped > 0: vol += minf(log(1.0 + s.skipped) * 0.9, 3.5); s.skipped = 0
 	s.last = now; s.last_d = d; s.last_var = v
@@ -496,7 +498,7 @@ func _give_player(l: Loop) -> bool:
 	l.p.set("bus", _bus_of(l.snd, l.spatial))
 	if l.spatial: l.p.unit_size = l.snd.reach * 0.13; l.p.max_distance = l.snd.reach * 1.3; l.p.position = l.pos
 	l.p.set("stream", st); l.p.set("volume_db", -60.0)
-	l.p.call("play", randf() * st.get_length() * 0.9)   # two flamers side by side must not phase
+	l.p.call("play", dice.randf() * st.get_length() * 0.9)   # two flamers side by side must not phase
 	return true
 
 # ---------------------------------------------------------------- every frame
@@ -727,10 +729,10 @@ func _tick_world(dt: float) -> void:
 		for k in range(0, n, maxi(1, n / 12)): c += h.pos_of(ids[k]) - _ear; m += 1
 		loop_start("~horde", &"horde_loop", _ear + c / m, lerpf(-16.0, 1.0, sqrt(clampf(n / 150.0, 0.0, 1.0))) - (9.0 if h.relaxed else 0.0))
 	if n == 0 or _groan_t > 0.0: return
-	var id := ids[randi() % n]; var t := h.tier[id]
-	if h.relaxed: play_at(&"zombie_calm", h.pos_of(id)); _groan_t = randf_range(2.5, 6.0); return
-	play_at(&"zombie_alert" if randf() < 0.15 else StringName("groan_" + DB.tiers[t].id), h.pos_of(id) + Vector3.UP * 1.2)
-	_groan_t = randf_range(0.35, 1.1) * lerpf(2.2, 1.0, clampf(n / 40.0, 0.0, 1.0))
+	var id := ids[dice.randi() % n]; var t := h.tier[id]
+	if h.relaxed: play_at(&"zombie_calm", h.pos_of(id)); _groan_t = dice.randf_range(2.5, 6.0); return
+	play_at(&"zombie_alert" if dice.randf() < 0.15 else StringName("groan_" + DB.tiers[t].id), h.pos_of(id) + Vector3.UP * 1.2)
+	_groan_t = dice.randf_range(0.35, 1.1) * lerpf(2.2, 1.0, clampf(n / 40.0, 0.0, 1.0))
 
 ## Kills pop even if nobody calls play_at(&"kill_pop"). Steps aside as soon as somebody does.
 func _auto_pops(h: HordeManager) -> void:
@@ -738,7 +740,7 @@ func _auto_pops(h: HordeManager) -> void:
 	var s: Snd = _snd.get(&"kill_pop")
 	if got <= 0 or s == null or Time.get_ticks_msec() - s.asked < 3000: return
 	var ids := h.in_radius(_ear, 60.0, 24)
-	play_at(&"kill_pop", h.pos_of(ids[randi() % ids.size()]) if ids.size() > 0 else _ear + Vector3(randf_range(-25, 25), 0, randf_range(-25, 25)), minf(got * 0.05, 3.0))
+	play_at(&"kill_pop", h.pos_of(ids[dice.randi() % ids.size()]) if ids.size() > 0 else _ear + Vector3(dice.randf_range(-25, 25), 0, dice.randf_range(-25, 25)), minf(got * 0.05, 3.0))
 	s.asked = -100000
 
 ## Grinders hum and relay sirens join the song without anyone wiring them up.
@@ -770,14 +772,14 @@ func _tick_crowd(h: HordeManager) -> void:
 	var mid: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; var edge := mid.duplicate()
 	var all := 0.0; var all_at := PackedFloat32Array([0, 0, 0, 0]); var all_mid := mid.duplicate(); var caller := Vector3.INF; var seen := 0
 	for l: PackedInt32Array in h.lists:
-		for k in range(randi() % step, l.size(), step):
+		for k in range(dice.randi() % step, l.size(), step):
 			var i := l[k]; var p := Vector3(h.px[i], h.py[i], h.pz[i]); var w := step
 			var q := posmod(roundi(atan2(p.x - _ear.x, _ear.z - p.z) / (PI * 0.5)), 4)
 			all += w; all_at[q] += w; all_mid[q] += p * w
 			var out := b.border_distance(p)
 			if out > 35.0:
 				seen += 1
-				if randi() % seen == 0: caller = p
+				if dice.randi() % seen == 0: caller = p
 			if out < 4.0 or p.z < h.veil_z: continue
 			run[q] += w; mid[q] += p * w; lead[q] = minf(lead[q], out)
 			if out < 24.0: near[q] += w; edge[q] += p * w
@@ -798,7 +800,7 @@ func _tick_crowd(h: HordeManager) -> void:
 	var c: Vector3 = all_mid[busiest] / all_at[busiest]
 	_far_pos = c if _far_pos == Vector3.ZERO else _far_pos.lerp(c, 0.25)
 	loop_start("~far", &"horde_far", _far_pos, lerpf(-17.0, -1.0, sqrt(clampf(all / 1500.0, 0.0, 1.0))))
-	if _howl_t <= 0.0 and caller != Vector3.INF: _howl_t = randf_range(4.0, 11.0); play_at(&"horde_howl", caller + Vector3.UP * 2.0, 2.0)
+	if _howl_t <= 0.0 and caller != Vector3.INF: _howl_t = dice.randf_range(4.0, 11.0); play_at(&"horde_howl", caller + Vector3.UP * 2.0, 2.0)
 
 func _on_surge() -> void:
 	if _surge_cd > 0.0 or not GameState.active() or _far_pos == Vector3.ZERO: return
