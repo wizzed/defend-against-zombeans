@@ -28,11 +28,10 @@ def words(im, xy, t, size, fill, stroke, lip):
     if lip: d.text((x, y + size * .085), t, font=f, fill=lip, anchor="mm", stroke_width=stroke, stroke_fill=lip)
     d.text((x, y), t, font=f, fill=fill, anchor="mm", stroke_width=stroke, stroke_fill=INK)
 
-def card(t):
+def card(t, size=168):
     W, Hh = 1920, 1080; yy, xx = np.mgrid[0:Hh, 0:W]; g = np.clip(1 - np.hypot((xx - W / 2) / 1150, (yy - Hh / 2) / 620), 0, 1) ** 1.6; tone = np.array((92, 30, 24) if t == "TITLE" else (58, 16, 20))
     im = Image.fromarray((g[..., None] * tone + np.array((9, 5, 9))).clip(0, 255).astype(np.uint8)).convert("RGBA")
     if t != "TITLE":
-        size = 168
         while F(size).getlength(t) > 1620: size -= 4
         words(im, (W / 2, Hh / 2), t, size, CREAM, 10, (150, 34, 34)); return im.convert("RGB")
     words(im, (W / 2, 330), "DEFEND AGAINST", 118, CREAM, 12, (150, 34, 34)); size = 300; f = F(size); a, c = "Z", "MBEANS"; o = bean(int(size * .80)); gap = 2; tw = f.getlength(a) + o.width - 26 + f.getlength(c) + gap * 2; x = W / 2 - tw / 2
