@@ -43,7 +43,7 @@ var _symbol: Node3D
 var _symbol_id := ""
 var _rest := {}                  ## animated part -> transform it was modelled with
 var _walk := 0.0; var _amt := 0.0; var _recoil := 0.0; var _fire_t := 0.0; var _lie := 0.0; var _hop := 0.0; var _air := false
-var _emote := ""; var _emote_t := 0.0
+var _emote := ""; var _emote_t := 0.0; var _bubble: EmoteBubble
 var _clock := 0.0; var _last_hit := -9.0; var _last_big := -9.0; var _hurt := 0.0; var _hit := 0.0; var _heal := 0.0; var _hurt_t := 0.0; var _flinch := 0.0
 var _flags := 0
 var _blink := 2.0
@@ -311,6 +311,8 @@ func _on_fired(n: int) -> void:
 
 func emote(n: String) -> void:
 	_emote = n; _emote_t = RunSync.EMOTE_TIME
+	if _bubble == null: _bubble = EmoteBubble.new(); add_child(_bubble); _bubble.position.y = 2.5
+	_bubble.put(n, color)
 	Audio.play_at(&"emote", global_position)
 
 func _show_symbol(n: String) -> void:
@@ -332,17 +334,11 @@ func _expression(dt: float, t: float) -> void:
 	elif Game.horde and Game.horde.relaxed and velocity.length() < 0.5: f = "sleepy"
 	elif _blink < 0.0: f = "winking"
 	set_face(f)
-	_show_symbol("dizzy" if downed else _emote if _emote_t > 0.0 else "")
+	_show_symbol("dizzy" if downed else "")
+	if _bubble: _bubble.position.y = 2.5 - _lie * 0.75; _bubble.show_for(RunSync.EMOTE_TIME - _emote_t, _emote_t)
 	if _symbol == null: return
-	var k := 1.0 if downed else maxf(0.01, clampf((RunSync.EMOTE_TIME - _emote_t) * 5.0, 0.0, 1.0) * clampf(_emote_t * 4.0, 0.0, 1.0))
-	if _symbol_id == "dizzy":
-		# A halo of stars around the head, riding with the body.
-		_symbol.scale = Vector3.ONE * k; _symbol.position = Vector3(0, 1.72, 0); _symbol.rotation = Vector3(0.12, t * 2.4, 0)
-		return
-	# Everything else is a sign to read: face the camera, above the name.
-	_symbol.scale = Vector3.ONE * k * (1.7 + sin(t * 7.0) * 0.12); _symbol.position.y = 2.75 + sin(t * 4.0) * 0.05
-	var cam := get_viewport().get_camera_3d()
-	if cam: _symbol.global_basis = cam.global_basis.scaled_local(_symbol.scale)
+	# A halo of stars around the head, riding with the body.
+	_symbol.position = Vector3(0, 1.72, 0); _symbol.rotation = Vector3(0.12, t * 2.4, 0)
 
 func set_face(n: String) -> void:
 	if n == _face or not _faces.has(n): return

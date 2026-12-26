@@ -7,7 +7,7 @@ const PS := 21                   ## bytes per player state
 const NO_WEAPON := 255
 const F_DOWN := 1; const F_DEAD := 2; const F_BUILD := 4; const F_AIR := 8; const F_SPRINT := 16; const F_RELOAD := 32
 const EMOTES: Array[String] = ["excited", "smug", "surprised", "confused", "angry", "sleepy", "dizzy"]
-const EMOTE_TIME := 2.6
+const EMOTE_TIME := 5.0
 const PING_LABEL := {"look": "Look here", "danger": "Zombeans!", "defend": "Defend here", "push": "Push out here", "relay": "Hold the relay", "boss": "Boss!", "loot": "Loot here", "help": "Help!"}
 const MAX_PINGS_EACH := 2
 
@@ -289,11 +289,11 @@ func show_revived(peer: int, by: int) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_echo() or Game.player == null or not GameState.active(): return
-	if Game.player.ui_open or (Game.hud and Game.hud.any_open()): return
+	if Game.player.ui_open or (Game.hud and Game.hud.any_open()) or EmoteWheel.up(): return
 	if e is InputEventJoypadButton and e.is_action("ping"): _pad_ping(e.pressed)
 	elif e.is_action_pressed("ping"): ping_from_view()
-	elif e.is_action_pressed("emote") and not Game.player.build_mode and not (Game.player.aims_sale() and e.is_action("sell")): open_talk()  # The same key sells in build mode and with the wrench.
-	elif e is InputEventKey and e.pressed and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Net.player_count() > 1: get_viewport().set_input_as_handled(); open_chat()
+	elif e.is_action_pressed("emote") and not Game.player.build_mode and not (Game.player.aims_sale() and e.is_action("sell")): open_faces("emote")  # Somebody may have put both on one key.
+	elif e.is_action_pressed("chat") and Net.player_count() > 1: get_viewport().set_input_as_handled(); open_chat()
 
 ## One pad button for both: a tap pings, a hold emotes.
 var _ping_n := 0; var _ping_down := false
@@ -303,7 +303,7 @@ func _pad_ping(down: bool) -> void:
 		return
 	_ping_down = true; _ping_n += 1; var n := _ping_n
 	await get_tree().create_timer(0.4).timeout
-	if _ping_down and n == _ping_n: _ping_down = false; open_talk()
+	if _ping_down and n == _ping_n: _ping_down = false; open_faces("ping")
 
 ## Ping what the player looks at. The kind comes from what is there.
 func ping_from_view() -> void:
@@ -341,10 +341,11 @@ func show_ping(peer: int, kind: String, pos: Vector3) -> void:
 	Audio.play_at(&"ping", pos)
 	Net.pinged.emit(peer, kind, pos)
 
-## Faces and chat. Alone there is nobody to talk to.
-func open_talk() -> void:
-	if Net.player_count() < 2 or Game.hud == null or Game.hud.any_open(): return
-	Game.hud._open(CrewTalk.new(), "talk")
+## The wheel of faces, up for as long as this key is held. Alone there is nobody to talk to.
+func open_faces(key: String) -> void:
+	if Net.player_count() > 1 and Game.hud and not Game.hud.any_open() and Game.player and not Game.player.dead and not Game.player.build_mode: EmoteWheel.open(key)
+func open_write() -> void:
+	if Net.player_count() > 1 and Game.hud and not Game.hud.any_open(): Game.hud._open(CrewTalk.new(), "talk")
 ## The line at the foot of the chat box.
 func open_chat() -> void:
 	if Net.player_count() > 1 and Game.hud and not Game.hud.any_open(): Game.hud._open(ChatLine.new(), "chat")

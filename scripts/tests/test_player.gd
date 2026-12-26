@@ -211,7 +211,7 @@ func _health() -> void:
 	var t := 0
 	while not p.downed and t < 900: p.take_damage(8.0); p.take_damage(8.0); await steps(2); t += 2
 	check(t > 95 and t < 200, "a big crowd takes %.1f s to drop you" % (t / 60.0))
-	check(p.downed, "downed"); await steps(500)
+	check(p.downed, "downed"); await steps(int(p.down_t * 60.0) + 20)
 	check(not p.downed and p.hp >= p.max_hp * 0.5 and p.hp < p.max_hp * 0.7 and p.global_position.distance_to(Game.world.spawn_point()) < 5.0, "back at the Town Hall with half health")
 	p.hp = p.max_hp; p.take_damage(40.0); check(p.hp == p.max_hp, "nothing hurts in the first moments"); await steps(200); p.hp = p.max_hp; p.take_damage(40.0); check(is_equal_approx(p.hp, 60.0), "one big hit lands in full"); await steps(480)
 	check(p.hp > 90.0, "regenerates after five quiet seconds (%.0f)" % p.hp)

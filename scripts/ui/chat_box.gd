@@ -88,5 +88,5 @@ func _draw() -> void:
 	if scroll > 0: UI.text(ci, Vector2(size.x - PAD, size.y - foot() - ROW * 0.5 - 4.0), "Newer below", 18, UI.GOLD, 2, UI.black, 5)
 	if on: return
 	var c := Vector2(PAD, size.y - FOOT * 0.5 - 3.0)
-	if Pad.active: UI.rich(ci, c, "Hold [ping]  Chat", 20, UI.CREAM, 0, 3)
-	else: UI.text(ci, c + Vector2(UI.keycap(ci, c, "Enter", 29.0) + 9.0, 0), "Chat", 20, UI.CREAM, 0, null, 3)
+	if Pad.active: UI.rich(ci, c, "Hold [ping], then [Y]  Chat", 20, UI.CREAM, 0, 3)
+	else: UI.text(ci, c + Vector2(UI.keycap(ci, c, Settings.key_text("chat"), 29.0) + 9.0, 0), "Chat", 20, UI.CREAM, 0, null, 3)

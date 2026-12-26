@@ -20,6 +20,24 @@ func _mark(n: int) -> void: _stage[n] = true
 
 func heard(t: String) -> bool: return Net.chats.any(func(m: Dictionary) -> bool: return m.text == t)
 ## The box is there without asking, Enter opens the line, and both read the same with the time on it.
+func _key(k: Key, down: bool) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down; Input.parse_input_event(e)
+func _nudge(v: Vector2) -> void: var e := InputEventMouseMotion.new(); e.relative = v; e.position = Vector2(400, 300); Input.parse_input_event(e)
+## A machine without a screen does not move the other beans, so time passes for this one by hand.
+func _pass(secs_: float) -> void:
+	if DisplayServer.get_name() == "headless": for k in ceili(secs_ * 10.0): mate()._animate(0.1)
+## Hold, point, let go: as the hand does it, on both machines at once.
+func _faces() -> void:
+	var mine := 0 if host else 2; var theirs := 2 if host else 0; var v := p.virtual_input; p.virtual_input = false; var yaw := p.yaw; var way := Vector2.from_angle(-PI * 0.5 + TAU * mine / RunSync.EMOTES.size())
+	_key(KEY_C, true); await wait(0.3); check(EmoteWheel.up() and not p.ui_open and p.just("fire") == false, "C holds the wheel open, the player may still walk")
+	for k in 6: _nudge(way * 12.0); await wait(0.03)
+	check(EmoteWheel.up() and EmoteWheel.now.pick == mine, "the mouse points at a face"); check(is_equal_approx(p.yaw, yaw), "and does not turn the player")
+	_key(KEY_C, false); await wait(0.15); check(not EmoteWheel.up(), "letting go closes it")
+	check(await soon(func() -> bool: return mate()._emote == RunSync.EMOTES[theirs] and mate()._emote_t > 0.0, 4.0), "the friend makes the face (%s)" % mate()._emote); await wait(0.3); _pass(0.3); check(mate()._bubble.visible and mate()._bubble.position.y > 2.0, "in a bubble over the head"); await wait(5.4); _pass(5.4); check(not mate()._bubble.visible, "which goes away")
+	_key(KEY_C, true); await wait(0.4); _key(KEY_C, false); await wait(0.15); check(not EmoteWheel.up() and mate()._emote_t <= 0.0, "let go in the middle: nothing")
+	_key(KEY_C, true); await wait(0.05); _key(KEY_C, false); await wait(0.4); check(EmoteWheel.up() and EmoteWheel.now.latched, "a tap leaves it open")
+	_key(KEY_ESCAPE, true); _key(KEY_ESCAPE, false); await wait(0.2); check(not EmoteWheel.up() and not Game.hud.any_open(), "Esc closes only the wheel")
+	_key(KEY_TAB, true); await wait(0.5); check(Game.hud.scores.visible and not Game.hud.any_open(), "Tab holds the scoreboard, not the Siren"); _key(KEY_TAB, false); await wait(0.6); check(not Game.hud.scores.visible, "and lets it go"); p.virtual_input = v
+
 func _chat() -> void:
 	var box := Game.hud.chat; check(box.visible and heard("Hi from the lobby") and heard("Off we go"), "the chat stands on the left and still knows the lobby")
 	var enter := InputEventKey.new(); enter.physical_keycode = KEY_ENTER; enter.keycode = KEY_ENTER; enter.pressed = true
@@ -49,7 +67,7 @@ func play() -> void:
 			if Net.online and not Net.roster.is_empty(): break
 		Net.say(" Hi from\nthe lobby "); Net.set_ready(true)
 	check(await soon(func() -> bool: return Game.world != null and Game.player != null and GameState.active() and mate() != null, 40.0), "both are in the village")
-	grab(); Game.hud.guide.off = true; await wait(1.0); await _chat()
+	grab(); Game.hud.guide.off = true; await wait(1.0); await _chat(); await _faces()
 	if host: Economy.bank = {"usd": 50000}; Economy.earn("usd", 1)
 	await meet(1); await wait(0.6)
 	# The client builds and shops with the shared purse.

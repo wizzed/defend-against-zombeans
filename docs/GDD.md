@@ -75,7 +75,7 @@ build, then you take land, and in the end the village runs itself.
 
 ## 3. The Siren System & Relax Mode
 
-The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). It is both a **3D landmark** and an **interactive console** (press `E` standing beside it, or press `Tab`/`F` from inside any owned Relay ring for remote tactical access).
+The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). It is both a **3D landmark** and an **interactive console** (press `E` standing beside it, or press `F` from inside any owned Relay ring for remote tactical access).
 
 ### 3.1 Volume Dial (`0%` → Current Max Cap)
 - **`0%` — Relax Mode (Automatic Ceasefire):**
@@ -166,11 +166,13 @@ Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village ba
 | `Right Click` | Aim-down / Alt-fire (e.g., Grenade / Artillery Flare) / Cancel build |
 | `R` | Reload (or Repair-tap when holding Wrench) |
 | `E` | Interact (Master Siren, Armory, Relay Fast-Travel, Revive teammate) |
-| `F` / `Tab` | Open **Tactical Siren Console** (remote view inside Build Border) |
+| `F` | Open **Tactical Siren Console** (remote view inside Build Border) |
 | `1 – 4` | Weapon slots (Primary, Secondary, Heavy, Tactical/Flare) |
 | `B` | Toggle **Build Mode** (opens radial/hotbar categories + overhead tilt camera toggle) |
-| `V` | Quick **Overhead Build Cam** (rises 28m above player briefly while placing walls/turrets cleanly!) |
-| `Q` | Ping location / warn teammates (`Defend Here!`, `Push Relay!`, `Boss!`) |
+| `Tab` (hold) | Scoreboard |
+| `Enter` | Chat |
+| `C` (hold) | Emote wheel: move the mouse to a face, let go to send, let go in the middle to cancel |
+| `Q` / middle mouse | Ping location / warn teammates (`Defend Here!`, `Push Relay!`, `Boss!`) |
 | `G` | Quick drop Marker / Throw tactical gadget |
 
 ---
@@ -224,7 +226,7 @@ Audio is a **gameplay pillar** because of the Siren!
 - **Bottom-Center:** Active Weapon / Build Hotbar (`1–4` or build slots) + Ammo/Heat gauge.
 - **Bottom-Right:** The one **map** (`radar.gd`): build border coloured by how each side holds, relays, breaches, squads, and marks on the rim for how many come from which side. Below it a plate with the state (QUIET, HOLDING, UNDER PRESSURE, BREACHED) and the number alive, above it a chip while somebody is outside: how high the danger is and how fast it climbs (`hud_front.gd`).
 - **First run:** one line at the top says the one thing to do next (`guide.gd` decides, `hud_steps.gd` draws). Panels arrive when they first matter (`hud_show.gd`). Tests see everything at once unless they pass `--steps`.
-- **Siren Console (`F`/`Tab`):** Volume slider + `0% Relax` / `Max` / `Overdrive` buttons + Siren Tower Upgrade button + Live **Spawn Mix Bar** with `+10% / -10%` channel buttons. The tubes themselves are sliders: click or drag.
+- **Siren Console (`F`):** Volume slider + `0% Relax` / `Max` / `Overdrive` buttons + Siren Tower Upgrade button + Live **Spawn Mix Bar** with `+10% / -10%` channel buttons. The tubes themselves are sliders: click or drag.
 
 ---
 

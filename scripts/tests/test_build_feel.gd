@@ -32,7 +32,8 @@ func more_ground() -> void:
 	for z: float in ([-36.0, -54.0, -72.0, -90.0] if Terrain.canyon() else [-40.0, -80.0]): b.place_free("relay", ground(0, z))
 	await steps(3)
 func over(at: Vector3) -> void:
-	if not p.overhead: p._set_overhead(true); await secs(0.6)
+	if not p.overhead: p._set_overhead(true)
+	for k in 60: if p._over < 0.999: await steps(1)  # The camera takes a moment to rise.
 	p._over_pos = ground(at.x, at.z); await steps(2); await get_tree().process_frame; await get_tree().process_frame
 	p.set_cursor(p.camera.unproject_position(ground(at.x, at.z))); await steps(2)
 ## Press at a, pull to z, let go: from above, or standing at the player's spot.
@@ -136,13 +137,13 @@ func _swap() -> void:
 
 ## The real mouse and keyboard.
 func _hands() -> void:
-	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_V); await key(KEY_ENTER); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4 and V: walls from above (%s)" % p.build_id)
+	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_ENTER); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4: walls from above (%s)" % p.build_id)
 	await point(Vector3(-14, 0, z)); var was := purse(); mouse(MOUSE_BUTTON_LEFT, true); await steps(4); await point(Vector3(5, 0, z)); check(walls().is_empty(), "nothing stands before the button is let go"); mouse(MOUSE_BUTTON_LEFT, false); await steps(5); var n := walls().size(); check(n >= 5 and same(spent(was), {"usd": 25 * n}), "drag with the mouse: %d walls" % n)
 	await key(KEY_Z); await steps(4); check(walls().is_empty() and same(purse(), was), "Z takes them back, all of the money too")
 	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await steps(10); check(p._prompt.begins_with("Hold T to sell Wood Wall for $"), "the prompt says how: %s" % p._prompt); await key(KEY_T); await steps(4); check(walls().size() == 1, "a tap of T sells nothing"); await key(KEY_T, 40); await steps(4); check(walls().is_empty(), "T held sells it")
 	await key(KEY_5); await key(KEY_ENTER); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
-	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and p.build_mode, "right click comes down"); mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.build_mode, "and again stops building")
+	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and not p.build_mode, "right click comes down and stops building")
 	p.virtual_input = true
 func key(code: Key, hold := 2) -> void:
 	for d in [true, false]:
@@ -153,13 +154,13 @@ func point(at: Vector3) -> void:
 	p._over_pos = ground(at.x, at.z); await steps(2); await get_tree().process_frame; await get_tree().process_frame
 	var e := InputEventMouseMotion.new(); e.position = p.camera.unproject_position(ground(at.x, at.z)); e.relative = Vector2(3, 0); get_viewport().push_input(e, true); await steps(2)
 
-## B brings the menu and the pointer, on foot and from above. Choosing puts both away, and nothing gets built on the way.
+## B brings the menu and the pointer, from above. Choosing puts both away, and nothing gets built on the way.
 func _clicks() -> void:
 	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
 	var bar := Game.hud.build_bar; p.teleport(ground(0, 26)); p.yaw = 0.0
-	for up: bool in [false, true]:
+	for up: bool in [true]:
 		var how := "from above" if up else "on foot"; var was := purse(); var n := b.buildings.size()
-		await key(KEY_V if up else KEY_B); await secs(0.8); check(p.build_mode and p.picking and p.menu_open() and p.overhead == up and bar._s.x > 0.9, "%s: the menu is up with a pointer" % how)
+		await key(KEY_B); await secs(0.8); check(p.build_mode and p.picking and p.menu_open() and p.overhead == up and bar._s.x > 0.9, "%s: the menu is up with a pointer" % how)
 		var yaw := p.yaw; var look := InputEventMouseMotion.new(); look.position = Vector2(300, 200); look.relative = Vector2(90, 0); get_viewport().push_input(look, true); await steps(2); check(p.yaw == yaw and p.cursor() == Vector2(300, 200), "the mouse moves the pointer, not the view")
 		if not up: var d := InputEventMouseButton.new(); d.button_index = MOUSE_BUTTON_LEFT; d.pressed = true; Input.parse_input_event(d); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(3)
 		for c: int in [5, 8, 4, 5]:
@@ -188,7 +189,7 @@ func _press(bar: BuildBar, which: Callable, off := true) -> void:
 func _sell() -> void:
 	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
 	var at := b.snap(ground(-9, 14), "watchtower", 0); var a := b.place_free("watchtower", at); var c := b.place_free("watchtower", b.snap(ground(-3, 14), "watchtower", 0)); await steps(3); age()
-	p.teleport(ground(-6, 19)); p.weapons.equip(4, "wrench"); await secs(0.6); face(a.center()); await secs(0.4)
+	p.teleport(ground(-6, 19 if Terrain.canyon() else 10)); p.weapons.equip(4, "wrench"); await secs(0.6); face(a.center()); await secs(0.4)
 	check(p.aims_sale() and p._prompt.contains("Hold T to sell"), "the wrench on a tower says so: %s" % p._prompt)
 	var was := purse(); var worth := b.sell_value(a); await key(KEY_T, 4); await steps(4); check(is_instance_valid(a) and b.count("watchtower") == 2 and not (Game.hud.any_open()), "a tap sells nothing and opens nothing")
 	var e := InputEventKey.new(); e.physical_keycode = KEY_T; e.keycode = KEY_T; e.pressed = true; Input.parse_input_event(e); await secs(0.6)
@@ -201,7 +202,7 @@ func _sell() -> void:
 
 ## A controller, with its shared tap and hold buttons.
 func _pad() -> void:
-	p.virtual_input = false; p.teleport(ground(0, row_z() + 14)); p.yaw = 0.0; joy(JOY_BUTTON_DPAD_DOWN, true); await steps(3); joy(JOY_BUTTON_DPAD_DOWN, false); await secs(0.7); check(Pad.active and p.overhead, "D-pad down: from above"); Game.hud.build_bar.select_id("wood_wall"); await steps(2)
+	p.virtual_input = false; p.teleport(ground(0, row_z() + 14)); p.yaw = 0.0; joy(JOY_BUTTON_DPAD_UP, true); await steps(3); joy(JOY_BUTTON_DPAD_UP, false); await secs(0.7); check(Pad.active and p.overhead, "D-pad up: from above"); Game.hud.build_bar.select_id("wood_wall"); await steps(2)
 	await spot(Vector3(-14, 0, row_z())); var was := purse(); stick(JOY_AXIS_TRIGGER_RIGHT, 1.0); await steps(4)
 	# The right stick pulls the row, the left one brings the view along.
 	stick(JOY_AXIS_RIGHT_X, 1.0); await secs(0.4); stick(JOY_AXIS_RIGHT_X, 0.0); await steps(3); var going := b.ghost._row.size(); check(going > 1, "the row follows the stick (%d)" % going); stick(JOY_AXIS_TRIGGER_RIGHT, 0.0); await steps(5); var n := walls().size(); check(n == going and same(spent(was), {"usd": 25 * n}), "RT let go builds it: %d walls" % n)
@@ -209,7 +210,7 @@ func _pad() -> void:
 	await push(JOY_BUTTON_X, 3); check(walls().size() == 1, "too late to take back, and a tap never sells"); var r := p.build_rot; await push(JOY_BUTTON_Y, 3); check(p.build_rot == (r + 1) % 8, "Y tapped turns")
 	await push(JOY_BUTTON_A, 40); check(walls()[0].level == 2, "A held upgrades"); b.damage(walls()[0].uid, 100.0); await secs(4.3); await push(JOY_BUTTON_LEFT_STICK, 3); check(walls()[0].ratio() > 0.999 and walls()[0].level == 2, "L3 tapped repairs"); await push(JOY_BUTTON_X, 30); check(walls().is_empty(), "X held sells")
 	# B drops a row, then comes down, then stops.
-	await spot(Vector3(-6, 0, 20)); stick(JOY_AXIS_TRIGGER_RIGHT, 1.0); await steps(4); await push(JOY_BUTTON_B, 3); stick(JOY_AXIS_TRIGGER_RIGHT, 0.0); await steps(4); check(walls().is_empty() and p.overhead, "B drops the row only"); await push(JOY_BUTTON_B, 3); check(not p.overhead and p.build_mode, "then comes down"); await push(JOY_BUTTON_B, 3); check(not p.build_mode, "then stops building")
+	await spot(Vector3(-6, 0, 20)); stick(JOY_AXIS_TRIGGER_RIGHT, 1.0); await steps(4); await push(JOY_BUTTON_B, 3); stick(JOY_AXIS_TRIGGER_RIGHT, 0.0); await steps(4); check(walls().is_empty() and p.overhead, "B drops the row only"); await push(JOY_BUTTON_B, 3); check(not p.overhead and not p.build_mode, "then comes down and stops building")
 	if Terrain.canyon():
 		for k in 5: b.place_free("wood_wall", ground(-8 + k * 4, row_z()))
 		var z := row_z(); b.place_free("relay", ground(14, -36)); await steps(4); joy(JOY_BUTTON_DPAD_UP, true); await steps(3); joy(JOY_BUTTON_DPAD_UP, false); await steps(4); r = p.build_rot; await push(JOY_BUTTON_Y, 40); check(walls()[0].position.z < z - 8.0 and p.build_rot == r, "Y held moves the line up (%.0f to %.0f) and turns nothing" % [z, walls()[0].position.z])

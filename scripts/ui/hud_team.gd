@@ -19,4 +19,4 @@ func _draw() -> void:
 		else: UI.bar(ci, Rect2(66, y + 40, 206, 8), f, UI.GREEN if f > 0.4 else UI.RED)
 		y += 74
 	if Game.player and Game.player.build_mode: return
-	UI.rich(ci, Vector2(26, y + 16), "[ping] Point, hold: wave   [scoreboard] Crew" if Pad.active else "[ping] Point  [emote] Wave  [scoreboard] Crew", 20, UI.CREAM, 0, 5)
+	UI.rich(ci, Vector2(26, y + 16), "[ping] Point, hold: faces   [scoreboard] Crew" if Pad.active else "[ping] Point  [emote] Faces  [scoreboard] Crew", 20, UI.CREAM, 0, 5)

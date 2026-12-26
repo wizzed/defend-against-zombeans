@@ -41,14 +41,18 @@
 | `WASD` `Shift` `Space` | Move, sprint, jump |
 | Left / right mouse | Fire, aim or alternate fire |
 | `R` `1`-`4` wheel | Reload, switch slot |
-| `F` or `Tab` | Siren console, once you stand near it |
+| `F` | Siren console, once you stand near it |
 | `B` | Build mode: hold and drag for a row of walls, `R` rotates |
 | `C` `Z` | In build mode: rebuild and repair what was lost, undo |
 | `E` `G` | In build mode: upgrade (hold for everything in view), move the wall line up |
-| `V` | Overhead camera |
 | `E` | Use: armory, relays, buildings, revive |
-| `X` | Sell the building you look at |
-| `Q` `G` `T` | Ping, gadget, emote |
+| `X` | Emergency stop for the Siren |
+| `T` | Sell the building you look at (hold) |
+| `G` | Throw a gadget |
+| `Tab` (hold) | Co-op: scoreboard |
+| `Enter` | Co-op: chat |
+| `Q` or middle mouse | Co-op: point at something |
+| `C` (hold) | Co-op: emote wheel, move the mouse to a face and let go |
 
 **First minute:** open the Siren, turn it to 10%, shoot what comes, buy a Watchtower, turn it up.
 Rebind anything in Settings. Controllers work in the whole game and its menus; button prompts switch by themselves.

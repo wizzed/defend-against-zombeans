@@ -34,11 +34,11 @@ const DECK := {"shadows": 1, "render_scale": 0.8, "glow": true, "fog": true, "de
 const BINDS := {
 	"move_forward": [KEY_W], "move_back": [KEY_S], "move_left": [KEY_A], "move_right": [KEY_D],
 	"sprint": [KEY_SHIFT], "jump": [KEY_SPACE], "dash": [KEY_CTRL, -8], "fire": [-1], "alt_fire": [-2],
-	"reload": [KEY_R], "interact": [KEY_E], "siren_console": [KEY_F, KEY_TAB], "siren_cut": [KEY_X],
+	"reload": [KEY_R], "interact": [KEY_E], "siren_console": [KEY_F], "siren_cut": [KEY_X],
 	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
-	"build_mode": [KEY_B], "watch": [KEY_L], "ping": [KEY_Q], "gadget": [KEY_G],
-	"rotate_build": [KEY_R], "sell": [KEY_T], "build_upgrade": [KEY_E], "build_fix": [KEY_C], "build_move": [KEY_G], "build_undo": [KEY_Z], "next_item": [-5], "prev_item": [-4], "emote": [KEY_T],
-	"pause": [KEY_ESCAPE], "scoreboard": [KEY_CAPSLOCK], "recall": [KEY_N], "boons": [KEY_ALT],
+	"build_mode": [KEY_B], "watch": [KEY_L], "ping": [KEY_Q, -3], "gadget": [KEY_G],
+	"rotate_build": [KEY_R], "sell": [KEY_T], "build_upgrade": [KEY_E], "build_fix": [KEY_C], "build_move": [KEY_G], "build_undo": [KEY_Z], "next_item": [-5], "prev_item": [-4], "emote": [KEY_C], "chat": [KEY_ENTER, KEY_KP_ENTER],
+	"pause": [KEY_ESCAPE], "scoreboard": [KEY_TAB], "recall": [KEY_N], "boons": [KEY_ALT],
 }
 ## Controller side of the same actions. Kept apart from BINDS so saved keys and saved buttons never disturb
 ## each other. Codes: pad_button(b) and pad_axis(axis, sign), both below the mouse range.

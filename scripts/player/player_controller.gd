@@ -174,11 +174,11 @@ func bot_press(action: String) -> void: _v_queue[action] = true
 func input_blocked() -> bool: return ui_open or _zipping or (Game.hud != null and (Game.hud.any_open() or Game.hud.background.away or Game.hud.idle.watching))
 func pressed(a: String) -> bool:
 	if virtual_input: return _v_down.get(a, false)
-	if (a == "reload" and _shared()) or _eaten.has(a): return false
+	if (a == "reload" and _shared()) or _eaten.has(a) or EmoteWheel.holds(a): return false
 	return not input_blocked() and Input.is_action_pressed(a)
 func just(a: String) -> bool:
 	if virtual_input: return _v_just.has(a)
-	if Engine.get_physics_frames() <= _swallow or _eaten.has(a): return false
+	if Engine.get_physics_frames() <= _swallow or _eaten.has(a) or EmoteWheel.holds(a): return false
 	if a == "reload" and _shared(): return _x_tap
 	return not input_blocked() and Input.is_action_just_pressed(a)
 func _move_input() -> Vector2:
@@ -220,7 +220,7 @@ func cursor() -> Vector2: return _cursor
 
 ## Right stick, every rendered frame: a turn at physics rate would stutter.
 func _pad_look(dt: float) -> void:
-	if not _pad_on() or input_blocked(): return
+	if not _pad_on() or input_blocked() or EmoteWheel.up(): return
 	var v := Pad.look()
 	if overhead:
 		_cursor = (_cursor + v * 1250.0 * dt).clamp(Vector2(40, 40), get_viewport().get_visible_rect().size - Vector2(40, 40))

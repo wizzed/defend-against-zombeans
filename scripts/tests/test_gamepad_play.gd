@@ -42,6 +42,10 @@ func run() -> void:
 	p.teleport(Vector3(0, 0.3, -34)); p.yaw = 0.0; await wait(0.3); await tap(JOY_BUTTON_B); ok(p.dash_cd <= 0.0, "B alone does nothing without the boots"); p.set_gear("boots", 3); var dz := p.global_position; await tap(JOY_BUTTON_B); await wait(0.3); ok(p.dash_cd > 0.0 and p.global_position.distance_to(dz) > 2.0, "with them it dashes")
 	button(JOY_BUTTON_BACK, true); await wait(0.4); ok(hud.scores.visible, "Back shows the crew"); await wait(0.8); ok(hud.guide.off, "held on, it skips the guide"); button(JOY_BUTTON_BACK, false)
 	await tap(JOY_BUTTON_RIGHT_STICK); await wait(0.1); ok(get_tree().root.find_children("*", "PingMarker", true, false).size() == 1, "R3 pings"); await wait(0.5); await tap(JOY_BUTTON_RIGHT_STICK, 0.5); ok(get_tree().root.find_children("*", "PingMarker", true, false).size() == 1, "held, it emotes instead")
+	# The wheel of faces: alone nobody sees it, so it is opened by hand here
+	p.teleport(Vector3(0, 0.3, 16)); p.hp = p.max_hp; await wait(0.3); var yaw := p.yaw; button(JOY_BUTTON_RIGHT_STICK, true); await wait(0.1); EmoteWheel.open("ping"); await wait(0.3); stick(true, Vector2(0.95, 0.0)); await wait(0.2); ok(EmoteWheel.now.pick == 2, "the right stick points at a face (%d)" % EmoteWheel.now.pick); ok(is_equal_approx(p.yaw, yaw), "and does not turn the player")
+	button(JOY_BUTTON_RIGHT_STICK, false); await wait(0.2); ok(not EmoteWheel.up(), "letting go sends it"); stick(true, Vector2.ZERO); await wait(0.2)
+	EmoteWheel.open("ping"); await wait(0.3); ok(EmoteWheel.up() and EmoteWheel.now.latched, "let go with none picked: it stays"); dz = p.global_position; p.dash_cd = 0.0; await tap(JOY_BUTTON_B); await wait(0.2); ok(not EmoteWheel.up() and p.global_position.distance_to(dz) < 0.5, "B closes it and does not dash")
 	# Rumble
 	await wait(0.4); ok(Pad.motor == Vector2.ZERO, "still when nothing happens"); p.weapons.equip(1, "carbine"); await wait(0.3)
 	var light := await _peak(func() -> void: p._rumble_shot("scrapsmg")); var heavy := await _peak(func() -> void: p._rumble_shot("sniper")); ok(light > 0.0 and heavy > light * 2.0, "a heavy gun kicks harder (%.2f, %.2f)" % [light, heavy])
@@ -51,14 +55,15 @@ func run() -> void:
 	Settings.set_v("rumble", 0.0); ok(await _peak(func() -> void: Game.fx.shake(1.0)) == 0.0, "none when it is off"); Settings.set_v("rumble", 1.0)
 	# Building from above
 	p.hp = p.max_hp; Economy.bank.usd = 90000; p.teleport(Vector3(0, 0.3, -18)); p.yaw = 0.0; await wait(0.2)
-	await tap(JOY_BUTTON_DPAD_DOWN); await wait(0.6); ok(p.build_mode and p.overhead, "D-pad down goes overhead"); var c := p.cursor(); stick(true, Vector2(0.8, 0)); await wait(0.15); stick(true, Vector2.ZERO); ok(p.cursor().x > c.x + 20.0, "right stick moves the pointer")
+	await tap(JOY_BUTTON_DPAD_UP); await wait(0.8); ok(p.build_mode and p.overhead, "D-pad up builds from above"); var c := p.cursor(); stick(true, Vector2(0.8, 0)); await wait(0.15); stick(true, Vector2.ZERO); ok(p.cursor().x > c.x + 20.0, "right stick moves the pointer")
 	var o := p._over_pos; stick(false, Vector2(-1, 0)); await wait(0.2); stick(false, Vector2.ZERO); ok(p._over_pos.x < o.x - 1.0, "left stick moves the view"); hud.build_bar.select_id("watchtower")
 	var n := Game.build.count("watchtower"); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "RT places at the pointer (%s)" % hud.reticle.prompt_text)
 	await tap(JOY_BUTTON_X); await wait(0.1); ok(Game.build.count("watchtower") == n, "tapping X takes the last one back"); await wait(0.3); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "and RT builds it again"); await tap(JOY_BUTTON_X, 0.5); await wait(0.2); ok(Game.build.count("watchtower") == n, "holding X sells what you point at")
 	await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); var tw: Building = Game.build.of_kind("turret").filter(func(q: Building) -> bool: return q.data.id == "watchtower")[-1]; hud.build_bar.select_id(""); await wait(0.1)
 	await tap(JOY_BUTTON_A); await wait(0.2); ok(tw.level == 2, "tapping A upgrades the one you point at (level %d)" % tw.level)
-	tw.hp = tw.max_hp() * 0.4; await tap(JOY_BUTTON_LEFT_STICK); await wait(0.2); ok(tw.hp > tw.max_hp() * 0.4, "an L3 click fixes it (%.0f of %.0f)" % [tw.hp, tw.max_hp()])
-	await tap(JOY_BUTTON_B); ok(not p.overhead and p.build_mode, "B comes down"); await tap(JOY_BUTTON_B); ok(not p.build_mode, "B again stops building")
+	Game.horde.clear(); tw.hp = tw.max_hp() * 0.4; for q: Building in Game.build.buildings.values(): q.last_hurt = -1000.0
+	await tap(JOY_BUTTON_LEFT_STICK); await wait(0.2); ok(tw.hp > tw.max_hp() * 0.4, "an L3 click fixes it (%.0f of %.0f)" % [tw.hp, tw.max_hp()])
+	await tap(JOY_BUTTON_B); await wait(0.1); ok(not p.overhead and not p.build_mode, "B comes down and stops building")
 	# Unplugged
 	Input.joy_connection_changed.emit(0, false); await wait(0.1); ok(hud.screen_name == "pause" and get_tree().paused and not Pad.active, "pulling the plug pauses")
 	await key(KEY_ESCAPE); ok(not hud.any_open(), "Esc still works")

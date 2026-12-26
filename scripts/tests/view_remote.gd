@@ -22,13 +22,12 @@ func _ready() -> void:
 	for k in 2:
 		var p := PingMarker.new(); p.setup(1, ["danger", "push"][k], RunSync.PING_LABEL[["danger", "push"][k]], ["Ada", "Bo"][k], RemotePlayer.color_of(k + 1)); add_child(p)
 		p.position = Vector3(-9 + 18 * k, 0, 9)
-	var em := Timer.new(); em.wait_time = 1.0; em.autostart = true; add_child(em)
-	em.timeout.connect(func() -> void: for k in 3: who[[0, 4, 5][k]].emote(RunSync.EMOTES[(k + int(t)) % RunSync.EMOTES.size()]))
 
 func _physics_process(dt: float) -> void:
 	t += dt
 	if Engine.get_physics_frames() % 3 != 0: return
 	seq += 1
+	for k in 6: if who[k]._emote_t <= 0.0: who[k].emote(RunSync.EMOTES[k])
 	for k in CAST.size():
 		var d: Dictionary = CAST[k]
 		var walk: float = d.get("walk", 0.0)

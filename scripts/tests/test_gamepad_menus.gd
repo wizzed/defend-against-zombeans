@@ -12,7 +12,7 @@ func run() -> void:
 		for c: int in Settings.pad_codes(a): if not PadGlyph.known(Settings.code_text(c)): ok(false, "a drawing for %s (%s)" % [a, Settings.code_text(c)])
 	# Boon cards open with the scoreboard button on a pad.
 	for a: String in ["sell", "build_fix", "jump"]: ok(load("res://scripts/ui/settings_panel.gd")._pad_clash("siren_cut", a), "the emergency stop shares no button with " + a)
-	for a: String in Settings.BINDS: if Settings.pad_codes(a).is_empty() and not a in ["slot_1", "slot_2", "slot_3", "emote", "recall", "siren_cut", "boons", "watch"]: ok(false, "a button for " + a)
+	for a: String in Settings.BINDS: if Settings.pad_codes(a).is_empty() and not a in ["slot_1", "slot_2", "slot_3", "emote", "chat", "recall", "siren_cut", "boons", "watch"]: ok(false, "a button for " + a)
 	for g in ["pad_trigger", "pad_stick", "pad_click", "pad_cross", "pad_arm", "pad_start", "pad_back"]:
 		for q in Glyphs._build(g): if Geometry2D.triangulate_polygon(q[0]).is_empty(): ok(false, "glyph %s has a broken polygon" % g)
 	# Stick shaping
