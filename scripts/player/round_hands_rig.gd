@@ -40,11 +40,11 @@ const POSE := {
 	"dual": [Vector3(0.26, -0.24, -0.62), Vector3(1.0, 4.0, -3.0)],
 }
 ## Big silhouettes sit lower and further out so they never eat the view.
-const NUDGE := {"rocketpod": Vector3(0.075, -0.08, -0.10), "minigun": Vector3(0.02, -0.02, -0.06), "sniper": Vector3(0.02, -0.05, -0.07), "marksman": Vector3(0.01, -0.03, -0.04),
+const NUDGE := {"rocketpod": Vector3(0.075, -0.08, -0.10), "minigun": Vector3(0.02, -0.02, -0.06), "laserchain": Vector3(0.02, -0.04, -0.06), "sniper": Vector3(0.02, -0.05, -0.07), "marksman": Vector3(0.01, -0.03, -0.04),
 	"railgun": Vector3(0.06, -0.075, -0.06), "arccannon": Vector3(0.02, -0.03, -0.06), "pulsedmr": Vector3(0.01, -0.03, -0.04), "flamethrower": Vector3(0.02, -0.02, -0.04),
 	"autoflak": Vector3(0.02, -0.03, -0.03), "grenadelauncher": Vector3(0.02, -0.035, -0.03)}
 ## First person only: big guns are held smaller, so that they frame the target and do not stand in front of it.
-const SIZE := {"minigun": 0.70, "rocketpod": 0.66, "railgun": 0.78, "arccannon": 0.80, "plasmasmgs": 0.74, "revolvers": 0.9, "flamethrower": 0.88, "autoflak": 0.9, "grenadelauncher": 0.88}
+const SIZE := {"minigun": 0.70, "laserchain": 0.70, "rocketpod": 0.66, "railgun": 0.78, "arccannon": 0.80, "plasmasmgs": 0.74, "revolvers": 0.9, "flamethrower": 0.88, "autoflak": 0.9, "grenadelauncher": 0.88}
 ## On top of that every gun is held smaller, and pulled back toward the hip while it is not aimed: the view belongs to the horde.
 var trim := 0.76; var back := Vector3(0.05, -0.062, 0.07)
 const HAND_SIZE := 0.84
@@ -102,7 +102,7 @@ const TRACKS := {
 		[[0.69, 0.0, -9.0]]],
 }
 const TRACK_OF := {"revolvers": "twirl", "plasmasmgs": "dual", "pump": "shells", "doublebarrel": "break", "autoflak": "drum", "flamethrower": "tank", "cryo": "tank", "acidhose": "tank",
-	"grenadelauncher": "drum", "minigun": "drum", "rocketpod": "rockets", "railgun": "cell", "pulsedmr": "cell"}
+	"grenadelauncher": "drum", "minigun": "drum", "rocketpod": "rockets", "railgun": "cell", "pulsedmr": "cell", "laserchain": "cell"}
 const PROP_OF := {"shells": ["tube", "e8423a"], "break": ["tube", "e8423a"], "tank": ["tank", "e8423a"], "drum": ["drum", "5b5560"], "rockets": ["rocket", "e8423a"], "cell": ["cell", "7fe8ff"], "mag": ["mag", "4a4550"]}
 
 var player: PlayerController

@@ -300,13 +300,15 @@ func _on_fired(n: int) -> void:
 				var hit := GadgetSystem.shot_ray(get_world_3d().direct_space_state, eye, end)
 				if not hit.is_empty(): end = hit.position
 				if Game.horde and w.mode != "rail":
-					var z := Game.horde.raycast(eye, dir, eye.distance_to(end), 1)
-					if not z.is_empty(): end = z[0].pos
+					var deep := w.pierces() if w.lasers() else 0  # A beam that goes through a crowd must be seen to.
+					var z := Game.horde.raycast(eye, dir, eye.distance_to(end), 1 + deep)
+					if z.size() > deep: end = z[-1].pos
 				if w.mode == "rail": Game.fx.beam(from, end, tone, 0.25 * maxf(1.0, float(w.p("bore", 0.5)) * 1.5), 0.3)
 				else:
 					for k in mini(w.pellets, 4):
 						var jig := Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * deg_to_rad(w.spread) * from.distance_to(end) if w.pellets > 1 else Vector3.ZERO
-						Game.fx.tracer(from, end + jig, tone, WeaponController.trace_width(w))
+						if w.lasers(): Game.fx.beam(from, end + jig, tone, WeaponController.trace_width(w), WeaponController.LASER)
+						else: Game.fx.tracer(from, end + jig, tone, WeaponController.trace_width(w))
 	Audio.play_at(StringName("shot_" + w.id), from, -4.0, Audio.dice.randf_range(0.96, 1.04))
 
 func emote(n: String) -> void:

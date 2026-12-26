@@ -28,7 +28,7 @@
 {"id":"wake_up","name":"Wake-Up Call","desc":"Kill 1,000 zombeans outside with the Siren at its lowest.","when":[["stirred_kills",">=",1000]]},
 {"id":"early_sun","name":"Early Riser","desc":"First Light within 30 minutes.","when":[["lit_at","<",1800],["present",">=",0.8]]},
 {"id":"mk5","name":"Fully Loaded","desc":"Take a gun to Mk V.","when":[["mark",">=",5]]},
-{"id":"arsenal","name":"One of Each","desc":"Own all 22 guns in one run.","when":[["guns",">=",22]]},
+{"id":"arsenal","name":"One of Each","desc":"Own all 23 guns in one run.","when":[["guns",">=",23]]},
 {"id":"kps_500","name":"Industrial","desc":"500 kills per second.","when":[["kps",">=",500]]},
 {"id":"kps_2400","name":"Please Stop","desc":"2,400 kills per second.","when":[["kps",">=",2400]]},
 {"id":"siren_max","name":"The Neighbors Complained","desc":"Turn the Siren to 700%.","when":[["volume",">=",700]]},

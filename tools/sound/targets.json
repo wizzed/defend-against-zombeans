@@ -521,6 +521,15 @@
 "loop": false,
 "fast": true
 },
+"fire_laserchain": {
+  "dir": "sfx",
+  "n": 8,
+  "sec": 0.14,
+  "lufs": -25.0,
+  "channels": 1,
+  "loop": false,
+  "fast": true
+ },
 "fire_marksman": {
 "dir": "sfx",
 "n": 3,

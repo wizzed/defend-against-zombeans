@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 15
+const PROTOCOL := 16
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"elites", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]

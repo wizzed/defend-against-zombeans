@@ -103,7 +103,7 @@ func _economy() -> void:
 	Economy.bank = {"usd": 999999}
 	for id in DB.weapons: p.weapons.buy(id)
 	for id in DB.gadgets: p.weapons.buy_gadget(id)
-	check(p.weapons.owned.size() == 22, "owns %d guns" % p.weapons.owned.size())
+	check(p.weapons.owned.size() == 23, "owns %d guns" % p.weapons.owned.size())
 
 func _guns() -> void:
 	keep_calm(false)

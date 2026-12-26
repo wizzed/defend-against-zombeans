@@ -1,4 +1,4 @@
-"""Every hand-held thing in the game: 22 weapons and 6 gadgets.
+"""Every hand-held thing in the game: 23 weapons and 6 gadgets.
   blender -b --factory-startup -P tools/blender/weapons.py -- [ids...] [--nosheet] [--fp]
 
 Barrel toward +Y, origin at the main grip. Hands are 0.22 m balls that swallow the grip, so the
@@ -542,6 +542,32 @@ def minigun():
     for y in (0.16, 0.46, 0.76): b.cy(y, y + 0.05, 0.108, seg=16, bevel=0.012, color="yellow" if y > 0.7 else "gun")
     b.finish(loc=(0, 0.32, z0)); marks((0, 1.21, z0), (0, -0.015, -0.07), (-0.15, 0.2, 0.0))
 
+def laserchain():
+    """The Rotary Minigun's rich cousin: the same body, handle and six turning barrels, but white, with light where the bullets were."""
+    m = W("laserchain"); HOT = "#ff3b5c"; z0 = 0.13
+    m.grip(NIGHT, w=0.08)
+    m.plate([(-0.22, 0.03), (0.2, 0.02), (0.24, 0.07), (0.24, 0.2), (0.18, 0.25), (-0.17, 0.25), (-0.23, 0.2)], 0.19, bevel=0.034, color="white", shade=0.3)
+    m.plate([(-0.15, 0.08), (0.12, 0.075), (0.17, 0.135), (0.12, 0.19), (-0.15, 0.19)], 0.2, bevel=0.01, color=NIGHT)
+    for i in range(3): m.b((0, -0.095 + i * 0.085, 0.133), (0.208, 0.05, 0.03), 0.01, color=HOT, mat="M_glow")
+    m.cy(0.22, 0.34, 0.125, z=z0, seg=18, bevel=0.02, color=NIGHT, mat="M_metal", shade=0.3); m.ring(0.335, 0.11, 0.018, z=z0, seg=18, color=HOT, mat="M_glow")
+    # The minigun's suitcase handle, and a glass power cell where its lunchbox of bullets hangs.
+    m.tube([(0, -0.06, 0.23), (0, -0.05, 0.31), (0, 0.0, 0.345), (0, 0.1, 0.345), (0, 0.15, 0.31), (0, 0.16, 0.23)], 0.021, sides=8, color=NIGHT); m.cy(0.0, 0.1, 0.031, z=0.345, seg=10, color=HOT, bevel=0.01)
+    for y in (-0.07, 0.15): m.cy(y, y + 0.045, 0.078, 0.175, 0.045, seg=14, bevel=0.014, color="white", shade=0.3)
+    m.cy(-0.03, 0.155, 0.06, 0.175, 0.045, seg=14, color=HOT, mat="M_glow")
+    for y in (0.02, 0.085): m.ring(y, 0.062, 0.008, x=0.175, z=0.045, seg=14, color="gold", mat="M_metal")
+    m.tube(smooth([(0.175, 0.19, 0.06), (0.17, 0.25, 0.09), (0.13, 0.28, 0.15), (0.1, 0.27, 0.19)]), 0.014, sides=6, color=HOT, mat="M_glow")
+    for s in (-1, 1): m.cy(-0.235, -0.215, 0.022, s * 0.062, 0.1, seg=10, color=NIGHT)
+    bar(m, -0.24, 0.07, 0.125, "red", 0.05, ticks=4)
+    m.finish()
+    b = W("Barrels"); b.cy(0, 0.84, 0.03, seg=10, color=HOT, mat="M_glow")
+    for i in range(6):
+        a = math.radians(60 * i); x, z = math.cos(a) * 0.07, math.sin(a) * 0.07
+        b.barrel(0, 0.86, 0.025, 0.016, x, z, seg=8, lip=0.004, depth=0.03, color="white" if i % 2 else "metal_light", mat="M_metal", inner=HOT, imat="M_glow")
+        b.dot((x, 0.862, z), (0.018, 0.024, 0.018), seg=8, rings=6, color="pink", mat="M_glow")
+    for y in (0.16, 0.46, 0.76): b.cy(y, y + 0.05, 0.108, seg=16, bevel=0.012, color="white" if y > 0.7 else NIGHT)
+    for y in (0.235, 0.535, 0.735): b.ring(y, 0.1, 0.008, seg=16, color=HOT, mat="M_glow")
+    b.finish(loc=(0, 0.32, z0)); marks((0, 1.21, z0), (0, -0.015, -0.07), (-0.15, 0.2, 0.0))
+
 def rocketpod():
     m = W("rocketpod"); C = "#4aa06a"; zc = 0.175
     m.grip("gun", w=0.08); m.guard(0.1, 0.02, "gun", 0.013)
@@ -696,7 +722,7 @@ def orbital():
     m.finish(); marks((0, 0.4, 0.11), (0, -0.015, -0.065), (-0.115, 0.03, -0.07))
 
 GUNS = [pistol, revolvers, magnum, autopistol, pump, doublebarrel, autoflak, scrapsmg, vector, plasmasmgs, carbine, marksman, sniper, pulsedmr,
-        flamethrower, cryo, acidhose, grenadelauncher, minigun, rocketpod, arccannon, railgun]
+        flamethrower, cryo, acidhose, grenadelauncher, minigun, rocketpod, arccannon, laserchain, railgun]
 GADGETS = [wrench, frag, decoy, flare, cryomine, orbital]
 SMALL = {"pistol", "revolvers", "magnum", "autopistol", "scrapsmg", "vector", "plasmasmgs"}
 

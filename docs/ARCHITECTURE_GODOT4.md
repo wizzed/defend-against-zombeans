@@ -28,7 +28,7 @@ one-million-zombies/
 │   │   └── ambience/               # Relax breeze/birds, storm wind, Colossus roar
 │   └── ui/                         # Icons, fonts, crosshairs, theme (.tres)
 ├── data/                           # Pure data-driven Resources (.tres)
-│   ├── weapons/                    # WeaponData.tres (22 weapons + gadgets)
+│   ├── weapons/                    # WeaponData.tres (23 weapons + gadgets)
 │   ├── buildings/                  # BuildingData.tres (all 8 categories)
 │   ├── zombies/                    # ZombieTierData.tres (T1–T5 + variants)
 │   └── gear/                       # Armor, boots, magnet, gloves upgrades

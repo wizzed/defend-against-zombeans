@@ -87,7 +87,8 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 | # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 21 | **Arc Tesla Cannon** | T4 | `775` | `6/s` | heat bar | `70m` | Jumps between twenty-four targets. Overheats, never reloads. | `$27,800` |
-| 22 | **Singularity Railgun** | T5 | `5000` | `1.45/s` | `8 / 1.7s` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$118,000` |
+| 22 | **Laser Chain Gun** | T4 | `330` | `20/s` | `240 / 2.6s` | `120m` | Twenty beams a second, each through twenty-four zombeans. | `$52,000` |
+| 23 | **Singularity Railgun** | T5 | `5000` | `1.45/s` | `8 / 1.7s` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$118,000` |
 
 *(Plus **Special Slot 4 Calldown Weapons** below!)*
 
@@ -136,6 +137,7 @@ Gold bands and lit trim appear at Mk III; a muzzle crown, wings and a spinning r
 | Rotary Minigun | **Hot Barrels**: Spins faster the longer it fires. Goes through two more. | **Explosive Belt**: Every fourth round explodes. |
 | Quad Rocket Pod | **Napalm Tips**: Rockets leave a burning field. | **Swarm**: Each rocket bursts into four more. |
 | Arc Tesla Cannon | **Cold Coils**: Runs at half the heat and stuns what it hits. | **Thunderhead**: Every third bolt explodes at each zombie it touches. |
+| Laser Chain Gun | **White Hot**: Spins faster the longer it fires. Goes through 36. | **Disco Ball**: Every beam bounces to three more zombeans. |
 | Singularity Railgun | **Wide Bore**: The beam is twice as wide. | **Event Horizon**: Every other shot leaves a black hole that crushes. |
 
 ### What they do, measured
@@ -165,6 +167,7 @@ Gold bands and lit trim appear at Mk III; a muzzle crown, wings and a spinning r
 | Rotary Minigun | 3 | 3 | 2,740 | 3,752 | 6,371 | 8,810 | 16,492 | 27.9 | 50.8 | 159.7 |
 | Quad Rocket Pod | 4 | 3 | 10,378 | 17,224 | 27,795 | 39,327 | 104,106 | 28.4 | 77.2 | 136.7 |
 | Arc Tesla Cannon | 4 | 3 | 38,076 | 62,224 | 163,351 | 270,458 | 572,263 | 76.0 | 243.4 | 377.4 |
+| Laser Chain Gun (26 Dec) | 4 | 3 | 21,534 | 27,619 | 51,514 | 85,352 | 254,833 | 141.2 | 236.4 | 432.4 |
 | Singularity Railgun | 5 | 3 | 42,000 | 68,755 | 141,288 | 216,200 | 404,502 | 29.8 | 90.6 | 219.4 |
 
 ---

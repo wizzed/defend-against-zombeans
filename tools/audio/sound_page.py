@@ -29,6 +29,7 @@ minigun_spin|Minigun keeps spinning
 minigun_spindown|Minigun slows down
 fire_rocketpod|Quad Rocket Pod
 fire_arccannon|Arc Tesla Cannon
+fire_laserchain|Laser Chain Gun
 fire_railgun|Singularity Railgun"""),
 ("Under every shot", "Layers that play along with the guns to give them weight", """
 gun_body|Middle of a shot

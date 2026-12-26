@@ -17,7 +17,7 @@ var now := 1.0
 ## The Dawn Engine burns: every tracer turns to thick gold.
 var hot := false
 var _pools: Array[FXPool] = []
-var _death: FXPool; var _hit: FXPool; var _boom: FXPool; var _star: FXPool; var _trace: FXPool; var _beam: FXPool
+var _death: FXPool; var _hit: FXPool; var _boom: FXPool; var _star: FXPool; var _trace: FXPool; var _beam: FXPool; var _laser: FXPool
 var _bolt: FXPool; var _ring: FXPool; var _quake: FXPool; var _scorch: FXPool; var _jet: FXPool; var _puff: FXPool; var _dust: FXPool
 var _tier_col: Array[Color] = []
 var _tier_size: Array[float] = []
@@ -41,6 +41,7 @@ func _enter_tree() -> void:
 	_star = _pool(FXMeshes.quad(), "fx_flash", 900, 80)
 	_trace = _pool(FXMeshes.ribbon([1]), "fx_line", 640, 72, {"style": 0})
 	_beam = _pool(FXMeshes.ribbon([1, 520]), "fx_line", 128, 32, {"style": 1})
+	_laser = _pool(FXMeshes.ribbon([1]), "fx_laser", 96, 24)
 	_bolt = _pool(FXMeshes.ribbon([11, 11]), "fx_line", 512, 72, {"style": 2})
 	_ring = _pool(FXMeshes.disc(72, 5), "fx_ground", 96, 12, {"ring": true})
 	_quake = _pool(FXMeshes.disc(144, 5), "fx_ground", 12, 12, {"ring": true, "steady": true})
@@ -148,6 +149,10 @@ func beam(from: Vector3, to: Vector3, color := Color.CYAN, width := 0.2, time :=
 	if fat:
 		_star.emit(now, _at(to, width * 5.0 * star()), _lin(color, 1.3), 0.22)
 		_light(to, color, 2.4, 7.0, 0.25)
+
+## A shot of the Laser Chain Gun in your own hands: it shines through the crowd it goes through.
+func laser(from: Vector3, to: Vector3, color: Color, width: float, time: float) -> void:
+	if from.distance_to(to) > 0.5: _laser.emit(now, _span(from, to, width), _lin(color, 1.7), time)
 
 func arc(points: PackedVector3Array, color := Color(0.6, 0.85, 1.0)) -> void:
 	var c := _lin(color, 1.5)

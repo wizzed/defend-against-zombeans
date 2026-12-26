@@ -44,12 +44,12 @@ def strap(m, pts, r, **k):
     m.tube(s + [s[0], s[1]], r, sides=5, **k)
 
 def kit(gid, p):
-    glow = DATA[gid]["up"]["glow"]; mz = p.muzzle; L = mz.y; zc = mz.z; heavy = gid in ("rocketpod", "minigun", "railgun", "arccannon", "sniper")
+    glow = DATA[gid]["up"]["glow"]; mz = p.muzzle; L = mz.y; zc = mz.z; heavy = gid in ("rocketpod", "minigun", "laserchain", "railgun", "arccannon", "sniper")
     rim = min(0.15, max(0.034, p.radius(mz.y - 0.035, zc)))
     if gid == "rocketpod":                  # one crown around all four tubes
         tubes = [p.marks["Muzzle%d" % k] for k in range(2, 6)]; mz = sum(tubes, Vector()) / 4; zc = mz.z; rim = 0.15
     ys = [y for y in (L * 0.30, L * 0.58, L * 0.80) if y > 0.1]
-    if gid == "minigun": ys = ys[:1]        # the rest of it spins
+    if gid in ("minigun", "laserchain"): ys = ys[:1]        # the rest of it spins
     # ---- Mk III
     m = W("mk3")
     m.ring(mz.y - 0.03, rim + 0.007, 0.012, z=zc, x=mz.x, seg=18, color="gold", mat="M_metal")

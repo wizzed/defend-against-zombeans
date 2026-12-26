@@ -321,9 +321,9 @@ static func linger(e: Dictionary) -> void:
 	if e.has("acid"): e.acid = [e.acid[0], minf(8.0, e.acid[1] + plus(&"acid_time"))]
 ## The element of a gun, as the talents name them.
 const ELEMENT := {"flamethrower": &"fire_guns", "autoflak": &"fire_guns", "grenadelauncher": &"fire_guns", "rocketpod": &"fire_guns", "cryo": &"frost_guns", "autopistol": &"frost_guns",
-	"plasmasmgs": &"storm_guns", "pulsedmr": &"storm_guns", "arccannon": &"storm_guns", "railgun": &"storm_guns", "acidhose": &"acid_guns", "magnum": &"acid_guns"}
+	"plasmasmgs": &"storm_guns", "pulsedmr": &"storm_guns", "arccannon": &"storm_guns", "railgun": &"storm_guns", "laserchain": &"storm_guns", "acidhose": &"acid_guns", "magnum": &"acid_guns"}
 const CLASS := {"pistol": &"pistol", "revolvers": &"pistol", "magnum": &"pistol", "autopistol": &"pistol", "pump": &"shotgun", "doublebarrel": &"shotgun", "autoflak": &"shotgun", "scrapsmg": &"smg", "vector": &"smg", "plasmasmgs": &"smg",
-	"carbine": &"rifle", "marksman": &"rifle", "pulsedmr": &"rifle", "sniper": &"sniper", "railgun": &"sniper", "flamethrower": &"sprayer", "cryo": &"sprayer", "acidhose": &"sprayer", "grenadelauncher": &"heavy", "minigun": &"heavy", "rocketpod": &"heavy", "arccannon": &"heavy"}
+	"carbine": &"rifle", "marksman": &"rifle", "pulsedmr": &"rifle", "sniper": &"sniper", "railgun": &"sniper", "flamethrower": &"sprayer", "cryo": &"sprayer", "acidhose": &"sprayer", "grenadelauncher": &"heavy", "minigun": &"heavy", "rocketpod": &"heavy", "arccannon": &"heavy", "laserchain": &"heavy"}
 static func gun_mult(id: String) -> float: return (mult(ELEMENT[id]) if ELEMENT.has(id) else 1.0) * (mult(StringName(CLASS[id] + "_dmg")) if CLASS.has(id) else 1.0) * steady(Net.my_id(), id)
 static func gun_rate(id: String) -> float: return (mult(StringName(CLASS[id] + "_rate")) if CLASS.has(id) else 1.0) * (0.7 if tip("cold_blood", id) else 1.0)
 ## The big talents at the tips each change one class of guns.

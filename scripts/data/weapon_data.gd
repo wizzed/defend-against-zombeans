@@ -41,6 +41,9 @@ static func from_dict(d: Dictionary) -> WeaponData:
 	w.glow = Color(String(d.get("up", {}).get("glow", "#ffc93c")))
 	return w
 
+## Shoots light: every shot is drawn as a beam in place of a tracer.
+func lasers() -> bool: return bool(p("laser", false))
+
 ## The last level money can buy.
 static func top_level() -> int: return MAX_MK + int(shared.get("endless", {}).get("n", 0))
 
@@ -113,6 +116,7 @@ func soaks() -> int: return 12 + 4 * (0 if mk < 3 else 1 if mk < 5 else 2) + 4 *
 func type() -> String:
 	if mode == "spray": return "Area, up to %d at once" % soaks()
 	if mode == "rail": return "Area, a whole lane"
+	if lasers(): return "Area, a whole line"
 	if mode in ["lob", "rocket"]: return "Area, %.1f m blast" % float(p("aoe", 4.0))
 	if mode == "arc": return "Chain lightning"
 	return "Single, %d pellets" % pellets if pellets > 1 else "Single"

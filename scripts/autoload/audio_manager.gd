@@ -420,7 +420,7 @@ func _start(s: Snd, pool: Pool, now: int, vol: float, pitch: float, pos: Vector3
 		p.unit_size = s.reach * 0.13; p.max_distance = s.reach * 1.3; p.position = pos; p.bus = _bus_of(s, true); p.play()
 	var du = DUCKS.get(s.name)
 	if du: duck(du[0] * (1.0 - 0.8 * clampf(d / s.reach, 0.0, 1.0)), du[1])
-	if s.name == &"fire_minigun" and _snd.has(&"minigun_spin"): _keep(_snd[&"minigun_spin"], pos if pool == _p3 else null, 0.0, 1.0, 350)
+	if (s.name == &"fire_minigun" or s.name == &"fire_laserchain") and _snd.has(&"minigun_spin"): _keep(_snd[&"minigun_spin"], pos if pool == _p3 else null, 0.0, 1.0, 350)
 
 func _bus_of(s: Snd, spatial: bool) -> StringName:
 	return &"UI" if s.is_ui and not spatial else &"Alerts" if s.alert else &"Horn" if s.siren else &"Guns" if s.own and not spatial else &"SFX"

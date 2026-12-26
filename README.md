@@ -64,7 +64,7 @@ Rebind anything in Settings. Controllers work in the whole game and its menus; b
 | Document | What's Inside |
 | --- | --- |
 | [`docs/GDD.md`](docs/GDD.md) | Master Game Design Document — pillars, core loop, Siren & Relax Mode rules, Rings 0–4, economy, co-op, audio, visuals, UI/HUD, speedrun integrity |
-| [`docs/WEAPONS.md`](docs/WEAPONS.md) | Complete Weapons, Tools & Personal Gear catalog — 7 weapon categories, 22 weapons, mobility/utility gear, crafting recipes, stat progression |
+| [`docs/WEAPONS.md`](docs/WEAPONS.md) | Complete Weapons, Tools & Personal Gear catalog — 7 weapon categories, 23 weapons, mobility/utility gear, crafting recipes, stat progression |
 | [`docs/BUILDINGS.md`](docs/BUILDINGS.md) | Complete Buildings & Automation catalog — 8 categories, 30+ structures, upgrade trees, Siren upgrades, logistics & auto-repair rules |
 | [`docs/ZOMBIES_AND_BOSS.md`](docs/ZOMBIES_AND_BOSS.md) | T1–T5 Siren frequency zombean roster, special mutations, mini-bosses, exact 1,000,000-kill math curve, and The Colossus boss fight |
 | [`docs/ARCHITECTURE_GODOT4.md`](docs/ARCHITECTURE_GODOT4.md) | Godot 4 technical blueprint — folder structure, scene tree, `MultiMeshInstance3D` horde engine, ENet co-op authority, performance budgets |

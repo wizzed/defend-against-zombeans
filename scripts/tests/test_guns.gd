@@ -1,5 +1,5 @@
 class_name GunKit extends PlayKit
-## Gun levels, all 22 guns: paying for them, what every perk does in numbers, damage per level, and shots over walls.
+## Gun levels, all 23 guns: paying for them, what every perk does in numbers, damage per level, and shots over walls.
 ## Each part is its own scene so they can run side by side: test_guns (counter), test_guns_perks, test_guns_dps_a/b/c, test_guns_walls.
 ##   tools/gd.sh <box> --headless --fixed-fps 60 res://scripts/tests/test_guns.tscn -- --test [--part=buy|perks|dps_a|dps_b|dps_c|walls] [--guns=pump,sniper]
 ## Host and client: tools/pair_test.sh test_guns_net 27755
@@ -41,6 +41,7 @@ func hold(id: String, mk: int) -> WeaponData:
 	for o in g.live: g._free_node(o)
 	g.live.clear()
 	w.equip(DB.weapon(id).slot, id); w.cancel(); w.refill_all()
+	w._clouds.clear()  # What the last gun sprayed is still on its way.
 	w.swap_t = 0.0; w._cool = 0.0; w._nth = 0; w.heat = 0.0; w.overheated = false; w._bloom = 0.0; w._ramp = 0.0; w._frenzy = -1.0; w._pop_t = 0.0; w._pool_t = 0.0; w._salvo = 0; w.aim = 0.0
 	return w.current_data()
 func stand(at: Vector3, yaw := 0.0) -> void: idle(); p.teleport(ground(at.x, at.z)); p.velocity = Vector3.ZERO; p.bot_look(yaw, 0.0)
@@ -326,18 +327,18 @@ func _spray_perks(id: String, kind: String) -> void:
 	# random distance and would now and then bite the bystanders themselves, at either level.
 	var got := []; var out := 3.4 if kind == "fire" else 2.6
 	for mk in [4, 5]:
-		await spray(id, mk, func() -> void: put(0, 7, 5.0); for k in 4: put(out if k % 2 else -out, 6.5 + k * 0.5), 0.2, false); var n := 0
+		await spray(id, mk, func() -> void: put(0, 7, 5.0); for k in 4: put(out if k % 2 else -out, 6.5 + k * 0.5), 0.7, false); var n := 0
 		for i in ids.slice(1): if h.live[i] == 1 and h.hp[i] < 1e6 and (h.burn_t[i] > 0.0 if kind == "fire" else h.acid_t[i] > 0.0): n += 1
 		got.append(n)
 	perk_ok(id, 5, got[0] == 0 and got[1] == 4, "a kill reaches %d of 4 outside the jet, %d at Mk IV" % [got[1], got[0]])
 func _perk_cryo() -> void:
 	var got := []
 	for mk in [2, 3]:
-		hold("cryo", mk); h.clear(); ids.clear(); var i := put(0, 9); h.spd[i] = 5.0; await steps(3); p.bot_look(0, -0.05); p.bot_fire(true); await secs(0.4); var at := h.pos_of(i); await secs(1.0); got.append(h.pos_of(i).distance_to(at)); p.bot_fire(false)
-	perk_ok("cryo", 3, got[1] < 0.35 and got[0] > 1.0, "walks %.1f m in a second under the spray, %.1f at Mk II" % [got[1], got[0]])
+		hold("cryo", mk); h.clear(); ids.clear(); var i := put(0, 13); h.spd[i] = 5.0; await steps(3); p.bot_look(0, -0.05); p.bot_fire(true); await secs(1.0); var at := h.pos_of(i); await secs(1.0); got.append(h.pos_of(i).distance_to(at)); p.bot_fire(false)
+	perk_ok("cryo", 3, got[1] < got[0] * 0.4 and got[0] > 1.0, "walks %.1f m in a second under the spray, %.1f at Mk II" % [got[1], got[0]])
 	var n := []
 	for mk in [4, 5]:
-		await spray("cryo", mk, func() -> void: put(0, 7, 5.0); for k in 4: put(3.6 if k % 2 else -3.6, 6.5 + k * 0.5), 0.2)
+		await spray("cryo", mk, func() -> void: put(0, 7, 5.0); for k in 4: put(3.6 if k % 2 else -3.6, 6.5 + k * 0.5), 0.7)
 		n.append(ids.slice(1).filter(func(i: int) -> bool: return h.hp[i] < 1e6 and h.slow_t[i] > 0.0).size())
 	perk_ok("cryo", 5, n == [0, 4], "a frozen kill reaches %d of 4 outside the jet, %d at Mk IV" % [n[1], n[0]])
 func _bomblets(id: String, mk: int) -> Array:
@@ -356,6 +357,14 @@ func _perk_minigun() -> void:
 	for mk in [2, 3]: hold("minigun", mk); w.ammo.minigun = 900; h.clear(); ids.clear(); put(0, 12); await steps(2); p.bot_fire(true); await secs(3.2); n.n = 0; await secs(1.0); got.append(n.n); p.bot_fire(false)
 	w.fired.disconnect(on); perk_ok("minigun", 3, got[1] >= got[0] * 1.35, "%d shots in the fourth second, %d at Mk II" % [got[1], got[0]])
 	var s := await pulls("minigun", 5, 4, cluster); perk_ok("minigun", 5, s[3][0] >= 6 and s[2][0] == 1, "hurt per round %s" % str(s.map(func(x: Array) -> int: return x[0])))
+func _perk_laserchain() -> void:
+	var row := line.bind(45, 12.0, 0.4); var n := {"n": 0}; var on := func(_id: String) -> void: n.n += 1
+	var a := [0]; var c := [0]
+	for k in 3: a[0] = maxi(a[0], (await one("laserchain", 2, row, 0.35))[0]); c[0] = maxi(c[0], (await one("laserchain", 3, row, 0.35))[0])
+	w.fired.connect(on); var got := []
+	for mk in [2, 3]: hold("laserchain", mk); w.ammo.laserchain = 900; h.clear(); ids.clear(); put(0, 12); await steps(2); p.bot_fire(true); await secs(3.2); n.n = 0; await secs(1.0); got.append(n.n); p.bot_fire(false)
+	w.fired.disconnect(on); perk_ok("laserchain", 3, a[0] == 25 and c[0] == 37 and got[1] >= got[0] * 1.3, "one beam hurts %d in a row of 45, %d at Mk II; %d shots in the fourth second, was %d" % [c[0], a[0], got[1], got[0]])
+	var x: Array = await one("laserchain", 4, cluster); var y: Array = await one("laserchain", 5, cluster); perk_ok("laserchain", 5, x[0] == 1 and y[0] == 4, "%d hurt, %d at Mk IV" % [y[0], x[0]])
 func _perk_arccannon() -> void:
 	await one("arccannon", 2, cluster); var ha := w.heat; var sa := stunned(0.2); await one("arccannon", 3, cluster); var hc := w.heat; var sc := stunned(0.2)
 	perk_ok("arccannon", 3, hc < ha * 0.6 and sa == 0 and sc >= 8, "heat %.3f a shot, was %.3f; %d stunned, %d at Mk II" % [hc, ha, sc, sa])

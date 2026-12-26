@@ -33,11 +33,12 @@ const FEEL := {
 	"minigun": [0.030, 1.0, 0.24, 0.42, 0.045, 1.3, "ffd27a"],
 	"rocketpod": [0.11, 7.0, 3.0, 0.8, 0.2, 2.0, "ff8a3d"],
 	"arccannon": [0.045, 2.6, 0.7, 0.4, 0.06, 1.4, "8fd8ff"],
+	"laserchain": [0.026, 0.9, 0.20, 0.36, 0.035, 1.2, "ff3b5c"],
 	"railgun": [0.14, 9.0, 4.4, 0.5, 0.26, 2.2, "b58cff"],
 }
 ## How heavy a gun is, 0..1: camera punch, thump under the shot, how hard zombies are thrown.
 const HEFT := {"pistol": 0.30, "revolvers": 0.42, "magnum": 0.80, "autopistol": 0.28, "pump": 0.85, "doublebarrel": 1.0, "autoflak": 0.80, "scrapsmg": 0.24, "vector": 0.22, "plasmasmgs": 0.28,
-	"carbine": 0.40, "marksman": 0.62, "sniper": 1.0, "pulsedmr": 0.55, "flamethrower": 0.05, "cryo": 0.05, "acidhose": 0.05, "grenadelauncher": 0.80, "minigun": 0.50, "rocketpod": 1.0, "arccannon": 0.60, "railgun": 1.0}
+	"carbine": 0.40, "marksman": 0.62, "sniper": 1.0, "pulsedmr": 0.55, "flamethrower": 0.05, "cryo": 0.05, "acidhose": 0.05, "grenadelauncher": 0.80, "minigun": 0.50, "laserchain": 0.45, "rocketpod": 1.0, "arccannon": 0.60, "railgun": 1.0}
 ## Seconds of each reload sound: it is stretched so it ends with the reload.
 const RELOAD_LEN := {"shotgun": 1.2, "smg": 1.05, "rifle": 1.3, "spray": 1.75, "heavy": 1.8, "energy": 1.5}
 ## Kills without a pause of 0.7 s at which the tick turns into a rising note.
@@ -45,6 +46,8 @@ const STREAKS: Array[int] = [10, 25, 50, 100, 250, 500]
 ## Zombies one shot has to fell for the low crunch, and for the floor to drop.
 const MANY := 5
 const LOTS := 20
+## Seconds a laser beam stays in the air: two or three hang there at once, so a held trigger is a flickering sheaf.
+const LASER := 0.11
 const SPRAY_KIND := {"flamethrower": &"fire", "cryo": &"frost", "acidhose": &"acid"}
 
 var player: PlayerController
@@ -422,7 +425,7 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 ## The gun's own voice is a finished sound. A little snap on top, and only the heavy ones get a chest thump under it.
 func _bang(w: WeaponData, heft: float) -> void:
 	Audio.play(StringName("fire_" + w.id), 0.5 * (w.mk - 1), Audio.dice.randf_range(0.97, 1.05) - 0.018 * (w.mk - 1))
-	if w.mode == "spray" or w.id == "minigun": return  # Eighteen snaps a second are a drill, not a gun.
+	if w.mode == "spray" or w.p("spinup") > 0.0: return  # Eighteen snaps a second are a drill, not a gun.
 	Audio.play(&"gun_crack", lerpf(-26.0, -17.0, heft), lerpf(1.18, 0.9, heft))
 	if heft >= 0.8: Audio.play(&"gun_thump", lerpf(-19.0, -15.0, (heft - 0.8) * 5.0) + 0.6 * (w.mk - 1), 0.85)
 	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-19.0, -13.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
@@ -461,7 +464,7 @@ func _shot_ray(a: Vector3, b: Vector3) -> Dictionary: return GadgetSystem.shot_r
 
 func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 	var from := player.eye_pos(); var hd := Game.horde
-	var pierce := int(w.p("pierce", 0)) + Boons.pierce(w) + roundi(float(w.fx.get("focus", {}).get("pierce", 0)) * _ramp) + (5 if _nth % 4 == 0 and Boons.tip("full_power", w.id) else 0); var rail := w.mode == "rail"; var bore := float(w.p("bore", 0.5)) if rail else 0.12
+	var pierce := int(w.p("pierce", 0)) + Boons.pierce(w) + roundi(float(w.fx.get("focus", {}).get("pierce", 0)) * _ramp) + (5 if _nth % 4 == 0 and Boons.tip("full_power", w.id) else 0); var rail := w.mode == "rail"; var bore := float(w.p("bore", 0.5)) if rail else float(w.p("bore", 0.12))
 	var knock := float(w.p("knock", 0.0)); var frag := float(w.p("pellet_aoe", 0.0))
 	var spread := spread_deg(); var fx := Game.fx; var thick := trace_width(w); var heft: float = HEFT.get(w.id, 0.3)
 	var emp := int(w.p("nth_aoe", 0)); var emp_at := Vector3.INF
@@ -504,6 +507,7 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 		if k == 0 and w.fx.has("wake") and hd: _wake(w, from, dir, reach)
 		if fx:
 			if rail: fx.beam(muzzle, end, col, 0.28 * maxf(1.0, bore * 1.5), 0.35)
+			elif w.lasers(): fx.laser(muzzle, end, col, thick * 1.15, LASER)
 			else: fx.tracer(muzzle, end, col, thick)
 	if w.fx.has("clap") and _both: GadgetSystem.cmd(&"cmd_clap", [w.id, player.global_position, player.aim_dir()])
 	var e := {}
@@ -548,7 +552,9 @@ func _bounce(w: WeaponData, b: Dictionary, hits: Array[Dictionary], col: Color, 
 		used[i] = true
 		var to := hd.pos_of(i) + Vector3.UP * 0.2; var dir := (to - at).normalized()
 		_hit(i, w.dmg * damage_mult() * float(b.frac), false, "", to, false, dir)
-		if Game.fx: Game.fx.tracer(at, to, col, thick * 1.2); Game.fx.thud(to, dir, DB.tiers[hd.tier[i]].color, 0.3)
+		if Game.fx and w.lasers(): Game.fx.laser(at, to, col, thick, LASER)
+		elif Game.fx: Game.fx.tracer(at, to, col, thick * 1.2)
+		if Game.fx: Game.fx.thud(to, dir, DB.tiers[hd.tier[i]].color, 0.3)
 		if k == 0: Audio.play_at(&"gun_ricochet", to, -4.0)
 		at = to
 

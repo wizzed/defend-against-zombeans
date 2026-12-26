@@ -102,6 +102,12 @@ def fire_plasmasmgs(g, k):
     x = osc(f, (1, .42, .16, .06)) * e; bub = osc(f * .5 * (1 + .05 * np.sin(TAU * 46 * T(d))), (1, .3)) * e
     y = layer((0, x), (0, bub, .7), (0, drop(260 * p, 105, .04, d, .1), 1.15), (0, blast(g, .03, 7000, 900, .012, .018), .6), (0, puff(.06, g, f[:int(.06 * R)] * 1.5, 3) * perc(.06, .002, .05), .5))
     return cut(glue(y, 2, -15, 3.5, .03, .4, .08, 60, push=2), d, .03)
+def fire_laserchain(g, k):
+    """pyu-pyu-pyu. A small round note that slides down, twenty a second: light enough to hold for a minute, with nothing sharp on top and no growl inside."""
+    d = .24; p = 1 + (k - 3.5) * .022 + g.uniform(-.006, .006); f = go([(0, 1020 * p), (.02, 760 * p), (.06, 470 * p), (d, 350 * p)])
+    note = osc(f, (1, .22, .05)) * perc(d, .004, .16); under = osc(f * .5, (1, .1)) * perc(d, .006, .2)
+    x = layer((0, unit(note), .8), (0, unit(under), .5), (0, unit(lp(puff(.08, g, 900, .6), 2600) * perc(.08, .003, .06)), .22))
+    return cut(unit(hp(x, 140)), d, .07, .003)
 def fire_pulsedmr(g, k):
     """DZOWW. A fat zap whose mouth closes: D, bright Z, then OW falling to D2."""
     d = .36; p = 1 + g.uniform(-.02, .02); f = go([(0, 294 * p), (.02, 170 * p), (.07, 110 * p), (.2, D2 * p), (d, 62 * p)]); src = reed(f, 40, .75) + .5 * reed(f * 1.007, 30, .9)
@@ -272,7 +278,7 @@ def flare(g, k):
     y = layer((0, unit(x), .9), (0, sing), (0, drop(330, 95, .03, .16, .13), 1.3), (0, puff(.03, g, 1500, .7) * perc(.03, .0008, .025), 1.8), (0, bp(dust(d, 160, g), 700, 7000, 1) * e, .7)); return cut(outside(glue(y, 1.8, -16, 3, .08, .3, .15), .1), d, .3)
 
 ALL = [n for n in TARGETS if callable(globals().get(n))]          # every sound that has a recipe in this file
-MORE = {"fire_minigun": 8, "fire_plasmasmgs": 8, "turret_bullet": 8, "turret_flame": 6, "turret_arc": 6, "grenade_bounce": 4, "throw": 4, "fire_grenadelauncher": 5, "fire_rocketpod": 4, "fire_arccannon": 6}
+MORE = {"fire_minigun": 8, "fire_laserchain": 8, "fire_plasmasmgs": 8, "turret_bullet": 8, "turret_flame": 6, "turret_arc": 6, "grenade_bounce": 4, "throw": 4, "fire_grenadelauncher": 5, "fire_rocketpod": 4, "fire_arccannon": 6}
 def make(want=""):
     for n in ALL:
         if want in n: takes(n, globals()[n], MORE.get(n)); print(n, end=" ", flush=True)
@@ -282,6 +288,7 @@ def make(want=""):
 # name: (ms to -10 dB, ms to -20 dB, centre of the tone at the start, share 45-250 Hz %, share over 2 kHz %, beats per second or 0, what it is held against)
 SHOULD = {
     "fire_minigun": ((25, 80), (45, 140), (100, 900), (30, 70), (0, 5), 0, "a soft puff: round, low, no growl inside it"),
+    "fire_laserchain": ((20, 80), (40, 140), (400, 1200), (0, 45), (0, 8), 0, "a toy ray gun: round, short, sliding down"),
     "fire_grenadelauncher": ((60, 130), (90, 220), (200, 1200), (35, 60), (4, 20), 0, "M79: a tube note of 150 to 300 Hz, dead in 0.2 s"),
     "fire_rocketpod": ((200, 600), (400, 900), (200, 1500), (35, 55), (8, 20), 0, "TF2 rocket launcher: thump, then a hiss that opens and goes"),
     "fire_plasmasmgs": ((30, 80), (50, 120), (400, 1500), (25, 50), (3, 15), 0, "toy blaster: one octave or more down in 60 ms"),
@@ -322,7 +329,7 @@ def crowd(n, rate, sec=2.0, gap=.0, seed=5, frame=1 / 60, jit=.05, cap=5, wob=(.
         k = g.integers(len(xs)); k = (k + 1) % len(xs) if k == last else k; last = k; p = g.uniform(*wob) * (1 + g.uniform(-jit, jit)); x = xs[k]; q = np.interp(np.arange(0, len(x) - 1, p), np.arange(len(x)), x); i = int(at * R); q = q[:len(y) - i]; y[i:i + len(q)] += q; ends.append(at + len(q) / R); m += 1
     return y[:int((sec + .3) * R)], m / sec
 def depth(y, a=.4, b=1.8): """Hill to valley of the loudness, 10 ms steps."""; e = np.sqrt(np.convolve(y ** 2, np.ones(480) / 480, "same"))[int(a * R):int(b * R)]; return 20 * np.log10(np.percentile(e, 95) / (np.percentile(e, 5) + 1e-9))
-PLAY = {"fire_minigun": (18, 0, .02), "fire_plasmasmgs": (18, 0, .02), "fire_pulsedmr": (5.2, 0, .02), "fire_arccannon": (6, 0, .02), "fire_railgun": (1.45, 0, .02), "fire_rocketpod": (2.2, 0, .02), "fire_grenadelauncher": (1.8, 0, .02),
+PLAY = {"fire_minigun": (18, 0, .02), "fire_laserchain": (20, 0, .02), "fire_plasmasmgs": (18, 0, .02), "fire_pulsedmr": (5.2, 0, .02), "fire_arccannon": (6, 0, .02), "fire_railgun": (1.45, 0, .02), "fire_rocketpod": (2.2, 0, .02), "fire_grenadelauncher": (1.8, 0, .02),
     "turret_bullet": (999, .06, .05), "turret_flame": (999, .15, .05), "turret_arc": (999, .06, .05), "turret_frost": (999, .06, .05), "turret_laser": (999, .3, .05), "turret_shell": (12, .07, .05), "turret_rail": (999, .06, .04)}
 def stack(want=""):
     print("%-21s %5s %6s %6s %6s | %4s %4s %4s | %s" % ("played as in the game", "per s", "one", "crowd", "peak", "<150", "2-6k", ">6k", "hill to valley dB, growl"))

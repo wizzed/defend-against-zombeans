@@ -1,6 +1,7 @@
 extends GunKit
 ## Two real games: the friend joins late, sees the right levels, upgrades at the counter, and the host accepts every hit
-## an upgraded gun can make. tools/pair_test.sh test_guns_net 27755
+## an upgraded gun can make. In two halves, each inside the time limit:
+##   XARGS=--half=0 tools/pair_test.sh test_guns_net 27755     XARGS=--half=1 tools/pair_test.sh test_guns_net 27855
 var host := false
 var mate_id := 0
 var _stage := {}
@@ -15,6 +16,8 @@ class Spy extends WeaponController:
 		if not pts.is_empty(): pops += 1
 		super(d, tag, pts)
 
+## Every other gun of a list, or all of them without --half.
+func _share(list: Array) -> Array: var n := int(Game.arg("half", "-1")); return list if n < 0 else range(n, list.size(), 2).map(func(k: int) -> String: return list[k])
 func wait(t: float) -> void: await get_tree().create_timer(t, true, false, true).timeout
 func soon(what: Callable, t := 8.0) -> bool:
 	while t > 0.0 and not what.call(): await wait(0.05); t -= 0.05
@@ -56,7 +59,7 @@ func _counter() -> void:
 		Economy.bank = {"usd": 900_000_000}; Economy.earn("usd", 1)
 		await meet("counter"); await meet("bought"); mate_id = Game.players.keys().filter(func(q: int) -> bool: return q != 1)[0]
 		var off := []; for id: String in DB.weapons: if g.mk_of(mate_id, id) != 5: off.append(id)
-		check(off.is_empty() and g.loadout(mate_id).weapons.size() == 22, "the host has the friend's 22 guns at Mk V %s" % str(off))
+		check(off.is_empty() and g.loadout(mate_id).weapons.size() == 23, "the host has the friend's 23 guns at Mk V %s" % str(off))
 	else:
 		var old := p.weapons; var spy := Spy.new(); spy.name = "Spy"; spy.player = p; p.add_child(spy); p.weapons = spy; w = spy; old.set_process(false)
 		await meet("counter"); await wait(0.5); w.upgrade("pump"); await wait(0.4); check(w.level("pump") == 1, "no upgrade for a gun the friend does not own")
@@ -64,7 +67,7 @@ func _counter() -> void:
 		for id: String in DB.weapons:
 			if id != "pistol": w.buy(id); bill += int(DB.weapon(id).cost.usd)
 			for mk in range(2, 6): w.upgrade(id); bill += int(DB.weapon(id).upgrade_cost(mk).usd)
-		check(await soon(func() -> bool: return DB.weapons.keys().all(func(id: String) -> bool: return w.level(id) == 5 and id in w.owned)), "all 22 bought and taken to Mk V over the wire")
+		check(await soon(func() -> bool: return DB.weapons.keys().all(func(id: String) -> bool: return w.level(id) == 5 and id in w.owned)), "all 23 bought and taken to Mk V over the wire")
 		for k in 3: p.buy_gear("gloves")
 		await wait(1.0); var gear := 0; for l in 3: gear += int(DB.gear_item("gloves", l + 1).cost.usd)
 		check(usd - Economy.bank.usd == bill + gear, "charged once each: %d of %d" % [usd - Economy.bank.usd, bill + gear]); await meet("bought")
@@ -76,13 +79,13 @@ func _pack(n: int, hp: float, t := 0) -> void:
 	for k in n: put(-3.0 + k % 7, 5.0 + (k / 7) * 2.0, hp, t)
 
 ## Bullets, bounces, wakes and sprays are the client's word. Nobody dies here, so every point it sends must arrive.
-const PLAIN := {"pistol": 3, "revolvers": 5, "magnum": 4, "autopistol": 5, "pump": 4, "doublebarrel": 5, "autoflak": 3, "scrapsmg": 5, "vector": 5, "plasmasmgs": 4, "carbine": 4, "marksman": 5, "sniper": 3, "pulsedmr": 1, "minigun": 4, "railgun": 4, "flamethrower": 2, "cryo": 5, "acidhose": 2}
+const PLAIN := {"pistol": 3, "revolvers": 5, "magnum": 4, "autopistol": 5, "pump": 4, "doublebarrel": 5, "autoflak": 3, "scrapsmg": 5, "vector": 5, "plasmasmgs": 4, "carbine": 4, "marksman": 5, "sniper": 3, "pulsedmr": 1, "minigun": 4, "laserchain": 5, "railgun": 4, "flamethrower": 2, "cryo": 5, "acidhose": 2}
 func _hits() -> void:
 	lane = Vector3(-28, 0, 26)
 	if host: _marks(PLAIN); p.teleport(ground(0, 20))
 	else: stand(lane)
 	await meet("range")
-	for id: String in PLAIN:
+	for id: String in _share(PLAIN.keys()):
 		if host:
 			_pack(35, 1e8); await wait(0.4); var d0 := _dealt(); var low := 1.0; await meet("go " + id)
 			while not _stage.has("done " + id):
@@ -105,12 +108,12 @@ func _hits() -> void:
 
 ## The perks that need a kill, or the host, with zombies that take several hits to die.
 func _perks_over_wire() -> void:
-	var need := {"autopistol": "pops", "vector": "pops", "scrapsmg": "ammo", "doublebarrel": "ammo", "flamethrower": "pops", "cryo": "pops", "acidhose": "pops", "grenadelauncher": "", "rocketpod": "", "arccannon": "", "railgun": "", "sniper": "", "minigun": ""}
-	for id: String in need:
+	var need := {"autopistol": "pops", "vector": "pops", "scrapsmg": "ammo", "doublebarrel": "ammo", "flamethrower": "pops", "cryo": "pops", "acidhose": "pops", "grenadelauncher": "", "rocketpod": "", "arccannon": "", "railgun": "", "sniper": "", "minigun": "", "laserchain": ""}
+	for id: String in _share(need.keys()):
 		if host:
 			var got := []
 			for mk in [1, 5]:
-				var full := DB.tiers[3].hp * (120.0 if id in ["rocketpod", "arccannon", "railgun", "sniper"] else 4.0)
+				var full := DB.tiers[3].hp * (120.0 if id in ["rocketpod", "arccannon", "railgun", "sniper", "laserchain"] else 4.0)
 				_marks({id: mk}); _pack(35, full, 3); for i in ids: h.spd[i] = 0.0
 				await wait(0.4); _health.rpc(full); await wait(0.1); var d0 := _dealt(); var k0 := GameState.kills; await meet("%s %d" % [id, mk]); await meet("%s %d off" % [id, mk]); await wait(1.0); got.append([_dealt() - d0, GameState.kills - k0])
 			check(got[1][0] > got[0][0] * 1.5 and got[1][1] >= got[0][1], "%s over the wire: %.0f damage and %d kills at Mk V, %.0f and %d at Mk I" % [id, got[1][0], got[1][1], got[0][0], got[0][1]])
