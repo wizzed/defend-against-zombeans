@@ -101,7 +101,7 @@ func _wrench() -> void:
 	p.bot_fire(false); check(top > 0.33 and top < 0.55, "under attack five seconds of it mend %.0f%%" % ((top - 0.3) * 100.0))
 
 func _hurry() -> void:
-	await fresh(); await secs(3.0); p._go_down(); await steps(2); var t0 := p.down_t; await secs(1.0); var plain := t0 - p.down_t; t0 = p.down_t
+	await fresh(); await secs(3.0); p._go_down(); await steps(2); var t0 := p.down_t; check(t0 > 4.8 and t0 <= 5.0, "alone it takes five seconds (%.2f)" % t0); await secs(1.0); var plain := t0 - p.down_t; t0 = p.down_t
 	for k in 10: p.bot_press("fire" if k & 1 else "alt_fire"); await steps(6)
 	check(absf(plain - 1.0) < 0.05 and absf(t0 - p.down_t - 2.0) < 0.05, "ten clicks in a second take two seconds off (%.2f, without %.2f)" % [t0 - p.down_t, plain])
 	t0 = p.down_t; p.bot_fire(true); await secs(1.0); p.bot_fire(false); check(absf(t0 - p.down_t - 1.1) < 0.05, "holding it counts once (%.2f)" % (t0 - p.down_t))

@@ -709,7 +709,7 @@ var _helped := -1
 const HURRY := 0.1
 var hurried := 0.0
 ## Seconds on the ground: alone, while friends can still help, and in co-op from there to the Town Hall.
-const ALONE := 8.0
+const ALONE := 5.0
 const HELP := 25.0
 const RESPAWN := 5.0
 ## Nobody came, or this player gave up on them: past helping, and the same wait either way.
