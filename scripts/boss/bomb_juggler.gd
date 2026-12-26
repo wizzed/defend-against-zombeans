@@ -45,7 +45,7 @@ func _setup() -> void:
 	weak_point("Eyes", 2.0, Color("#ff8ad0"), true, 0.0, 0.6)
 	for k in MOST:
 		var n := Node3D.new(); n.name = "Throw%d" % k; n.top_level = true; n.visible = false; add_child(n)
-		n.add_child(ModelLib.make("boss/bomb", Vector3.ONE * 1.4))
+		n.add_child(ModelLib.make(art("bomb"), Vector3.ONE * 1.4))
 		var p := _sphere("Bomb%d" % k, n, Vector3.ZERO, 1.0, 1.0, true, false); p.color = RED; p.skin = [] as Array[MeshInstance3D]; _shine(p, RED, false)
 		_bombs.append({"node": n, "on": false, "t": 0.0, "a": Vector3.ZERO, "m": Vector3.ZERO, "b": Vector3.ZERO, "mark": null})
 

@@ -10,6 +10,7 @@ func _v(n: String, d: Vector3) -> Vector3:
 	return Vector3(p[0], p[1], p[2]) if p.size() == 3 else d
 
 func _ready() -> void:
+	if Game.arg("detail", "") != "": Settings.values["detail"] = int(Game.arg("detail"))  # 0 or 1: the light models
 	GameState.reset(4); BossIntro.mute = not Game.flag("intro")
 	var w := GameWorld.new(); add_child(w)
 	await get_tree().process_frame

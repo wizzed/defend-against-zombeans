@@ -220,8 +220,31 @@ func _arrive() -> void:
 func inward() -> Vector3:
 	return -Game.build.outward(global_position) if Game.build else -Vector3(global_position.x, 0, global_position.z).normalized()
 
+## Two of everything: the light model, and one with many times the polygons (tools/blender/char_hi.py) from Medium quality on.
+static func art(id: String) -> String:
+	var fine := "boss/%s_hi" % id
+	return fine if int(Settings.get_v("detail")) >= 2 and ModelLib.has_model(fine) else "boss/" + id
+
+## Where a boss can be hit comes from the light model on every machine, or players of one crew would shoot at different shapes.
+static var _boxes := {}
+static func boxes(id: String) -> Dictionary:
+	if _boxes.has(id): return _boxes[id]
+	var out := {}
+	if ModelLib.has_model("boss/" + id):
+		var m := ModelLib.make("boss/" + id)
+		for n in PART_NAMES:
+			var f := m.find_child(n, true, false) as Node3D
+			if f: out[n] = _box_of(f, Transform3D.IDENTITY, AABB(), true)[0]
+		m.free()
+	_boxes[id] = out; return out
+static func _box_of(n: Node, t: Transform3D, box: AABB, first: bool) -> Array:
+	if n is MeshInstance3D and n.mesh: var b: AABB = t * n.mesh.get_aabb(); box = b if first else box.merge(b); first = false
+	for c in n.get_children():
+		if c is Node3D and not PART_NAMES.has(String(c.name)): var r := _box_of(c, t * c.transform, box, first); box = r[0]; first = r[1]
+	return [box, first]
+
 func _build_rig() -> void:
-	model = ModelLib.make("boss/" + kind) if ModelLib.has_model("boss/" + kind) else _box_rig()
+	model = ModelLib.make(art(kind)) if ModelLib.has_model("boss/" + kind) else _box_rig()
 	model.name = "Model"; add_child(model)
 	for n in PART_NAMES:
 		var f := model.find_child(n, true, false) as Node3D
@@ -271,6 +294,7 @@ func _reach() -> float: return _leg * (0.33 if _thigh > 0.0 else 0.42)
 # ---------------------------------------------------------------- hit spheres
 
 func _own_box(n: Node3D) -> AABB:
+	if boxes(kind).has(String(n.name)): return boxes(kind)[String(n.name)]
 	var out := AABB(); var first := true; var inv := n.global_transform.affine_inverse()
 	var stack: Array[Node] = [n]
 	while not stack.is_empty():

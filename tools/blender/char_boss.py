@@ -3,6 +3,7 @@ Hierarchy (all bosses): Body (origin at the hips) > Head, ArmL/R > ForeL/R, Ches
 LegL/R (origin at the hip) > KneeL/R, ShinL/R. Head > Eyes, Crown."""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from char_kit import *
+HI = False  # char_hi.py builds the same bosses with many more polygons, and with what only shows up close.
 
 def surf(prof, a, z, sy=1.0, out=0.0):
     """Point on a lathe surface. a in degrees, 90 = front (+Y)."""
@@ -31,12 +32,35 @@ def limb(name, prof, color, seams, parent, loc, rows, cols, depth, gap, seed, ro
 def iron_limb(name, prof, parent, loc, rot=(0, 0, 0), extra=None, seg=9, seed=0, bands=()):
     """Riveted plate limb: faceted lathe, each plate a slightly different steel."""
     m = CMesh(name); rnd = random.Random(seed); lo, hi = prof[0][1], prof[-1][1]
-    for f in m.lathe(prof, seg=seg, smooth=False):
+    if HI:
+        m.lathe([(a * .95, z) for a, z in prof], seg=seg, color="#14161d")
+        m.tiles(prof, rows=max(3, round((hi - lo) / .8)), cols=6, depth=.09, gap=.05, inset=.07, jitter=.03, seed=seed + 1, color=lambda p, n, q: dim(mix("#2f3444", "#6d7689", step01(lo, hi, p.z)), q.uniform(.85, 1.15)))
+    for f in [] if HI else m.lathe(prof, seg=seg, smooth=False):
         c = dim(mix("#2f3444", "#6d7689", step01(lo, hi, f.calc_center_median().z)), rnd.uniform(.82, 1.18))
         for l in f.loops: l[m.col] = c
-    for z, h, c in bands: a = prof_r(prof, z); m.lathe([(a, z - h), (a + .14, z - h * .6), (a + .14, z + h * .6), (a, z + h)], seg=seg, color=c, smooth=False)
+    for z, h, c in bands: a = prof_r(prof, z); m.lathe([(a, z - h), (a + .14, z - h * .6), (a + .14, z + h * .6), (a, z + h)], seg=seg, color=c, smooth=False); HI and studs(m, prof, z, 12, .055, 1, .15, "brass")
     if extra: extra(m)
     return m.finish(parent, loc, rot)
+
+def studs(m, prof, z, n, r=.08, sy=1.0, out=.1, color="metal_light", start=0.0, M=Matrix(), skip=None):
+    """A row of rivets around a lathe surface."""
+    for i in range(n):
+        a = start + 360 * i / n
+        if skip and skip(a % 360): continue
+        p = surf(prof, a, z, sy, out); m.ball(r, M @ Matrix.Translation(p), seg=8, rings=5, color=color)
+def stitches(m, pts, w=.1, r=.022, color="cloth", n=10):
+    """Short cross stitches along a line of points."""
+    pts = [Vector(p) for p in pts]
+    for i in range(n):
+        t = (i + .5) / n * (len(pts) - 1); k = min(int(t), len(pts) - 2); a, b = pts[k], pts[k + 1]; c = a.lerp(b, t - k); d = (b - a).normalized(); s = d.cross(Vector((c.x, c.y, 0)).normalized()) * w
+        m.tube([c - s, c + Vector((c.x, c.y, 0)).normalized() * r, c + s], r, sides=5, color=color)
+def fur(m, prof, n, rnd, lo, hi, size, color, skip, sy=1.0, base=Matrix(), rx=-14):
+    """Small combed tufts, everywhere but where skip(angle, z) says no."""
+    for _ in range(n):
+        a = rnd.uniform(0, 360); z = rnd.uniform(lo, hi)
+        if skip(a, z): continue
+        p = surf(prof, a, z, sy, .015); k = size * rnd.uniform(.7, 1.3); q = base @ T(p.x, p.y, p.z, rz=a - 90 + rnd.uniform(-14, 14), rx=rx)
+        Mesh.lathe(m, [(0, -k), (k * .16, -k * .62), (k * .3, -k * .15), (k * .2, k * .12), (0, k * .25)], q @ T(s=(1, .5, 1)), 6, color=dim(color(p), rnd.uniform(.72, 1.22)), smooth=True)
 
 def pine(m, p, h, seed=0):
     r = random.Random(seed); M = T(*p, rx=r.uniform(-8, 8), ry=r.uniform(-8, 8)); m.cyl(h * .06, h * .3, M, seg=5, color="wood_dark")
@@ -68,6 +92,15 @@ def colossus():
     for i in range(13):  # stone lip around the chest
         a = 2 * math.pi * i / 13; x, z = CW * 1.09 * math.cos(a), CZ + CH * 1.09 * math.sin(a); y = math.sqrt(max(0, prof_r(bp, z) ** 2 - x * x)) * SY
         b.rock(.95, T(x, y + .1, z, ry=-math.degrees(a), s=(.8, .9, 1.15)), seed=i, sub=1, rough=.4, color=dim(ST, .8), moss=.35 if z > CZ + 2 else 0)
+    if HI:
+        rc = random.Random(12)
+        for _ in range(60):  # grass and flowers where the wind left some earth
+            a = rc.uniform(0, 360); z = rc.uniform(11.5, 15.2); p = surf(bp, a, z, SY, .6)
+            for k in range(3): Mesh.lathe(b, [(.07, 0), (.05, .35), (0, .8)], T(p.x + rc.uniform(-.25, .25), p.y + rc.uniform(-.25, .25), p.z, rx=rc.uniform(-24, 24), ry=rc.uniform(-24, 24)), 5, color=dim("leaf_light", rc.uniform(.7, 1.1)), smooth=True)
+            if rc.random() < .4: b.ball(.14, T(p.x, p.y, p.z + .75), seg=8, rings=5, color=rc.choice(("yellow", "white", "pink")))
+        for _ in range(26):  # pebbles stuck in the joints
+            a = rc.uniform(0, 360); z = rc.uniform(0, 12); p = surf(bp, a, z, SY, .12)
+            if ell(p) > 1.35: b.rock(rc.uniform(.18, .36), Matrix.Translation(p), seed=rc.randrange(99), sub=1, rough=.4, color=dim(ST, rc.uniform(.7, 1.1)))
     # A whole landscape lives on his shoulders.
     for x, y, z, h, s in ((-5.0, -1.0, 14.6, 3.6, 1), (-6.4, .8, 12.9, 2.6, 2), (-3.9, -3.2, 14.6, 2.9, 3), (6.2, -2.2, 12.6, 2.8, 4), (2.4, -4.6, 14.2, 3.3, 5)): pine(b, (x, y, z), h, s)
     C = T(5.5, .6, 14.1, rz=14, ry=9)  # a chapel nobody evacuated
@@ -105,9 +138,6 @@ def colossus():
     f = Ink(hd, hp, sy=.95, out=.42)
     for x, z in eyes: f.blob(x, z, 1.32, 1.18, "#0c0709", seg=10, dome=-.35)
     f.band(-2.55, 2.55, lambda x: mz + .5 - .09 * x * x + .12 * math.sin(x * 5), lambda x: mz - .55 - .13 * x * x, 8, "#1c0708", lift=.05)
-    for i, x in enumerate((-1.9, -1.1, -.2, .7, 1.6)):  # tombstone teeth, one missing
-        if i == 3: continue
-        q = f.at(x, mz, .5); hd.box(.66, .4, .82 if i % 2 else .66, T(q.x, q.y, mz - .62 - .1 * x * x, ry=(i - 2) * -5), color="#d9cbb4", taper=.75)
     for s in (-1, 1):
         a, c = f.at(s * .45, 3.35, .7), f.at(s * 3.2, 4.2, .6); mid = (a + c) / 2 + Vector((0, .45, .05)); hd.tube([a, mid, c], .62, r_end=.42, sides=6, color=dim(ST, .8), smooth=False)
         for k in range(4): t = k / 3; p = a.lerp(c, t) + Vector((0, .35, .35)); hd.rock(.62 - .08 * k, T(*p, s=(1.1, .8, .8)), seed=20 + k, sub=1, rough=.5, color="leaf", vary=.2)
@@ -162,6 +192,11 @@ def dreadnought():
     b.lathe([(3.05, .55), (3.4, .65), (3.4, 1.25), (3.05, 1.35)], T(s=(1, .9, 1)), seg=16, color="leather", smooth=False); b.poly([(-.62, -.35), (.62, -.35), (.72, .4), (0, .8), (-.72, .4)], .3, T(0, 2.95, .95), color="brass")
     fb = Ink(b, bp, sy=.88, out=.3)
     for z in (2.35, 2.9, 3.45): fb.ribbon([(-.95, z), (0, z - .06), (.95, z)], .15, A, mat="M_glow"); fb.ribbon([(-1.15, z + .27), (0, z + .21), (1.15, z + .27)], .13, ID, lift=.12)
+    if HI:
+        for z, n in ((1.75, 18), (2.65, 18), (3.62, 16), (4.5, 12)): studs(b, bp, z, n, .065, .88, .2, "metal_light", 9, skip=lambda a: 62 < a < 118 and z < 4)
+        studs(b, [(3.4, 0), (3.4, 2)], .95, 22, .07, .9, .02, "brass", skip=lambda a: 74 < a < 106)
+        for x in (-1, 1): b.tube([(x * 1.2, -2.6, 1.6), (x * 1.75, -2.95, 2.6), (x * 1.5, -2.75, 3.8), (x * .9, -2.45, 4.6)], .13, sides=7, color="brass")
+        b.torus(.42, .07, T(0, -2.85, 2.6, rx=90), seg=12, color="brass"); b.ball(.38, T(0, -2.78, 2.6, s=(1, .35, 1)), seg=12, color="cloth"); b.box(.05, .05, .3, T(0, -2.95, 2.6, ry=40), color="red")
     for x, h in ((-1.3, 2.6), (-.35, 3.2), (.6, 2.4)): b.lathe([(.34, 0), (.3, h * .8), (.42, h * .84), (.42, h), (.28, h), (.24, h * .7)], T(x, -2.2, 4.1, rx=14), seg=8, color="metal_dark", smooth=False); b.lathe([(.35, h * .3), (.4, h * .36), (.34, h * .42)], T(x, -2.2, 4.1, rx=14), seg=8, color="yellow")
     body = b.finish(loc=(0, 0, HIP)); empty("Chest", body, (0, 2.8, 2.9))
     # War-horn: absurdly large, slung over the right shoulder, bell forward.
@@ -178,6 +213,8 @@ def dreadnought():
         for lp in fc.loops: lp[hd.col] = dim("metal_dark", k)
     f.band(-1.3, 1.3, lambda x: 1.28, lambda x: .42, 7, "#0c0709")
     hd.lathe([(1.5, 1.25), (1.98, 1.3), (1.98, 1.55), (1.45, 1.75)], seg=14, color="metal_dark", smooth=False)
+    if HI:
+        studs(hd, [(1.98, 0), (1.98, 3)], 1.42, 18, .055, 1, .02, "metal_light"); hd.tube([(0, y, z) for y, z in ((-1.75, 1.6), (-1.35, 2.2), (-.7, 2.5), (0, 2.62), (.7, 2.5), (1.35, 2.18), (1.75, 1.62))], .11, sides=6, color="metal")
     for i in range(6):  # grille teeth
         x = -.85 + .34 * i; p = f.at(x, .0, .2); hd.box(.24, .2, .62, T(p.x, p.y, -.42), color="metal_light", taper=.7)
     siren_horn(hd, T(0, -.1, 2.2, rx=8), 1.5, .72, "roof", False, seg=9, glow="#ff3a1c")
@@ -187,7 +224,7 @@ def dreadnought():
     e.finish(head)
     for n, s in (("L", -1), ("R", 1)):
         up = [(0, -2.6), (.65, -2.5), (.8, -1.6), (.95, -.3), (.8, .5), (0, .8)]
-        def pad(m): m.lathe([(1.5, -.35), (1.6, -.15), (1.35, .6), (.7, 1.1), (0, 1.2)], T(s * .2, 0, .15, ry=s * 22), seg=10, color="roof_dark", smooth=False); m.lathe([(1.52, -.42), (1.72, -.3), (1.6, -.1)], T(s * .2, 0, .15, ry=s * 22), seg=10, color="brass", smooth=False); m.lathe([(.3, 0), (0, .95)], T(s * .65, 0, 1.15, ry=s * 22), seg=6, color="metal_light", smooth=False)
+        def pad(m): m.lathe([(1.5, -.35), (1.6, -.15), (1.35, .6), (.7, 1.1), (0, 1.2)], T(s * .2, 0, .15, ry=s * 22), seg=10, color="roof_dark", smooth=False); m.lathe([(1.52, -.42), (1.72, -.3), (1.6, -.1)], T(s * .2, 0, .15, ry=s * 22), seg=10, color="brass", smooth=False); m.lathe([(.3, 0), (0, .95)], T(s * .65, 0, 1.15, ry=s * 22), seg=6, color="metal_light", smooth=False); HI and studs(m, [(1.52, -1), (1.52, 1)], .06, 14, .07, 1, .03, "brass", M=T(s * .2, 0, .15, ry=s * 22))
         a = iron_limb("Arm" + n, up, body, (s * 3.15, 0, 4.35), (0, -s * 10, 0), pad, seed=9, bands=((-1.75, .22, "metal_dark"),))
         fo = [(0, -3.2), (.9, -3.1), (1.25, -2.4), (1.15, -1.6), (.8, -1.0), (.75, 0), (0, .35)]
         def fist(m):
@@ -213,6 +250,15 @@ def hulk():
         m.lathe([(r0, z - h / 2), (r0 + .14, z - h / 2 + .06), (r1 + .14, z + h / 2 - .06), (r1, z + h / 2)], T(rx=rx, s=(1, .92, 1)), seg=20, color=c, smooth=False)
         for i in range(10): p = surf(bp, 36 * i + 18, z, .92, .2); m.ball(.1, T(rx=rx) @ Matrix.Translation(p), seg=6, rings=4, color=RUST)
     m.box(1.15, .28, .85, T(0, 2.28, -.05), color=RUST, bevel=.1); m.box(.55, .12, .4, T(0, 2.45, .17), color="metal_dark", bevel=.05)
+    if HI:
+        for a in (28, 152, 205, 335): m.tube([surf(bp, a + 2 * math.sin(i * 2.3), .75 + .3 * i, .92, .015) for i in range(6)], .035, sides=6, color="#767b82")  # welds
+        for a, z in ((60, 1.5), (118, 2.05), (12, 1.9), (170, 1.3), (232, 3.3), (300, 2.2)):  # patched more than once
+            p = surf(bp, a, z, .92, .03); Q = T(p.x, p.y, p.z, rz=a - 90) ; m.box(.62, .09, .48, Q @ T(0, 0, -.24, ry=a % 17 - 8), color=mix(GUN, RUST, .25 + .5 * (a % 3) / 2), bevel=.035)
+            for i in (-1, 1):
+                for j in (-1, 1): m.ball(.04, Q @ T(i * .23, .06, j * .16), seg=6, rings=4, color="metal_light")
+        m.tube([(.9, -2.0, 1.2), (1.6, -1.9, 1.6), (1.75, -1.55, 2.4), (1.2, -1.5, 3.1)], .12, sides=7, color="metal"); m.tube([(-.9, -2.1, 2.5), (-1.5, -1.85, 2.3), (-1.75, -1.6, 1.4)], .1, sides=7, color=RUST)
+        m.torus(.3, .06, T(.05, -3.0, 2.35, rx=80), seg=12, color=RUST); m.ball(.28, T(.05, -2.98, 2.35, rx=-10, s=(1, .3, 1)), seg=12, color="cloth"); m.box(.035, .04, .22, T(.05, -3.08, 2.35, ry=-50), color="red")
+        for q in range(10): m.ball(.05, T(rx=-10) @ T(math.cos(q * .628) * .98, -2.3 + math.sin(q * .628) * .98, 1.95), seg=6, rings=4, color="metal_light")
     # Boiler on the back: chugs, glows, puffs.
     m.cyl(.95, 2.3, T(0, -2.2, .8, rx=-10), seg=12, color="metal_dark", bevel=.15)
     for z in (1.3, 2.4): m.torus(.97, .09, T(0, -2.15 + .17 * (z - .8), z, rx=-10), seg=12, sides=5, color=RUST)
@@ -230,9 +276,14 @@ def hulk():
     for z, c in ((-.5, RUST), (0.0, "black")): h.lathe([(.8, z), (.9, z + .05), (.9, z + .3), (.8, z + .35)], R, seg=12, color=c, smooth=False)
     h.lathe([(.82, .4), (1.02, .45), (1.08, .8), (.8, 1.25), (.4, 1.5), (0, 1.55)], R, seg=12, color="metal_light", smooth=False)
     for i in range(6): q = math.radians(60 * i); h.lathe([(.15, 0), (0, .38)], R @ T(.62 * math.cos(q), .62 * math.sin(q), 1.2), seg=5, color="metal_dark", smooth=False)
+    if HI:
+        for z in (-.25, .32): studs(h, [(.9, -1), (.9, 1)], z - .06 if z > 0 else z - .08, 10, .05, 1, .01, "metal_light", M=R)
+        studs(h, [(1.78, .5), (1.6, 1.0)], .72, 14, .055, 1, .0, RUST, skip=lambda a: 60 < a < 120)
     for s in (-1, 1):  # curled ram horns
         pts = [(s * (1.35 + .5 * t), -.15 + .95 * math.sin(.5 + t * 4.9) * (1 - .35 * t), .75 + .95 * math.cos(.5 + t * 4.9) * (1 - .35 * t)) for t in [i / 11 for i in range(12)]]
         h.horn(pts, .44, .07, sides=7, color="cloth")
+        if HI:  # growth rings
+            for i in range(1, 10): t = Vector(pts[i + 1]) - Vector(pts[i - 1]); h.torus((.44 - .37 * i / 11) * .97, .04, aim(pts[i], t), seg=8, color=dim("cloth", .72))
     f = Ink(h, hp, out=.03)
     f.stroke([(-.62, -.6), (-.3, -.47), (.0, -.52), (.3, -.47), (.62, -.6)], .06, sides=5)
     for s in (-1, 1): h.lathe([(.12, 0), (.1, .2), (0, .42)], Matrix.Translation(f.at(s * .5, -.57, -.02)), seg=6, color="white", smooth=False)
@@ -246,6 +297,7 @@ def hulk():
         a.lathe([(.7, -2.0), (.9, -1.9), (.85, -1.3), (.68, -1.2)], seg=12, color="metal", smooth=False)
         for k in range(3): a.ball(.36, T(s * (-.5 + .5 * k), .72, -2.95, s=(.9, 1, 1)), seg=8, rings=6, color="metal")
         P = T(s * .15, 0, .1, ry=s * 24); a.lathe([(1.15, -.35), (1.22, -.1), (1.0, .55), (.5, .95), (0, 1.0)], P, seg=12, color="metal_light", smooth=False); a.lathe([(1.17, -.4), (1.32, -.25), (1.2, -.02)], P, seg=12, color=RUST, smooth=False)
+        if HI: studs(a, [(1.2, -1), (1.2, 1)], .12, 12, .06, 1, .0, RUST, M=P); studs(a, [(.89, -3), (.89, 0)], -1.6, 9, .055, 1, .01, RUST)
         a.finish(body, (s * 2.45, 1.0, 2.75), (10, -s * 12, 0)); empty("Fist" + n, bpy.data.objects["Arm" + n], (0, .3, -3.3))
         l = CMesh("Leg" + n); l.tint(l.lathe([(0, -1.2), (.7, -1.15), (.78, -.6), (.8, .1), (0, .6)], seg=10), lambda p: dim("#2f333b", 1.0)); l.ball(1, T(0, .35, -1.22, s=(.85, 1.2, .46)), seg=12, rings=6, color="metal_dark"); l.ball(1, T(0, .85, -1.24, s=(.8, .85, .42)), seg=10, rings=6, color="metal", smooth=False)
         l.finish(None, (s * 1.15, 0, HIP - .02))
@@ -260,6 +312,15 @@ def broodmother():
     # Knitted shawl with a fringe.
     m.lathe([(1.55, 2.3), (1.95, 2.35), (1.75, 2.75), (1.3, 3.05)], T(0, .75, .1, rx=-14, s=(1, .95, 1)), seg=16, color="acid", smooth=False)
     for i in range(13): a = math.radians(360 * i / 13); m.lathe([(0, -.42), (.2, 0), (0, .12)], T(0, .75, .1, rx=-14) @ T(1.88 * math.cos(a), 1.8 * math.sin(a), 2.36), seg=5, color=dim("acid", .75), smooth=False)
+    if HI:
+        W = T(0, .75, .1, rx=-14, s=(1, .95, 1))
+        for i, (rr, z) in enumerate(((1.78, 2.33), (1.95, 2.42), (1.9, 2.58), (1.76, 2.75), (1.55, 2.92))):  # it is knitted
+            for j in range(30): a = 2 * math.pi * (j + .5 * (i % 2)) / 30; m.ball(.1, W @ T(rr * math.cos(a), rr * math.sin(a), z, rz=math.degrees(a), ry=35, s=(.55, 1.5, 1)), seg=8, rings=5, color=dim("acid", .82 + .2 * (j % 2)))
+        rs = random.Random(9)
+        for _ in range(46):  # freckles that glow a little when the light is right
+            a = rs.uniform(-30, 210); z = rs.uniform(.2, 2.9)
+            if 35 < a < 145: continue
+            p = surf(bp, a, z, 1.12, .0) + Vector((0, -.5, 0)); m.ball(rs.uniform(.05, .15), Matrix.Translation(p) @ T(rz=a, s=(.3, 1, 1)), seg=8, rings=5, color=mix("purple_dark", "pink", rs.uniform(.1, .5)))
     f = Ink(m, bp, sy=1.12, out=.03, cy=-.5); f.stroke([(-.14, .5), (0, .4), (.14, .5)], .045, "purple_dark", sides=5)
     body = m.finish(loc=(0, 0, HIP))
     # Egg sacs: glowing jelly with someone asleep inside each.
@@ -271,11 +332,18 @@ def broodmother():
         fi = Ink(s, bpz, m=Mk, out=.03)
         for q in (-.2, .2): fi.ribbon(fi.arc(q, 1.2, .12, .08, 5), .035)
         fi.blob(0, .98, .06, .07, seg=6)
+        if HI:  # what holds them on
+            for j in range(6): a = 2 * math.pi * j / 6 + i; s.tube([(x + r * 1.02 * math.cos(a) * math.cos(u), y + r * 1.02 * math.sin(a) * math.cos(u), z + r * 1.02 * math.sin(u)) for u in (-.5, -.2, .05 + .15 * (j % 3))], .05 * r + .015, r_end=.012, sides=5, color=mix("purple_dark", "purple", .4))
     so = s.finish(body); empty("Spawn", body, (0, -3.6, .2))
     # Head: beehive hairdo, bow, long lashes, extra eyes.
     hp = [(0, -.7), (.9, -.62), (1.22, -.1), (1.25, .5), (1.12, 1.1), (.85, 1.6), (.45, 1.9), (0, 2.0)]
     h = CMesh("Head"); h.tint(h.lathe(hp, seg=18), lambda p: mix("purple", mix("purple", "white", .18), step01(-.5, 1.5, p.z)))
     for z, r in ((1.35, 1.12), (1.85, 1.05), (2.32, .86), (2.72, .6)): h.torus(r * .72, r * .42, T(0, -.18 - .06 * z, z, rx=8), seg=12, sides=6, color=mix("lime_dark", "acid", (z - 1.2) / 2.2))
+    if HI:  # strands, pinned by somebody with eight hands
+        for z, r in ((1.35, 1.12), (1.85, 1.05), (2.32, .86), (2.72, .6)):
+            M = T(0, -.18 - .06 * z, z, rx=8); c0 = mix("lime_dark", "acid", (z - 1.2) / 2.2)
+            for j in range(22): a = 2 * math.pi * j / 22; h.tube([M @ Vector((r * (.72 + .425 * math.cos(u)) * math.cos(a + u * .28), r * (.72 + .425 * math.cos(u)) * math.sin(a + u * .28), r * .425 * math.sin(u))) for u in (-1.0, -.4, .2, .8, 1.3)], .035, r_end=.02, sides=5, color=dim(c0, .72 if j % 2 else 1.3))
+        for q in (-1, 1): h.tube([(q * .5, -.9, 2.5), (q * 1.25, -.2, 1.75)], .035, sides=6, color="gold"); h.ball(.09, T(q * 1.27, -.18, 1.73), seg=8, color="red")
     h.ball(.42, T(0, -.38, 3.05), seg=10, rings=6, color="acid")
     for q in (-1, 1): h.lathe([(0, 0), (.36, .5), (.3, .62), (0, .58)], T(.55, .75, 1.95, ry=q * 74 - 14, rx=-10), seg=6, color="red", smooth=False)
     h.ball(.17, T(.55, .78, 1.95), seg=8, rings=6, color="roof_dark"); f = Ink(h, hp, out=.02)
@@ -311,6 +379,12 @@ def burrower():
         a = rnd.uniform(110, 430); z = rnd.uniform(.3, 2.9)
         if 40 < a % 360 < 140: continue
         p = surf(bp, a, z, 1, .02); q = math.radians(a); m.lathe([(0, -.42), (.17, -.05), (0, .14)], T(p.x, p.y, p.z, rz=a - 90, rx=-14), seg=5, color=dim(FUR, rnd.uniform(.6, 1.1)), smooth=False)
+    if HI:
+        fur(m, bp, 520, rnd, -.1, 3.1, .34, lambda p: mix(FD, FUR, step01(-.6, 2.4, p.z)), lambda a, z: math.hypot(prof_r(bp, z) * math.cos(math.radians(a)) / 2.0, (z - 1.05) / 1.75) < 1 and a < 180 or -.05 < z < .62)
+        for s in (-1, 1): stitches(m, [Ink(m, bp).at(s * x, z, .1) for x, z in ((1.95, .7), (1.75, 1.2), (1.42, 2.1), (1.02, 2.8))], .1, .018, "cloth", 9); m.ball(.13, Matrix.Translation(Ink(m, bp).at(s * 1.9, .68, .12)), seg=9, color="brass")
+        for a in range(0, 360, 18):
+            if not 70 < a < 110: p = surf([(3.03, 0), (3.05, 1)], a, .3, 1, .02); m.ball(.05, Matrix.Translation(p), seg=7, rings=5, color="brass")
+        for x in (-1.36, 1.36): m.torus(.34, .07, T(x, -2.75, 2.35, ry=90), seg=12, color=dim("cloth", .7)); m.torus(.15, .05, T(x, -2.75, 2.35, ry=90), seg=10, color=dim("cloth", .7))
     # Braces, a belt with a buckle, and what the shift needs on his back.
     f = Ink(m, bp, out=.07)
     for s in (-1, 1): f.ribbon([(s * 1.95, .35), (s * 1.75, 1.2), (s * 1.42, 2.1), (s * 1.0, 2.85)], .2, "leather")
@@ -331,6 +405,10 @@ def burrower():
     # A helmet that has met the ceiling before.
     h.tint(h.lathe([(1.76, .66), (1.86, .7), (1.72, 1.15), (1.35, 1.65), (.75, 2.0), (0, 2.12)], seg=16, smooth=False), lambda p: mix("#8a3a22", "#b9552f", step01(.6, .9 + .2 * math.sin(p.x * 5 + p.y * 3), p.z)))
     h.lathe([(1.7, .6), (2.06, .62), (2.1, .74), (1.8, .8)], T(rx=-3), seg=18, color="#7c3220", smooth=False); h.tube([(0, y, z) for y, z in ((-1.72, .95), (-1.38, 1.62), (-.76, 2.02), (0, 2.14), (.76, 2.02), (1.3, 1.7))], .15, sides=5, color="#7c3220", smooth=False)
+    if HI:
+        fur(h, hp, 260, rnd, -.75, .6, .24, lambda p: mix(FD, FUR, step01(-1.1, .9, p.z)), lambda a, z: 28 < a < 152)
+        studs(h, [(1.86, .5), (1.8, 1.1)], .9, 16, .055, 1, .0, "metal_light", skip=lambda a: 70 < a < 110); h.tube([(1.2, 1.2, 1.42), (1.35, .55, 1.6), (1.3, -.3, 1.62), (1.0, -1.1, 1.52)], .045, sides=6, color="black")
+        for x, y, z in ((-1.05, .9, 1.55), (.9, -.8, 1.72)): h.ball(.22, T(x, y, z, s=(1, 1, .35)), seg=10, color="#7c3220")
     f = Ink(h, hp, out=.02)
     for s in (-1, 1): f.blob(s * 1.0, .22, .4, .34, "#150b0e", seg=12)
     head = h.finish(body, (0, .75, 3.05), (-4, 0, 0)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.06)
@@ -342,6 +420,10 @@ def burrower():
         a = CMesh("Arm" + n); a.tint(a.lathe([(0, -2.3), (.62, -2.2), (.82, -1.6), (.78, -.8), (.8, -.1), (.55, .45), (0, .62)], seg=12), lambda p: mix(FD, FUR, step01(-2.4, -.4, p.z)))
         a.lathe([(.8, -1.55), (.95, -1.45), (.93, -1.05), (.78, -.95)], seg=12, color="leather", smooth=False)
         a.ball(1, T(0, .25, -2.45, s=(1.12, .72, .95)), seg=12, rings=8, color=SKIN)
+        if HI:
+            ap = [(0, -2.3), (.62, -2.2), (.82, -1.6), (.78, -.8), (.8, -.1), (.55, .45), (0, .62)]; fur(a, ap, 150, rnd, -.95, .4, .28, lambda p: mix(FD, FUR, step01(-2.4, -.4, p.z)), lambda q, z: False); fur(a, ap, 60, rnd, -2.1, -1.6, .26, lambda p: mix(FD, FUR, .2), lambda q, z: False)
+            stitches(a, [(math.cos(q) * .95, math.sin(q) * .95, -1.25) for q in [i * math.pi / 8 for i in range(17)]], .12, .018, "cloth", 18)
+            for x in (-.5, 0, .5): a.ball(.3, T(x, .1, -3.0, s=(1, .9, .6)), seg=10, color=dim("#d99a86", .82))
         for k in range(5):  # shovels, really
             x = -.92 + .46 * k; w = 1 - .12 * abs(k - 2); a.horn([(x, .55, -2.7), (x * 1.15, .95, -3.2 * w - .3), (x * 1.22, 1.3, -3.75 * w - .2), (x * 1.2, 1.85, -4.5 * w - .1)], .36, .07, sides=6, color="#efe2c4")
         a.finish(body, (s * 2.55, .7, 2.25), (24, -s * 20, 0)); empty("Fist" + n, bpy.data.objects["Arm" + n], (0, .6, -3.2))
@@ -364,6 +446,12 @@ def juggler():
     bp = [(0, -.55), (.95, -.48), (1.5, -.05), (1.72, .7), (1.68, 1.5), (1.48, 2.4), (1.2, 3.2), (.8, 3.75), (0, 3.95)]
     m = CMesh("Body"); fs = m.lathe(densify(bp, 12), seg=24, smooth=False)
     m.tint(fs, lambda p: dim(A if (int(math.floor(math.degrees(math.atan2(p.y, p.x)) / 45 + 8)) + (p.z > 1.35)) % 2 else B, .78 + .22 * step01(-.4, 2.4, p.z)), True)
+    if HI:
+        for a in range(0, 360, 45):  # one stitched seam per stripe
+            stitches(m, [surf(bp, a, .55 + .28 * i, 1, .02) for i in range(10)], .055, .015, INKY, 16)
+        for i in range(20): a = 18 * i; p = surf([(1.86, 0), (1.86, 1)], a, .26, 1, .02); m.ball(.045, Matrix.Translation(p), seg=7, rings=5, color="brass")
+        for i in range(20): a = math.radians(18 * i + 9); m.lathe([(0, -.08), (.3, 0), (.24, .12), (0, .08)], T(1.02 * math.cos(a), 1.02 * math.sin(a), 3.42, rz=math.degrees(a), ry=12), seg=8, color="#f4e9ee" if i % 2 else A)
+        m.box(.44, .12, .36, T(0, 1.86, .06), color="brass", bevel=.04)
     for z in (.55, 1.25, 1.95): m.ball(.2, T(0, prof_r(bp, z) + .05, z), seg=9, rings=6, color="red")
     for i in range(14):  # ruff
         a = 2 * math.pi * i / 14; m.lathe([(0, -.1), (.42, 0), (.34, .16), (0, .1)], T(1.32 * math.cos(a), 1.32 * math.sin(a), 3.22, rz=math.degrees(a), ry=22), seg=6, color="white" if i % 2 else "#d8b8d0", smooth=False)
@@ -373,17 +461,26 @@ def juggler():
     body = m.finish(loc=(0, 0, HIP))
     hp = [(0, -.75), (1.02, -.66), (1.4, -.1), (1.42, .55), (1.18, 1.2), (.68, 1.62), (0, 1.76)]; h = CMesh("Head")
     h.tint(h.lathe(densify(hp, 9), seg=20), lambda p: mix("#8fae6a", "#cfe0a0", step01(-.8, 1.2, p.z))); f = Ink(h, hp, out=.02)
-    f.band(-.98, .98, lambda x: -.12 + .42 * x * x, lambda x: -.62 + .92 * x * x, 10, "#2a0d18")
-    for i in range(7): x = -.66 + .22 * i; f.fan(x, -.1 + .42 * x * x, [(-.1, 0), (-.08, -.19), (.08, -.19), (.1, 0)], "white", lift=.03)
-    for s in (-1, 1): f.blob(s * .98, .05, .2, .17, "#ff6f8f", seg=10, dome=.01); f.blob(s * .5, .55, .34, .4, "#1a0d14", seg=14); f.fan(s * .5, .55, [(-.1, .3), (0, .72), (.1, .3)], "#c2264f", lift=.012); f.fan(s * .5, .55, [(-.1, -.3), (0, -.66), (.1, -.3)], "#c2264f", lift=.012)
+    # A small open smile with a tongue in it.
+    sm = lambda x: -.2 + .5 * x * x; lo = lambda x: -.5 + 1.44 * x * x
+    f.band(-.56, .56, sm, lo, 10, "#6a2338", lift=.02 if HI else .05); f.blob(.0, -.4, .2, .085, "#ff8f9f", seg=10, lift=.045 if HI else .075, dome=.02)
+    f.stroke([(x, sm(x)) for x in (-.6, -.4, -.2, 0, .2, .4, .6)], .035, "#4a1a28", lift=.03 if HI else .05)
+    for s in (-1, 1): f.blob(s * .95, .0, .2, .15, "#ff9db0", seg=12, dome=.01); f.blob(s * .5, .55, .37, .42, "#fff6ea", seg=16)  # cheeks, white paint around the eyes
     h.ball(.3, T(0, 1.52, .22), seg=12, rings=8, color="red")
+    if HI:
+        rh = random.Random(5)
+        for _ in range(70):  # fluff on the brim
+            a = rh.uniform(0, 6.283); z = rh.uniform(.86, 1.18); h.ball(rh.uniform(.09, .16), T(1.46 * math.cos(a), 1.46 * math.sin(a), z), seg=8, rings=5, color=dim("white", rh.uniform(.88, 1.05)))
+        for s in (-1, 1): f.stroke([(s * .3, 1.02), (s * .52, 1.1), (s * .74, 1.0)], .035, "#5c7a3e")
+        for s, c in ((-1, A), (1, "#d2452f")): stitches(h, [(s * 1.05, -.05, 3.02), (s * 1.6, -.02, 3.1), (s * 2.1, 0, 2.95)], .09, .018, "cloth", 7)
+        for x, y in ((-2.72, .1), (2.72, .1), (0, -2.38)): h.torus(.27, .025, T(x, y, 1.4), seg=10, color="#8a6420"); h.ball(.05, T(x, y + .2, 1.24), seg=7, color="black")
     # Cap and bells.
     h.lathe([(1.36, .82), (1.52, .86), (1.5, 1.16), (1.3, 1.24)], seg=18, color="white", smooth=False)
     h.lathe([(1.34, 1.05), (1.18, 1.5), (.7, 1.9), (0, 2.0)], seg=16, color=A, smooth=False)
     for s, c in ((-1, A), (1, "#d2452f")): h.horn([(s * .35, -.05, 1.45), (s * 1.05, -.05, 2.35), (s * 1.9, 0, 2.6), (s * 2.5, .05, 2.2), (s * 2.7, .1, 1.6)], .78, .16, sides=9, color=c); h.ball(.27, T(s * 2.72, .1, 1.4), seg=9, rings=6, color="brass")
     h.horn([(0, -.3, 1.5), (0, -1.2, 2.3), (0, -2.0, 2.2), (0, -2.35, 1.6)], .74, .15, sides=9, color=INKY); h.ball(.27, T(0, -2.38, 1.4), seg=9, rings=6, color="brass")
     head = h.finish(body, (0, .25, 3.95)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.06)
-    for s in (-1, 1): fe.blob(s * .5, .55, .24, .29, "#ff8ad0", cut=.12, tilt=s * -14, seg=12, dome=.06, mat="M_glow"); fe.blob(s * .46, .5, .09, .13, "ink", seg=8, lift=.08)
+    for s in (-1, 1): fe.blob(s * .5, .55, .27, .32, "#ffe9b8", seg=16, dome=.06, mat="M_glow"); fe.blob(s * .47, .53, .17, .22, "ink", seg=14, lift=.075, dome=.02); fe.blob(s * .47 + .06, .62, .055, .065, "white", seg=9, lift=.11, dome=.01); fe.blob(s * .47 - .05, .45, .028, .034, "white", seg=7, lift=.11, dome=.005)
     e.finish(head)
     for n, s in (("L", -1), ("R", 1)):
         c, d = (A, B) if s < 0 else (B, A)
@@ -399,6 +496,7 @@ def juggler():
 def bomb():
     reset(); m = CMesh("Bomb"); m.ball(.72, seg=16, rings=10, color="#262430"); m.lathe([(.7, -.12), (.77, -.1), (.77, .1), (.7, .12)], seg=16, color="#ff3b3b", mat="M_glow", smooth=False)
     m.cyl(.27, .22, T(0, 0, .64), seg=9, color="brass"); m.tube([(0, 0, .82), (.06, 0, 1.0), (.2, 0, 1.12), (.36, 0, 1.12)], .06, sides=5, color="cloth"); m.ball(.13, T(.42, 0, 1.12), seg=7, rings=5, color="#fff0a0", mat="M_glow"); m.ball(.13, T(-.3, .42, .42, s=(1, 1, 1)), seg=7, rings=5, color="#8a879c")
+    if HI: studs(m, [(.72, -1), (.72, 1)], .0, 12, .05, 1, .06, "brass"); m.torus(.27, .035, T(0, 0, .84), seg=10, color="#8a6420")
     m.finish(); export("boss/bomb")
 
 def counts(): print("NOTE", {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH"})

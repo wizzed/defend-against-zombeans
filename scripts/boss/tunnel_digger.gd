@@ -38,7 +38,7 @@ func _setup() -> void:
 	weak_point("Eyes", 2.0, LAMP, true, 0.0, 0.5, false)
 	weak_point("Lamp", 2.5, LAMP, false, 0.0, 0.75)
 	_turn = uid % 2 == 1
-	_mound = ModelLib.make("boss/mound", Vector3(4, 1, 4)); _mound.name = "Mound"; _mound.visible = false; add_child(_mound)
+	_mound = ModelLib.make(art("mound"), Vector3(4, 1, 4)); _mound.name = "Mound"; _mound.visible = false; add_child(_mound)
 
 # ---------------------------------------------------------------- what it wants
 

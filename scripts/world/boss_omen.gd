@@ -42,7 +42,7 @@ var _foot := Vector3.ZERO
 var _shapes: Array[Dictionary] = []
 var _eyes: ShaderMaterial; var _soft: ShaderMaterial
 var _halos: Array[MeshInstance3D] = []
-var _ahead := ""
+var _ahead := {}
 
 static func color_of(kind: String) -> Color: return LOOK.get(kind, LOOK.hulk).col
 ## Who waits at the gate the count stands at, the biggest first.
@@ -75,7 +75,8 @@ func _process(dt: float) -> void:
 	if _next <= 0.0: _wait = minf(_wait + LATER, LATEST); _next = _wait; _remind()
 
 func _exit_tree() -> void:
-	if _ahead != "": ResourceLoader.load_threaded_get(_ahead)
+	for p: String in _ahead: ResourceLoader.load_threaded_get(p)
+	_ahead.clear()
 
 # ---------------------------------------------------------------- the moment
 
@@ -176,7 +177,10 @@ func _breathe(dt: float) -> void:
 ## The model comes from the disk while the last part of the way is still to go, so the moment itself does not stutter.
 func _look_ahead() -> void:
 	if Engine.get_process_frames() % 60 != 0 or GameState.phase != GameState.Phase.PLAYING or GameState.kills < GameState.cap() * 0.8: return
-	var p := "res://assets/meshes/boss/%s.glb" % waiting_for()[0]
-	if p == _ahead or ModelLib._scenes.has("boss/" + String(waiting_for()[0])) or not ResourceLoader.exists(p): return
-	if _ahead != "": ResourceLoader.load_threaded_get(_ahead)
-	_ahead = p; ResourceLoader.load_threaded_request(p)
+	var next: Array[String] = []
+	for id: String in waiting_for(): for q: String in ["boss/" + id, BigEnemy.art(id)]: if not next.has(q): next.append(q)
+	# The light one is the shape in the mist and what can be hit, the other one is what walks out of it.
+	for q in next:
+		var p := "res://assets/meshes/%s.glb" % q
+		if _ahead.has(p) or ModelLib._scenes.has(q) or not ResourceLoader.exists(p): continue
+		_ahead[p] = true; ResourceLoader.load_threaded_request(p)

@@ -38,7 +38,7 @@ func _bombs() -> void:
 	await wait(5.0); p.teleport(ground(6 if host else 0, -44)); await meet("bombs")
 	if host: h.clear(); Game.bosses.spawn_miniboss("juggler", ground(0, -72))
 	check(await soon(func() -> bool: return big() != null), "the Bomb Juggler is here"); var x := big() as BombJuggler; if host: x.struck = true
-	check(await soon(func() -> bool: return x.act == &"juggle" and x._bombs[0].on, 40.0), "bombs over its head"); await wait(0.5); var hp := x.hp
+	check(await soon(func() -> bool: return x.act == &"juggle" and x._bombs[0].on, 40.0), "bombs over its head"); await wait(0.5); var hp := x.max_hp  # Nobody but the guest shoots, and maybe already has.
 	if not host:
 		# One bullet at a time, straight at the nearest bomb, the way a gun would find it.
 		for i in 30:
