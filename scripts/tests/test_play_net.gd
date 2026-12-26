@@ -54,7 +54,7 @@ func play() -> void:
 		p.teleport(ground(0, 16)); await wait(0.6); Game.hud.open_siren(); await wait(0.2); p.take_damage(500, &"hit"); check(p.downed and not Game.hud.any_open(), "client goes down, console closes"); check(await soon(func() -> bool: return not p.downed, 15.0), "and is picked up"); check(p.hp > 10.0 and p.can_act(), "with some health (%.0f)" % p.hp)
 	await meet(4)
 	# Nobody comes this time.
-	if not host: p.teleport(ground(0, 30)); await wait(0.4); p.take_damage(500, &"hit"); p.down_t = 0.3; await wait(0.6); check(p.dead, "client bleeds out"); p.down_t = 0.3; await wait(0.8); check(not p.downed and not p.dead and p.global_position.distance_to(Game.world.spawn_point()) < 6.0, "and wakes at the hall")
+	if not host: p.teleport(ground(0, 30)); await wait(0.4); p.take_damage(500, &"hit"); p.down_t = 0.3; await wait(0.6); check(p.dead and p.down_t > 4.0 and p.down_t <= 5.0, "client bleeds out, five seconds to go (%.1f)" % p.down_t); p.down_t = 0.3; await wait(0.8); check(not p.downed and not p.dead and p.global_position.distance_to(Game.world.spawn_point()) < 6.0, "and wakes at the hall")
 	await meet(5)
 	if Terrain.canyon(): await _front()
 	# Lost together, started over together.

@@ -188,7 +188,7 @@ Why co-op is genuinely **faster and funnier**:
   - Regular zombie HP: `1.0x` (1P), `1.15x` (2P), `1.30x` (3P), `1.45x` (4P).
   - Colossus HP: `1.0x` (1P), `1.6x` (2P), `2.2x` (3P), `2.8x` (4P).
   - Currency per kill: `1.0x` (shared bank already speeds up building naturally!).
-- **Downed & Revive:** Players at `0 HP` drop to one knee (`25s` bleed-out); teammates hold `E` (`2.5s`) to revive. Full bleed-out respawns at Town Hall after `10s` (with a small `$` recovery penalty? **No — keep momentum! Just 10s respawn timer, zero lost gear**).
+- **Downed & Revive:** Players at `0 HP` drop to one knee (`25s` bleed-out); teammates hold `E` (`2.5s`) to revive. Full bleed-out, or holding `E` to give up, respawns at Town Hall after `5s` (with a small `$` recovery penalty? **No — keep momentum! Just the 5s wait, zero lost gear**).
 
 ---
 

@@ -694,7 +694,7 @@ func _health(dt: float) -> void:
 		for a: String in ["fire", "alt_fire"]: if just(a): _hurry()
 		if down_t <= 0.0:
 			if dead or _solo(): _respawn()
-			else: dead = true; down_t = 10.0
+			else: pass_out()
 		return
 	_regen_wait -= dt
 	var r := float(DB.gear_item("vest", gear.vest).get("regen", 0.0))
@@ -708,6 +708,12 @@ var _helped := -1
 ## Down and impatient: every press of either mouse button (or trigger) takes this much off the wait.
 const HURRY := 0.1
 var hurried := 0.0
+## Seconds on the ground: alone, while friends can still help, and in co-op from there to the Town Hall.
+const ALONE := 8.0
+const HELP := 25.0
+const RESPAWN := 5.0
+## Nobody came, or this player gave up on them: past helping, and the same wait either way.
+func pass_out() -> void: dead = true; down_t = RESPAWN
 func _hurry() -> void:
 	down_t -= HURRY; hurried = 1.0; Audio.ui(&"ui_click"); Pad.rumble(0.2, 0.0, 0.05)
 func _go_down() -> void:
@@ -717,7 +723,7 @@ func _go_down() -> void:
 		if Game.hud: Game.hud.toast("Second Helping: back on your feet", UI.GREEN)
 		return
 	_flower("phoenix"); hp = 0.0; downed = true; dead = false
-	down_t = 8.0 if _solo() else 25.0
+	down_t = ALONE if _solo() else HELP
 	set_build_mode(false); weapons.cancel()
 	Audio.play(&"downed"); add_shake(0.6)
 	downed_changed.emit(true)
@@ -791,7 +797,7 @@ const STOP_HOLD := 0.7
 func _interact(dt: float) -> void:
 	if not can_act() or build_mode or input_blocked():
 		_target = {}; hold_progress = 0.0
-		if not build_mode: _say("" if not downed else ("Getting up" if _solo() else "Down. A teammate can revive you"))
+		if not build_mode: _say("" if not downed else ("Getting up" if _solo() or dead else "Down. A teammate can revive you"))
 		if can_act() and build_mode and not _pad_on() and just("siren_console"): _open_console()
 		return
 	if just("siren_console"): _open_console(); return

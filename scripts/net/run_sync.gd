@@ -95,14 +95,14 @@ func _physics_process(dt: float) -> void:
 	if _f % STATE_EVERY == 0: _send_states()
 	if _f % RUN_EVERY == 0 and Net.is_host(): _send_run()
 
-## Going down calls for help by itself. Holding Interact for a second gives up on it: up again at the Town Hall at once.
+## Going down calls for help by itself. Holding Interact for a second gives up on it: no more help, and the usual wait for the Town Hall.
 var _fell := false; var _quit_t := 0.0
 func _watch_fall(dt: float) -> void:
 	var p := Game.player
 	if p.downed and not _fell and Net.player_count() > 1: Net.send_cmd(&"net", &"cmd_ping", ["help", p.global_position + Vector3.UP])
 	_fell = p.downed
 	_quit_t = _quit_t + dt if p.downed and not p.dead and Net.player_count() > 1 and not (Game.hud and Game.hud.any_open()) and Input.is_action_pressed("interact") else 0.0
-	if _quit_t >= 1.0: _quit_t = 0.0; p.dead = true; p.down_t = 0.0
+	if _quit_t >= 1.0: _quit_t = 0.0; p.pass_out()
 
 func _watch_gun() -> void:
 	if Game.player.weapons == null or Game.player.weapons == _hooked: return

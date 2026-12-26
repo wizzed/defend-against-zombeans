@@ -240,11 +240,11 @@ static func down_stop() -> String:
 func _draw_down(ci: RID) -> void:
 	var p := Game.player
 	if p == null: return
-	var c := size * 0.5 + Vector2(0, 40.0 + (1.0 - _down.x) * 300.0); var solo := Net.player_count() <= 1; var total := 10.0 if p.dead else (8.0 if solo else 25.0)
+	var c := size * 0.5 + Vector2(0, 40.0 + (1.0 - _down.x) * 300.0); var solo := Net.player_count() <= 1; var total := PlayerController.RESPAWN if p.dead else (PlayerController.ALONE if solo else PlayerController.HELP)
 	var f := clampf(p.down_t / total, 0, 1); var stop := down_stop(); var out := not solo and not p.dead
 	# Every line needs a row of its own. The card grows upwards: the prompt stands below.
 	var rows: Array = [["Each pull of a trigger saves 0.1s" if Pad.active else "Left or right click: 0.1s faster each", UI.CREAM]]
-	if out: rows.append(["Hold [interact] to give up", UI.MUTE])
+	if out: rows.append(["Hold [interact] to give up: back in %d s" % int(PlayerController.RESPAWN), UI.MUTE])
 	if stop != "": rows.append([stop, UI.GOLD])
 	c.y -= 44.0 * (rows.size() - 1)
 	UI.plate(ci, Rect2(c.x - 330, c.y - 40, 660, 192 + 44 * rows.size()), UI.PLUM, {"r": 34, "inset": UI.RED, "wonk": 5.0, "seed": 14, "screws": true, "shine": false})

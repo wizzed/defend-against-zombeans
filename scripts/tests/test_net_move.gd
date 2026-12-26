@@ -174,17 +174,17 @@ func _meddle() -> void:
 	cmd(&"build", &"cmd_sell", [uid]); check(await soon(func() -> bool: return not b.buildings.has(uid), 4.0), "the second press sells it"); var v := s.volume; cmd(&"siren", &"cmd_set_volume", [20 if v != 20 else 30]); await wait(1.0); check(s.volume != v, "Bo may turn the dial"); mark("sold")
 	await hear("a", "mydial"); await wait(0.5); v = s.volume; no.clear(); cmd(&"siren", &"cmd_set_volume", [v + 10]); await wait(1.0); check(s.volume == v and not no.is_empty(), "now only the host may: %s" % str(no)); cmd(&"siren", &"cmd_cut"); await wait(0.6); check(s.volume == 0, "but Bo can still cut it")
 	p._go_down(); await wait(0.5); Input.action_press("interact"); await wait(0.6); Input.action_release("interact"); await wait(0.8); check(p.downed and not p.dead and p.down_t > 20.0, "letting go of Interact early changes nothing (%.1f s left)" % p.down_t)
-	Input.action_press("interact"); await wait(1.4); Input.action_release("interact"); check(not p.downed and not p.dead and b.inside_border(p.global_position), "holding it gets Bo up at once, in the base"); mark("fell"); settle()
+	Input.action_press("interact"); await wait(1.4); Input.action_release("interact"); check(p.downed and p.dead and p.down_t > 4.0 and p.down_t <= 5.0, "holding it starts the wait, it does not skip it (%.1f s left)" % p.down_t); await wait(3.0); check(p.downed, "still waiting three seconds later"); check(await soon(func() -> bool: return not p.downed, 3.0) and not p.dead and b.inside_border(p.global_position), "then Bo is up, in the base"); mark("fell"); settle()
 
-## The Siren is off and Bo steps out: who wakes up has to be the same for everybody.
+## The Siren is off and Bo steps out: that turns it on, and it has to be on for everybody.
 func _sleepers() -> void:
 	for i in HordeManager.MAX: if h.live[i] == 1: h.hp[i] = 1.0; h.damage(i, 9.0)
 	Net.broadcast(&"siren", &"ev_volume", [0]); Net.broadcast(&"siren", &"ev_relaxed", [true]); var z := -20.0
 	while b.border_distance(ground(0, z)) < 12.0: z -= 2.0
 	p.teleport(ground(0, z)); for i in 24: var w := still(0, randf_range(-6, 6), z - 10.0 - i * 5.0, 1e5); h.stun_t[w] = 0.0
-	await wait(1.5); check(h.stirred > 0 and h.stirred < h.alive_count, "%d of %d sleepers wake up" % [h.stirred, h.alive_count]); mark("awake %d" % h.stirred); await hear("c", "counted", 15.0); await hear("a", "counted", 15.0); p.teleport(ground(0, -8))
+	await wait(1.5); check(not s.relaxed and not h.relaxed and s.volume >= 10, "stepping out wakes the Siren and all %d sleepers (%d%%)" % [h.alive_count, s.volume]); mark("awake %d" % s.volume); await hear("c", "counted", 15.0); await hear("a", "counted", 15.0); p.teleport(ground(0, -8))
 func _count() -> void:
-	var n := int((await hear("b", "awake", 60.0)).get_slice(" ", 1)); check(await soon(func() -> bool: return absi(h.stirred - n) <= 1, 4.0), "%s sees %d awake, the host %d" % [role, h.stirred, n]); mark("counted")
+	var n := int((await hear("b", "awake", 60.0)).get_slice(" ", 1)); check(await soon(func() -> bool: return not s.relaxed and not h.relaxed and absi(s.volume - n) <= 10, 4.0), "%s has them awake too, Siren at %d%%, the host %d%%" % [role, s.volume, n]); mark("counted")
 
 # ---------------------------------------------------------------- Bo
 

@@ -109,7 +109,7 @@ func push_state(seq: int, pos: Vector3, yaw: float, pit: float, weapon: String, 
 	var was := downed
 	downed = flags & RunSync.F_DOWN != 0; dead = flags & RunSync.F_DEAD != 0
 	if downed and not was:
-		down_t = 25.0; Audio.play_at(&"downed", pos)
+		down_t = PlayerController.HELP; Audio.play_at(&"downed", pos)
 		if Game.hud: Game.hud.toast("%s is down" % player_name, Color("e8423a"))
 	if weapon != "": weapon_id = weapon; _guns[weapon] = Time.get_ticks_msec()
 	if _shots >= 0 and shots != _shots: _on_fired(((shots - _shots) & 255))
