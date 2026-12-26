@@ -1,6 +1,7 @@
 """The gameplay trailer: the player's own eyes and hands, words on black, every cut on the beat of the battle songs.
 python tools/film/trailer.py <out.mp4> [--draft] [--phone]      footage: build/trailer/hd_<take>.ogv (s_<take>.ogv with --draft), see tools/film/shoot.sh
-python tools/film/trailer.py --sheet                            one picture per cut, to look it over"""
+python tools/film/trailer.py --sheet                            one picture per cut, to look it over
+--plan=gunfight_cuts.py cuts another film from the same machinery."""
 import importlib.util, os, subprocess, sys
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +9,12 @@ from PIL import Image
 R = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")).replace("\\", "/") + "/"; O = R + "build/trailer/"; DRAFT = "--draft" in sys.argv; PRE = "s_" if DRAFT else "hd_"
 os.environ["GAME"] = R; _argv = sys.argv; sys.argv = ["cinema", "x.mp4"]; _s = importlib.util.spec_from_file_location("cinema", R + "tools/trailer/cinema.py"); C = importlib.util.module_from_spec(_s); _s.loader.exec_module(C); sys.argv = _argv
 BAR = 4 * 60 / 90; SR = 48000
-exec(open(R + "tools/film/trailer_cuts.py", encoding="utf8").read())   # CUTS and MUSIC
+PLAN = next((a[7:] for a in sys.argv if a.startswith("--plan=")), "trailer_cuts.py"); CAPS = {}; NAMES = {}
+exec(open(R + "tools/film/" + PLAN, encoding="utf8").read())   # CUTS and MUSIC, maybe CAPS: {number of the cut: [(from s, to s, words)]}
+def caption(t):
+    """The gun's name, top right, where no gun or counter is, in the letters of the title."""
+    o = O + "cap_%s.png" % "".join(c if c.isalnum() else "_" for c in t)
+    im = Image.new("RGBA", (1920, 1080)); d = C.ImageDraw.Draw(im); f = C.F(80); d.text((1836, 133), t, font=f, fill=(150, 34, 34), anchor="rs", stroke_width=7, stroke_fill=(150, 34, 34)); d.text((1836, 126), t, font=f, fill=C.CREAM, anchor="rs", stroke_width=7, stroke_fill=C.INK); im.save(o); return o
 def ff(*a, **k): return subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True, **k)
 def spans():
     t = 0.0; out = []
@@ -30,7 +36,10 @@ def seg(j):
     # "Any key skips" goes under a piece of the same black bar.
     fc = "[0:v]setpts=PTS-STARTPTS,fps=60,scale=1920:1080:flags=lanczos,format=yuv420p" + (",split[x][y];[y]crop=420:100:0:978[z];[x][z]overlay=1500:978[o]" if skips(take, at) else "[o]")
     # Seeking in Theora lands on the frame before: start two seconds early and throw them away.
-    s = max(0, at - 2); fc = fc.replace("[0:v]", "[0:v]trim=start=%.4f," % (at - s)); ff("-ss", "%.4f" % s, "-i", O + PRE + take + ".ogv", "-filter_complex", fc + ";[0:a]atrim=start=%.4f,asetpts=PTS-STARTPTS,%s[a]" % (at - s, tail), "-map", "[o]", "-map", "[a]", *enc); return o
+    caps = CAPS.get(i, []); pics = []
+    for k, (x, y, words) in enumerate(caps):
+        pics += ["-i", caption(words)]; fc = fc[:-3] + "[c%d];[c%d][%d:v]overlay=x='60*pow(max(0,1-(t-%.4f)/0.12),2)':y=0:enable='between(t,%.4f,%.4f)'[o]" % (k, k, k + 1, x, x, y - 0.001)
+    s = max(0, at - 2); fc = fc.replace("[0:v]", "[0:v]trim=start=%.4f," % (at - s)); ff("-ss", "%.4f" % s, "-i", O + PRE + take + ".ogv", *pics, "-filter_complex", fc + ";[0:a]atrim=start=%.4f,asetpts=PTS-STARTPTS,%s[a]" % (at - s, tail), "-map", "[o]", "-map", "[a]", *enc); return o
 def load(n): return np.frombuffer(ff("-i", R + "assets/audio/music/music_%s.ogg" % n, "-f", "f32le", "-ac", 2, "-ar", SR, "-", capture_output=True).stdout, np.float32).reshape(-1, 2)
 def song():
     total = sum(m[2] for m in MUSIC); out = np.zeros((round(total * BAR * SR) + SR * 3, 2)); t = 0.0; own = {}
