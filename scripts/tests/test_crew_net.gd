@@ -128,8 +128,9 @@ func _escort() -> void:
 			for q: Array in a[1]:
 				if h.live[q[0]] == 0: lost += 1; continue
 				var o := Vector2(h.px[q[0]] - q[1], h.pz[q[0]] - q[2]).length(); worst = maxf(worst, o); sum += o; both += int(x._escort.has(q[0]))
+			# The delay is the same however fast they run, so a loud Siren makes it more metres.
 			# Whoever just got or lost the job on one side only is a step or two off until the next correction. All of them together are not.
-			var m: int = a[1].size(); check(m >= 6 and lost == 0 and sum / maxf(m, 1) < 0.8 and worst < 4.0 and bg < 1.5, "look %d: %d in the escort, worst %.2f m apart, mean %.2f, boss %.2f m, %d have the job on both" % [n, m, worst, sum / maxf(m, 1), bg, both])
+			var m: int = a[1].size(); check(m >= 6 and lost == 0 and sum / maxf(m, 1) < 0.8 * maxf(1.0, h.haste) and worst < 4.0 * maxf(1.0, h.haste) and bg < 1.5, "look %d: %d in the escort, worst %.2f m apart, mean %.2f, boss %.2f m, %d have the job on both" % [n, m, worst, sum / maxf(m, 1), bg, both])
 	await meet("marched")
 	if host: h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT)
 	check(await soon(func() -> bool: return _boss() == null), "it falls on both"); await wait(1.0)

@@ -145,7 +145,7 @@ func _digger() -> void:
 	check(top > 3.0 and top <= TunnelDigger.DIG_SPEED + 0.1, "it digs at %.1f m/s" % top); check(x.act == &"emerge" and x._later.size() == 1 and x._later[0].marks[0].fuse >= 1.3, "the ground is painted %.1f s ahead" % x._later[0].marks[0].fuse)
 	var had := gun.hp; step(1.75); check(not x.buried and x.model.visible and x.global_position.z > -40.0 and not wall.dead, "up behind the wall (z %.0f), which still stands" % x.global_position.z); check(gun.dead or gun.hp < had, "and into the gun")
 	step(2.0, func() -> bool: return x.opened()); hp = x.hp; hit(x, 100.0, "Lamp"); check(x.opened() and absf(hp - x.hp - 100.0 * 2.5 * BigEnemy.OPEN) < 0.5, "then it is open: 100 on the lamp take %.0f" % (hp - x.hp))
-	step(5.0); check(not x.opened() and not x.exposed("Lamp"), "and the lamp goes out")
+	step(TunnelDigger.OPEN_TIME + 1.0); check(not x.opened() and not x.exposed("Lamp"), "and the lamp goes out")
 	# A shot in the lamp keeps it up here.
 	world(); h.clear(); x = call_in("burrower", Vector3(0, 0, -90)); x.act = &"walk"; x._steady_t = 0.0; x.do_act(&"dive", Vector3(0, 0, -60)); step(0.2); hit(x, x.max_hp * 0.03, "Lamp"); check(x.act == &"dazed" and not x.buried, "a good shot stops the dive"); step(1.5); check(not x.buried, "for good")
 	# After a player who walks away, and then runs into the end of its breath.
@@ -186,6 +186,7 @@ func _juggler() -> void:
 
 ## Who comes when: another order for every run, the same one on every machine.
 func _order() -> void:
+	check(range(1, 400).all(func(n: int) -> bool: var o := BossManager.order(n); return not "dreadnought" in o[1] and not "dreadnought" in o[2] and o[0] != o[2]), "second in no game is a Dreadnought, nor whoever came first")
 	check(BossManager.CALLS[0] == ["hulk"] and not BossManager.drawn(), "suites meet the fixed order"); Game.args["order"] = "1"; var seen := {}; var first := {}; var bad := []; var short := 0; var worst := Vector2(9, 0)
 	for goal: int in [50_000, 300_000, 1_000_000, 5_000_000]:
 		for n in range(1, 401):

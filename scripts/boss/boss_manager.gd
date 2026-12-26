@@ -148,6 +148,7 @@ func income() -> float: return maxf(0.0, _income[-1] - _income[0]) if _income.si
 static func drawn() -> bool: return Game.flag("order") or Game.flag("twist") or not (Game.flag("test") or Game.flag("bot"))
 ## Who comes at each gate with this number behind the run: the same on every machine and after loading. Nobody waits at two gates in
 ## a row, and whoever has not come yet goes first, so by the fifth gate all of them have been there.
+## The third call is the second gate of the smallest game, see _call_no(): nobody from LATE there either.
 static var _order: Array[Array] = []
 static var _order_of := 0
 static func order(dice: int) -> Array[Array]:
@@ -158,7 +159,7 @@ static func order(dice: int) -> Array[Array]:
 		var role := {}
 		for part: String in CALLS[g]:
 			if role.has(part): continue
-			var pool := (EASY if g == 0 else KINDS).filter(func(k: String) -> bool: return not k in before and not k in role.values() and not (g == 1 and k in LATE))
+			var pool := (EASY if g == 0 else KINDS).filter(func(k: String) -> bool: return not k in before and not k in role.values() and not (g in [1, 2] and k in LATE))
 			var least: int = pool.map(func(k: String) -> int: return came[k]).min(); pool = pool.filter(func(k: String) -> bool: return came[k] == least)
 			role[part] = pool[rng.randi() % pool.size()]; came[role[part]] += 1
 		before = role.values(); out.append(CALLS[g].map(func(part: String) -> String: return role[part]))

@@ -8,8 +8,8 @@ const DIG_SPEED := 5.0
 const DIG_TIME := 8.0
 const REACH := 36.0
 const UP_R := 5.0
-const OPEN_TIME := 3.6
-const DIVE_EVERY := 7.0
+const OPEN_TIME := 5.5
+const DIVE_EVERY := 10.0
 const LAMP := Color("#ffe48a")
 const DIRT := Color("#6a4836")
 
@@ -103,13 +103,13 @@ func _tick_act(dt: float) -> void:
 
 func _begin(a: StringName) -> void:
 	match a:
-		&"swat": blow_disc(act_to, 4.5, float(ACTS[a][1]), 900.0, 0.4)
+		&"swat": blow_disc(act_to, 4.5, float(ACTS[a][1]), 600.0, 0.4)
 		&"bash": blow_disc(global_position + forward() * (radius + 1.0), 4.0, float(ACTS[a][1]), 900.0, 0.4)
 		&"dive": Audio.play_at(voice(), aim_point(), -4.0, 1.15)
 		&"emerge":
 			# Where the host says, or the paint and the mole would be a step apart.
 			global_position.x = act_to.x; global_position.z = act_to.z; _net_pos = Vector3.INF; buried = true
-			if not asleep: blow_disc(act_to, UP_R, float(ACTS[a][1]), 1000.0, 0.5)
+			if not asleep: blow_disc(act_to, UP_R, float(ACTS[a][1]), 600.0, 0.5)
 		&"die": buried = false
 
 func _land(a: StringName) -> void:

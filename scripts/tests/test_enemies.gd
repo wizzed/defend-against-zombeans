@@ -138,9 +138,11 @@ func _sleep() -> void:
 	var twin := h.spawn(0, 0.0, rim - 45.0); var loner := h.spawn(0, 30.0, rim - 62.0); for i: int in [twin, loner]: h.rise[i] = 0.0; h.spd[i] = 0.0; h.hp[i] = 1e9
 	p.teleport(ground(0, rim + 0.5)); await secs(2.0); check(h.stirred == 0, "half a metre inside: nobody wakes")
 	h.damage(h.lists[0][3], 5.0, 0, HordeManager.Src.PLAYER, 1); await secs(1.0); check(h.stirred == 0, "a shot does not wake the one it hits, nor its neighbours")
-	p.teleport(ground(0, rim - 0.5)); await secs(0.3); var first := h.stirred; await secs(1.2); check(first < 20 and h.stirred >= 30, "half a metre outside: a wave, %d after 0.3 s and %d of 32 after 1.5 s" % [first, h.stirred])
-	check(Game.turrets != null and h.find_target(ground(0, rim - 30.0), 12.0) != HordeManager.NONE, "guns see those who are up"); check(h.find_target(ground(30, rim - 62.0), 6.0) == HordeManager.NONE, "and not one who sleeps")
-	p.teleport(ground(0, 6)); await secs(9.0); check(h.stirred >= 30, "home again: %d still up after 9 s" % h.stirred); await secs(5.0); check(h.stirred == 0, "and asleep after 14 s")
+	# A second outside puts the Siren at a tenth (owner's rule), and that wakes them all.
+	var up := func() -> int: return Array(h.lists[0]).filter(func(q: int) -> bool: return h.live[q] == 1 and h.awake(q)).size()
+	p.teleport(ground(0, rim - 0.5)); await secs(0.5); var first: int = up.call(); await secs(7.0); check(first == 0 and s.volume >= 10 and up.call() >= 30, "half a metre outside: the Siren goes to %d%%, %d up after half a second and %d of 32 soon after" % [s.volume, first, up.call()])
+	check(Game.turrets != null and h.find_target(ground(0, rim - 30.0), 12.0) != HordeManager.NONE, "guns see those who are up")
+	p.teleport(ground(0, 6)); check(await until(func() -> bool: return s.volume == 0 and h.relaxed and up.call() == 0, 40.0), "home again: quiet, and all asleep")
 	# At the walls they do not lie down again.
 	h.clear(); var guest := h.spawn(0, 0.0, rim - 6.0); h.rise[guest] = 0.0; h.spd[guest] = 0.0; h.hp[guest] = 1e9; h.ev_woke(PackedInt32Array([guest])); await secs(15.0); check(h.stirred == 1, "one that is up at the edge of the base stays up")
 	# The Siren starts: near ones first.
