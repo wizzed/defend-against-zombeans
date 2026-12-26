@@ -137,6 +137,8 @@ const OUT_AFTER := 1.0
 const HOME_AFTER := 3.0
 var _out_t := 0.0
 var _out := false
+## Somebody made a noise out there, see Ambush. On every machine, like danger itself.
+func stirred_up(by: float) -> void: danger = minf(1.0, danger + by); _out_t = OUT_AFTER; _out = true
 func outing() -> int: return mini(OUT_LEAST + int(danger * (OUT_MOST - OUT_LEAST) / STEP) * STEP, OUT_MOST) if _out and not dead and GameState.phase == GameState.Phase.PLAYING else 0
 ## Is this player beyond the line right now?
 static func is_out(peer: int) -> bool:

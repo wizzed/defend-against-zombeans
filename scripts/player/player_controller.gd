@@ -862,7 +862,7 @@ func _find_target() -> Dictionary:
 	elif p.distance_to(Vector3(11, 0, -8)) < 7.0: return {"kind": "siren", "text": "%s  Siren console" % e}
 	if Game.terrain and Game.terrain.has_method("nearest_node"):
 		var n: int = Game.terrain.call("nearest_node", p, 3.2)
-		if n >= 0: return {"kind": "harvest", "text": "Hold %s to salvage" % e, "hold": 0.8, "node": n}
+		if n >= 0: return {"kind": "harvest", "text": "Hold %s to salvage. It's loud!" % e, "hold": Ambush.HOLD, "node": n}
 	return {}
 
 # ---------------------------------------------------------------- selling: one held key, in build mode and with the wrench out

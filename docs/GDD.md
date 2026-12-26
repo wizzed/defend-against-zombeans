@@ -138,6 +138,8 @@ The world is a stylized radial valley centered on the **Town Hall `(0, 0, 0)`**,
 
 Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village bank (or via Scavenger Drones).
 
+**No free salvage** (owner's rule, December 2026): taking a pile, a wreck, crystals or a supply drop is loud, with the Siren off as well. A pack digs itself out around it, sleepers within 45 m wake up, and outside the base the Siren rises faster. See `Ambush`. **Gold picked up outside is carried**: it counts once the player is home and lies where they fell if they go down.
+
 **Gold is the only currency** (owner's rule, December 2026). Every zombean drops it, every price is in it. Now and then a kill is a lucky one and pays five times as much, more often on the higher tiers. Salvage, wrecks, fissures and raids pay gold too, more near the enemy and more later in the run.
 
 ### Co-op Bank Policy

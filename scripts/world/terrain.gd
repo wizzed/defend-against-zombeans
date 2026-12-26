@@ -185,6 +185,7 @@ func cmd_harvest(index: int) -> void:
 	if Game.objectives == null or not Game.objectives.carry(Net.cmd_sender, {"usd": worth(index)}): Economy.earn("usd", worth(index))
 	if Game.sys(&"terrain") == self: Net.broadcast(&"terrain", &"ev_harvested", [index])
 	else: ev_harvested(index)
+	Ambush.spring(nodes[index].res, nodes[index].pos)
 ## Gold in a pile: by what it is (n.res is only the look: scrap, crystals, an altar), and by how far the Siren has come.
 const WORTH := {"scr": 20, "cor": 120, "hrt": 2000}
 const WORTH_UP: Array[int] = [1, 3, 10, 40, 140, 450]
@@ -198,7 +199,7 @@ func ev_harvested(index: int) -> void:
 		Game.fx.shockwave(n.pos, 3.0, col, 0.5)
 		Game.fx.impact(n.pos + Vector3.UP, col, 12)
 		Game.fx.text(n.pos + Vector3.UP * 1.8, "+$%s" % Economy.short(worth(index)), col)
-	Audio.play_at(&"harvest", n.pos)
+	Audio.play_at(&"harvest", n.pos); Ambush.heard(n.pos)
 	var node: Node3D = n.node3d; HarvestRim.show(node, false)
 	var tw := create_tween()
 	tw.tween_property(node, "scale", Vector3(1.2, 0.65, 1.2), 0.08)

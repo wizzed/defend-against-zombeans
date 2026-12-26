@@ -210,6 +210,9 @@ func _dial(to: int, t: String, d: String) -> Dictionary:
 ## Not enough gold for the step: that is a thing to do as well.
 func _save(price: int, d: String) -> Dictionary:
 	var out := {"g": "usd", "t": "Shoot for gold", "key": "fire", "d": d, "n": mini(price, int(Economy.bank.usd)), "of": price, "far": true}
+	# Enough of it in the pack: what one carries buys nothing out here.
+	var pack := int(Game.objectives.load_of(Net.my_id()).get("usd", 0)) if Game.objectives else 0
+	if pack > 0 and Economy.bank.usd + pack >= price: return {"g": "house", "t": "Take the gold home", "d": "It counts once you are in the base. " + d, "at": Game.build.town_hall.center() if Game.build and Game.build.town_hall else Vector3.INF, "far": true, "n": mini(price, int(Economy.bank.usd)), "of": price}
 	# Enough of it on the grass, or it is all that is left to do: go and get it.
 	var coin := _coins()
 	if coin != Vector3.INF and (_lies >= 40.0 or Economy.bank.usd + _lies >= price): out.t = "Pick up the gold"; out.d = "Walk over it. " + d; out.at = coin; out.erase("key"); return out

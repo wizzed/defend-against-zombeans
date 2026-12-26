@@ -181,10 +181,11 @@ func _world() -> void:
 	while n < Game.terrain.nodes.size() and Game.terrain.nodes[n].taken: n += 1
 	var np: Vector3 = Game.terrain.nodes[n].pos; var was: int = Economy.bank.usd; var res := "usd"
 	p.teleport(np + Vector3(-np.x, 0, -np.z).normalized() * 2.0 + Vector3.UP * 0.6); await steps(15)
-	p.bot_hold("interact", true); await steps(70); p.bot_hold("interact", false)
+	p.bot_hold("interact", true); await steps(140); p.bot_hold("interact", false)
 	# What is found outside is carried, and counts once it is home.
 	check(Game.objectives.load_of(p.peer).get(res, 0) > 0 and Economy.bank[res] == was, "salvage is carried: %s" % Game.objectives.load_of(p.peer))
 	p.teleport(Vector3(0, 0.3, 14)); await steps(40); check(Economy.bank[res] > was and Game.objectives.load_of(p.peer).is_empty(), "salvage: +%d %s once home" % [Economy.bank[res] - was, res])
+	Game.horde.clear()  # Whoever the noise has woken.
 	Economy.bank = {"usd": 999999}
 	var pad := Game.build.place_free("jump_pad", Vector3(-9, 0, 17)); await steps(3)
 	p.bot_look(PI, 0); p.teleport(pad.global_position + Vector3(0, 0.6, 0)); var a := p.global_position; var out := 0.0

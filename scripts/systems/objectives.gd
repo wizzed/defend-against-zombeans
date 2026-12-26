@@ -187,18 +187,20 @@ func cmd_take(uid: int) -> void:
 		return
 	carry(peer, o.loot)
 	if o.kind == "bag": return
+	Ambush.spring(o.kind, o.pos)
 	done += 1; _next_at = maxf(_next_at, clock + randf_range(cfg().gap[0], cfg().gap[1])); _last_pos = o.pos
 	match o.kind:
 		"raid": Net.broadcast(&"objectives", &"ev_rally", [float(cfg().rally_time)])
 		"crater": Net.broadcast(&"objectives", &"ev_plug", [o.pos, float(cfg().plug_time)])
 
 ## Puts goods on a player's back; inside the base they count at once. False when this machine has nobody to carry them.
-func carry(peer: int, loot: Dictionary) -> bool:
+## quiet: coins off the grass, which come all the time.
+func carry(peer: int, loot: Dictionary, quiet := false) -> bool:
 	if not Net.is_host() or not is_instance_valid(Game.players.get(peer)): return false
 	var got := {}
 	for k: String in loot: if int(loot[k]) > 0: got[k] = int(loot[k])
 	if got.is_empty(): return true
-	Net.broadcast(&"objectives", &"ev_carry", [peer, _sum(load_of(peer), got), got])
+	Net.broadcast(&"objectives", &"ev_carry", [peer, _sum(load_of(peer), got), {} if quiet else got])
 	return true
 static func _sum(a: Dictionary, b: Dictionary) -> Dictionary:
 	var out := a.duplicate()
@@ -228,6 +230,7 @@ func ev_taken(uid: int, peer: int) -> void:
 	if not items.has(uid): return
 	var o := items[uid]; items.erase(uid)
 	view.finish(o, peer); changed.emit(); GameState.stat(peer, "objectives")
+	if o.zone < 0 and o.kind != "bag": Ambush.heard(o.pos)
 	var left := flags_in(o.zone) if o.zone >= 0 else 0
 	if left > 0 and Game.hud: Game.hud.toast("%s: %d flag%s left" % [ZONE_NAMES[o.zone], left, "" if left == 1 else "s"], LOOKS.banner.color)
 func ev_flat(uid: int) -> void:
@@ -237,9 +240,13 @@ func ev_gone(uid: int) -> void:
 	if not items.has(uid): return
 	view.drop(uid); items.erase(uid); changed.emit()
 
+var _said_home := false
+var _banked_t := -99.0
 func ev_carry(peer: int, all: Dictionary, got: Dictionary) -> void:
 	carried[peer] = all; changed.emit()
-	if peer == Net.my_id() and Game.build and Game.build.border_distance(Game.player.global_position if Game.player else Vector3.ZERO) > 0.0 and Game.hud:
+	if peer == Net.my_id() and got.is_empty() and Game.hud and all.get("usd", 0) > 0 and not _said_home:
+		_said_home = true; Game.hud.toast("Gold from outside counts once you are home. Go down and you drop it", Color("ffe27a"))
+	if peer == Net.my_id() and not got.is_empty() and Game.build and Game.build.border_distance(Game.player.global_position if Game.player else Vector3.ZERO) > 0.0 and Game.hud:
 		Game.hud.toast("%s. Bring it to the base" % Economy.cost_text(got), Color("ffe27a"))
 func ev_banked(peer: int) -> void:
 	var l := load_of(peer); carried.erase(peer); banked.emit(peer, l); changed.emit()
@@ -252,7 +259,7 @@ func ev_banked(peer: int) -> void:
 		# A supply drop has something for everybody.
 		Game.player.weapons.refill(); Game.player.heal(1000.0)
 		if Game.hud: Game.hud.toast("Supplies delivered: full ammo and health for everybody", LOOKS.crate.color)
-	elif peer == Net.my_id() and Game.hud: Game.hud.toast("Banked: " + Economy.cost_text(l), Color("8fd14f"))
+	elif peer == Net.my_id() and Game.hud and clock - _banked_t > 6.0: _banked_t = clock; Game.hud.toast("Banked: " + Economy.cost_text(l), Color("8fd14f"))
 ## They went down: everything lies there now, as an item of its own.
 func ev_fell(peer: int) -> void:
 	carried.erase(peer); changed.emit()

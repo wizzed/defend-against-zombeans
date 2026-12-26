@@ -59,6 +59,8 @@ var _free := PackedInt32Array()
 var _cell: Dictionary[int, int] = {}
 var _mm: Array[MultiMesh] = []; var _mats: Array[ShaderMaterial] = []
 var _bank := PackedFloat32Array([0])
+## Picked up outside and not yet on that player's back: peer -> gold.
+var _pockets := {}; var _t_pack := 0.0
 var _t := 0.0; var _t_scan := 0.0; var _t_bank := 0.0; var _t_net := 0.0; var _t_snd := 0.0
 var _streak := 0; var _t_streak := 0.0
 var _net_new := PackedInt32Array(); var _net_gone := PackedInt32Array()
@@ -239,6 +241,8 @@ func _process(dt: float) -> void:
 		_t_bank = 0.0
 		for r in KEYS.size():
 			if _bank[r] > 0.0: Economy.earn(KEYS[r], _bank[r]); _bank[r] = 0.0
+	_t_pack += dt
+	if _t_pack >= 0.2: _t_pack = 0.0; _fill_packs()
 	if _t_net >= 0.15: _t_net = 0.0; _sync()
 
 func _move(dt: float) -> void:
@@ -254,7 +258,8 @@ func _move(dt: float) -> void:
 			if p and is_instance_valid(p) and p.is_inside_tree(): goal = p.global_position + Vector3.UP * 0.5  # Into the pockets, not the face.
 		var f := minf(_fly[i], 1.0)
 		if f >= 1.0:
-			_bank[res[i]] += amount[i]
+			if outside(_to[i]): _pockets[_to[i]] = float(_pockets.get(_to[i], 0.0)) + amount[i]
+			else: _bank[res[i]] += amount[i]
 			if _to[i] > 0:
 				if res[i] == 0: GameState.stat(_to[i], "looted", amount[i])
 				if _to[i] == Net.my_id(): _chime(res[i])
@@ -268,6 +273,18 @@ func _move(dt: float) -> void:
 		var room := clampf((at.distance_to(eye) - 0.7) / 2.6, 0.0, 1.0)  # Never fills the view.
 		m.set_instance_custom_data(_at[i], Color(born[i], 0.0, _size[i] * (1.0 - e * 0.6) * room, _phase[i]))
 
+## Who picks something up out there carries it (owner's rule, December 2026): it counts once they are home, see Objectives.
+static func outside(peer: int) -> bool:
+	if peer <= 0 or Game.objectives == null or Game.build == null: return false
+	var p = Game.players.get(peer)
+	return is_instance_valid(p) and (p as Node3D).is_inside_tree() and Game.build.border_distance((p as Node3D).global_position) > 0.0
+func _fill_packs() -> void:
+	if not Net.is_host(): _pockets.clear(); return
+	for peer: int in _pockets.keys():
+		var n := int(_pockets[peer])
+		if n > 0 and not Game.objectives.carry(peer, {"usd": n}, true): _bank[0] += n
+		if n > 0: _pockets[peer] -= n
+		if not Game.players.has(peer): _pockets.erase(peer)
 ## Player magnets and old drops. Only the host decides.
 func _scan() -> void:
 	if not Net.is_host(): return
@@ -332,6 +349,7 @@ func ev_gone(l: PackedInt32Array) -> void:
 
 ## Saves: every drop with its age, also the ones in the air or under a drone, and coins not yet banked.
 func save_state() -> Dictionary:
+	_fill_packs()
 	var drops := []
 	for l in _dense:
 		for i in l:
@@ -341,7 +359,7 @@ func save_state() -> Dictionary:
 	return {"drops": drops, "bank": _bank}
 func save_apply(s: Dictionary) -> void:
 	for i in MAX: _release(i)
-	_cell.clear(); _homing.clear(); _bank = PackedFloat32Array([s.bank[0]])
+	_cell.clear(); _homing.clear(); _pockets.clear(); _bank = PackedFloat32Array([s.bank[0]])
 	for d: Array in s.drops:
 		var i: int = d[0]
 		if d[1] > 0: continue  # Scrap, cores and hearts of an older version.
