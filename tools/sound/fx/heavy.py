@@ -57,13 +57,11 @@ def settle(x, drive=1.6, low=.4, high=.12, ouch=-3.0): return unit(turn(lambda v
 
 # ==== big guns
 def fire_minigun(g, k):
-    """BRRRRT. One shot is itself a little "brrp" of five knocks at D2 (73 a second), so that eighteen shots a second close up into one growling note."""
-    d = .13; x = np.zeros(int(d * R)); p = 1 + g.uniform(-.012, .012)
-    for j, a in enumerate((1, .74, .66, .55, .34, .16)):
-        n = .026; b = drop(300 * p, 118 * p, .011, n, .03, (1, .6, .35, .2)) + .55 * bp(white(n, g), 700, 2300, 1) * perc(n, .0004, .011) + .85 * blast(g, n, 11000, 900, .009, .016)
-        i = int(j / (D2 * p) * R); b = b[:len(x) - i]; x[i:i + len(b)] += b * a * g.uniform(.94, 1.06)
-    x += .16 * ting(g, np.array([590, 1130, 1710]) * p, [.05, .04, .03], [1, .7, .5], d)
-    return cut(glue(x, 3.2, -14, 4, .03, .44, .14), d, .03)
+    """tup-tup-tup-tup. One soft, round knock a shot and nothing inside it, so eighteen a second purr. It used to be five hard knocks a shot, ninety a second: a drill in the ear."""
+    d = .22; p = 1 + (k - 3.5) * .018 + g.uniform(-.006, .006)     # every take a little higher or lower, so no single note stands in the air
+    body = osc(go([(0, 270 * p), (.02, 196 * p), (d, 180 * p)], d), (1, .15), .4) * perc(d, .006, .13)
+    x = layer((0, unit(body), .55), (0, unit(lp(puff(.2, g, 480, .5), 1500) * perc(.2, .007, .17)), .75))
+    return cut(unit(hp(x, 110)), d, .07, .004)
 def motor(f, g, load=1.0, air=None):
     """One electric motor: hum, gear teeth, and six barrels going by. f is its pitch, D3 when it runs."""
     p = TAU * np.cumsum(f) / R; barrels = .5 + .5 * np.cos(p * 18 / 147 + 1.0); x = sum(a * np.sin(h * p + h) for h, a in ((1, .6), (2, 1), (3, .5), (4, .42), (5, .14), (6, .26), (8, .12)))
@@ -273,7 +271,7 @@ def flare(g, k):
     d = 1.5; e = db([(0, -20), (.05, -5), (.25, 0), (.8, -8), (d, -40)]); f = go([(0, 600), (d, 2100)]); x = (puff(d, g, f, 1.1) * 1.5 + puff(d, g, f * .3, 1.4) * 1.2 + .25 * puff(d, g, 8500, .7)) * e * (.35 + .65 * np.maximum(0, np.sin(TAU * np.cumsum(go([(0, 9), (d, 26)])) / R)) ** .7 * (1 + .4 * wander(d, 30, g))); sing = osc(go([(0, 440), (d * .8, 1175), (d, 1175)]) * (1 + .01 * wander(d, 12, g)), (1, .3)) * e * .12
     y = layer((0, unit(x), .9), (0, sing), (0, drop(330, 95, .03, .16, .13), 1.3), (0, puff(.03, g, 1500, .7) * perc(.03, .0008, .025), 1.8), (0, bp(dust(d, 160, g), 700, 7000, 1) * e, .7)); return cut(outside(glue(y, 1.8, -16, 3, .08, .3, .15), .1), d, .3)
 
-ALL = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "teams.json"), encoding="utf8"))["heavy"]
+ALL = [n for n in TARGETS if callable(globals().get(n))]          # every sound that has a recipe in this file
 MORE = {"fire_minigun": 8, "fire_plasmasmgs": 8, "turret_bullet": 8, "turret_flame": 6, "turret_arc": 6, "grenade_bounce": 4, "throw": 4, "fire_grenadelauncher": 5, "fire_rocketpod": 4, "fire_arccannon": 6}
 def make(want=""):
     for n in ALL:
@@ -283,7 +281,7 @@ def make(want=""):
 # ==== ears for the deaf: what the real or well known thing measures, and what ours does
 # name: (ms to -10 dB, ms to -20 dB, centre of the tone at the start, share 45-250 Hz %, share over 2 kHz %, beats per second or 0, what it is held against)
 SHOULD = {
-    "fire_minigun": ((35, 90), (70, 125), (400, 1800), (35, 55), (8, 20), (66, 82), "GAU-8 firing: a note of 65 to 70 Hz with harmonics to 2 kHz"),
+    "fire_minigun": ((25, 80), (45, 140), (100, 900), (30, 70), (0, 5), 0, "a soft puff: round, low, no growl inside it"),
     "fire_grenadelauncher": ((60, 130), (90, 220), (200, 1200), (35, 60), (4, 20), 0, "M79: a tube note of 150 to 300 Hz, dead in 0.2 s"),
     "fire_rocketpod": ((200, 600), (400, 900), (200, 1500), (35, 55), (8, 20), 0, "TF2 rocket launcher: thump, then a hiss that opens and goes"),
     "fire_plasmasmgs": ((30, 80), (50, 120), (400, 1500), (25, 50), (3, 15), 0, "toy blaster: one octave or more down in 60 ms"),

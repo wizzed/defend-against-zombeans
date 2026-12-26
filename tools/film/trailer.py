@@ -64,7 +64,7 @@ if __name__ == "__main__":
     out = sys.argv[1]; print("%.1f s, %d cuts, music %.1f bars, picture %.1f bars" % (L, len(CUTS), sum(m[2] for m in MUSIC), sum(c[2] for c in CUTS)))
     with ThreadPoolExecutor(4) as ex: segs = list(ex.map(seg, [(i, c, s) for i, (c, s) in enumerate(zip(CUTS, S))]))
     m = song()[:round(L * SR)]; (O + "x"); m.astype(np.float32).tofile(O + "song.f32"); open(O + "list.txt", "w").write("".join("file '%s'\n" % s for s in segs))
-    g = "[0:v]fade=t=in:d=0.5,fade=t=out:st=%.2f:d=0.6[v];[0:a]acompressor=threshold=-16dB:ratio=3:attack=4:release=120[fx];[1:a]volume=%s[m];[fx][m]amix=inputs=2:normalize=0,loudnorm=I=-14.5:TP=-1.5:LRA=12,aresample=%d,afade=t=out:st=%.2f:d=0.6[a]" % (L - .6, MUSIC_DB, SR, L - .6)
+    g = "[0:v]fade=t=in:d=0.5,fade=t=out:st=%.2f:d=0.6[v];[0:a]acompressor=threshold=-16dB:ratio=3:attack=4:release=120[fx];[1:a]volume=%s[m];[fx][m]amix=inputs=2:normalize=0,loudnorm=I=-14.5:TP=-1.5:LRA=12,aresample=%d,alimiter=limit=0.8:level=0,afade=t=out:st=%.2f:d=0.6[a]" % (L - .6, MUSIC_DB, SR, L - .6)
     v = ["-c:v", "libx264", "-crf", 19, "-maxrate", "24M", "-bufsize", "48M", "-preset", "fast"]
     ff("-f", "concat", "-safe", 0, "-i", O + "list.txt", "-f", "f32le", "-ar", SR, "-ac", 2, "-i", O + "song.f32", "-filter_complex", g, "-map", "[v]", "-map", "[a]", *v, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out)
     if "--phone" in sys.argv:

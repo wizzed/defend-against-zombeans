@@ -137,7 +137,7 @@ def heal(g, k):   # "mmmAAAhh", a warm hand and a little light
     d = .74; t = T(d); o = np.sin(np.pi * np.clip(t / .62, 0, 1)) ** .8; hum = sum(sing(glide([(0, a * .97), (.16, b), (d, b)], d) * (1 + .006 * np.sin(2 * np.pi * 5.3 * t + i)), [(300 + 420 * o, 170, 1.0), (1050 + 150 * o, 200, .4), (2500, 350, .05)], 1.0, 3400) for i, (a, b) in enumerate(((A4 / 2, D4), (D4, F4 * (1 + .002)), (D4 / 2, A4 / 2))))
     return fit(space(glue(layer((0, hum * np.minimum(1, t / .05) * (.25 + .75 * o) * np.minimum(1, (d - t) / .12), .30), (0, air(d, g, 900 + 900 * o, .9, o), .09), *[(.06 + .085 * i + .006 * k, bar(f, .6, g, .5, 1.6), .26) for i, f in enumerate((D5, F5, A5))]), 1.4, -14, 2.5), .16, "porch"), .85, .006, .25)
 
-NAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "teams.json"), encoding="utf8"))["village"]
+NAMES = [n for n in TARGETS if callable(globals().get(n))]          # every sound that has a recipe in this file
 if __name__ == "__main__":
     want = sys.argv[1:] or [""]
     for n in NAMES:

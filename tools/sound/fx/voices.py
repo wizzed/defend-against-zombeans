@@ -270,7 +270,7 @@ def critical(g, k):
     n = air(g, [(0, 1), (.012, .5), (.06, 0)], [(0, 1500), (.06, 500)], .7, 200, 6000); return glue(layer((0, nrm(b)), (0, n, .6), (0, fade(r, .001, .5), .6), (.17, i, .75), (.60, tube(drop(130, 65, .2, .006, .3), 2.2), .35)), 1.8, 1, hurt=-5, cut=48, thr=-14, ratio=3, room_=.12, end=.2)
 
 COUNT = dict(footstep=16, hurt=8, groan_shambler=6, groan_runner=6, groan_heavy=6, groan_bloater=6, groan_apex=5, zombie_alert=6, zombie_attack=6, spit_land=5, soldier_spawn=8, soldier_down=6, emote=6, jump=5, land=4, dash=4)
-NAMES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "teams.json")))["voices"]
+NAMES = [n for n in TARGETS if callable(globals().get(n))]          # every sound that has a recipe in this file
 def make(name): return takes(name, globals()[name], COUNT.get(name))
 if __name__ == "__main__":
     want = sys.argv[1] if len(sys.argv) > 1 else ""

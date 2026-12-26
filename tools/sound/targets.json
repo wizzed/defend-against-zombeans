@@ -534,7 +534,7 @@
 "dir": "sfx",
 "n": 6,
 "sec": 0.11,
-"lufs": -13.2,
+"lufs": -27.5,
 "channels": 1,
 "loop": false,
 "fast": true
@@ -993,7 +993,7 @@
 "dir": "sfx",
 "n": 1,
 "sec": 1.0,
-"lufs": -20.1,
+"lufs": -23.0,
 "channels": 1,
 "loop": true,
 "fast": false
@@ -1002,7 +1002,7 @@
 "dir": "sfx",
 "n": 1,
 "sec": 0.8,
-"lufs": -20.5,
+"lufs": -23.5,
 "channels": 1,
 "loop": false,
 "fast": false
@@ -1011,7 +1011,7 @@
 "dir": "sfx",
 "n": 1,
 "sec": 0.42,
-"lufs": -19.3,
+"lufs": -22.5,
 "channels": 1,
 "loop": false,
 "fast": false

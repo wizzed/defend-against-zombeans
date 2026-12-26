@@ -13,6 +13,8 @@ T=(
 "late3|film_guns|--take=guns --map=ring --mood=high --guns=plasmasmgs,rocketpod --spot=0,48 --face=180"
 "scope|film_guns|--take=scope --map=canyon --mood=low --spot=10,-46"
 "swap|film_guns|--take=swap --map=canyon --mood=high --guns=$ALL"
+"solo|film_guns|--take=solo --map=canyon --guns=minigun"
+"solo2|film_guns|--take=solo --map=canyon --guns=carbine"
 "leap|film_guns|--take=leap --map=canyon"
 "orbit|film_guns|--take=orbit --map=ring --mood=high --spot=0,46"
 "low|film_guns|--take=low --map=canyon --mood=low"

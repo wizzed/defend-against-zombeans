@@ -422,7 +422,7 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 ## The gun's own voice is a finished sound. A little snap on top, and only the heavy ones get a chest thump under it.
 func _bang(w: WeaponData, heft: float) -> void:
 	Audio.play(StringName("fire_" + w.id), 0.5 * (w.mk - 1), Audio.dice.randf_range(0.97, 1.05) - 0.018 * (w.mk - 1))
-	if w.mode == "spray": return
+	if w.mode == "spray" or w.id == "minigun": return  # Eighteen snaps a second are a drill, not a gun.
 	Audio.play(&"gun_crack", lerpf(-26.0, -17.0, heft), lerpf(1.18, 0.9, heft))
 	if heft >= 0.8: Audio.play(&"gun_thump", lerpf(-19.0, -15.0, (heft - 0.8) * 5.0) + 0.6 * (w.mk - 1), 0.85)
 	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-19.0, -13.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))

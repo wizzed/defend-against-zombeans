@@ -112,6 +112,11 @@ func _leap() -> void:
 	Engine.time_scale = 1.0; AudioServer.playback_speed_scale = 1.0; say("landed"); home = p.global_position; Game.fx.shockwave(home, 9.0, Color("ffcf6b"), 0.5); _dash(Vector2(1, 0)); _jump_t = 1.5
 	for f in 60 * 3: _play_step(); await get_tree().physics_frame
 
+## The gun alone, nobody to shoot at: for measuring how it sounds.
+func _solo() -> void:
+	for q: StringName in [&"SFX", &"Siren", &"Horn", &"Ambience", &"UI", &"Alerts"]: AudioServer.set_bus_mute(AudioServer.get_bus_index(q), true)
+	_ready_up(false); h.clear(); s.volume = 0; home = _spot_at(); p.teleport(home); begin(); var id := Game.arg("guns", "minigun"); _arm(id, 5); _snap(id); _fresh_eyes(); await pause(1.0); say("go"); p.bot_fire(true); await pause(4.0); p.bot_fire(false); await pause(1.5)
+
 func _hero(loud: float) -> FilmHero:
 	Game.hud.visible = false; Settings.values["damage_numbers"] = false; var o := FilmHero.new(); o.loud = loud; Game.world.add_child(o); cam.make_current(); return o
 func _ring_of(n: int, at: Vector3, near: float, far: float) -> void:

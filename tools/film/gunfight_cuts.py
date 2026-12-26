@@ -10,7 +10,7 @@ CUTS = [
  ("end", .7, 1.5, 1.4), ("card", "TITLE", 2, .9)]
 NAMES = {w["id"]: w["name"].upper() for w in json.load(open(R + "data/weapons.json", encoding="utf8"))["guns"]}
 def guns(take): return [(float(a), b) for a, b in re.findall(r'^EV +([\d.]+) gun .*?"id": "(\w+)"', open(O + PRE + take + ".log", encoding="utf8", errors="replace").read(), re.M)]
-CUTS = [(t, a, b, v * (1.0 if t == "card" else 1.7)) for t, a, b, v in CUTS]          # the guns lead, the music follows
+CUTS = [(t, a, b, v * (1.0 if t == "card" else 1.35 if (t, a) == ("late2", .9) or t in ("hulk", "orbit", "above") else 1.7)) for t, a, b, v in CUTS]          # the guns lead, the music follows
 CAPS = {}
 for i, (take, at, bars, vol) in enumerate(CUTS):
     if take == "swap": at = guns(take)[0][0]; CUTS[i] = (take, at, bars, vol)          # the first gun change lies on the beat
