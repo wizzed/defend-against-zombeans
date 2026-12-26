@@ -39,7 +39,8 @@ def seg(j):
     caps = CAPS.get(i, []); pics = []
     for k, (x, y, words) in enumerate(caps):
         pics += ["-i", caption(words)]; fc = fc[:-3] + "[c%d];[c%d][%d:v]overlay=x='60*pow(max(0,1-(t-%.4f)/0.12),2)':y=0:enable='between(t,%.4f,%.4f)'[o]" % (k, k, k + 1, x, x, y - 0.001)
-    s = max(0, at - 2); fc = fc.replace("[0:v]", "[0:v]trim=start=%.4f," % (at - s)); ff("-ss", "%.4f" % s, "-i", O + PRE + take + ".ogv", *pics, "-filter_complex", fc + ";[0:a]atrim=start=%.4f,asetpts=PTS-STARTPTS,%s[a]" % (at - s, tail), "-map", "[o]", "-map", "[a]", *enc); return o
+    own = O + PRE + take + ".wav"          # a sound that was made again later lies beside the footage
+    s = max(0, at - 2); fc = fc.replace("[0:v]", "[0:v]trim=start=%.4f," % (at - s)); ff("-ss", "%.4f" % s, "-i", O + PRE + take + ".ogv", *pics, *(["-ss", "%.4f" % s, "-i", own] if os.path.exists(own) else []), "-filter_complex", fc + ";[%d:a]atrim=start=%.4f,asetpts=PTS-STARTPTS,%s[a]" % (len(caps) + 1 if os.path.exists(own) else 0, at - s, tail), "-map", "[o]", "-map", "[a]", *enc); return o
 def load(n): return np.frombuffer(ff("-i", R + "assets/audio/music/music_%s.ogg" % n, "-f", "f32le", "-ac", 2, "-ar", SR, "-", capture_output=True).stdout, np.float32).reshape(-1, 2)
 def song():
     total = sum(m[2] for m in MUSIC); out = np.zeros((round(total * BAR * SR) + SR * 3, 2)); t = 0.0; own = {}
@@ -64,7 +65,7 @@ if __name__ == "__main__":
     out = sys.argv[1]; print("%.1f s, %d cuts, music %.1f bars, picture %.1f bars" % (L, len(CUTS), sum(m[2] for m in MUSIC), sum(c[2] for c in CUTS)))
     with ThreadPoolExecutor(4) as ex: segs = list(ex.map(seg, [(i, c, s) for i, (c, s) in enumerate(zip(CUTS, S))]))
     m = song()[:round(L * SR)]; (O + "x"); m.astype(np.float32).tofile(O + "song.f32"); open(O + "list.txt", "w").write("".join("file '%s'\n" % s for s in segs))
-    g = "[0:v]fade=t=in:d=0.5,fade=t=out:st=%.2f:d=0.6[v];[0:a]acompressor=threshold=-16dB:ratio=3:attack=4:release=120[fx];[1:a]volume=%s[m];[fx][m]amix=inputs=2:normalize=0,loudnorm=I=-14.5:TP=-1.5:LRA=12,aresample=%d,alimiter=limit=0.8:level=0,afade=t=out:st=%.2f:d=0.6[a]" % (L - .6, MUSIC_DB, SR, L - .6)
+    g = "[0:v]fade=t=in:d=0.5,fade=t=out:st=%.2f:d=0.6[v];[0:a]acompressor=threshold=-16dB:ratio=3:attack=4:release=120[fx];[1:a]volume=%s[m];[fx][m]amix=inputs=2:normalize=0,loudnorm=I=-14.5:TP=-1.5:LRA=12,aresample=%d,alimiter=limit=0.72:level=0,afade=t=out:st=%.2f:d=0.6[a]" % (L - .6, MUSIC_DB, SR, L - .6)
     v = ["-c:v", "libx264", "-crf", 19, "-maxrate", "24M", "-bufsize", "48M", "-preset", "fast"]
     ff("-f", "concat", "-safe", 0, "-i", O + "list.txt", "-f", "f32le", "-ar", SR, "-ac", 2, "-i", O + "song.f32", "-filter_complex", g, "-map", "[v]", "-map", "[a]", *v, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out)
     if "--phone" in sys.argv:
