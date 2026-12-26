@@ -150,7 +150,7 @@ func _late_village() -> void:
 			else: b.place_free("citadel", Vector3(0, 0, -36.0 - k * 16.0))
 		b.place_free("dawn_engine", Vector3(0, 0, b.front() + 20.0) if Terrain.canyon() else Vector3(0, 0, -76), 0, 5)
 		for k in 8: b.place_free("steel_wall", Vector3(-14 + k * 4, 0, 30))
-		b.place_free("siren_keeper", Vector3(-26, 0, 24))
+		b.place_free("siren_keeper", Vector3(-26, 0, 24) if Terrain.canyon() else Vector3(-16, 0, 15))  # On the land around the hall, or it has no power.
 	if _ticks == 180:
 		var walls := b.of_kind("wall").filter(func(w: Building) -> bool: return w.data.id == "steel_wall")
 		for k in [1, 4, 5]: if walls.size() > k: b.damage(walls[k].uid, 1e9)

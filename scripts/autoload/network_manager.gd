@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 14
+const PROTOCOL := 15
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"elites", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
@@ -221,7 +221,8 @@ func leave() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	online = false; synced = true; session = {}; _hosting_world = false; _sent_ready = false
-	_join_t = -1.0; _hello_t.clear(); _waiting.clear(); _cmd_bank.clear(); _keys.clear(); people.clear()
+	_join_t = -1.0; _hello_t.clear(); _waiting.clear(); _cmd_bank.clear(); _chat_bank.clear(); _keys.clear(); people.clear()
+	if not move.busy: chats.clear(); chat_n += 1  # A new host is still the same evening.
 	horde_sync.stop(); run_sync.stop(); move.reset(); door.end()
 	var had := not roster.is_empty()
 	roster.clear()
@@ -618,7 +619,44 @@ func ev_heal(amount: float) -> void:
 	if Game.player: Game.player.heal(amount)
 func ev_teleport(pos: Vector3) -> void:
 	if Game.player: Game.player.teleport(pos)
-func cmd_chat(text: String) -> void:
-	text = text.strip_edges().left(140)
-	if text != "": broadcast(&"net", &"ev_chat", [cmd_sender, text])
-func ev_chat(peer: int, text: String) -> void: chat.emit(peer, text)
+## News about the crew, from nobody in particular (peer 0).
+func ev_chat(peer: int, text: String) -> void: _hear(peer, text)
+
+# ---------------------------------------------------------------- chat
+# Its own small road past the commands, because it also has to work in the lobby and while somebody is still loading.
+
+const CHAT_LEN := 140
+const CHAT_KEEP := 200
+## Everything said since we joined: {time, name, color, text}. name is "" for news. chat_n counts on when old lines go.
+var chats: Array[Dictionary] = []
+var chat_n := 0
+var _chat_bank := {}
+func say(text: String) -> void:
+	text = _clean_line(text)
+	if text == "" or not online: return
+	if is_host(): _pass_on(1, text)
+	elif not roster.is_empty(): _rpc_say.rpc_id(1, text)
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_say(text: String) -> void:
+	var peer := multiplayer.get_remote_sender_id()
+	if not is_host() or not roster.has(peer): return
+	# Six lines at once, then one a second.
+	var now := Time.get_ticks_msec() * 0.001; var bank: Array = _chat_bank.get_or_add(peer, [6.0, now])
+	bank[0] = minf(6.0, bank[0] + now - bank[1]); bank[1] = now
+	if bank[0] < 1.0: return
+	bank[0] -= 1.0; text = _clean_line(text)
+	if text != "": _pass_on(peer, text)
+func _pass_on(peer: int, text: String) -> void:
+	for p: int in roster: if p != 1 and p in multiplayer.get_peers(): _rpc_heard.rpc_id(p, peer, text)
+	_hear(peer, text)
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_heard(peer: int, text: String) -> void: _hear(peer, _clean_line(text))
+func _hear(peer: int, text: String) -> void:
+	var who: Dictionary = roster.get(peer, {}); var cols := PlayerController.HAND_COLORS
+	chats.append({"time": Time.get_time_string_from_system().left(5), "name": "" if peer == 0 else str(who.get("name", "Bean")), "color": cols[posmod(int(who.get("color", 0)), cols.size())], "text": text}); chat_n += 1
+	if chats.size() > CHAT_KEEP: chats.pop_front()
+	chat.emit(peer, text)
+static func _clean_line(t: String) -> String:
+	var out := ""
+	for c in t.left(CHAT_LEN * 2): out += c if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127 else " "
+	return out.strip_edges().left(CHAT_LEN)

@@ -18,18 +18,38 @@ func meet(n: int) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _mark(n: int) -> void: _stage[n] = true
 
+func heard(t: String) -> bool: return Net.chats.any(func(m: Dictionary) -> bool: return m.text == t)
+## The box is there without asking, Enter opens the line, and both read the same with the time on it.
+func _chat() -> void:
+	var box := Game.hud.chat; check(box.visible and heard("Hi from the lobby") and heard("Off we go"), "the chat stands on the left and still knows the lobby")
+	var enter := InputEventKey.new(); enter.physical_keycode = KEY_ENTER; enter.keycode = KEY_ENTER; enter.pressed = true
+	get_viewport().push_input(enter); await wait(0.3)
+	check(Game.hud.screen_name == "chat" and box.writing() and p.ui_open, "Enter opens the line, the player stands still")
+	for c in "wet": var key := InputEventKey.new(); key.keycode = OS.find_keycode_from_string(c.to_upper()); key.physical_keycode = key.keycode; key.unicode = c.unicode_at(0); key.pressed = true; get_viewport().push_input(key)
+	await wait(0.2); check(box.line.text == "wet" and Game.hud.screen_name == "chat", "keys write, they do nothing else (%s)" % box.line.text)
+	get_viewport().push_input(enter); await wait(0.3); check(not Game.hud.any_open() and await soon(func() -> bool: return heard("wet")), "Enter sends it and does not open it again")
+	get_viewport().push_input(enter); await wait(0.3); check(box.writing() and box.line.text == "", "a fresh line the next time")
+	box.line.text = "%s [interact] " % ("Host" if host else "Guest") + "w".repeat(90); box.line.text_submitted.emit(box.line.text); await wait(0.2)
+	check(not Game.hud.any_open() and not box.writing() and not p.ui_open, "sending closes it"); check(await soon(func() -> bool: return heard("Host [interact] " + "w".repeat(90)) and heard("Guest [interact] " + "w".repeat(90))), "both read both")
+	var clock := RegEx.create_from_string("^[0-2][0-9]:[0-5][0-9]$"); check(Net.chats.all(func(m: Dictionary) -> bool: return clock.search(m.time) != null), "every line has its time (%s)" % Net.chats[-1].time)
+	check(Net.chats.any(func(m: Dictionary) -> bool: return m.name == Net.name_of(1)) and Net.chats.any(func(m: Dictionary) -> bool: return m.name == Net.name_of(Net.my_id())), "and a name"); await wait(0.2)
+	check(box._rows.size() > Net.chats.size() and box._rows.all(func(r: Dictionary) -> bool: return r.x + UI.width(r.t, ChatBox.FS) <= box.size.x), "long words stay inside the box (%d rows)" % box._rows.size())
+	await wait(7.0); check(box.visible and heard("Hi from the lobby"), "it does not go away"); var n := Net.chats.size()
+	if not host: for i in 20: Net.say("spam %d" % i)
+	await wait(1.5); check(Net.chats.size() - n >= 5 and Net.chats.size() - n <= 9, "nobody floods it: %d of 20 lines" % (Net.chats.size() - n))
+
 func play() -> void:
 	host = Game.arg("role", "host") == "host"
 	await wait(0.3)
 	if host:
-		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 40.0), "a friend joins"); Net.start_session(4242, 1_000_000)
+		check(Net.host_game() == OK, "hosting"); check(await soon(func() -> bool: return Net.roster.size() == 2 and Net.all_ready(), 40.0), "a friend joins"); check(await soon(func() -> bool: return heard("Hi from the lobby"), 5.0), "and says hello in the lobby"); Net.say("Off we go"); Net.start_session(4242, 1_000_000)
 	else:
 		for k in 40:
 			Net.join_game("127.0.0.1"); await wait(0.5)
 			if Net.online and not Net.roster.is_empty(): break
-		Net.set_ready(true)
+		Net.say(" Hi from\nthe lobby "); Net.set_ready(true)
 	check(await soon(func() -> bool: return Game.world != null and Game.player != null and GameState.active() and mate() != null, 40.0), "both are in the village")
-	grab(); Game.hud.guide.off = true; await wait(1.0)
+	grab(); Game.hud.guide.off = true; await wait(1.0); await _chat()
 	if host: Economy.bank = {"usd": 50000}; Economy.earn("usd", 1)
 	await meet(1); await wait(0.6)
 	# The client builds and shops with the shared purse.

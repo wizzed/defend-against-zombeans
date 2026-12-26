@@ -76,7 +76,8 @@ func go(p: String, refresh := false) -> void:
 	if _page: _page.hide(); _page.queue_free(); _page = null  # Hidden first: a page on its way out must not draw again.
 	var was := page; page = p
 	_sure = false; Net.lan.listen(p == "coop")
-	for i in _nav.size(): _nav[i].tilt = TILT[i]; _nav[i].visible = p != "talents"
+	for i in _nav.size(): _nav[i].tilt = TILT[i]; _nav[i].visible = not p in ["talents", "lobby"]
+	_talk(p == "lobby")
 	if not refresh or was != p: Pad.nav.refocus()
 	if p == "": _back_to = was; return
 	_page = Control.new(); _page.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.place(_page, stage, Rect2(778, 100, 1120, 880))
@@ -272,6 +273,15 @@ func _join() -> void:
 	Records._data()["last_address"] = _addr.text.strip_edges(); Records._save()
 	_busy = Net.join_game(_addr.text) == OK
 
+## In the lobby the chat takes the place of the menu. It outlives the page, which is built again whenever somebody presses a button.
+var _chat: ChatBox; var _chat_keys: Array[TinButton] = []
+func _talk(on: bool) -> void:
+	if on and _chat == null:
+		_chat = ChatBox.new(); _chat.lobby = true; UI.place(_chat, stage, Rect2(56, 330, 690, 540))
+		for a: Array in [["Send", UI.GREEN, _chat.send, "", 24, Rect2(634, 808, 106, 56)], ["Talents", UI.GREEN, func(): go("talents"), "leaf", 28, Rect2(56, 892, 240, 72)], ["Settings", UI.CREAM, func(): go("settings"), "gear", 28, Rect2(312, 892, 240, 72)]]:
+			var b := TinButton.make(a[0], a[1], a[2], a[3], a[4]); UI.place(b, stage, a[5]); _chat_keys.append(b)
+	if _chat: _chat.visible = on; _chat.set_process(on)
+	for b in _chat_keys: b.visible = on
 func _lobby() -> void:
 	var host := Net.is_host()
 	for i in GOALS.size(): if GOALS[i][0] == int(Net.lobby.goal): _goal = i

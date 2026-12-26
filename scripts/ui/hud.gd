@@ -5,6 +5,7 @@ var root: Control
 var outside: Control; var alarm: HudAlarm; var counter: HudCounter; var status: HudStatus; var elites: HudElites; var bounty: HudBounty; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
 var reticle: Reticle; var messages: HudMessages; var team: HudTeam; var guide: Guide; var build_bar: BuildBar; var inspect: InspectCard; var scores: HudScores; var badge: HudBadge; var front: HudFront; var goal: HudGoal; var auto: HudAuto; var hype: HudHype; var orders: BuildOrders
 var tale: HudTale
+var chat: ChatBox
 ## The first steps at the top, and which panels have mattered yet.
 var steps: HudSteps; var show_: HudShow
 var background: Background; var idle: IdleCam
@@ -43,6 +44,7 @@ func _ready() -> void:
 	build_bar = BuildBar.new().pin(0.5, 1, Vector2(-560, -460), Vector2(1120, 446)); _tray.add_child(build_bar)
 	orders = BuildOrders.new().pin(0, 1, Vector2(26, -478), Vector2(500, 208)); orders.pivot_offset = Vector2(-26, 478); _board.add_child(orders)
 	team = HudTeam.new().pin(0, 0, Vector2(28, 376), Vector2(300, 260)); _tl.add_child(team)
+	chat = ChatBox.new(); _board.add_child(chat)
 	guide = Guide.new().pin(0, 0, Vector2(30, 236), Vector2(470, 140)); _tl.add_child(guide)
 	goal = HudGoal.new().pin(0, 0, Vector2(30, 222), Vector2(400, 110)); _tl.add_child(goal)
 	_tl.add_child(HudDawn.new().pin(0, 0, Vector2(30, 306), Vector2(400, 60)))
@@ -60,7 +62,8 @@ func _ready() -> void:
 	_fit()
 	_listen.call_deferred()
 	Net.peer_ready.connect(_on_peer_ready); Net.peers_changed.connect(_on_peers)
-	if Net.has_signal("chat"): Net.chat.connect(func(peer: int, t: String) -> void: toast(t if peer == 0 else "%s: %s" % [Net.name_of(peer), t], Color.WHITE, HudMessages.NEWS if peer == 0 else HudMessages.CHAT))
+	# What friends say stands in the chat box. Who comes and goes is news as well.
+	Net.chat.connect(func(peer: int, t: String) -> void: if peer == 0: toast(t, Color.WHITE, HudMessages.NEWS))
 	# The first steps say it themselves, one thing at a time.
 	if not RunSave.loading and guide.off: messages.banner.call_deferred("CALL THEM IN", "Kill %s zombeans. Keep the Town Hall standing" % UI.commas(GameState.goal), UI.GOLD, "horn")
 	if Game.automated() and not Game.flag("bot"): return
@@ -218,16 +221,33 @@ func _fit() -> void:
 	_size(_side, card); _size(_tr, lerpf(minf(k, (v.y - 10.0 - MAP_H * low) / top), minf(k, (v.y * 0.5 - INSPECT_UP * card - 12.0) / top), look))
 	# Left side: down to the last card or friend, and never into the emergency stop hint beside the Siren pill.
 	var end := (632.0 + 84.0 * (1.0 - b)) if team.visible else 450.0 - 80.0 * b
-	_size(_tl, minf(k, minf((v.y - 8.0 - lerpf(194.0 * low, 478.0 * tray, b)) / (end + guide.push()), (v.x - 690.0 * _tr.scale.x) / 660.0)))
+	var talk := CHAT_MIN * low + 14.0 if Net.player_count() > 1 else 0.0
+	_size(_tl, minf(k, minf((v.y - 8.0 - talk - lerpf(194.0 * low, 478.0 * tray, b)) / (end + guide.push()), (v.x - 690.0 * _tr.scale.x) / 660.0)))
+	_fit_chat(v, low, tray, k, b)
 	_size(_mid, minf(k, minf(v.x / 1100.0, v.y / 640.0)))
 	# The build card fills the lower middle: signs and messages stay small above it.
 	k = lerpf(k, minf(k, 1.1), b); messages.scale = Vector2.ONE * k
 	if messages.size != v / k: messages.set_anchors_preset(Control.PRESET_TOP_LEFT); messages.position = Vector2.ZERO; messages.size = v / k
 	var gone := clampf(counter._away.x, 0.0, 1.0)
 	var left := v.x - 372.0 * _tr.scale.x - (status.side_width() + 40.0 if status.side_text() != "" else 26.0) * _tr.scale.x
-	messages.strip = Vector2(660.0 * _tl.scale.x * (1.0 - gone), left) / k; messages.below = 222.0 * _tl.scale.x / k
+	messages.strip = Vector2(660.0 * _tl.scale.x * (1.0 - gone), left) / k; messages.below = 222.0 * maxf(_tl.scale.x, _tr.scale.x) / k
 	messages.head = steps.room() * HUD.zoom / k
 	messages.clock_x = (v.x - 372.0 * _tr.scale.x) / k; messages.side = maxf(480.0, minf(v.x * 0.5 - 372.0 * _tr.scale.x, v.x * 0.5 - 400.0 * _tl.scale.x) / k)
+## The chat fills what is left between the friends and the purse, or whatever stands on the purse just then.
+const CHAT_MIN := 150.0
+const CHAT_MAX := 330.0
+var _chat_up := -1.0
+func _fit_chat(v: Vector2, low: float, tray: float, k: float, b: float) -> void:
+	if Net.player_count() < 2: _chat_up = -1.0; return
+	var up := 204.0 * low
+	if orders.visible and orders._rows.size() > 0: up = maxf(up, 280.0 * tray + orders._rows.size() * 52.0 * tray)
+	if b > 0.5: up = maxf(up, 486.0 * tray)
+	if Game.objectives and not Game.objectives.load_of(Net.my_id()).is_empty(): up = maxf(up, 392.0 * k)
+	_chat_up = up if _chat_up < 0.0 else lerpf(_chat_up, up, 0.25)
+	var top := (team.position.y + 74.0 * (Net.roster.size() - 1) + lerpf(44.0, 6.0, b)) * _tl.scale.x + 6.0
+	var h := clampf((v.y - _chat_up - top) / low, CHAT_MIN * 0.7, CHAT_MAX)
+	_size(chat, low); chat.position = Vector2(24.0 * low, v.y - _chat_up - h * low)
+	if absf(chat.size.y - h) > 0.5 or chat.size.x != ChatBox.W: chat.size = Vector2(ChatBox.W, h)
 ## The map arrives with its plate as one piece, out of its corner.
 func _pop_map() -> void:
 	var s := show_.k("map"); radar.visible = s > 0.02; radar.scale = Vector2.ONE * maxf(s, 0.02); front.shown = s
@@ -247,7 +267,7 @@ func _hush(dt: float) -> void:
 		else: c.modulate.a = a
 
 func _process(dt: float) -> void:
-	var fade := 0.0 if screen_name in ["summary", "defeat"] else (0.25 if any_open() and (screen_name != "pause" or Pad.active) else 1.0)
+	var fade := 0.0 if screen_name in ["summary", "defeat"] else (0.25 if any_open() and screen_name != "chat" and (screen_name != "pause" or Pad.active) else 1.0)
 	if Game.player and Game.player.weapons and Game.player.weapons.has_method("scoped") and Game.player.weapons.scoped(): fade = minf(fade, 0.85)
 	# The guide's way out is a hold, so nobody loses it to a slip of the finger.
 	var held := Input.is_action_pressed("scoreboard") and not BoonScreen.on_pad() if Pad.active else Input.is_physical_key_pressed(KEY_H)
@@ -255,7 +275,7 @@ func _process(dt: float) -> void:
 	if _skip_t > 0.9: guide.skip(); _skip_t = -INF
 	show_.step(dt); _pop_map()
 	_fit()
-	HudPart.lazy = 0.25 if any_open() else 0.0
+	HudPart.lazy = 0.25 if any_open() and screen_name != "chat" else 0.0
 	_hush(dt)
 	_board.modulate.a = move_toward(_board.modulate.a, fade, dt * 6.0)
 	if _end_t > 0.0:

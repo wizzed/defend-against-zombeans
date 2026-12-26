@@ -79,7 +79,7 @@ func _add(id: String, kind: String, level: int, r: Rect2) -> void:
 		# A click on a card only looks at it. Paying is what the button is for; on a pad the first press walks over to it.
 		if _sel != c: _select(c)
 		Audio.ui(&"ui_slider")
-		if Pad.active and not _buy.disabled: _buy.grab_focus())
+		if Pad.active and not _buy.disabled: Pad.nav.focus(_buy, true))
 func _select(c: ArmoryCard) -> void:
 	if _sel and is_instance_valid(_sel): _sel.selected = false
 	_sel = c; c.selected = true; _preview.show_model("" if c.kind == "gear" else "weapons/" + c.id, maxi(1, c.mk())); _stamp = 9.0; _refresh()

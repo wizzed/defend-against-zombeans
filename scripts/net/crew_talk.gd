@@ -1,7 +1,6 @@
 class_name CrewTalk extends UiScreen
-## Co-op: seven faces on a small wheel, and a line of text. The emote key opens it and, pressed again, sends the last face;
-## Enter opens it on the text.
-var writing := false
+## Co-op: seven faces on a small wheel, and a line of text for whoever holds a pad. The emote key opens it and, pressed again,
+## sends the last face. With a keyboard Enter is shorter, see ChatBox.
 var _line: LineEdit
 static var last := 0
 
@@ -12,10 +11,10 @@ func _ready() -> void:
 		var b := TinButton.make("%d  %s" % [i + 1, RunSync.EMOTES[i].capitalize()], UI.GOLD if i == last else UI.CREAM, _send.bind(i), "", 26); UI.place(b, stage, Rect2(at - Vector2(110, 38), Vector2(220, 76)))
 	_line = LineEdit.new(); _line.max_length = 140; _line.placeholder_text = "Say something, Enter sends it"; _line.text_submitted.connect(_say)
 	UI.place(_line, stage, Rect2(610, 830, 700, 66))
-	if writing: _line.grab_focus.call_deferred()
+	UI.place(TinButton.make("Send", UI.GREEN, func() -> void: _say(_line.text), "", 26), stage, Rect2(1322, 824, 140, 76))
 func _send(i: int) -> void: last = i; Net.send_cmd(&"net", &"cmd_emote", [i]); close()
 func _say(t: String) -> void:
-	if t.strip_edges() != "": Net.send_cmd(&"net", &"cmd_chat", [t])
+	Net.say(t)
 	close()
 func _input(e: InputEvent) -> void:
 	if _line.has_focus():
