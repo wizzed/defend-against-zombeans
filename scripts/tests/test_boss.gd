@@ -44,7 +44,7 @@ func call_in(kind: String, at: Vector3, kills := 5000) -> BigEnemy:
 	GameState.kills = kills; m.spawn_miniboss(kind, at); return m.active[-1]
 
 func _ready() -> void:
-	var all: Array[String] = ["intro", "minis", "hulk", "brood", "dread", "limits", "moves", "fury", "pace", "hunt", "finale", "sun", "crew", "defeat", "short"]
+	var all: Array[String] = ["intro", "minis", "hulk", "brood", "dread", "digger", "juggler", "order", "limits", "moves", "fury", "pace", "hunt", "finale", "sun", "crew", "defeat", "short"]
 	for n in all: if Game.arg("only", n) == n: call("_" + n)
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	Engine.time_scale = 1.0
@@ -52,7 +52,7 @@ func _ready() -> void:
 
 ## The scene: the game stands still, the big one gets up and roars, and that is all it does.
 func _intro() -> void:
-	for kind: String in ["hulk", "broodmother", "dreadnought", "colossus"]:
+	for kind: String in BossManager.KINDS + ["colossus"]:
 		world(); h.clear(); GameState.kills = 80000; var x: BigEnemy
 		if kind == "colossus": GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -110), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; x = m.colossus
 		else: m.spawn_miniboss(kind, Vector3(0, 0, -160) if TestMap.canyon() else Vector3(0, 0, -100)); x = m.active[-1]
@@ -62,7 +62,7 @@ func _intro() -> void:
 		for k in 118: x._physics_process(DT); x._process(DT); still = still and x.act in [&"intro", &"walk"]; lift = maxf(lift, absf(x._rot.ArmL.x) if x._rot.has("ArmL") else 1.0)
 		hit(x, 5000.0); check(still and lift > 0.3 and x.global_position.distance_to(at) < 0.05 and h.alive_count == n and x.hp == hp, "%s only roars in its scene (arm %.1f, moved %.2f m, %d new)" % [kind, lift, x.global_position.distance_to(at), h.alive_count - n])
 		x._physics_process(1.0); check(not x.held() and h.alive_count == n, "nobody comes while the game stands"); get_tree().paused = false
-		step(6.0); check(x.global_position.distance_to(at) > 1.0 or x.act != &"walk", "then it goes about its business (%d around it)" % h.alive_count); hit(x, 500.0); check(x.hp < hp, "and can be hurt")
+		var did := [false]; step(6.0, func() -> bool: did[0] = did[0] or not x.act in [&"walk", &"intro"]; return false); check(x.global_position.distance_to(at) > 1.0 or did[0], "then it goes about its business (%d around it)" % h.alive_count); hit(x, 500.0); check(x.hp < hp, "and can be hurt")
 		if kind == "colossus": check(h.alive_count > 40, "its roar is answered after the scene (%d)" % h.alive_count)
 
 func _minis() -> void:
@@ -125,11 +125,85 @@ func _brood() -> void:
 func _dread() -> void:
 	world(); var x := call_in("dreadnought", Vector3(0, 0, -120))
 	check(is_equal_approx(x.max_hp, 24000.0 * BossManager.mini_growth()) and x.weak_points().size() == 2, "Dreadnought %.0f HP, two glowing knees" % x.max_hp)
-	step(12.0, func(): return h.haste > 1.3); check(h.haste > 1.3, "war horn hastes the horde x%.2f" % h.haste)
-	step(8.0); check(is_equal_approx(h.haste, 1.0 + h.rage), "and wears off")
+	step(12.0, func(): return m._horn_t > 0.0); step(0.1); check(h.haste > (1.0 + h.rage) * Game.siren.speed() * 1.2, "war horn hastes the horde x%.2f" % h.haste)
+	step(8.0); check(is_equal_approx(h.haste, minf(BossManager.MOST_HASTE, (1.0 + h.rage) * Game.siren.speed())), "and wears off (x%.2f, horn %.1f s, siren x%.2f, pace %.2f)" % [h.haste, m._horn_t, Game.siren.speed(), Game.director.pace()])
 	var v := x.speed(); hit(x, x.part("KneeL").hp / 2.0 + 1.0, "KneeL"); check(x.act == &"kneel" and x.broken == 1 and x.speed() < v, "knee breaks, kneels, slower")
 	var p := x.global_position; step(4.0); check(x.global_position.distance_to(p) < 0.05, "stunned while kneeling")
 	step(90.0, func(): return b.town_hall.hp < 1500.0); check(b.town_hall.hp < 2000.0, "it gets to the hall and hurts it (%.0f left)" % b.town_hall.hp)
+
+## Under the walls, up behind them, open, and never down there for good.
+func _digger() -> void:
+	world(); h.clear(); var wall := b.place_free("titan_wall", Vector3(0, 0, -40)); var gun := b.place_free("watchtower", Vector3(0, 0, -24)); check(wall != null and gun != null, "a gun behind a wall")
+	var x := call_in("burrower", Vector3(0, 0, -90)) as TunnelDigger; x.act = &"walk"; x._pos.Root = Vector3.ZERO; x._digs = false; b.town_hall.hp = 1e6
+	var t := step(60.0, func() -> bool: return x.act == &"dive"); check(x.act == &"dive" and x.exposed("Lamp"), "it dives after %.0f s, lamp on" % t)
+	step(4.0, func() -> bool: return x.buried); step(0.3); var hp := x.hp; hit(x, 1e4); hit(x, 1e4, "Eyes"); h.damage(x.horde_id, 1e4); x.scorch(0.5); check(x.buried and x.hp == hp and not x.model.visible and x._mound.visible, "below nothing hurts it, and a mound shows where it is")
+	check(h.raycast(x.global_position + Vector3(0, 3, 30), Vector3(0, 0, -1), 60, 1).is_empty() and h.find_target(x.global_position + Vector3(0, 3, 10), 40.0) == HordeManager.NONE, "and nothing aims at it")
+	var top := 0.0
+	for k in 400:
+		var at := x.global_position; step(DT); if x.act != &"dig": break
+		top = maxf(top, Vector2(x.global_position.x - at.x, x.global_position.z - at.z).length() / DT)
+	check(top > 3.0 and top <= TunnelDigger.DIG_SPEED + 0.1, "it digs at %.1f m/s" % top); check(x.act == &"emerge" and x._later.size() == 1 and x._later[0].marks[0].fuse >= 1.3, "the ground is painted %.1f s ahead" % x._later[0].marks[0].fuse)
+	var had := gun.hp; step(1.75); check(not x.buried and x.model.visible and x.global_position.z > -40.0 and not wall.dead, "up behind the wall (z %.0f), which still stands" % x.global_position.z); check(gun.dead or gun.hp < had, "and into the gun")
+	step(2.0, func() -> bool: return x.opened()); hp = x.hp; hit(x, 100.0, "Lamp"); check(x.opened() and absf(hp - x.hp - 100.0 * 2.5 * BigEnemy.OPEN) < 0.5, "then it is open: 100 on the lamp take %.0f" % (hp - x.hp))
+	step(5.0); check(not x.opened() and not x.exposed("Lamp"), "and the lamp goes out")
+	# A shot in the lamp keeps it up here.
+	world(); h.clear(); x = call_in("burrower", Vector3(0, 0, -90)); x.act = &"walk"; x._steady_t = 0.0; x.do_act(&"dive", Vector3(0, 0, -60)); step(0.2); hit(x, x.max_hp * 0.03, "Lamp"); check(x.act == &"dazed" and not x.buried, "a good shot stops the dive"); step(1.5); check(not x.buried, "for good")
+	# After a player who walks away, and then runs into the end of its breath.
+	var p := dummy(x.global_position + Vector3(4, 0, 26)); step(4.0); x._who = p; x.buried = true; x.do_act(&"dig", p.global_position, 8.0); t = 0.0
+	while x.act == &"dig" and t < 12.0: p.global_position.z += 6.0 * DT; step(DT); t += DT
+	check(x.act == &"emerge" and t < 8.4, "whoever runs is not caught: up after %.1f s" % t); step(4.5); Game.players.erase(77)
+	# Alone, asleep, or put back in the middle of it.
+	x.act = &"walk"; x.buried = true; step(0.1); check(x.act == &"emerge", "lost its way: it comes up"); step(1.8); check(not x.buried, "and is there")
+	x.act = &"walk"; x.do_act(&"dive", Vector3(0, 0, -40)); step(2.2); Game.siren.ev_relaxed(true); step(3.0); check(not x.buried, "the Siren falls silent: it sleeps above ground"); Game.siren.ev_volume(10)
+	x.do_act(&"dive", Vector3(0, 0, -40)); step(2.4); h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT); step(0.1); check(x.dead and x.model.visible, "and dies where all can see it")
+	for kind: String in ["burrower", "juggler"]: _lonely(kind)
+
+## Nobody plays: it comes all the way, breaks things and gets to the hall.
+func _lonely(kind: String) -> void:
+	world(); h.clear(); b.place_free("watchtower", Vector3(8, 0, -26)); for k in 4: b.place_free("steel_wall", Vector3(-12 + k * 8, 0, -34))
+	var x := call_in(kind, Vector3(0, 0, -120)); var low := [0.0, 0.0]; var all := b.buildings.size(); var top := b.town_hall.max_hp()
+	var t := step(200.0, func() -> bool:
+		low[0] = low[0] + DT if x.buried else 0.0; low[1] = maxf(low[1], low[0]); return b.town_hall.dead or b.town_hall.hp < top * 0.6)
+	check(b.town_hall.dead or b.town_hall.hp < top * 0.6, "%s: nobody there, and the hall is under attack after %.0f s (%.0f%% left, %d of %d buildings)" % [kind, t, b.town_hall.ratio() * 100.0, b.buildings.size(), all]); check(low[1] < 11.5 and (low[1] > 1.0) == (kind == "burrower"), "never below for more than %.1f s" % low[1])
+
+func _juggler() -> void:
+	for kills: int in [5000, 80000, 300000]:
+		world(); h.clear(); var x := call_in("juggler", Vector3(0, 0, -100), kills) as BombJuggler; x.act = &"walk"; x._pos.Root = Vector3.ZERO; x._digs = false; x.rotation.y = PI; var p := dummy(Vector3(0, 0, -78)); x._volley_t = 99.0; x._smash_t = 99.0; x.set_physics_process(false)
+		x.do_act(&"juggle", p.global_position); var live := x._bombs.filter(func(o: Dictionary) -> bool: return o.on); var soonest := 99.0; var held: Array = x._later.duplicate()
+		for o in live: soonest = minf(soonest, o.mark.fuse - o.mark.wait); x._later.append({"t": 99.0, "marks": [o.mark], "f": func() -> void: pass})
+		var out := ways_out(x, p.global_position); x._later.assign(held); step(6.5); check(live.size() == x.count() and soonest >= 1.3 and out > 0 and p.hurt > 25.0, "%d bombs at %d kills, painted %.1f s ahead, %d ways out, %.0f of 100 for whoever stays" % [live.size(), kills, soonest, out, p.hurt]); check(x._bombs.all(func(o: Dictionary) -> bool: return not o.on), "and then they are gone"); Game.players.erase(77)
+	# One shot while it still juggles: all of them go, it is hurt once and sees stars.
+	world(); h.clear(); var x := call_in("juggler", Vector3(0, 0, -100)) as BombJuggler; x.act = &"walk"; x._pos.Root = Vector3.ZERO; x._digs = false; x.rotation.y = PI; x._volley_t = 99.0; x.do_act(&"juggle", Vector3(0, 0, -70)); step(1.0)
+	var at: Vector3 = x._bombs[1].node.global_position; var ray := h.raycast(at + Vector3(0, 0, 20), Vector3(0, 0, -1), 60, 1); check(ray.size() == 1 and String(ray[0].part).begins_with("Bomb"), "a bullet finds a bomb (%s)" % [ray]); var hp := x.hp; hit(x, 1.0, "Bomb1", 1, true)
+	check(x._bombs.all(func(o: Dictionary) -> bool: return not o.on) and x.act == &"dazed" and x.opened(), "all of them go off in its hands, and it reels"); var lost := (hp - x.hp) / x.max_hp; check(lost > 0.08 and lost < 0.2, "that costs %.0f%% of its health" % (lost * 100.0))
+	# One shot far away goes off there and does nothing to it.
+	step(5.0); x.act = &"walk"; x._smash_t = 99.0; x._volley_t = 99.0; x.do_act(&"juggle", x.global_position + x.forward() * 30.0); step(3.2); hp = x.hp; hit(x, 1.0, "Bomb0", 1, true); check(not x._bombs[0].on and x._bombs[1].on and x.hp > hp - x.max_hp * 0.03 and not x.opened(), "one shot over there goes off over there")
+	# Close by at the end of its fuse: its own fault.
+	step(6.0); x.act = &"walk"; x._smash_t = 99.0; x._steady_t = 0.0; x._volley_t = 99.0; hp = x.hp; x.do_act(&"juggle", x.global_position + x.forward() * 5.0); step(4.4); check(x.hp < hp - x.max_hp * 0.08 and x.act == &"dazed", "one at its own feet hurts it as well (%.0f%%)" % ((hp - x.hp) / x.max_hp * 100.0))
+	# It backs away, and never leaves the land doing so.
+	step(5.0); var p := dummy(x.global_position + x.forward() * 11.0); x._smash_t = 99.0; x._volley_t = 99.0; var from := x.global_position; step(4.0); check(x.global_position.distance_to(p.global_position) > 14.0, "it backs away from people (%.0f m)" % from.distance_to(x.global_position)); Game.players.erase(77)
+	x.do_act(&"juggle", x.global_position + x.forward() * 30.0); step(2.5); h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT); step(0.2); check(x.dead and x._bombs.all(func(o: Dictionary) -> bool: return not o.on), "its bombs go out with it")
+
+## Who comes when: another order for every run, the same one on every machine.
+func _order() -> void:
+	check(BossManager.CALLS[0] == ["hulk"] and not BossManager.drawn(), "suites meet the fixed order"); Game.args["order"] = "1"; var seen := {}; var first := {}; var bad := []; var short := 0; var worst := Vector2(9, 0)
+	for goal: int in [50_000, 300_000, 1_000_000, 5_000_000]:
+		for n in range(1, 401):
+			GameState.goal = goal; GameState.run_seed = n if n % 2 else -n; var before := []; var came := {}; var text := ""
+			for g in GameState.boss_count():
+				var who := BossManager.who_at(g); text += "%s " % [who]
+				if who.size() != BossManager.CALLS[BossManager._call_no(g)].size(): bad.append("size")
+				if who.any(func(k: String) -> bool: return k in before): bad.append("twice in a row %d %d" % [goal, n])
+				if g == 0 and not who[0] in BossManager.EASY: bad.append("first gate")
+				for i in who.size(): came[who[i]] = true; var f := BossManager.fit(g, i) * BossManager.base_hp(who[i]) / BossManager.base_hp(BossManager.CALLS[BossManager._call_no(g)][i]); worst = Vector2(minf(worst.x, f), maxf(worst.y, f))
+				before = who
+			if goal > 50_000 and came.size() < 5: short += 1
+			if goal == 50_000 and came.size() < 3: short += 1
+			if goal == 1_000_000: seen[text] = true; first[BossManager.who_at(0)[0]] = first.get(BossManager.who_at(0)[0], 0) + 1
+			var again := BossManager.who_at(1); BossManager._order_of = 0; if again != BossManager.who_at(1): bad.append("not the same")
+	check(bad.is_empty(), "counts as before, easy ones first, nobody twice in a row %s" % [bad.slice(0, 4)]); check(short == 0, "everybody comes in every run that has room"); check(seen.size() > 60 and first.size() == 2, "400 runs, %d different orders, first gate %s" % [seen.size(), first]); check(worst.x > 0.7 and worst.y < 1.35, "health at a gate is %.2f to %.2f of what it was" % [worst.x, worst.y])
+	GameState.run_seed = 5; var one := BossManager.who_at(3); GameState.run_seed = -5; check(one == BossManager.who_at(3), "typed or not, the number decides"); for k in 4: print("NOTE  run %d: %s" % [k + 1, BossManager.order(k + 1)])
+	world(); GameState.goal = GameState.GOAL; GameState._next_ms = 4; m.milestone(4); step(9.0); var got := m.active.map(func(y: BigEnemy) -> String: return y.kind); var want := BossManager.who_at(4); got.sort(); want.sort(); check(got == want, "and they come: %s, %s" % [got, BossManager.names_at(4)]); Game.args.erase("order")
 
 ## An early boss dents a level 1 hall, no more.
 func _limits() -> void:
@@ -140,7 +214,7 @@ func _limits() -> void:
 		hall.hp = hall.max_hp(); var t := step(120.0, func(): return hall.dead or GameState.phase == GameState.Phase.DEFEAT)
 		check(t > 28.0, "%d kills: alone with the hall it needs %.0f s" % [kills, t])
 	# The number shown is what it really lost: less on its hide, more on a weak spot.
-	for kind: String in ["hulk", "broodmother", "dreadnought"]:
+	for kind: String in BossManager.KINDS:
 		world(); step(0.2); var y := call_in(kind, Vector3(0, 0, -30)); y.set_physics_process(false); var spot: String = y.parts.filter(func(q: Dictionary) -> bool: return q.weak and q.on)[0].name
 		var had := y.hp; hit(y, 100.0); var body := y.took; check(is_equal_approx(had - y.hp, body) and is_equal_approx(body, 100.0 * y.hide), "%s: 100 on its hide says %.0f" % [kind, body])
 		had = y.hp; hit(y, 100.0, spot); check(is_equal_approx(had - y.hp, y.took) and y.took > body * 1.5, "%s: 100 on the %s says %.0f" % [kind, spot, y.took])
@@ -246,7 +320,7 @@ func _moves() -> void:
 			check(out > 0 and (gold < 2 or apart > 1.1), "there is a way out on foot (%d spots%s)" % [out, ", rings %.1f s apart" % apart if gold > 1 else ""]); Game.players.erase(77)
 	check(seen.size() >= 5, "%d different attacks" % seen.size())
 	# And those of the small ones.
-	for q: Array in [["hulk", &"smash", 8.0, 0], ["hulk", &"bash", 4.0, 0], ["broodmother", &"spit", 24.0, 80000], ["broodmother", &"spray", 12.0, 0], ["dreadnought", &"swat", 7.0, 0], ["dreadnought", &"slam", 6.5, 0], ["dreadnought", &"smash", 12.0, 0]]:
+	for q: Array in [["hulk", &"smash", 8.0, 0], ["hulk", &"bash", 4.0, 0], ["broodmother", &"spit", 24.0, 80000], ["broodmother", &"spray", 12.0, 0], ["dreadnought", &"swat", 7.0, 0], ["dreadnought", &"slam", 6.5, 0], ["dreadnought", &"smash", 12.0, 0], ["burrower", &"swat", 6.0, 0], ["burrower", &"bash", 4.0, 0], ["burrower", &"emerge", 1.0, 0], ["juggler", &"smash", 8.0, 0]]:
 		world(); var x := call_in(q[0], Vector3(0, 0, -100), maxi(5000, q[3])); x.set_physics_process(false); x.act = &"walk"; var p := dummy(Vector3(0, 0, -100 + q[2])); x.rotation.y = PI; x.do_act(q[1], p.global_position); var n: int = x._later.size(); var out := ways_out(x, p.global_position)
 		var soonest: float = x._later[0].marks[0].fuse; step(4.0); check(n > 0 and p.hurt > 15.0 and out > 0 and soonest >= 1.0, "%s %s: painted %.1f s ahead, takes %.0f of 100, %d ways out" % [q[0], q[1], soonest, p.hurt, out]); Game.players.erase(77)
 
@@ -288,13 +362,13 @@ func _hunt() -> void:
 
 ## None of them ever walks as fast as a Shambler, shot at or not.
 func _pace() -> void:
-	for kind: String in ["hulk", "broodmother", "dreadnought", "colossus"]:
+	for kind: String in BossManager.KINDS + ["colossus"]:
 		world(); b.town_hall.hp = 1e9; h.clear(); GameState.kills = 5000; var x: BigEnemy
 		if kind == "colossus": GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -120), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; x = m.colossus; x.enter_phase(2)
 		else: x = call_in(kind, Vector3(0, 0, -120)); x._angry_t = 0.01
 		var top := 0.0; var way := 0.0
 		for k in 600:
-			var at := x.global_position; step(DT); var v := Vector2(x.global_position.x - at.x, x.global_position.z - at.z).length() / DT
+			h.haste = BossManager.MOST_HASTE; Game.siren._hurry = 3.8; var at := x.global_position; step(DT); var v := Vector2(x.global_position.x - at.x, x.global_position.z - at.z).length() / DT
 			if x.act == &"walk": top = maxf(top, v); way += v * DT
 		check(top > 0.5 and top <= 3.6 and way > 10.0, "%s: %.2f m/s at most, %.0f m in 20 s" % [kind, top, way])
 

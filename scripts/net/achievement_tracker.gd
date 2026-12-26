@@ -58,7 +58,7 @@ func _on_phase(p: GameState.Phase) -> void:
 		GameState.Phase.PLAYING:
 			_seen.clear(); _first_horn = -1.0; _in_run = true
 			_top = 0.0; _hall_low = 1.0; _woken = 0.0; _portal = 0.0; _portal_best = 0.0; _recovered = 0; _missed = 0.0; _up = 0; _stop = Stop.NONE
-			_loud = 0.0; _stop_low = 1.0; _quiet = 0.0; _hands_goal = -1.0; _stirred = 0.0; _cheap = 0.0; _calm = 0.0; _lit_at = NEVER; _mine_was = 0.0; _crew.clear()
+			_loud = 0.0; _stop_low = 1.0; _quiet = 0.0; _stirred = 0.0; _cheap = 0.0; _calm = 0.0; _lit_at = NEVER; _mine_was = 0.0; _crew.clear()
 			if not RunSave.loading and not Net.move.busy: Platform.add_stat("runs", 1)
 		GameState.Phase.VICTORY:
 			if not _in_run: return
@@ -94,8 +94,6 @@ func _watch() -> void:
 	var gone: float = clampf(GameState.run_time - _visit.at, 0.0, 2.0) if _visit.seed == GameState.run_seed else 0.0
 	_visit = {"seed": GameState.run_seed, "at": GameState.run_time, "missed": _missed}
 	if gone <= 0.0: return
-	# Hands count as off up to the last kill: after that somebody has to ring.
-	if GameState.waiting() and _hands_goal < 0.0: _hands_goal = _hands_off()
 	var s := Game.siren; var h := Game.horde; var b := Game.build; var p := Game.player
 	if b and is_instance_valid(b.town_hall): _hall_low = minf(_hall_low, b.town_hall.hp / maxf(1.0, b.town_hall.max_hp()))
 	for id: int in Net.roster:
@@ -143,15 +141,6 @@ func _add(k: String, v: float) -> void:
 	var d: float = v - _seen.get(k, 0.0)
 	if d > 0.0: _seen[k] = v; Platform.add_stat(k, d)
 
-## Friends still at the controls are no hands-off win. Only the host knows when they last touched anything.
-func _hands_off() -> float:
-	if Game.hype == null: return 0.0
-	var t := Game.hype.hands_off()
-	if Net.is_host() and Game.auto:
-		for id: int in Game.auto._others: t = minf(t, float(Game.auto._others[id]))
-	return t
-
-var _hands_goal := -1.0
 func metrics(won: bool) -> Dictionary:
 	var me := _mine(); var s := Game.siren; var b := Game.build
 	var mates := 0
@@ -169,7 +158,7 @@ func metrics(won: bool) -> Dictionary:
 		"volume": s.volume if s else 0, "horns": s.unlocked if s else 1, "relaxed": 1 if s == null or s.relaxed else 0,
 		"buildings": b.buildings.size() if b else 0, "turrets": b.of_kind("turret").size() if b else 0, "hall_low": _hall_low,
 		"alive": Game.horde.alive_count if Game.horde else 0, "usd": Economy.bank.usd, "earned": Economy.total_earned.usd,
-		"hands_off": maxf(_hands_off(), _hands_goal), "hype_full": Game.hype.full_share() if Game.hype and Game.hype.lit_time() >= 300.0 else 0.0,
+		"share": float(Records.toll(Records.current()).get("share", 0.0)) if won else 0.0, "weekly": 1 if Weekly.on() else 0, "hype_full": Game.hype.full_share() if Game.hype and Game.hype.lit_time() >= 300.0 else 0.0,
 		"canyon": 1 if Terrain.canyon() else 0, "present": 1.0 - _missed / maxf(1.0, GameState.run_time),
 		"crew": mates, "guns": guns, "big_guns": big, "mark": mark, "lit_at": _lit_at, "quiet": _quiet, "loud": _loud, "stop_low": _stop_low,
 		"stirred_kills": _stirred, "sleeper_kills": _cheap, "woken": _woken, "portal": _portal_best, "recovered": _recovered,

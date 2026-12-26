@@ -114,8 +114,11 @@ func _leave() -> void:
 func _draw_stage() -> void:
 	var ci := stage.get_canvas_item()
 	UI.title(ci, Vector2(250, 250), ("READY?" if RunSave.fresh else "PAUSED") if not Net.online else "MENU", 118, UI.CREAM)
-	UI.text(ci, Vector2(256, 340), "%s zombeans in %s" % [UI.commas(GameState.kills), GameState.clock(GameState.run_time, false)] if Net.player_count() <= 1 else "The horde does not wait for menus", 30, UI.GOLD, 0, UI.black, 5)
-	if GameState.active(): UI.text(ci, Vector2(256, 376), RunSave.status(), 22, UI.CREAM, 0, null, 5)
+	UI.text(ci, Vector2(256, 334), "%s zombeans in %s" % [UI.commas(GameState.kills), GameState.clock(GameState.run_time, false)] if Net.player_count() <= 1 else "The horde does not wait for menus", 30, UI.GOLD, 0, UI.black, 5)
+	if GameState.active(): UI.text(ci, Vector2(256, 367), RunSave.status(), 22, UI.CREAM, 0, null, 5)
+	var me := "%s%s" % [Beans.title(Beans.now), ", weekly challenge" if Weekly.on() else ""] if Beans.now != "plain" or Weekly.on() else ""
+	var ru := SeedTwist.rules(GameState.run_seed) if SeedTwist.on() else {}
+	if me != "" or not ru.is_empty(): var ls := UI.rich_lines(".  ".join(PackedStringArray(([me] if me != "" else []) + ru.get("good", []) + ru.get("bad", []))) + ".", 21, 680.0); for i in ls.size(): UI.text(ci, Vector2(256, 176 - (ls.size() - 1 - i) * 28), ls[i], 21, UI.CREAM, 0, null, 5)
 	if _settings: return
 	match _page:
 		"keys": _draw_keys(ci)

@@ -138,7 +138,7 @@ func _listen() -> void:
 	if Game.siren: Game.siren.level_changed.connect(func(_l: int) -> void: _hush()); Game.siren.unlocked_changed.connect(func(_n: int) -> void: _hush())
 	if Game.bosses: Game.bosses.miniboss_started.connect(func(_b: BigEnemy) -> void: _hush())
 	if Game.dawn: Game.dawn.lit_up.connect(_hush)
-	if Game.build: Game.build.removed.connect(func(_b: Building, _d: bool) -> void: _cache = {}); Game.build.built.connect(func(_b: Building) -> void: _cache = {})
+	if Game.build: Game.build.removed.connect(_wall_fell); Game.build.removed.connect(func(_b: Building, _d: bool) -> void: _cache = {}); Game.build.built.connect(func(_b: Building) -> void: _cache = {})
 func _hush() -> void: _quiet = QUIET
 
 static func _forget() -> void:
@@ -335,6 +335,7 @@ static func steady(peer: int, id: String) -> float: return 1.8 if tip("cold_bloo
 static func gun_of(peer: int, id: String) -> float:
 	var k := mult(&"gun_damage"); var key: StringName = ELEMENT.get(id, &"")
 	if peer == Net.my_id(): return k * gun_mult(id)
+	k *= Beans.factor(peer, &"gun_damage") / Beans.factor(Net.my_id(), &"gun_damage")
 	return k / Talents.factor(Net.my_id(), &"gun_damage") * Talents.factor(peer, &"gun_damage") * (Talents.factor(peer, key) if key != &"" else 1.0) * (Talents.factor(peer, StringName(CLASS[id] + "_dmg")) if CLASS.has(id) else 1.0) * steady(peer, id)
 ## What one of your shots does more to this one: bosses, and whoever burns, freezes or melts already.
 static func prey(h: HordeManager, id: int) -> float:
@@ -343,7 +344,11 @@ static func prey(h: HordeManager, id: int) -> float:
 	return (mult(&"prey_burn") if h.burn_t[id] > 0.0 else 1.0) * (mult(&"prey_slow") if h.slow_t[id] > 0.0 else 1.0) * (mult(&"prey_acid") if h.acid_t[id] > 0.0 else 1.0)
 ## Room the host leaves a client on top of what its guns can do, see HordeManager._hit_limits.
 static func room(peer: int) -> float:
-	return might() * Talents.room(peer) * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets") + (0.5 if Talents.kits.get(peer, {}).has("spark_plugs") else 0.0))
+	var k := 1.0; var me := Net.my_id()
+	for key: StringName in [&"gun_damage", &"gun_rate"]: k *= Beans.factor(peer, key) / Beans.factor(me, key)
+	# The cards that look at the moment: in the air, standing still, a rested gun, the end of a magazine, a loud Siren.
+	k *= loud(_loud_guns) * (1.0 + plus(&"air_shot")) * (1.0 + plus(&"still_rate")) * (1.0 + plus(&"last_rounds")) * maxf(1.0, plus(&"first_shot"))
+	return k * might() * Talents.room(peer) * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets") + (0.5 if Talents.kits.get(peer, {}).has("spark_plugs") else 0.0))
 
 ## Burning and slowed at the same time.
 static func shock(h: HordeManager, id: int) -> float: return mult(&"shock") if h.burn_t[id] > 0.0 and h.slow_t[id] > 0.0 else 1.0
@@ -368,9 +373,15 @@ static func tune(r: TurretRig) -> void:
 	r.reach *= mult(&"turret_reach"); var k := mult(TOWER[r.fx]); r.shot *= k; r.claim *= k
 	if r.fx == TurretRig.Fx.SHELL: r.aoe *= mult(&"shell_size")
 	elif r.fx == TurretRig.Fx.ARC: r.jumps += int(plus(&"arc_jumps"))
+static var _loud_guns := 0.0; static var _loud_towers := 0.0; static var _booms := false
+## What a card about a loud Siren makes of it: nothing while it hums, all of `most` when it screams.
+static func loud(most: float) -> float: return 1.0 + most * clampf((Game.siren.speed() - 1.0) / (SirenController.HURRY[-1].y - 1.0), 0.0, 1.0) if most > 0.0 and Game.siren else 1.0
+## Coins for what a player shoots in a long row, see the card Hot Hands.
+func streak_pay(src: int, peer: int) -> float: return 1.0 + plus(&"streak_coins") if src == HordeManager.Src.PLAYER and int(streaks.get(peer, [0])[0]) >= STREAK_AT else 1.0
+const STREAK_AT := 60
 ## Fire rate of a turret standing here, asked twice a second.
 static func turret_rate(eye: Vector3) -> float:
-	var k := mult(&"turret_rate"); var near := plus(&"near_rate"); var last := plus(&"last_stand")
+	var k := mult(&"turret_rate") * loud(_loud_towers) * (Beans.FOREMAN_RATE if Beans.near("foreman", eye, Beans.FOREMAN_REACH) else 1.0); var near := plus(&"near_rate"); var last := plus(&"last_stand")
 	if near > 0.0:
 		for p: Node3D in Game.players.values():
 			if is_instance_valid(p) and Vector2(p.global_position.x - eye.x, p.global_position.z - eye.z).length() < 20.0: k *= 1.0 + near; break
@@ -396,7 +407,7 @@ static func reroll_price(n: int) -> int: return int(snappedf(maxf(50.0, REROLL[c
 static func deal(run_seed: int) -> Array:
 	load_data()
 	var rng := RandomNumberGenerator.new(); rng.seed = hash([run_seed, "boons"])
-	var pool: Array[Dictionary] = all.duplicate(); var hands := []
+	var pool: Array[Dictionary] = all.filter(func(d: Dictionary) -> bool: return not d.get("old", false)); var hands := []
 	for n in CARDS_AT.size():
 		var hand: Array[String] = []; var cats := {}
 		while hand.size() < CARDS:
@@ -532,8 +543,9 @@ func ev_pops(kinds: PackedInt32Array, pts: PackedVector3Array, r: PackedFloat32A
 
 func _sum() -> void:
 	_mul.clear(); _add.clear()
-	var own := SeedTwist.factors()
+	var own := SeedTwist.factors(); var bean := Beans.effects()
 	for k: StringName in own: _mul[k] = own[k]
+	for k: String in bean: _mul[StringName(k)] = mult(StringName(k)) * float(bean[k])
 	var grown := Talents.effects("mul"); var more := Talents.effects("add")
 	for k: StringName in grown: _mul[k] = mult(k) * float(grown[k])
 	for k: StringName in more: _add[k] = plus(k) + float(more[k])
@@ -545,7 +557,8 @@ func _sum() -> void:
 		for k: String in e.add: _add[StringName(k)] = plus(k) + float(e.add[k])
 	shocking = _mul.has(&"shock"); thorny = _add.has(&"thorns"); _cache = {}
 	_long = Talents.has("long_bounty"); _claps = Talents.anybody("thunderclap"); _melts = Talents.anybody("meltdown")
-	_deadly = ["shambler_pop", "bloater_pop", "gun_pop", "wildfire", "cold_shoulder", "jackpot"].any(func(k: String) -> bool: return _add.has(StringName(k)))
+	_loud_guns = plus(&"loud_guns"); _loud_towers = plus(&"loud_towers"); _booms = Beans.anybody("boomer")
+	_deadly = _booms or ["shambler_pop", "bloater_pop", "gun_pop", "wildfire", "cold_shoulder", "jackpot"].any(func(k: String) -> bool: return _add.has(StringName(k)))
 
 ## Systems that keep a copy of their numbers read them again. walls: how much their health has just changed.
 func _spread(walls := 1.0) -> void:
@@ -561,7 +574,7 @@ func _spread(walls := 1.0) -> void:
 
 # ---------------------------------------------------------------- boons that do things of their own (host)
 
-enum { POP, GOO, FIRE, CHILL, CLAP, SPLASH }
+enum { POP, GOO, FIRE, CHILL, CLAP, SPLASH, RUIN }
 var _deadly := false
 var _bursting := false
 
@@ -574,6 +587,9 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 	if t == 0 and not _bursting and _add.has(&"shambler_pop"): _queue(POP, p, 2.5, full(h, i) * plus(&"shambler_pop"), peer)
 	# Whoever a burst kills does not burst in turn, or one Bloater clears the field.
 	if t == 2 and not _bursting and _add.has(&"bloater_pop"): _queue(GOO, p, 3.8, plus(&"bloater_pop"), peer)
+	if _booms and src == HordeManager.Src.PLAYER and Beans.of(peer) == "boomer":
+		_boom[peer] = int(_boom.get(peer, 0)) + 1
+		if _boom[peer] % Beans.BOOM_EVERY == 0: _queue(POP, p, 3.8, full(h, i) * 1.15, peer)
 	if src == HordeManager.Src.PLAYER and _add.has(&"gun_pop"):
 		_shot += 1
 		if _shot % int(plus(&"gun_pop")) == 0: _queue(POP, p, 3.5, full(h, i) * 0.8, peer)
@@ -584,6 +600,26 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 		if _jack >= 100:
 			_jack = 0
 			if Game.loot: Game.loot.drop(p, "usd", int(DB.tiers[t].usd * plus(&"jackpot") * pay(src) * (Game.siren.usd_mult() if Game.siren else 1.0)))
+
+var _boom: Dictionary[int, int] = {}
+## The cards Heavy Landing and Blowback, asked for by whoever lands or reloads. Not more often than this.
+const THUMP_EVERY := 1.5
+var _thumped := {}
+func cmd_thump(what: String) -> void:
+	var peer := Net.cmd_sender; var h := Game.horde; var who: Node3D = Game.players.get(peer); var key := "%d %s" % [peer, what]
+	if h == null or who == null or not what in ["stomp", "reload_blast"] or plus(StringName(what)) <= 0.0 or GameState.run_time < float(_thumped.get(key, -99.0)): return
+	_thumped[key] = GameState.run_time + THUMP_EVERY; var p := who.global_position; var r := plus(StringName(what))
+	for i in h.in_radius(p, r, 90):
+		var x := h.px[i] - p.x; var z := h.pz[i] - p.z; var d := sqrt(x * x + z * z) + 0.1
+		if what == "stomp": h.jolt(i, x / d * 3.0, z / d * 3.0, 0.5, 1.2)
+		else: h.jolt(i, x / d * 13.0, z / d * 13.0, 0.6, 0.4)
+	Net.broadcast(&"boons", &"ev_thump", [what, p, r])
+func ev_thump(what: String, p: Vector3, r: float) -> void:
+	if Game.fx: Game.fx.shockwave(p, r, Color("e0b27a") if what == "stomp" else Color("ffd27a"), 0.45)
+	Audio.play_at(&"explosion_medium" if what == "stomp" else &"explosion_small", p, -6.0)
+## The card Going Out With a Bang: what a wall takes along when it falls.
+func _wall_fell(b: Building, destroyed: bool) -> void:
+	if destroyed and Net.is_host() and Game.horde and plus(&"wall_boom") > 0.0 and BuildSystem.is_wall(b.data): _queue(RUIN, b.position, 6.0, plus(&"wall_boom"), 0)
 
 var _claps := false; var _melts := false
 var _toll: Dictionary[int, int] = {}
@@ -661,6 +697,11 @@ func _go_off(h: HordeManager) -> void:
 				for i in h.in_radius(o[1], o[2], 8): arcs.append(top_); arcs.append(h.pos_of(i)); h.damage(i, full(h, i) * o[3] / h.fury, 0, HordeManager.Src.HAZARD, o[4], 1.0)
 				if not arcs.is_empty(): Net.broadcast(&"boons", &"ev_clap", [arcs])
 			SPLASH: for i in h.in_radius(o[1], o[2], 4): h.acid(i, o[3], 3.0); h.damage(i, full(h, i) * 0.25 / h.fury, HordeManager.NO_FX, HordeManager.Src.HAZARD, o[4], 1.0)
+			RUIN:
+				_bursting = true
+				for i in h.in_radius(o[1], o[2], 80): h.damage(i, full(h, i) * o[3] / h.fury, 0, HordeManager.Src.HAZARD, 0, 1.0)
+				_bursting = false
+				if pts.size() < STILL_POPS: kinds.append(POP); pts.append(o[1]); rs.append(o[2])
 			CHILL: for i in h.in_radius(o[1], o[2], int(plus(&"cold_shoulder"))): h.slow(i, o[3], 2.0)
 	if not pts.is_empty(): Net.broadcast(&"boons", &"ev_pops", [kinds, pts, rs])
 

@@ -158,7 +158,7 @@ func _step(r: TurretRig, dt: float, h: HordeManager) -> void:
 	var t := r.target
 	var p: Vector3
 	if t != NONE:
-		if h.alive(t):
+		if h.alive(t) and not (t <= -2 and h.big(t).buried):
 			p = h.pos_of(t)
 			var dx := p.x - r.eye.x; var dz := p.z - r.eye.z; var d2 := dx * dx + dz * dz
 			var out := r.reach + (h.big(t).radius if t <= -2 else 0.0)
@@ -321,7 +321,7 @@ func _let_go(r: TurretRig) -> void:
 
 func _big_near(r: TurretRig, h: HordeManager) -> BigEnemy:
 	for b in h.bigs:
-		if b and not b.dead and b.global_position.z > h.veil_z:
+		if b and not b.dead and not b.buried and b.global_position.z > h.veil_z:
 			var d := Vector2(b.global_position.x - r.eye.x, b.global_position.z - r.eye.z).length()
 			if d - b.radius < r.reach and d > r.min_reach: return b
 	return null

@@ -124,8 +124,9 @@ func fire_rate(w: WeaponData) -> float:
 	# Gloves about reloading and magazines do something for a gun that has neither.
 	if w.endless: hot *= 1.0 + 0.4 * _gloves("reload") + 0.2 * _gloves("mag")
 	if _held > 0.0 and Boons.tip("let_it_rain", w.id): hot *= 1.0 + 0.5 * minf(1.0, _held / 2.0)
+	if _stand > 1.0: hot *= 1.0 + Boons.plus(&"still_rate")
 	return w.rate * (1.0 + _gloves("rate")) * hot * Boons.mult(&"gun_rate") * Boons.gun_rate(w.id)
-func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage") * Boons.might() * Boons.gun_mult(current_id()) * (1.1 if player and player.hp > player.max_hp * 0.9 and Talents.has("high_noon") else 1.0)
+func damage_mult() -> float: return (1.0 + _gloves("dmg")) * Boons.mult(&"gun_damage") * Boons.might() * Boons.gun_mult(current_id()) * Boons.loud(Boons._loud_guns) * (1.0 + Boons.plus(&"air_shot") if player and not player.is_on_floor() else 1.0) * (1.1 if player and player.hp > player.max_hp * 0.9 and Talents.has("high_noon") else 1.0)
 func move_mult() -> float:
 	var w := current_data()
 	return (1.0 + float(w.p("move"))) * (0.75 if Boons.tip("walking_fortress", w.id) else 1.0) if w else 1.0
@@ -240,6 +241,7 @@ func tick(dt: float) -> void:
 	swap_t = maxf(0.0, swap_t - dt)
 	_bloom = maxf(0.0, _bloom - dt * 3.2); _frenzy -= dt; _pool_t -= dt; _pop_t -= dt; _streak_t -= dt
 	_held = _held + dt if _since < 0.2 else 0.0
+	_stand = _stand + dt if player.is_on_floor() and Vector2(player.velocity.x, player.velocity.z).length() < 0.4 else 0.0
 	_ramp = clampf(_ramp + (dt / 2.5 if _since < 0.2 else -dt * 1.2), 0.0, 1.0)
 	for k in _cds: _cds[k] = maxf(0.0, _cds[k] - dt)
 	if not _owed.is_empty() and Game.horde: _collect(dt)
@@ -297,6 +299,9 @@ func _shoot(dt: float, w: WeaponData) -> void:
 		elif not warm and spin >= 1.0: Audio.play(&"minigun_spindown", -5.0)
 		elif warm and spin >= 1.0: Audio.play(&"minigun_spin", -4.0)
 		spin = move_toward(spin, 1.0 if warm else 0.0, dt / (float(w.p("spinup")) if warm else 0.9))
+	if Beans.now == "foreman":
+		if player.just("fire"): Audio.play(&"dry_fire"); Game.hud.toast("The Foreman fires no guns. Stand near your turrets.", Color("ffc93c"))
+		_trigger = 0.0; return
 	if swap_t > 0.0 or reloading > 0.0: return
 	if w.p("alt", "") != "" and player.just("alt_fire") and _cool <= 0.0 and _has_ammo(w): _alt(w); return
 	var want := held or _trigger > 0.0 or _burst > 0
@@ -346,6 +351,7 @@ func _reload() -> bool:
 	player.rig.reload(id, reload_total)
 	Audio.play(StringName("reload_" + w.cat), 0.0, clampf(float(RELOAD_LEN.get(w.cat, 1.3)) / reload_total, 0.7, 1.6))
 	reload_started.emit(id, reload_total)
+	if Boons.plus(&"reload_blast") > 0.0: Net.send_cmd(&"boons", &"cmd_thump", ["reload_blast"])
 	return true
 
 func _finish_reload() -> void:
@@ -391,7 +397,7 @@ static func trace_width(w: WeaponData) -> float:
 
 func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	var id := w.id; var f: Array = FEEL.get(id, FEEL.pistol); var heft: float = HEFT.get(id, 0.3)
-	if k == 0: _rested = _since > 1.0
+	if k == 0: _rested = _since > 1.0; _fresh = _since > 2.0; _last = w.mag > 0 and not w.endless and int(ammo[id]) <= ceili(mag_size(id) * 0.25)
 	_since = 0.0
 	if w.mag > 0: ammo[id] = maxi(0, int(ammo[id]) - (2 if Boons.tip("flood_gates", id) else 1))
 	elif w.heats():
@@ -432,6 +438,8 @@ func _bang(w: WeaponData, heft: float) -> void:
 
 ## The talents at the tips that look at the single shot.
 var _rested := false; var _held := 0.0
+## The same for cards: a gun that had two seconds of rest, and the last quarter of a magazine. How long we stood still.
+var _fresh := false; var _last := false; var _stand := 0.0
 func _tip(w: WeaponData, target: int) -> float:
 	if _rested and Boons.tip("showdown", w.id): return 5.0
 	if _nth % 4 == 0 and Boons.tip("full_power", w.id): return 2.0
@@ -439,7 +447,7 @@ func _tip(w: WeaponData, target: int) -> float:
 	return 1.0
 func _reach(w: WeaponData) -> float: return w.range * (1.4 if Boons.tip("flood_gates", w.id) else 1.0)
 func _dmg(w: WeaponData, target: int, head: bool) -> float:
-	var d := w.dmg * damage_mult() * Boons.prey(Game.horde, target) * (3.0 if _nth % 20 == 0 and Talents.has("lucky_shot") else 1.0) * _tip(w, target)
+	var d := w.dmg * damage_mult() * Boons.prey(Game.horde, target) * (3.0 if _nth % 20 == 0 and Talents.has("lucky_shot") else 1.0) * _tip(w, target) * (maxf(1.0, Boons.plus(&"first_shot")) if _fresh else 1.0) * (1.0 + Boons.plus(&"last_rounds") if _last else 1.0)
 	if target <= -2: return d * float(w.p("boss_mult", 1.0))  # BigEnemy applies its own weak points.
 	return d * w.head * Boons.mult(&"head") if head else d
 
@@ -795,6 +803,8 @@ func _after(w: WeaponData, dead: Array[Dictionary], head: bool) -> void:
 func _feedback(kills: int, head: bool, armor: bool, cheap := false) -> void:
 	if Game.hud: Game.hud.hitmarker(kills > 0, head, kills, cheap)
 	if kills > 0:
+		var back := Boons.plus(&"kill_heal") + (Beans.COFFEE_HEAL if Beans.now == "coffee" else 0.0)
+		if back > 0.0: player.heal(back * mini(kills, 5))
 		if not Net.is_host(): _guessed += kills; _guess_t = 1.0
 		_shot_kills += kills
 		# A dry tick for every kill, climbing while they keep falling. Every so many the climb is crowned with a note of its own.

@@ -14,10 +14,11 @@ const ACTS := {
 	&"walk": [0.0, -1.0, 9.0], &"roar": [3.4, 0.7, 6.0], &"swat": [2.9, 1.5, 13.0], &"slam": [3.2, 1.7, 13.0],
 	&"shock": [3.4, 1.7, 13.0], &"kneel": [7.0, 0.55, 7.0], &"rip": [3.8, 1.7, 8.0], &"rage": [3.6, 1.6, 7.0],
 	&"horn": [4.2, 1.7, 6.0], &"enter": [4.4, 3.0, 9.0], &"windup": [1.4, -1.0, 7.0], &"charge": [4.0, -1.0, 12.0], &"dazed": [2.8, 0.05, 7.0],
-	&"hurl": [2.8, 1.3, 13.0], &"bash": [2.2, 1.2, 14.0], &"smash": [3.0, 1.5, 11.0], &"sweep": [3.4, 1.9, 11.0], &"barrage": [3.4, 1.5, 11.0], &"crack": [3.2, 1.7, 11.0], &"spray": [3.1, 1.7, 9.0], &"spit": [1.9, 0.95, 9.0], &"intro": [3.6, 0.9, 6.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
-const PART_NAMES: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "ShinL", "ShinR", "KneeL", "KneeR", "ForeL", "ForeR", "Chest", "Heart", "RibL", "RibR", "Eyes", "Crown", "Horn", "Sacs"]
+	&"hurl": [2.8, 1.3, 13.0], &"bash": [2.2, 1.2, 14.0], &"smash": [3.0, 1.5, 11.0], &"sweep": [3.4, 1.9, 11.0], &"barrage": [3.4, 1.5, 11.0], &"crack": [3.2, 1.7, 11.0], &"spray": [3.1, 1.7, 9.0], &"spit": [1.9, 0.95, 9.0], &"intro": [3.6, 0.9, 6.0],
+	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
+const PART_NAMES: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "ShinL", "ShinR", "KneeL", "KneeR", "ForeL", "ForeR", "Chest", "Heart", "RibL", "RibR", "Eyes", "Crown", "Horn", "Sacs", "Lamp"]
 ## Who carries whom. Art may ship flat; this makes the limbs follow.
-const PARENT := {"Head": "Body", "ArmL": "Body", "ArmR": "Body", "Chest": "Body", "Heart": "Chest", "RibL": "Chest", "RibR": "Chest", "Eyes": "Head", "Crown": "Head", "KneeL": "LegL", "KneeR": "LegR", "ShinL": "LegL", "ShinR": "LegR", "ForeL": "ArmL", "ForeR": "ArmR", "Horn": "Body", "Sacs": "Body"}
+const PARENT := {"Head": "Body", "ArmL": "Body", "ArmR": "Body", "Chest": "Body", "Heart": "Chest", "RibL": "Chest", "RibR": "Chest", "Eyes": "Head", "Crown": "Head", "KneeL": "LegL", "KneeR": "LegR", "ShinL": "LegL", "ShinR": "LegR", "ForeL": "ArmL", "ForeR": "ArmR", "Horn": "Body", "Sacs": "Body", "Lamp": "Head"}
 const STANCE := 0.6
 ## It drops its attack when its weak spot takes this share of its health during the wind-up.
 const STAGGER := 0.04
@@ -90,6 +91,8 @@ var act_t := 0.0
 var act_len := 0.0
 var act_to := Vector3.ZERO
 var asleep := false
+## Under the ground: nothing aims at it and nothing hurts it there. Every machine.
+var buried := false
 
 var model: Node3D
 var rig: Dictionary[String, Node3D] = {}
@@ -184,7 +187,7 @@ func intro_roar() -> void:
 	_out(); _queue.clear(); begin_act(&"intro", global_position, 5.5 if final_boss else 0.0)
 	Audio.play_at(voice(), aim_point(), 8.0)
 ## Every boss has a throat of its own.
-func voice() -> StringName: return &"colossus_roar" if final_boss else StringName("miniboss_roar_" + (kind if kind in ["broodmother", "dreadnought"] else "hulk"))
+func voice() -> StringName: return &"colossus_roar" if final_boss else StringName("miniboss_roar_" + (kind if kind != "" else "hulk"))
 ## Skips the climb out of the ground or the walk out of the gate.
 func _out() -> void:
 	if act != &"enter": return
@@ -241,7 +244,7 @@ func _build_rig() -> void:
 ## Boxy stand-in with the right names and joints until the art exists.
 func _box_rig() -> Node3D:
 	var root := Node3D.new(); var h := height; var w := radius
-	var skin := {"hulk": Color("#5b8fd6"), "broodmother": Color("#a94fe0"), "dreadnought": Color("#5a1220")}.get(kind, Color("#6b2b3a")) as Color
+	var skin := {"hulk": Color("#5b8fd6"), "broodmother": Color("#a94fe0"), "dreadnought": Color("#5a1220"), "burrower": Color("#7b5a4a"), "juggler": Color("#8e2f6b")}.get(kind, Color("#6b2b3a")) as Color
 	var add := func(n: String, up: Node3D, at: Vector3, size: Vector3, off: Vector3, c: Color) -> Node3D:
 		var j := Node3D.new(); j.name = n; j.position = at; up.add_child(j)
 		var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b; mi.position = off
@@ -546,7 +549,7 @@ func _tick_act(dt: float) -> void:
 				Game.fx.shake(1.3, global_position)
 				for k in 3: Game.fx.shockwave(global_position + Vector3.UP * (1.0 + height * 0.28 * k), height * (1.8 + 0.7 * k), Color("#e8423a"), 1.4 + 0.3 * k)
 		else:
-			if not act in [&"dazed", &"kneel", &"horn", &"roar"]: struck = true
+			if not act in [&"dazed", &"kneel", &"horn", &"roar", &"dive"]: struck = true
 			_land(act)
 			if furious and not dead and not act in [&"rage", &"intro"]: blow_ring(global_position + forward() * radius, QUAKE_R, 1.2, QUAKE_AFTER, 240.0, 0.35)
 	if act_t >= act_len and act != &"die":
@@ -759,6 +762,8 @@ func _tick_rings(dt: float) -> void:
 # ---------------------------------------------------------------- network state
 
 func net_pack() -> Array: return [uid, global_position.x, global_position.z, rotation.y, hp]
+## Something only this kind does, on every machine. See BossManager.ev_do.
+func told(_what: StringName, _args: Array) -> void: pass
 func net_unpack(a: Array) -> void:
 	_net_pos = Vector3(a[1], global_position.y, a[2]); _net_yaw = a[3]
 	if a[4] < hp: _flash = 0.6
@@ -883,6 +888,13 @@ func _pose(a: StringName, u: float) -> void:
 				"dreadnought":
 					# The horn first, then the other fist.
 					want("Body", Vector3(0.28 * k, 0, 0) + shake * 0.01 * k); want("ArmR", Vector3(1.7 * k, 0, 0.15 * k)); want("ForeR", Vector3(1.0 * k, 0, 0)); want("ArmL", Vector3(2.4 * k, 0, -0.4 * k - 0.15 * beat))
+				"burrower":
+					# Shakes the dirt off, both shovels up.
+					want("Body", Vector3(0.34 * k - 0.5 * wind, 0.22 * sin(t * 13.0) * k * (1.0 - ramp(t, 1.8, 2.4)), 0)); want("ArmL", Vector3(1.9 * k + 0.3 * beat, 0, -0.7 * k)); want("ArmR", Vector3(1.9 * k + 0.3 * beat, 0, 0.7 * k))
+				"juggler":
+					# Laughs until he has to hold his belly.
+					want("Body", Vector3(0.38 * k - 0.45 * wind + 0.09 * beat * k, 0, 0.07 * sin(t * 4.0) * k)); want("ArmL", Vector3(2.5 * k, 0, -0.8 * k - 0.2 * beat)); want("ForeL", Vector3(0.5 * k, 0, 0))
+					want("ArmR", Vector3(0.7 * k, 0, -0.5 * k)); want("ForeR", Vector3(1.4 * k, 0, -0.5 * k))
 				_:
 					want("Body", Vector3(0.3 * k - 0.6 * wind, 0, 0) + shake * 0.014 * k); want("ArmL", Vector3(1.5 * k, 0, -1.1 * k)); want("ArmR", Vector3(1.5 * k, 0, 1.1 * k))
 			want("LegL", Vector3(0, 0, -0.12 * k)); want("LegR", Vector3(0, 0, 0.12 * k))

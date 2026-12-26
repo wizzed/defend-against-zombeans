@@ -300,6 +300,107 @@ def broodmother():
         l.finish(None, (q * 1.35, 0, HIP))
     empty("Top", body, (0, 0, 6)); export("boss/broodmother")
 
+# ---------------------------------------------------------------- Tunnel Digger, 6 m: a mole who never clocked out
+def burrower():
+    reset(); HIP = 1.1; m = CMesh("Body"); FUR, FD, SKIN = "#7b5a4a", "#33231f", "#d99a86"
+    bp = [(0, -.85), (1.5, -.78), (2.4, -.3), (2.85, .5), (2.92, 1.3), (2.72, 2.1), (2.2, 2.85), (1.4, 3.35), (0, 3.55)]
+    belly = lambda p: (1 - step01(.75, 1.0, math.hypot(p.x / 1.75, (p.z - 1.05) / 1.5))) if p.y > 0 else 0
+    fs = m.lathe(densify(bp, 14), seg=26); m.tint(fs, lambda p: mix(mix(FD, FUR, step01(-.6, 2.4, p.z)), mix(SKIN, "#f0cdb4", step01(-.2, 2, p.z)), belly(p)))
+    rnd = random.Random(7)
+    for i in range(34):  # tufts, combed down
+        a = rnd.uniform(110, 430); z = rnd.uniform(.3, 2.9)
+        if 40 < a % 360 < 140: continue
+        p = surf(bp, a, z, 1, .02); q = math.radians(a); m.lathe([(0, -.42), (.17, -.05), (0, .14)], T(p.x, p.y, p.z, rz=a - 90, rx=-14), seg=5, color=dim(FUR, rnd.uniform(.6, 1.1)), smooth=False)
+    # Braces, a belt with a buckle, and what the shift needs on his back.
+    f = Ink(m, bp, out=.07)
+    for s in (-1, 1): f.ribbon([(s * 1.95, .35), (s * 1.75, 1.2), (s * 1.42, 2.1), (s * 1.0, 2.85)], .2, "leather")
+    m.lathe([(2.72, .02), (3.0, .1), (3.05, .5), (2.86, .58)], seg=24, color="leather", smooth=False); m.box(.95, .22, .62, T(0, 2.92, .0), color="metal_light", bevel=.08); m.box(.5, .1, .28, T(0, 3.05, .17), color="metal_dark", bevel=.04)
+    m.cyl(.62, 2.7, T(-1.35, -2.75, 2.35, ry=90), seg=10, color="cloth", bevel=.12)  # bed roll
+    for x in (-.8, .8): m.torus(.64, .08, T(x, -2.75, 2.35, ry=90), seg=10, sides=4, color="leather")
+    P = T(.2, -3.15, .1, ry=28); m.cyl(.13, 3.9, P, seg=6, color="wood"); m.tube([P @ Vector(q) for q in ((-1.15, 0, 3.0), (-.55, 0, 3.5), (0, 0, 3.65), (.55, 0, 3.5), (1.15, 0, 3.0))], .17, r_end=.05, sides=5, color="metal", smooth=False)
+    body = m.finish(loc=(0, 0, HIP))
+    hp = [(0, -.95), (1.25, -.85), (1.72, -.2), (1.72, .5), (1.45, 1.15), (.85, 1.6), (0, 1.75)]
+    h = CMesh("Head"); h.tint(h.lathe(densify(hp, 9), seg=18), lambda p: mix(FD, FUR, step01(-1.1, .9, p.z)))
+    S = T(0, 1.2, -.12, rx=-84); h.tint(h.lathe([(1.12, -.3), (1.02, .3), (.78, .85), (.52, 1.2), (0, 1.35)], S, seg=14), lambda p: mix(FUR, SKIN, step01(1.3, 2.3, p.y)))
+    h.ball(.42, T(0, 2.62, .06, s=(1.2, .85, .95)), seg=12, rings=8, color="#ff7f98")
+    for x in (-.15, .15): h.ball(.09, T(x, 2.95, .0), seg=6, rings=4, color="#5a1826")
+    for x in (-.21, .21): h.box(.38, .16, .62, T(x, 1.95, -1.28, rx=-4), color="white", bevel=.05, taper=1.1)
+    for s in (-1, 1):
+        for i in range(3): h.tube([(s * .5, 2.2, -.1 - .1 * i), (s * 1.2, 2.35, .12 - .24 * i), (s * 1.75, 2.25, .1 - .36 * i)], .035, r_end=.012, sides=4, color="ink")
+        h.ball(.42, T(s * 1.68, -.15, .3, s=(.4, .9, 1)), seg=9, rings=6, color=SKIN)
+    # A helmet that has met the ceiling before.
+    h.tint(h.lathe([(1.76, .66), (1.86, .7), (1.72, 1.15), (1.35, 1.65), (.75, 2.0), (0, 2.12)], seg=16, smooth=False), lambda p: mix("#8a3a22", "#b9552f", step01(.6, .9 + .2 * math.sin(p.x * 5 + p.y * 3), p.z)))
+    h.lathe([(1.7, .6), (2.06, .62), (2.1, .74), (1.8, .8)], T(rx=-3), seg=18, color="#7c3220", smooth=False); h.tube([(0, y, z) for y, z in ((-1.72, .95), (-1.38, 1.62), (-.76, 2.02), (0, 2.14), (.76, 2.02), (1.3, 1.7))], .15, sides=5, color="#7c3220", smooth=False)
+    f = Ink(h, hp, out=.02)
+    for s in (-1, 1): f.blob(s * 1.0, .22, .4, .34, "#150b0e", seg=12)
+    head = h.finish(body, (0, .75, 3.05), (-4, 0, 0)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.06)
+    for s in (-1, 1): fe.blob(s * .99, .21, .32, .27, "#ffd23f", cut=.28, tilt=s * 20, seg=11, dome=.06, mat="M_glow"); fe.blob(s * .95, .17, .09, .11, "ink", seg=7, lift=.08)
+    e.finish(head)
+    l = CMesh("Lamp"); L = T(rx=-80); l.lathe([(0, -.35), (.36, -.3), (.6, .1), (.66, .42), (.52, .44)], L, seg=14, color="metal_dark", smooth=False); l.lathe([(.55, .3), (.74, .34), (.74, .5), (.55, .5)], L, seg=14, color="metal_light", smooth=False); l.ball(.54, L @ T(0, 0, .34, s=(1, 1, .5)), seg=12, rings=6, color="#fff3b8", mat="M_glow")
+    l.finish(head, (0, 1.72, 1.35)); empty("Snout", head, (0, 3.0, 0))
+    for n, s in (("L", -1), ("R", 1)):
+        a = CMesh("Arm" + n); a.tint(a.lathe([(0, -2.3), (.62, -2.2), (.82, -1.6), (.78, -.8), (.8, -.1), (.55, .45), (0, .62)], seg=12), lambda p: mix(FD, FUR, step01(-2.4, -.4, p.z)))
+        a.lathe([(.8, -1.55), (.95, -1.45), (.93, -1.05), (.78, -.95)], seg=12, color="leather", smooth=False)
+        a.ball(1, T(0, .25, -2.45, s=(1.12, .72, .95)), seg=12, rings=8, color=SKIN)
+        for k in range(5):  # shovels, really
+            x = -.92 + .46 * k; w = 1 - .12 * abs(k - 2); a.horn([(x, .55, -2.7), (x * 1.15, .95, -3.2 * w - .3), (x * 1.22, 1.3, -3.75 * w - .2), (x * 1.2, 1.85, -4.5 * w - .1)], .36, .07, sides=6, color="#efe2c4")
+        a.finish(body, (s * 2.55, .7, 2.25), (24, -s * 20, 0)); empty("Fist" + n, bpy.data.objects["Arm" + n], (0, .6, -3.2))
+        g = CMesh("Leg" + n); g.tint(g.lathe([(0, -.75), (.78, -.7), (.85, -.2), (.8, .3), (0, .7)], seg=10), lambda p: lin(FD)); g.ball(1, T(0, .45, -.8, s=(.85, 1.35, .32)), seg=12, rings=6, color=SKIN)
+        for x in (-.45, 0, .45): g.lathe([(.16, 0), (0, .5)], T(x, 1.55, -.82, rx=-95), seg=5, color="#efe2c4", smooth=False)
+        g.finish(None, (s * 1.35, 0, HIP))
+    empty("Top", body, (0, 0, 6)); export("boss/burrower")
+def mound():
+    """What shows of him while he is below."""
+    reset(); m = CMesh("Mound"); rnd = random.Random(3); D, L = "#4a3226", "#8a6244"
+    fs = m.lathe([(0, 1.25), (.7, 1.12), (1.5, .72), (2.3, .3), (3.1, -.1)][::-1], seg=20, smooth=False)
+    for v in {v for f in fs for v in f.verts}: v.co += Vector((rnd.uniform(-.16, .16), rnd.uniform(-.16, .16), rnd.uniform(-.1, .14)))
+    m.tint(fs, lambda p: dim(mix(D, L, step01(0, 1.2, p.z)), rnd.uniform(.85, 1.15)), True)
+    for i in range(22): a = rnd.uniform(0, 6.283); r = rnd.uniform(.4, 2.8); m.rock(rnd.uniform(.16, .42), T(r * math.cos(a), r * math.sin(a), 1.12 * (1 - r / 3.0) + .05), seed=i, sub=1, rough=.4, color=mix(D, L, rnd.random()) if i % 4 else "stone")
+    m.finish(); export("boss/mound")
+
+# ---------------------------------------------------------------- Bomb Juggler, 9 m: the circus left without him
+def juggler():
+    reset(); HIP = 2.75; A, B, INKY = "#8e2f6b", "#e9dcc6", "#3a1230"
+    bp = [(0, -.55), (.95, -.48), (1.5, -.05), (1.72, .7), (1.68, 1.5), (1.48, 2.4), (1.2, 3.2), (.8, 3.75), (0, 3.95)]
+    m = CMesh("Body"); fs = m.lathe(densify(bp, 12), seg=24, smooth=False)
+    m.tint(fs, lambda p: dim(A if (int(math.floor(math.degrees(math.atan2(p.y, p.x)) / 45 + 8)) + (p.z > 1.35)) % 2 else B, .78 + .22 * step01(-.4, 2.4, p.z)), True)
+    for z in (.55, 1.25, 1.95): m.ball(.2, T(0, prof_r(bp, z) + .05, z), seg=9, rings=6, color="red")
+    for i in range(14):  # ruff
+        a = 2 * math.pi * i / 14; m.lathe([(0, -.1), (.42, 0), (.34, .16), (0, .1)], T(1.32 * math.cos(a), 1.32 * math.sin(a), 3.22, rz=math.degrees(a), ry=22), seg=6, color="white" if i % 2 else "#d8b8d0", smooth=False)
+    m.lathe([(1.66, .05), (1.86, .1), (1.86, .42), (1.7, .46)], seg=20, color="leather", smooth=False)
+    for a in (20, 160, 215, 270, 325):  # spare ones, just in case
+        p = surf(bp, a, .1, 1, .36); m.ball(.4, Matrix.Translation(p), seg=10, rings=7, color="#23212b"); m.cyl(.14, .18, Matrix.Translation(p + Vector((0, 0, .34))), seg=6, color="brass")
+    body = m.finish(loc=(0, 0, HIP))
+    hp = [(0, -.75), (1.02, -.66), (1.4, -.1), (1.42, .55), (1.18, 1.2), (.68, 1.62), (0, 1.76)]; h = CMesh("Head")
+    h.tint(h.lathe(densify(hp, 9), seg=20), lambda p: mix("#8fae6a", "#cfe0a0", step01(-.8, 1.2, p.z))); f = Ink(h, hp, out=.02)
+    f.band(-.98, .98, lambda x: -.12 + .42 * x * x, lambda x: -.62 + .92 * x * x, 10, "#2a0d18")
+    for i in range(7): x = -.66 + .22 * i; f.fan(x, -.1 + .42 * x * x, [(-.1, 0), (-.08, -.19), (.08, -.19), (.1, 0)], "white", lift=.03)
+    for s in (-1, 1): f.blob(s * .98, .05, .2, .17, "#ff6f8f", seg=10, dome=.01); f.blob(s * .5, .55, .34, .4, "#1a0d14", seg=14); f.fan(s * .5, .55, [(-.1, .3), (0, .72), (.1, .3)], "#c2264f", lift=.012); f.fan(s * .5, .55, [(-.1, -.3), (0, -.66), (.1, -.3)], "#c2264f", lift=.012)
+    h.ball(.3, T(0, 1.52, .22), seg=12, rings=8, color="red")
+    # Cap and bells.
+    h.lathe([(1.36, .82), (1.52, .86), (1.5, 1.16), (1.3, 1.24)], seg=18, color="white", smooth=False)
+    h.lathe([(1.34, 1.05), (1.18, 1.5), (.7, 1.9), (0, 2.0)], seg=16, color=A, smooth=False)
+    for s, c in ((-1, A), (1, "#d2452f")): h.horn([(s * .35, -.05, 1.45), (s * 1.05, -.05, 2.35), (s * 1.9, 0, 2.6), (s * 2.5, .05, 2.2), (s * 2.7, .1, 1.6)], .78, .16, sides=9, color=c); h.ball(.27, T(s * 2.72, .1, 1.4), seg=9, rings=6, color="brass")
+    h.horn([(0, -.3, 1.5), (0, -1.2, 2.3), (0, -2.0, 2.2), (0, -2.35, 1.6)], .74, .15, sides=9, color=INKY); h.ball(.27, T(0, -2.38, 1.4), seg=9, rings=6, color="brass")
+    head = h.finish(body, (0, .25, 3.95)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.06)
+    for s in (-1, 1): fe.blob(s * .5, .55, .24, .29, "#ff8ad0", cut=.12, tilt=s * -14, seg=12, dome=.06, mat="M_glow"); fe.blob(s * .46, .5, .09, .13, "ink", seg=8, lift=.08)
+    e.finish(head)
+    for n, s in (("L", -1), ("R", 1)):
+        c, d = (A, B) if s < 0 else (B, A)
+        a = CMesh("Arm" + n); a.tint(a.lathe([(0, -1.95), (.36, -1.9), (.46, -1.2), (.58, -.4), (.5, .2), (0, .42)], seg=10, smooth=False), lambda p: lin(c)); a.ball(.62, T(0, 0, .02, s=(1, 1, .85)), seg=10, rings=6, color=d); a.finish(body, (s * 1.28, .1, 2.85), (14, -s * 26, 0))
+        g = CMesh("Fore" + n); g.lathe([(0, -1.75), (.34, -1.7), (.4, -.9), (.36, 0), (0, .3)], seg=10, color=d, smooth=False); g.lathe([(.36, -1.5), (.62, -1.55), (.55, -1.25), (.38, -1.2)], seg=10, color="white", smooth=False)
+        g.ball(.5, T(0, .05, -2.0, s=(1, .8, 1.05)), seg=10, rings=7, color="white")
+        for k in range(3): g.ball(.19, T(-.26 + .26 * k, .2, -2.45, s=(.9, .9, 1.5)), seg=7, rings=5, color="white")
+        g.ball(.19, T(-s * .5, .1, -1.95, s=(1.3, .9, 1)), seg=7, rings=5, color="white"); fo = g.finish(bpy.data.objects["Arm" + n], (0, 0, -1.8), (30, 0, 0)); empty("Fist" + n, fo, (0, .3, -2.5))
+        l = CMesh("Leg" + n); fs = l.lathe(densify([(0, -2.55), (.42, -2.5), (.45, -1.2), (.62, 0), (0, .5)], 9), seg=10, smooth=False); l.tint(fs, lambda p: lin(d if int(math.floor(p.z * 2.6 + 20)) % 2 else c), True)
+        l.ball(1, T(0, .4, -2.5, s=(.62, 1.15, .27)), seg=12, rings=6, color=INKY); l.horn([(0, 1.2, -2.5), (0, 1.75, -2.35), (0, 1.85, -1.9), (0, 1.5, -1.75)], .27, .1, sides=7, color=INKY); l.ball(.2, T(0, 1.4, -1.7), seg=8, rings=5, color="brass")
+        l.finish(None, (s * .82, 0, HIP))
+    empty("Top", body, (0, 0, 7)); export("boss/juggler")
+def bomb():
+    reset(); m = CMesh("Bomb"); m.ball(.72, seg=16, rings=10, color="#262430"); m.lathe([(.7, -.12), (.77, -.1), (.77, .1), (.7, .12)], seg=16, color="#ff3b3b", mat="M_glow", smooth=False)
+    m.cyl(.27, .22, T(0, 0, .64), seg=9, color="brass"); m.tube([(0, 0, .82), (.06, 0, 1.0), (.2, 0, 1.12), (.36, 0, 1.12)], .06, sides=5, color="cloth"); m.ball(.13, T(.42, 0, 1.12), seg=7, rings=5, color="#fff0a0", mat="M_glow"); m.ball(.13, T(-.3, .42, .42, s=(1, 1, 1)), seg=7, rings=5, color="#8a879c")
+    m.finish(); export("boss/bomb")
+
 def counts(): print("NOTE", {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH"})
 def sheet_boss(items, out, cell, size=(1600, 900), pitch=6, tall=.42, open_ribs=0):
     reset(); n = len(items)
@@ -311,8 +412,8 @@ def sheet_boss(items, out, cell, size=(1600, 900), pitch=6, tall=.42, open_ribs=
         piv.rotation_euler = (0, 0, math.radians(180 + yaw))
     fix_mats(); studio(size, max(n * cell, cell * size[0] / size[1]) * 1.0, (0, 0, cell * tall), pitch, dist=200); bpy.context.scene.render.filepath = out; bpy.ops.render.render(write_still=True)
 
-ALL = dict(hulk=hulk, broodmother=broodmother, dreadnought=dreadnought, colossus=colossus)
-CELL = dict(hulk=9.5, broodmother=8.5, dreadnought=14, colossus=37)
+ALL = dict(hulk=hulk, broodmother=broodmother, burrower=burrower, juggler=juggler, dreadnought=dreadnought, colossus=colossus, mound=mound, bomb=bomb)
+CELL = dict(hulk=9.5, broodmother=8.5, burrower=9, juggler=11, mound=7, bomb=2.2, dreadnought=14, colossus=37)
 def main(names=None):
-    for k in (names or ALL): ALL[k](); n = 3; sheet_boss([("boss/" + k, y) for y in (28, -20, 150)], os.path.join(ROOT, "shots", "char_%s.png" % k), CELL[k], (1800, 900 if k in ("hulk", "broodmother") else 760), open_ribs=95 if k == "colossus" else 0)
+    for k in (names or ALL): ALL[k](); n = 3; sheet_boss([("boss/" + k, y) for y in (28, -20, 150)], os.path.join(ROOT, "shots", "char_%s.png" % k), CELL[k], (1800, 900 if k in ("hulk", "broodmother", "burrower", "juggler") else 760), open_ribs=95 if k == "colossus" else 0)
 if __name__ == "__main__": main([a for a in argv() if a in ALL])

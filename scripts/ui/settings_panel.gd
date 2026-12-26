@@ -77,7 +77,7 @@ func _game() -> void:
 	_line("Damage numbers", _toggle("damage_numbers"), "What you hit"); _line("Turret damage numbers", _toggle("turret_numbers"), "What your turrets hit, in blue")
 	_line("Checklist", _toggle("checklist"), "Easy steps at the top left"); _line("Hide network addresses", _toggle("hide_addresses"), "For streams and recordings")
 	_line("Pause while shopping", _toggle("pause_shopping"), "Armory and Siren console, when you play alone")
-	_line("Play with the window away", TinPicker.make(["Never", "Until the finale", "Always"], int(Settings.get_v("background_play")), func(i: int) -> void: _put("background_play", i)), "Only while your village runs itself")
+	_line("Play with the window away", TinPicker.make(["Never", "Until the finale", "Always"], int(Settings.get_v("background_play")), func(i: int) -> void: _put("background_play", i)), "Only once every helper is at work")
 	var g := TinButton.make("Show again", UI.CREAM, Callable(), "", 24)
 	g.pressed.connect(func() -> void: Guide.again(); g.text = "On its way"; g.disabled = true)
 	_line("Starter guide", g, "From the first step, with all the tips"); _gap = 66.0

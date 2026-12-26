@@ -396,7 +396,9 @@ func _draw_dial(ci: RID, s: SirenController) -> void:
 		var small := "now %d%%" % live if mine != live else "heard at %d%%" % roundi(eff) if absf(eff - mine) >= 1.0 else ""; var up := 10.0 if small != "" else 0.0
 		UI.text(ci, c + Vector2(0, -20 - up), "%d%%" % mine, 82 if mine < 100 else 72, UI.RED if mine > red else UI.INK, 1, UI.black)
 		_draw_risk(ci, c + Vector2(0, 44 - up))
-		if small != "": UI.text(ci, c + Vector2(0, 74), small, 23, UI.PLUM_3, 1, UI.black)
+		if small != "": UI.text(ci, c + Vector2(0, 68), small, 20, UI.PLUM_3, 1, UI.black)
+		var fast := SirenController.speed_at(mine * s.call_mult(_rush()))
+		if fast > 1.02: UI.text(ci, c + Vector2(0, 92 if small != "" else 82), "Speed x%.1f" % fast, 20 if small != "" else 22, UI.RED_2, 1, UI.black)
 	# While the Keeper has the dial it says what it is up to. The top of the scale shows the maximum anyway.
 	var keeps := SirenKeeper.line(Game.auto.work.now.get("keeper", [])) if Game.auto and Game.auto.running() else ""
 	if low > 0: UI.text(ci, c + Vector2(0, 214), ("Boss here: %d%% is the lowest" if s.boss_here() else "Somebody is outside: %d%% is the lowest") % low, 21, UI.RED_2, 1, UI.black)

@@ -55,7 +55,7 @@ func enabled() -> bool: return not Game.automated() or Game.flag("save")
 func blocked() -> String:
 	if Net.online and not Net.is_host(): return "The host saves this run"
 	if unfit() != "": return unfit()
-	if not enabled(): return "Saving is off in automated runs"
+	if not enabled(): return "This run is not saved"
 	return ""
 ## Can this moment be put into a save, or into the copy for the next host (host_move.gd)?
 func unfit() -> String:
@@ -160,7 +160,7 @@ func gather() -> Dictionary:
 ## What the menu shows.
 func summary() -> Dictionary:
 	var s := Game.siren; var b := Game.build
-	return {"twists": SeedTwist.on(), "talents": {"team": Talents.team, "rid": Talents.rid}, "map": String(GameState.map), "size": String(GameState.size), "land": 2, "plain": GameState.plain, "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
+	return {"twists": SeedTwist.on(), "talents": {"team": Talents.team, "rid": Talents.rid, "bean": Beans.of(1)}, "map": String(GameState.map), "size": String(GameState.size), "land": 2, "plain": GameState.plain, "kills": GameState.kills, "goal": GameState.goal, "time": GameState.run_time, "continued": GameState.continued,
 		"when": int(Time.get_unix_time_from_system()), "siren": s.level if s else 1, "volume": s.volume if s else 0, "usd": int(Economy.bank.usd),
 		"buildings": b.buildings.size(), "hall": b.town_hall.ratio(), "guns": Game.player.weapons.owned.size()}
 

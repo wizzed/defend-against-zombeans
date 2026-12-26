@@ -53,6 +53,8 @@ static func beast() -> BigEnemy:
 static func aim(x: BigEnemy) -> String:
 	if x.exposed("Throat"): return "Shoot her throat, now!"
 	if x.exposed("Horn"): return "Shoot the horn, now!"
+	if x.exposed("Lamp"): return "Shoot the lamp, now!"
+	if x.exposed("Bomb0") or x.exposed("Bomb1") or x.exposed("Bomb2"): return "Shoot the bombs!"
 	if x.exposed("Crown"): return "Shoot the eyes and the crown" if x.exposed("Eyes") else "Shoot the crown, now!"
 	if x.exposed("Heart"): return "Shoot the heart"
 	if x.exposed("KneeL") or x.exposed("KneeR"): return "Shoot its glowing knees"

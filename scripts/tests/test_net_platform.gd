@@ -100,7 +100,7 @@ func _top_ten() -> void:
 	check(times.call(&"kinds") == [2500.0, 2000.0, 2800.0, 3000.0], "by toughest horde %s" % str(times.call(&"kinds")))
 	check(times.call(&"hand") == [2800.0, 2000.0, 2500.0, 3000.0], "by players' share %s" % str(times.call(&"hand")))
 	var all := Records.top(1, 1_000_000)
-	check(Records.mark(all[1]) == "hands off" and Records.mark(all[2]) == "hands on, continued" and Records.score_text(all[2], &"hand") == "80% by players", "marked: %s, %s" % [Records.mark(all[1]), Records.mark(all[2])])
+	check(Records.mark(all[1]) == "mostly by buildings" and Records.mark(all[2]) == "hands on, continued" and Records.score_text(all[2], &"hand") == "80% by players", "marked: %s, %s" % [Records.mark(all[1]), Records.mark(all[2])])
 	check(Records.best(1, 1_000_000).time == 2000.0 and Records.top(2, 1_000_000).is_empty() and Records.top(1, 1_000_000, &"ring" if Terrain.canyon() else &"canyon").is_empty(), "other crews and maps have their own")
 	for n in 30: Records.submit({"time": 4000.0 + n, "continued": 0, "auto": 0.0, "idle": 0.0, "kinds": [100, 0, 0, 0, 0, 0, 0, 0, 0, 0]})
 	check(Records.top(1, 1_000_000).size() == 10 and Records._d.tops[k].size() <= 30, "ten are shown, the file stays small (%d)" % Records._d.tops[k].size())

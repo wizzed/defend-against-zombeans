@@ -1,6 +1,6 @@
 # Defend against Zombeans
 
-> **Stylized 3D co-op FPS survival & automation roguelike.**  
+> **Stylized 3D co-op FPS survival & base-building roguelike.**  
 > Command a village, crank the **Siren** to summon bigger hordes and tougher zombean tiers, push your walls outward into the Dead Zone, kill **1,000,000 zombeans** as fast as possible — and stop **The Colossus** before it crushes your Town Hall.
 
 ---
@@ -22,9 +22,9 @@
 - **Physical base expansion** — place **Forward Relays** to take ground. On The Canyon they push one front line toward the fortress; on Surrounded they add ground on any side. Lose the relay and you lose the ground.
 - **Every gun upgrades** — five levels (**Mk I → Mk V**) with a new perk at Mk III and Mk V.
 - **The Dawn Engine** — a five-stage machine and the turning point of a run. Light it and the hunted become the hunters.
-- **Automation wins, effort wins faster** — get six jobs running (collect, repair, rebuild, upgrade, Siren, Dawn Engine) and the village finishes the count by itself, mini-bosses included. The Colossus comes when you ring, or after three minutes. Shooting fills the **Hype** meter, which calls more zombeans and wins in about half the time.
-- **Exponential automation** — grow from shooting 2-hit Shamblers with a Pistol to Barracks armies, Scavenger drone networks, Tesla kill-boxes, Artillery batteries, and orbital markers melting **500+ zombeans/sec**.
-- **Pure roguelike speedrun** — **zero outside-of-game meta-progression.** Every run starts fair and identical. A winning solo run is tuned for about **50–70 minutes**. Solo runs save, so you can stop and continue.
+- **You are the main gun** — turrets, soldiers and helper drones back you up, but fighting wins faster and scores highest. Shooting fills the **Hype** meter, which calls more zombeans. Bosses come when you ring, or after three minutes, and they are yours to beat.
+- **From pistol to armies** — grow from shooting 2-hit Shamblers with a Pistol to Barracks armies, Scavenger drone networks, Tesla kill-boxes, Artillery batteries, and orbital markers melting **500+ zombeans/sec**.
+- **Every run plays differently** — pick a bean with its own rules, type or roll a world with its own rules, choose cards on the way up, and take the **weekly challenge** everybody shares. Seeds you earn grow a talent tree. A winning solo run is tuned for about **50–70 minutes**. Solo runs save, so you can stop and continue.
 - **You call every boss** — at each milestone the count stops until somebody rings the Siren and beats what answers. Wait longer than three minutes and it comes anyway. Ring unprepared and it flattens the village.
 - **1,000,000-kill finale** — ring one last time: the Siren explodes, the sky turns crimson, and **The Colossus** marches slowly at your Town Hall.
 - **Four lengths** — 50,000, 300,000, 1,000,000, and 5,000,000 for those who have won the million, with giant versions of every zombean.

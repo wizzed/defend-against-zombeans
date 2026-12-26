@@ -24,7 +24,7 @@ signal chat(peer: int, text: String)
 const PORT := 27515
 const MAX_PLAYERS := 4
 ## Bump when any wire format changes. Different game versions never mix either.
-const PROTOCOL := 16
+const PROTOCOL := 17
 const KEY_PATH := "user://install.key"
 const JOIN_TIMEOUT := 10.0
 const SNAPSHOT_ORDER: Array[StringName] = [&"boons", &"world", &"terrain", &"build", &"siren", &"bosses", &"loot", &"turrets", &"units", &"gadgets", &"director", &"elites", &"env", &"dawn", &"auto", &"hype", &"objectives", &"journey"]
@@ -257,7 +257,7 @@ func _to_menu(reason: String) -> void:
 	if m and m.has_method("show_menu") and session_ended.get_connections().is_empty(): m.show_menu.call_deferred()
 
 func _me(slot: int) -> Dictionary:
-	return {"name": clean_name(str(Settings.get_v("player_name"))), "color": int(Settings.get_v("hand_color")), "ready": false, "slot": slot, "in_run": false}
+	return {"name": clean_name(str(Settings.get_v("player_name"))), "color": int(Settings.get_v("hand_color")), "bean": Beans.chosen(), "ready": false, "slot": slot, "in_run": false}
 
 static func clean_name(n: String) -> String:
 	n = n.strip_edges().strip_escapes().left(20)
@@ -395,7 +395,7 @@ func _rpc_welcome(r: Dictionary, l: Dictionary, s: Dictionary) -> void:
 	_join_t = -1.0
 	if move.busy and not s.is_empty() and int(s.get("term", 0)) < move.want: move.stale = true; leave(); return
 	if joined != "" and r.has(1): Records.set_last_game(joined, r[1].name)
-	_set_roster(r); lobby = l; lobby_changed.emit()
+	_set_roster(r); lobby = l; lobby_changed.emit(); tell_bean()
 	if not s.is_empty(): _begin(s)
 
 func kick(peer: int, reason := "The host removed you.") -> void:
@@ -468,6 +468,17 @@ func all_ready() -> bool:
 		if p != 1 and not roster[p].ready: return false
 	return true
 
+## Which bean this player is. Settled once their run has begun.
+func tell_bean() -> void:
+	if not online: return
+	if is_host(): _apply_bean(1, Beans.chosen())
+	else: _rpc_bean.rpc_id(1, Beans.chosen())
+@rpc("any_peer", "call_remote", "reliable", 0)
+func _rpc_bean(id: String) -> void: _apply_bean(multiplayer.get_remote_sender_id(), id)
+func _apply_bean(peer: int, id: String) -> void:
+	if not is_host() or not roster.has(peer) or roster[peer].in_run: return
+	roster[peer].bean = Beans.known(id); _push_roster()
+	if Game.boons: Game.boons._sum()
 ## Name or color changed in Settings while in a lobby.
 func update_me() -> void:
 	if not online: return
@@ -510,7 +521,7 @@ func start_session(run_seed := 0, goal := 0, map := &"", kept := {}, size := &""
 func _rpc_start(s: Dictionary) -> void: _begin(s)
 
 func _begin(s: Dictionary) -> void:
-	session = s; Talents.begin(s.get("talents", {}))
+	session = s; Talents.begin(s.get("talents", {})); Beans.begin(s)
 	_old_world = Game.world.get_instance_id() if Game.world else 0
 	_hosting_world = false; _sent_ready = false
 	synced = is_host()

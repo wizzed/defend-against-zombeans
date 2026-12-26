@@ -338,7 +338,7 @@ func find_target(from: Vector3, max_r: float, min_r := 0.0, mode := Mode.NEAREST
 		mode = Mode.NEAREST
 	var best := NONE; var bd := max_r * max_r; var min2 := min_r * min_r; var doze := dozing()
 	for b in bigs:
-		if b and not b.dead and not relaxed and b.global_position.z > veil_z:
+		if b and not b.dead and not b.buried and not relaxed and b.global_position.z > veil_z:
 			var d2 := Vector2(b.global_position.x - from.x, b.global_position.z - from.z).length() - b.radius
 			if d2 <= max_r and d2 >= min_r:
 				if mode == Mode.STRONGEST: return b.horde_id
@@ -420,7 +420,7 @@ func densest_point() -> Vector3:
 func raycast(from: Vector3, dir: Vector3, max_dist: float, max_hits := 1, thickness := 0.12) -> Array[Dictionary]:
 	var hits: Array[Dictionary] = []
 	for b in bigs:
-		if b == null or b.dead or b.global_position.z <= veil_z: continue
+		if b == null or b.dead or b.buried or b.global_position.z <= veil_z: continue
 		var bh := {}
 		for p in b.parts:
 			if not p.get("on", true): continue
@@ -556,7 +556,7 @@ func in_cone(from: Vector3, dir: Vector3, r: float, half_deg: float) -> PackedIn
 		var dx := px[i] - from.x; var dz := pz[i] - from.z; var d := sqrt(dx * dx + dz * dz)
 		if d < 1.6 or (dx * f.x + dz * f.y) / d >= ca: out.append(i)
 	for b in bigs:
-		if b and not b.dead and b.global_position.z > veil_z:
+		if b and not b.dead and not b.buried and b.global_position.z > veil_z:
 			var to := Vector2(b.global_position.x - from.x, b.global_position.z - from.z)
 			if to.length() < r + b.radius and to.normalized().dot(f) > ca * 0.8: out.append(b.horde_id)
 	return out

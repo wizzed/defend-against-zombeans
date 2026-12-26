@@ -92,7 +92,7 @@ static func _turn(e: InputEvent) -> int:
 func watch() -> void:
 	var p := Game.player; var no := ""
 	if p == null or not _may(): return
-	if not Game.hud.background.steady(): no = "You can watch as soon as the village runs itself"
+	if not Game.hud.background.steady(): no = "You can watch once every helper is at work"
 	elif p._clock - p._last_hit < HURT: no = "Not while they bite you"
 	if no == "": start()
 	if flying: watching = true

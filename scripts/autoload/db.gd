@@ -10,7 +10,7 @@ var siren := {}
 var coop_hp: Array = [1.0]
 var lucky_pays := 5.0
 var coop_boss_hp: Array = [1.0]
-const CATEGORIES := ["", "Core", "Siren", "Expansion", "Walls", "Turrets", "Barracks", "Automation", "Super"]
+const CATEGORIES := ["", "Core", "Siren", "Expansion", "Walls", "Turrets", "Barracks", "Helpers", "Super"]
 
 func _enter_tree() -> void:
 	var g = _load("weapons"); WeaponData.shared = g.upgrade

@@ -12,7 +12,7 @@ const GRACE := 1.0
 ## Two of a kind come seconds apart. One scene for both.
 const GROUP_MS := 10000
 const BAR := 0.11
-const SAYS := {"hulk": "It walks through walls", "broodmother": "Her brood comes with her", "dreadnought": "Break its knees, then the horn", "colossus": "It heard you ring"}
+const SAYS := {"hulk": "It walks through walls", "broodmother": "Her brood comes with her", "burrower": "No wall goes deep enough", "juggler": "Shoot the bombs while it juggles", "dreadnought": "Break its knees, then the horn", "colossus": "It heard you ring"}
 static var now: BossIntro
 static var mute := false
 static var _last := -GROUP_MS

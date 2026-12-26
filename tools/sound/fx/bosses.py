@@ -183,6 +183,18 @@ def miniboss_roar(g, k):
         a = throat(d, f, say, g, 44, v, .95, 27, .8, .25, [(0, .1), (.95, .1), (1., .6), (1.2, .25), (d, .3)], .1, .01, .02, .02); b = throat(d, [(t + .015, q * .334) for t, q in f], say, g, 52, v, .9, 27, .7, .5, .15, .1, .012, .03); c = throat(d, [(t + .03, q * 2.52) for t, q in f], say, g, 22, v, .8, 58, .7, .2, .35, .2, .012, .03)
         x = norm(a) + norm(b) * .9 + norm(c) * .3; h = modal(x * .02, [236, 415, 667, 980, 1430], [.12, .1, .08, .07, .05], [1, .9, .8, .5, .4], len(x) / R); x = x + norm(h) * .45; low = 1.
     x = tube(x * 1.6, 2.); x = layer((0, x), (0, drop(230, 85, .08, .45, .3) * .35)); x = glue(x, 2.4, -20, 4, low + 1.5, 1.5, -3.5, bite=8); return cut(canyon(x, .26, .7), 2.45, .002, .6)
+def roar_digger(g, k):
+    # "snrf-snrf ... mmGRROOOAAAGH": a mole as big as a shed, mouth full of gravel
+    p = [1, .92][k % 2]; d = 1.62; f0 = [(0, 74 * p), (.10, 60 * p), (.2, 82 * p), (.28, 62 * p), (.42, 104 * p), (.62, 168 * p), (.95, 176 * p), (.99, 128 * p), (1.25, 104 * p), (d, 44 * p)]
+    x = roar3(d, f0, [(0, "mm"), (.12, "oo"), (.2, "mm"), (.34, "er"), (.55, "RA"), (.98, "aa"), (1.25, "oh"), (d, "mm")], g, [(0, 0), (.03, .6), (.1, .15), (.17, .65), (.25, .15), (.45, 1), (1.1, 1), (d, 0)], [(0, .9), (.5, .7), (d, .95)], [(0, .5), (.6, .15), (.98, .6), (d, .4)], None, 1.05, (1.7, .7, .12), .6, (24, 29, 41))
+    x = layer((0, norm(tube(x * 1.6, 2.), .3)), (.05, norm(rubble(g, 1.3, 30, 170, 900, 2.0), .07)), (.4, drop(210, 70, .08, .5, .35) * .3)); x = glue(x, 2.4, -20, 4, 6, 1.5, -3.5, bite=8); return cut(canyon(x, .24, .7), 2.45, .002, .6)
+def roar_juggler(g, k):
+    # "hyyyAAAH! HA-ha-ha-hah": he has told himself the one about the bomb
+    p = [1, 1.09][k % 2]; d = 1.66; f = [(0, 170 * p), (.12, 300 * p), (.3, 470 * p), (.52, 520 * p), (.6, 380 * p)]; v = [(0, 0), (.03, .7), (.15, 1), (.52, 1), (.62, .05)]
+    for i, t in enumerate((.68, .9, 1.11, 1.31)): f += [(t + .02, (560 - 62 * i) * p), (t + .13, (360 - 40 * i) * p)]; v += [(t + .025, 1 - .08 * i), (t + .11, .75), (t + .165, .04)]
+    f.append((d, 150 * p)); v.append((d, 0)); say = [(0, "ee"), (.12, "ae"), (.25, "RA"), (.6, "ae"), (.75, "aa"), (1.2, "ae"), (d, "uh")]; ch = [(0, .1), (.45, .15), (.55, .6), (.7, .2), (d, .4)]
+    a = throat(d, f, say, g, 21, v, .75, 52, .5, .2, ch, .2, .012, .03, .03); b = throat(d, [(t + .008, q * .5) for t, q in f], say, g, 31, v, .85, 36, .75, .4, ch, .15, .012, .03, .03); c = throat(d, [(t + .016, q * .25) for t, q in f], say, g, 48, v, .85, 27, .8, .5, .25, .12, .012, .03, .04)
+    x = lp(norm(a), 5200, 1) * .75 + norm(b) + norm(c) * .8; x = tube(x * 1.6, 2.); x = glue(x, 2.4, -20, 4, 4, 1.5, -3.5, bite=8); return cut(canyon(x, .26, .7), 2.45, .002, .6)
 def colossus_hurt(g, k):
     # "GRAAH-uh!": a stubbed toe the size of a cart
     p = [1, 1.05, .95, 1.02, .98][k % 5]; h = [.60, .56, .64, .58, .62][k % 5]; d = h + .42
@@ -296,7 +308,7 @@ def rib_open(g, k):
     return cut(canyon(glue(layer(*x), 2.3, -18, 3.5, 1., 1., -3), .24, .7), 3.5, .001, .4)
 
 # ================================================================ desk
-JOBS = {"colossus_roar": (colossus_roar, 3), "miniboss_roar_hulk": (lambda g, k: miniboss_roar(g, k * 3), 2), "miniboss_roar_broodmother": (lambda g, k: miniboss_roar(g, k * 3 + 1), 2), "miniboss_roar_dreadnought": (lambda g, k: miniboss_roar(g, k * 3 + 2), 2), "colossus_hurt": (colossus_hurt, 5), "boss_die": (boss_die, 1), "miniboss_die": (miniboss_die, 3), "colossus_step": (colossus_step, 5), "horde_howl": (horde_howl, 6), "horde_roar": (horde_roar, 3), "horde_close": (horde_close, 3), "rib_open": (rib_open, 1),
+JOBS = {"colossus_roar": (colossus_roar, 3), "miniboss_roar_hulk": (lambda g, k: miniboss_roar(g, k * 3), 2), "miniboss_roar_broodmother": (lambda g, k: miniboss_roar(g, k * 3 + 1), 2), "miniboss_roar_dreadnought": (lambda g, k: miniboss_roar(g, k * 3 + 2), 2), "miniboss_roar_burrower": (roar_digger, 2), "miniboss_roar_juggler": (roar_juggler, 2), "colossus_hurt": (colossus_hurt, 5), "boss_die": (boss_die, 1), "miniboss_die": (miniboss_die, 3), "colossus_step": (colossus_step, 5), "horde_howl": (horde_howl, 6), "horde_roar": (horde_roar, 3), "horde_close": (horde_close, 3), "rib_open": (rib_open, 1),
     "dread_open": (lambda g, k: dread("dread_open", g, k), 1), "dread_close": (lambda g, k: dread("dread_close", g, k), 1), "dread_wake": (lambda g, k: dread("dread_wake", g, k), 1), "dread_groan": (lambda g, k: dread("dread_groan", g, k), 4)}
 LOOPS = {"horde_far": lambda: loops("horde_far"), "horde_loop": lambda: loops("horde_loop"), "stampede_loop": lambda: loops("stampede_loop"), "dread_loop": dread_loop}
 def main(want=""):

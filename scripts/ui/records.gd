@@ -35,12 +35,14 @@ static func note_furthest() -> void:
 	_d.furthest[key(1, GameState.goal)] = {"kills": GameState.kills, "time": GameState.run_time}; _save()
 ## Opens the five million: any win of a full million on this machine, alone or not, continued or hands off.
 static func won_million() -> bool: return flag("million") or _data().runs.keys().any(func(k: String) -> bool: return "p_1000000_" in k)
+## Best score of every weekly challenge finished here, by week.
+static func weeks() -> Dictionary: return _data().get_or_add("weeks", {})
 static func flag(n: String) -> bool: return bool(_data().flags.get(n, false))
 static func set_flag(n: String, v: bool) -> void: _data().flags[n] = v; _save()
 ## The run on screen now, as a record.
 static func current() -> Dictionary:
 	var run := {"goal": GameState.goal, "guns": GameState.peak_guns, "boss": GameState.boss_hand / maxf(1.0, GameState.boss_n), "time": GameState.run_time, "relax": GameState.relax_time, "kps": GameState.peak_kps, "volume": GameState.peak_volume, "built": GameState.buildings_built,
-		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "talents": Talents.used(), "map": String(GameState.map), "size": String(GameState.size), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "grades": Game.boons.grades.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
+		"usd": int(Economy.total_earned.usd), "seed": GameState.run_seed, "twists": SeedTwist.on(), "bean": Beans.now, "talents": Talents.used(), "map": String(GameState.map), "size": String(GameState.size), "continued": GameState.continued, "auto": Game.hud.auto.auto_t if Game.hud else 0.0, "idle": Game.hud.auto.idle_t if Game.hud else 0.0, "hype": Game.hype.share() if Game.hype else 0.0, "date": Time.get_date_string_from_system(), "splits": GameState.splits.duplicate(true), "boons": Game.boons.taken.duplicate() if Game.boons else [], "grades": Game.boons.grades.duplicate() if Game.boons else [], "kinds": Array(Game.horde.kills_kind) if Game.horde else []}
 	run.score = int(RunScore.of(run).get("total", -1)); return run
 ## What fell in a run: {"tiers": [5 totals], "hand": by players, "auto": by the village, "share": hand / all}. {} for records without it.
 static func toll(run: Dictionary) -> Dictionary:
@@ -57,15 +59,17 @@ static func toll(run: Dictionary) -> Dictionary:
 static func how(run: Dictionary) -> String:
 	if not run.has("auto"): return ""
 	var f := float(run.idle) / float(run.auto) if float(run.auto) > 60.0 else 0.0
-	return "hands off" if f >= 0.7 else "half and half" if f > 0.25 else "hands on"
+	return "mostly by buildings" if f >= 0.7 else "half and half" if f > 0.25 else "hands on"
 ## Played through in one go and by hand. Only such a run may replace another one like it.
-static func clean(run: Dictionary) -> bool: return int(run.get("continued", 0)) == 0 and how(run) != "hands off"
+static func clean(run: Dictionary) -> bool: return int(run.get("continued", 0)) == 0 and how(run) != "mostly by buildings"
 ## The best continued or hands-off run, kept beside the clean best once there is one. {} when there is none.
 static func side(players: int, goal: int, map := &"") -> Dictionary: return _data().runs.get(key(players, goal, map) + "_side", {})
 ## how() plus whether it was continued: what a list writes beside the time.
 static func mark(run: Dictionary) -> String:
-	var h := how(run)
-	if run.get("twists", false): h = ("" if h == "" else h + ", ") + "world " + GameState.seed_text(int(run.seed))
+	var h := how(run); var who := str(run.get("bean", "plain"))
+	if who != "plain": h = ("" if h == "" else h + ", ") + Beans.title(who)
+	if Weekly.week_of(int(run.get("seed", 0))) >= 0: h = ("" if h == "" else h + ", ") + "weekly"
+	elif run.get("twists", false): h = ("" if h == "" else h + ", ") + "world " + GameState.seed_text(int(run.get("seed", 0)))
 	if int(run.get("continued", 0)) == 0: return h
 	return "continued" if h == "" else h + ", continued"
 
@@ -120,6 +124,8 @@ static func _list(k: String, run: Dictionary) -> void:
 static func submit(run: Dictionary) -> Dictionary:
 	var k := key(players(), GameState.goal); var old: Dictionary = _data().runs.get(k, {}); var s := k + "_side"
 	_list(k, run)
+	var w := Weekly.week_of(int(run.get("seed", 0)))
+	if w >= 0: weeks()[str(w)] = maxi(int(weeks().get(str(w), -1)), RunScore.total(run))
 	if old.is_empty(): _d.runs[k] = run
 	elif clean(run) and not clean(old): _faster(s, old); _d.runs[k] = run
 	elif clean(old) and not clean(run): _faster(s, run)

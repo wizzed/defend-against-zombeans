@@ -170,6 +170,13 @@ func effective() -> float:
 ## Everything that comes on top of the dial, in zombies: "+50%" is half as many again on every level. The dial alone picks the
 ## place on the curve, so a brave player or an Amplifier never counts as a whole tower level.
 func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0 + stir()) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if over else 1.0)
+## The louder it calls, the faster they all run (owner's rule, December 2026): [zombeans called, speed x]. Goes by what is really
+## called, so Overdrive, Amplifiers and somebody outside speed them up too. The needle's swing smooths it, nobody jumps into a sprint.
+const HURRY: Array[Vector2] = [Vector2(30, 1.0), Vector2(100, 2.0), Vector2(200, 2.6), Vector2(400, 3.2), Vector2(900, 3.8)]
+static func speed_at(called: float) -> float: return WaveDirector.curve(HURRY, clampf(called, HURRY[0].x, HURRY[-1].x))
+var _hurry := 1.0
+func speed() -> float: return _hurry
+func _run_up(dt: float) -> void: _hurry = move_toward(_hurry, speed_at(volume * call_mult()) if volume > 0 and not dead else 1.0, dt * 0.8)
 ## A tenth more from the first step outside, half as many again at the worst.
 func stir() -> float: return lerpf(0.1, DANGER, danger) if danger > 0.0 or _out else 0.0
 func pay() -> float: return float((WaveDirector.LANE_PAY if Terrain.canyon() else RingDirector.PAY)[clampi(level, 0, 6)])
@@ -564,7 +571,7 @@ func net_apply(d: Dictionary) -> void:
 	if d.d: dead = true; _wreck(false)
 	volume_changed.emit(volume); level_changed.emit(level); mix_changed.emit()
 ## Saves. Loading is no way around the jam after a blow to the hall.
-func save_state() -> Dictionary: return RunSave.pick(self, ["_hall_hurt", "own"])
+func save_state() -> Dictionary: return RunSave.pick(self, ["_hall_hurt", "own", "_hurry"])
 func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
 
 # ---------------------------------------------------------------- ticking
@@ -572,7 +579,7 @@ func save_apply(s: Dictionary) -> void: RunSave.put(self, s)
 func _physics_process(dt: float) -> void:
 	if Game.horde and Game.horde.relaxed != relaxed: Game.horde.relaxed = relaxed
 	if not GameState.active(): return
-	_mind_boss(); _smell(dt)
+	_mind_boss(); _run_up(dt); _smell(dt)
 	_hall_hurt += dt
 	if Game.build and is_instance_valid(Game.build.town_hall):
 		var hp := Game.build.town_hall.hp

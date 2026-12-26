@@ -100,7 +100,7 @@ const HELD_PAY := 0.2
 func on_kill(tier: int, at: Vector3, _variant: int, _src: int, _peer: int, share := 1.0, grade := 0) -> void:
 	if not Net.is_host(): return
 	var d := DB.tiers[tier]
-	var usd := float(d.usd) * HordeManager.GRADE_PAY[grade] * share * Boons.pay(_src)
+	var usd := float(d.usd) * HordeManager.GRADE_PAY[grade] * share * Boons.pay(_src) * (Game.boons.streak_pay(_src, _peer) if Game.boons else 1.0)
 	var b := Game.build
 	if Game.siren: usd *= Game.siren.usd_mult()
 	# While the counter is held nobody gets rich by waiting.

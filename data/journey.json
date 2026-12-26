@@ -4,9 +4,9 @@
 "chapters": {
  "wake":   {"g": "horn",   "t": "Get ready",             "why": "Three easy steps before the first boss.",                     "jobs": [["guns", 4], ["wall", 4], ["gun", 1]]},
  "land":   {"g": "flag",   "t": "Take some land",        "why": "More land means more room to build.",                         "jobs": [["ground", 1], ["relay", 2], ["tier", 2]]},
- "work":   {"g": "hammer", "t": "Get some help",         "why": "Let machines do the boring work.",                            "jobs": [["auto", "collect"], ["auto", "repair"], ["siren", 3]]},
+ "work":   {"g": "hammer", "t": "Get some help",         "why": "They pick up and repair while you fight.",                            "jobs": [["auto", "collect"], ["auto", "repair"], ["siren", 3]]},
  "big":    {"g": "cat5",   "t": "Hit harder",            "why": "The horde got tougher. So should you.",                       "jobs": [["mark", 3], ["big", 2], ["ground", 2]]},
- "self":   {"g": "gear",   "t": "Make it last",          "why": "A village that looks after itself frees your hands.",         "jobs": [["auto", "upgrade"], ["hall", 2], ["tier", 4]]},
+ "self":   {"g": "gear",   "t": "Make it last",          "why": "More helpers, more time to shoot.",         "jobs": [["auto", "upgrade"], ["hall", 2], ["tier", 4]]},
  "sun":    {"g": "star",   "t": "Raise the sun",         "why": "In its light everything hits harder, your gun too.",          "jobs": [["siren", 5], ["ground", 4], ["dawn", 1]]},
  "wall":   {"g": "house",  "t": "Stand against giants",  "why": "They come bigger from here on.",                              "jobs": [["guns", 30], ["big", 8], ["build", "aegis"]]},
  "sky":    {"g": "bolt",   "t": "Own the sky",           "why": "What falls from above hits them all.",                        "jobs": [["build", "orbital_beacon"], ["hall", 4], ["siren", 6]]},

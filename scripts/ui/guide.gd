@@ -94,9 +94,9 @@ func _met(what: String, fresh: bool) -> bool:
 	var s := Game.siren; var b := Game.build; var p := Game.player
 	match what:
 		"siren": return s == null or s.volume >= FIRST_DIAL or not may_dial()
-		"shoot": return GameState.kills >= GOING if fresh else _kills() - _base >= SHOTS
-		"turret": return b == null or b.of_kind("turret").any(func(x: Building) -> bool: return fresh or Net.player_count() <= 1 or x.owner_peer == Net.my_id())
-		"gun": return p == null or p.weapons == null or p.weapons.owned.size() > 1 or b == null or b.of_kind("armory").is_empty()
+		"shoot": return Beans.now == "foreman" or GameState.kills >= GOING if fresh else _kills() - _base >= SHOTS
+		"turret": return b == null or Beans.now == "lone" or b.of_kind("turret").any(func(x: Building) -> bool: return fresh or Net.player_count() <= 1 or x.owner_peer == Net.my_id())
+		"gun": return p == null or Beans.now == "foreman" or p.weapons == null or p.weapons.owned.size() > 1 or b == null or b.of_kind("armory").is_empty()
 		"loud": return s == null or s.volume >= LOUD or not may_dial()
 	return true
 func _next() -> void:

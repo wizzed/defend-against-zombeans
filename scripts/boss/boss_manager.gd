@@ -15,9 +15,17 @@ const ROAR_AT := 125.0
 const BLAST_AFTERMATH := 0.9
 const SILENCE := 2.0
 enum Finale { NONE, OVERLOAD, SILENCE, MARCH, DONE }
-## Who comes at each milestone (GameState.MINIBOSS_AT). They share one purse.
+## How many come at each milestone (GameState.MINIBOSS_AT), and how strong they are: whoever plays one of these parts in this run
+## (order) brings about its health. They share one purse. Scripted runs meet exactly these.
 const CALLS: Array[Array] = [["hulk"], ["hulk", "hulk"], ["broodmother"], ["dreadnought"], ["broodmother", "hulk", "hulk"], ["dreadnought", "dreadnought"],
 	["broodmother", "dreadnought"], ["dreadnought", "dreadnought", "hulk"], ["broodmother", "dreadnought", "dreadnought"]]
+const NAMES := {"hulk": "Siege Hulk", "burrower": "Tunnel Digger", "broodmother": "Acid Broodmother", "juggler": "Bomb Juggler", "dreadnought": "War-Horn Dreadnought", "colossus": "The Colossus"}
+const KINDS: Array[String] = ["hulk", "burrower", "broodmother", "juggler", "dreadnought"]
+## The first gate is for these. The second, where two come early on, is not for the one that brings a guard of Heavies.
+const EASY: Array[String] = ["hulk", "burrower"]
+const LATE: Array[String] = ["dreadnought"]
+## How much of the difference in health to the part it plays a stand-in makes up for.
+const LEVEL := 0.75
 ## Mini-boss health by kills, times the number in its own file. Measured: a village that is on par, and one player who knows how,
 ## need about half a minute of fire for whoever comes at a gate. Half the guns need twice that, and then it is furious.
 const GROWTH: Array[Vector2] = [Vector2(50, 0.15), Vector2(2000, 1.5), Vector2(5000, 6.0), Vector2(25000, 8.0), Vector2(75000, 30.0), Vector2(200000, 80.0), Vector2(450000, 180.0), Vector2(750000, 330.0), Vector2(5000000, 780.0)]
@@ -136,18 +144,43 @@ func income() -> float: return maxf(0.0, _income[-1] - _income[0]) if _income.si
 
 # ---------------------------------------------------------------- mini-bosses
 
+## Every run has its own order, normal ones and typed seeds alike. Suites and bots measure the fixed one, unless they ask.
+static func drawn() -> bool: return Game.flag("order") or Game.flag("twist") or not (Game.flag("test") or Game.flag("bot"))
+## Who comes at each gate with this number behind the run: the same on every machine and after loading. Nobody waits at two gates in
+## a row, and whoever has not come yet goes first, so by the fifth gate all of them have been there.
+static var _order: Array[Array] = []
+static var _order_of := 0
+static func order(dice: int) -> Array[Array]:
+	if dice == _order_of: return _order
+	var rng := RandomNumberGenerator.new(); rng.seed = hash([dice, "bosses"]); var came := {}; var before: Array = []; var out: Array[Array] = []
+	for k in KINDS: came[k] = 0
+	for g in CALLS.size():
+		var role := {}
+		for part: String in CALLS[g]:
+			if role.has(part): continue
+			var pool := (EASY if g == 0 else KINDS).filter(func(k: String) -> bool: return not k in before and not k in role.values() and not (g == 1 and k in LATE))
+			var least: int = pool.map(func(k: String) -> int: return came[k]).min(); pool = pool.filter(func(k: String) -> bool: return came[k] == least)
+			role[part] = pool[rng.randi() % pool.size()]; came[role[part]] += 1
+		before = role.values(); out.append(CALLS[g].map(func(part: String) -> String: return role[part]))
+	_order = out; _order_of = dice
+	return out
+## The smallest game skips the early pair.
+static func _call_no(k: int) -> int: return [0, 2, 3][clampi(k, 0, 2)] if GameState.goal < 100_000 else clampi(k, 0, CALLS.size() - 1)
 ## Who waits behind gate k.
-static func who_at(k: int) -> Array:
-	# The smallest game meets each kind once.
-	if GameState.goal < 100_000: k = [0, 2, 3][clampi(k, 0, 2)]
-	return CALLS[clampi(k, 0, CALLS.size() - 1)].map(SeedTwist.boss)
+static func who_at(k: int) -> Array: k = _call_no(k); return (order(GameState.dice())[k] if drawn() else CALLS[k]).duplicate()
+static var _base := {}
+static func base_hp(kind: String) -> float:
+	if not _base.has(kind): var x := _make(kind); _base[kind] = x.max_hp; x.free()
+	return _base[kind]
+## Whoever comes i-th at gate k has this much more or less health than its own kind usually has.
+static func fit(k: int, i: int) -> float: return pow(base_hp(CALLS[_call_no(k)][i]) / base_hp(who_at(k)[i]), LEVEL)
 ## The same in words: "Acid Broodmother and two Siege Hulks".
 static func names_at(k: int) -> String:
 	if k >= GameState.boss_count(): return "The Colossus"
 	var n := {}; var out := PackedStringArray()
 	for w: String in who_at(k): n[w] = int(n.get(w, 0)) + 1
 	for w: String in n:
-		var t: String = {"hulk": "Siege Hulk", "broodmother": "Acid Broodmother", "dreadnought": "War-Horn Dreadnought"}[w]
+		var t: String = NAMES[w]
 		out.append(t if n[w] == 1 else ("%s %ss" % ["two" if n[w] == 2 else "three", t]) if not out.is_empty() else ("%s %ss" % ["Two" if n[w] == 2 else "Three", t]))
 	return " and ".join(out)
 static func next_names() -> String: return names_at(GameState._next_ms)
@@ -187,9 +220,9 @@ func milestone(gate: int) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
 	# The first gate of a short run comes late, to a village that has grown past a single Hulk.
 	var who := who_at(gate); var lone := (1.35 if GameState.goal < 100_000 else 1.7) if gate == 0 and GameState.goal < GameState.GOAL else 1.0
-	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * SeedTwist.boss_hp(who[k]), "purse": 1.0 / who.size()})
+	for k in who.size(): _calls.append({"t": 1.0 + k * 2.5, "kind": who[k], "scale": [lone, 0.75, 0.65][who.size() - 1] * fit(gate, k), "purse": 1.0 / who.size()})
 
-## kind: hulk | broodmother | dreadnought. fists: scale of its damage, as small as its health unless told otherwise. Host only.
+## kind: one of KINDS. fists: scale of its damage, as small as its health unless told otherwise. Host only.
 func spawn_miniboss(kind: String, pos := Vector3.INF, scale_hp := 1.0, purse := -1.0, fists := -1.0) -> void:
 	if not Net.is_host() or finale != Finale.NONE: return
 	if pos == Vector3.INF: pos = Game.director.pick_site(90.0) if Game.director else Vector3(0, 0, -90)
@@ -201,6 +234,8 @@ static func _make(kind: String) -> BigEnemy:
 	match kind:
 		"broodmother": return AcidBroodmother.new()
 		"dreadnought": return WarHornDreadnought.new()
+		"burrower": return TunnelDigger.new()
+		"juggler": return BombJuggler.new()
 		"colossus": return Colossus.new()
 	return SiegeHulk.new()
 
@@ -256,6 +291,9 @@ func _tell_rage(dt: float) -> void:
 func ev_act(uid: int, a: StringName, to: Vector3, seconds: float) -> void:
 	var b := by_uid(uid)
 	if b: b.begin_act(a, to, seconds)
+func ev_do(uid: int, what: StringName, args: Array) -> void:
+	var b := by_uid(uid)
+	if b: b.told(what, args)
 func ev_break(uid: int, part_name: String) -> void:
 	var b := by_uid(uid)
 	if b: b.break_part(part_name)
@@ -431,13 +469,16 @@ func _physics_process(dt: float) -> void:
 			for b in active: out.append(b.net_pack())
 			Net.broadcast_others(&"bosses", &"ev_sync", [out])
 
+## Faster than this they would run through walls and out of every gun's aim.
+const MOST_HASTE := 4.5
 ## They keep a little behind the giant, then break into a run with it.
 func _haste() -> float:
 	var h := 1.0
 	if colossus and is_instance_valid(colossus) and not colossus.dead: h = [0.85, 0.85, 1.1][colossus.phase]
 	if Game.director: h *= Game.director.pace()
-	h *= Boons.mult(&"zombie_speed") * (1.0 + rage())
-	return maxf(h, _horn_haste * (1.0 + rage())) if _horn_t > 0.0 else h
+	var k := (1.0 + rage()) * (Game.siren.speed() if Game.siren else 1.0)
+	h *= Boons.mult(&"zombie_speed") * k
+	return minf(MOST_HASTE, maxf(h, _horn_haste * k) if _horn_t > 0.0 else h)
 
 var _sweep_r := 0.0
 ## When it falls, so does everything that followed it, in a widening ring.
@@ -450,7 +491,8 @@ func _sweep(dt: float) -> void:
 
 ## Plain variables of the big ones worth keeping. Add new timers here; a kind that lacks one is fine.
 const SAVED_BIG: Array[String] = ["loot", "asleep", "_heat", "_slow_v", "_slow_t", "_look_t", "_rest_t", "_brood", "_hatch_t", "_spit_t", "_horn_t", "_swat_t", "_slam_t", "_escort",
-	"struck", "_steady_t", "_angry_t", "_turn", "_hunt", "_smash_t", "_chase_t", "_spray_t", "_called", "furious", "_alive", "dealt", "_pool_t"]
+	"struck", "_steady_t", "_angry_t", "_turn", "_hunt", "_smash_t", "_chase_t", "_spray_t", "_called", "furious", "_alive", "dealt", "_pool_t",
+	"buried", "_dive_t", "_volley_t"]
 func save_state() -> Dictionary:
 	var bigs := {}
 	for b in active:
@@ -467,8 +509,10 @@ func save_apply(s: Dictionary) -> void:
 		if s.bigs[uid].size() > 2: b.bring_back(s.bigs[uid][2])
 		for p in b.parts:
 			if not p.weak or not s.bigs[uid][1].has(p.name): continue
-			var was: Array = s.bigs[uid][1][p.name]
+			var was: Array = s.bigs[uid][1][p.name]; var breaks: bool = p.hp > 0.0
 			p.hp = was[0]
+			# What only opens for a moment opens by itself. What can break and is off is broken.
+			if not breaks: continue
 			if was[1] and not p.on: b.set_weak(p.name, true)
 			if p.on and not was[1]: b.set_weak(p.name, false); b.rig[p.name].visible = false
 

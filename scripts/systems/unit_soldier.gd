@@ -59,9 +59,11 @@ func set_level(level: int) -> void:
 	reach = k.range; rate = k.rate; speed = k.speed; kite = k.kite; mode = k.mode
 	shot = k.dps * m / rate * Boons.mult(&"soldier_damage")
 
+func punch() -> float: return shot * (Beans.SERGEANT_HIT if Beans.near("sergeant", pos, Beans.SERGEANT_REACH) else 1.0)
 ## Called by the horde when a zombie lands a hit. Host only.
 func take_damage(amount: float) -> void:
 	if st == St.DEAD: return
+	if Beans.near("sergeant", pos, Beans.SERGEANT_REACH): amount *= Beans.SERGEANT_TAKE
 	hp -= amount; hurt_t = 0.0
 	if amount > 0.5: flash = 1.0
 	if hp <= 0.0 and Game.units: Game.units.soldier_down(self)

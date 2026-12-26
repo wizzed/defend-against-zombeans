@@ -68,7 +68,7 @@ func _process(dt: float) -> void:
 var _logo := 1.0
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("pause") and page != "" and page != "lobby" and page != "moving": Audio.ui(&"ui_close"); go("")
+	if e.is_action_pressed("pause") and page != "" and page != "lobby" and page != "moving": Audio.ui(&"ui_close"); go(_up())
 
 func go(p: String, refresh := false) -> void:
 	if p == page and not refresh: p = "" if p != "lobby" else p
@@ -83,6 +83,8 @@ func go(p: String, refresh := false) -> void:
 	_page = Control.new(); _page.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.place(_page, stage, Rect2(778, 100, 1120, 880))
 	match p:
 		"solo": _solo()
+		"beans": _beans()
+		"weekly": _weekly()
 		"coop": _coop()
 		"lobby": _lobby()
 		"moving": _moving()
@@ -113,18 +115,20 @@ func go(p: String, refresh := false) -> void:
 var _back_to := ""
 func pad_default() -> Control:
 	if _page:
-		for c in _page.get_children(): if c is GoalCard and c.selected and not c.disabled: return c
+		for c in _page.get_children(): if (c is GoalCard or c is BeanCard) and c.selected and not c.disabled: return c
 		for c in _page.get_children():
 			if c is SettingsPanel: return c.pad_first()
 			if c is TalentPage: return c.pods[0]
 			if c is TinButton: return c
 			if c is LineEdit: continue
 	var at := page if page != "" else _back_to
-	var k := ["solo", "coop", "talents", "records", "settings", "credits"].find({"lobby": "coop", "moving": "coop", "badges": "records", "top": "records"}.get(at, at))
+	var k := ["solo", "coop", "talents", "records", "settings", "credits"].find({"lobby": "coop", "moving": "coop", "badges": "records", "top": "records", "beans": "solo", "weekly": "solo"}.get(at, at))
 	return _nav[0 if k < 0 else k + (0 if _slot.is_empty() else 1)]
+## Where Escape and B lead from here.
+func _up() -> String: return "records" if page in ["badges", "top"] else ("lobby" if Net.online else "solo") if page in ["beans", "weekly"] else ""
 func pad_back() -> void:
 	if page in ["", "lobby", "moving"]: return
-	Audio.ui(&"ui_close"); go("records" if page in ["badges", "top"] else "")
+	Audio.ui(&"ui_close"); go(_up())
 func pad_tab(d: int) -> void:
 	if page == "settings": (_page.get_child(0) as SettingsPanel).pad_tab(d)
 	elif page == "talents": _tree().next_branch(d)
@@ -191,16 +195,52 @@ func _new() -> bool: return Game.flag("firstrun") or not Game.automated() and Pl
 var _go_b: TinButton
 func _solo() -> void:
 	_page.draw.connect(func() -> void:
-		_board("Play solo"); var ci := _page.get_canvas_item()
-		UI.text(ci, Vector2(60, 639), "World", 28, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(60, 670), "0 is the normal one. Any other number or word is a surprise.", 21, UI.MUTE); UI.text(ci, Vector2(60, 575), "Size", 28, UI.CREAM, 0, UI.black))
+		_board("Play solo", UI.RED, 892.0); var ci := _page.get_canvas_item()
+		UI.text(ci, Vector2(60, 643), "World", 28, UI.CREAM, 0, UI.black); _draw_rules(ci, Vector2(60, 676), parse_seed(), 660.0); UI.text(ci, Vector2(60, 575), "Size", 28, UI.CREAM, 0, UI.black))
 	_size_row(546, 330, 236, 62)
 	_map_cards(116, 108, func(): pass)
 	_goal_cards(238, 1, func(): pass)
 	_seed_edit = LineEdit.new(); _seed_edit.placeholder_text = "0"; _seed_edit.max_length = 10; UI.place(_seed_edit, _page, Rect2(740, 624, 244, 62)); _dice(Rect2(994, 620, 68, 68))
-	_go_b = TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 42); UI.place(_go_b, _page, Rect2(330, 734, 460, 104)); _go_b.tilt = -0.6
+	_go_b = TinButton.make("Crank the Siren", UI.RED, func(): _crank(), "horn", 36); UI.place(_go_b, _page, Rect2(384, 772, 400, 98)); _go_b.tilt = -0.6
+	_bean_b(Rect2(50, 776, 316, 90)); var w := TinButton.make("Weekly", UI.GOLD, func(): go("weekly"), "star", 30); w.sub = "%d day%s left" % [Weekly.days_left(), "" if Weekly.days_left() == 1 else "s"]; UI.place(w, _page, Rect2(802, 776, 262, 90))
+## The bean this player goes in as, and the way to pick another.
+func _bean_b(r: Rect2) -> void:
+	var b := TinButton.make(Beans.title(Beans.chosen()), UI.CREAM, func(): go("beans"), Beans.by_id[Beans.chosen()].icon, 28); b.sub = "Change your bean"; UI.place(b, _page, r)
+## What a world does, in words: the kind thing green, the mean one gold.
+func _draw_rules(ci: RID, at: Vector2, sd: int, w: float) -> void:
+	var r := SeedTwist.rules(sd)
+	if r.is_empty(): UI.text(ci, at, "0 is the normal game. Any other number or word has its own rules.", 21, UI.MUTE); return
+	for row: Array in [[". ".join(r.good) + ".", UI.GREEN, "leaf"], [". ".join(r.bad) + ".", UI.GOLD, "skull"], [r.more, UI.MUTE, "sale"]]:
+		Glyphs.draw(ci, row[2], at + Vector2(12, 0), 24, row[1], 2.5); var fs := 21
+		while fs > 15 and UI.width(row[0], fs) > w - 34.0: fs -= 1
+		UI.text(ci, at + Vector2(34, 0), row[0], fs, row[1]); at.y += 28.0
+func _beans() -> void:
+	var back := "lobby" if Net.online else "solo"; Beans.load_data()
+	_page.draw.connect(func() -> void: _board("Pick your bean", UI.GREEN, 892.0))
+	for i in Beans.all.size():
+		var c := BeanCard.new(); c.bean = Beans.all[i]; c.selected = Beans.all[i].id == Beans.chosen(); UI.place(c, _page, Rect2(48 + (i % 2) * 516, 122 + (i / 2) * 218, 502, 204))
+		c.pressed.connect(func() -> void: Beans.choose(c.bean.id); go(back))
+	UI.place(TinButton.make("Back", UI.CREAM, func(): go(back), "", 28), _page, Rect2(460, 784, 200, 76))
+func _weekly() -> void:
+	var sd := Weekly.seed_of(); var id := Weekly.bean(sd); var b: Dictionary = Beans.by_id[id]
+	_page.draw.connect(func() -> void:
+		_board("Weekly challenge", UI.GOLD_2, 892.0); var ci := _page.get_canvas_item(); var n := Weekly.days_left()
+		UI.text(ci, Vector2(1060, 118), "%d day%s left" % [n, "" if n == 1 else "s"], 24, UI.GOLD, 2, UI.black)
+		UI.text(ci, Vector2(60, 158), "Everybody plays the same world with the same bean. A new one every Monday.", 24, UI.CREAM)
+		UI.plate(ci, Rect2(48, 196, 1024, 176), UI.PLUM_2, {"r": 28, "lip": 10.0, "seed": 5, "shine": false}); Glyphs.draw(ci, "bean", Vector2(140, 278), 128, Color(b.color), 6); Glyphs.draw(ci, b.icon, Vector2(178, 314), 56, Color(b.color), 4)
+		UI.text(ci, Vector2(236, 236), "You play the %s" % b.name, 34, UI.CREAM, 0, UI.black); UI.text(ci, Vector2(236, 286), b.good, 20 if UI.width(b.good, 23) > 800.0 else 23, UI.GREEN); UI.text(ci, Vector2(236, 322), b.bad, 23, UI.GOLD)
+		UI.plate(ci, Rect2(48, 392, 1024, 190), UI.PLUM_2, {"r": 28, "lip": 10.0, "seed": 6, "shine": false}); UI.text(ci, Vector2(80, 432), "The world", 30, UI.CREAM, 0, UI.black); _draw_rules(ci, Vector2(80, 474), sd, 960.0)
+		UI.text(ci, Vector2(60, 632), "%s, %s zombeans" % [GameState.MAPS[Weekly.map()], UI.commas(Weekly.GOAL)], 30, UI.CREAM, 0, UI.black)
+		var best := Weekly.best(); UI.text(ci, Vector2(60, 676), "Your best score: %s" % UI.commas(best) if best >= 0 else "You have not finished this one yet.", 26, UI.GOLD if best >= 0 else UI.MUTE); var was := Weekly.best(Weekly.week() - 1)
+		if was >= 0: UI.text(ci, Vector2(60, 712), "Last week: %s" % UI.commas(was), 22, UI.MUTE))
+	UI.place(TinButton.make("Back", UI.CREAM, func(): go("solo"), "", 28), _page, Rect2(50, 776, 200, 90))
+	_go_b = TinButton.make("Take the challenge", UI.RED, func(): _crank(), "horn", 38); UI.place(_go_b, _page, Rect2(560, 768, 500, 104)); _go_b.tilt = -0.6
 ## A new run takes the place of the saved one, so ask first.
 func _crank() -> void:
-	if _sure or not RunSave.exists(): start(false); return
+	if _sure or not RunSave.exists():
+		if page == "weekly": Weekly.start()
+		else: start(false)
+		return
 	_sure = true
 	_go_b.text = "Lose the saved run?"; _go_b.sub = "Press again to start over"; _go_b.font_size = 36; _go_b.color = UI.GOLD
 ## Rolls a number into the seed box.
@@ -224,7 +264,7 @@ func _moving() -> void:
 		_board("Co-op", UI.GOLD_2, 560); var ci := _page.get_canvas_item()
 		for i in 3: Glyphs.draw(ci, "bean", Vector2(430 + i * 130, 222 - absf(sin(_t * 4.0 - i * 0.7)) * 26.0), 104, PlayerController.HAND_COLORS[i], 6)
 		UI.text(ci, Vector2(560, 322), Net.move.head, 44, UI.GOLD, 1, UI.black); UI.text(ci, Vector2(560, 374), Net.move.what + ".".repeat(1 + int(_t * 2.0) % 3), 27, UI.CREAM, 1))
-	UI.place(TinButton.make("Give up", UI.CREAM, func(): Net.move.give_up(), "left", 28), _page, Rect2(430, 420, 260, 84))
+	UI.place(TinButton.make("Give up", UI.CREAM, func(): Net.move.give_up(), "", 28), _page, Rect2(430, 420, 260, 84))
 
 func _rejoin() -> void:
 	if _busy: return
@@ -298,6 +338,7 @@ func _lobby() -> void:
 		var dial := str(Net.lobby.get("dial", "all")); UI.place(TinButton.make("Dial: everyone" if dial == "all" else "Dial: only you", UI.CREAM, func() -> void: Net.set_dial("host" if dial == "all" else "all"); go("lobby", true), "horn", 22), _page, Rect2(50, 808, 250, 72))
 		if Platform.can_invite(): UI.place(TinButton.make("Invite", UI.GOLD, func(): Platform.invite(), "", 24), _page, Rect2(940, 48, 126, 54))
 		else: UI.place(TinButton.make("Copy", UI.GOLD, func() -> void: DisplayServer.clipboard_set(address()); note("Address copied."), "", 22), _page, Rect2(970, 48, 96, 54))
+	var seat := Net.roster.keys(); seat.sort(); UI.place(TinButton.make(Beans.title(Beans.chosen()), UI.GOLD, func(): go("beans"), "", 19), _page, Rect2(83 + seat.find(Net.my_id()) * 258, 344, 180, 38))
 	var me: Dictionary = Net.roster.get(Net.my_id(), {}); var rd := bool(me.get("ready", false))
 	if host:
 		var b := TinButton.make("Start", UI.RED if Net.all_ready() else UI.PLUM_3, func(): if Net.all_ready(): start(true) else: note("Someone is not ready yet."), "play", 40); UI.place(b, _page, Rect2(770, 798, 290, 96))
@@ -310,18 +351,20 @@ func _lobby() -> void:
 			var p: int = peers[i]
 			if p != 1: UI.place(TinButton.make("", UI.RED, func(): Net.remove_player(p), "cross", 20), _page, Rect2(50 + i * 258 + 192, 116, 60, 60))
 	else: UI.place(TinButton.make("Ready" if not rd else "Not ready", UI.GREEN if not rd else UI.CREAM, func(): Net.set_ready(not rd), "check" if not rd else "cross", 36), _page, Rect2(740, 798, 320, 96))
-	UI.place(TinButton.make("Leave", UI.CREAM, func(): Net.leave(); go("coop"), "left", 28), _page, Rect2(560 if host else 530, 804, 190, 80))
+	UI.place(TinButton.make("Leave", UI.CREAM, func(): Net.leave(); go("coop"), "", 28), _page, Rect2(560 if host else 530, 804, 190, 80))
 func _draw_lobby() -> void:
-	_board("Lobby", UI.GOLD_2, 926); var ci := _page.get_canvas_item(); var peers := Net.roster.keys(); peers.sort()
+	var sd := int(Net.lobby.seed); _board("Lobby", UI.GOLD_2, 926 if sd == 0 else 972); var ci := _page.get_canvas_item(); var peers := Net.roster.keys(); peers.sort()
+	if sd != 0: var ru := SeedTwist.rules(sd); var t := "+ %s.   - %s." % [". ".join(ru.good), ". ".join(ru.bad)]; UI.text(ci, Vector2(560, 922), t, 21 if UI.width(t, 21) < 1000.0 else 18, UI.GOLD, 1)
 	for i in 4:
 		var r := Rect2(50 + i * 258, 126, 246, 276)
 		if i >= peers.size():
 			UI.plate(ci, r, UI.PLUM_2, {"r": 26, "lip": 9.0, "seed": i, "shine": false}); Glyphs.draw(ci, "bean", r.get_center() - Vector2(0, 30), 120, UI.PLUM_3, 5); UI.text(ci, Vector2(r.get_center().x, r.end.y - 48), "Open seat", 24, UI.MUTE, 1); continue
 		var p: Dictionary = Net.roster[peers[i]]; var col: Color = PlayerController.HAND_COLORS[posmod(int(p.color), 8)]; var rd: bool = p.ready or peers[i] == 1
 		UI.plate(ci, r, UI.CREAM, {"r": 26, "lip": 11.0, "seed": 10 + i, "inset": UI.GREEN if rd else UI.CREAM_2, "inset_w": 5.0, "inset_gap": 9.0, "shine": false})
-		Glyphs.draw(ci, "bean", r.get_center() - Vector2(0, 46 + absf(sin(_t * 4.0 + i)) * (9.0 if rd else 0.0)), 136, col, 6, sin(_t * 2.0 + i) * 0.04)
-		UI.text(ci, Vector2(r.get_center().x, r.end.y - 86), str(p.name).left(16), 26, UI.INK, 1, UI.black)
-		UI.text(ci, Vector2(r.get_center().x, r.end.y - 48), "Host" if peers[i] == 1 else ("Ready" if p.ready else "Not ready"), 23, UI.GREEN_2 if rd else UI.RED_2, 1, UI.black)
+		Glyphs.draw(ci, "bean", r.get_center() - Vector2(0, 54 + absf(sin(_t * 4.0 + i)) * (8.0 if rd else 0.0)), 120, col, 6, sin(_t * 2.0 + i) * 0.04)
+		UI.text(ci, Vector2(r.get_center().x, r.end.y - 112), str(p.name).left(16), 26, UI.INK, 1, UI.black)
+		if peers[i] != Net.my_id(): UI.text(ci, Vector2(r.get_center().x, r.end.y - 47), Beans.title(str(p.get("bean", "plain"))), 21, UI.PLUM_3, 1, UI.black)
+		UI.text(ci, Vector2(r.get_center().x, r.end.y - 82), "Host" if peers[i] == 1 else ("Ready" if p.ready else "Not ready"), 23, UI.GREEN_2 if rd else UI.RED_2, 1, UI.black)
 	if Net.is_host():
 		UI.text(ci, Vector2(412, 77), "World", 24, UI.CREAM, 2, UI.black)
 		if not Platform.can_invite():

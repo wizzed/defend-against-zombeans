@@ -152,7 +152,7 @@ static func pack() -> Dictionary:
 		load_data(); var g := {}
 		for t in all: if t.branch in Game.arg("garden", "").split(",") or t.branch == "trunk": g[t.id] = int(t.ranks)
 		Platform.local.garden = {"seeds": CAP, "planted": g, "given": {}, "shape": SHAPE}
-	return {"team": shared() if allowed() and wanted() else {}, "rid": "%d.%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]}
+	return {"bean": Beans.chosen(), "team": shared() if allowed() and wanted() else {}, "rid": "%d.%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]}
 ## s: what pack() made, the same on every machine.
 static func begin(s: Dictionary) -> void:
 	load_data()

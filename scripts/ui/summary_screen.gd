@@ -147,15 +147,14 @@ static func tolls(ci: RID, r: Rect2, toll: Dictionary, big: bool) -> void:
 	for side in 2:
 		var x := bar.position.x if side == 0 else bar.end.x; var col := UI.GOLD if side == 0 else UI.BLUE; var d := 1.0 if side == 0 else -1.0
 		UI.circle(ci, Vector2(x + d * 11, ly), 9, UI.INK); UI.circle(ci, Vector2(x + d * 11, ly), 6, col)
-		UI.text(ci, Vector2(x + d * 28, ly), "Players %d%%   %s" % [pct, UI.commas(toll.hand)] if side == 0 else "%s   Automation %d%%" % [UI.commas(toll.auto), 100 - pct], ls, ink, side * 2, UI.black)
+		UI.text(ci, Vector2(x + d * 28, ly), "Players %d%%   %s" % [pct, UI.commas(toll.hand)] if side == 0 else "%s   Buildings %d%%" % [UI.commas(toll.auto), 100 - pct], ls, ink, side * 2, UI.black)
 
 func _draw_how(ci: RID) -> void:
 	var a := clampf((_t - 1.4) * 4.0, 0, 1); var how := Records.how(run)
 	if a <= 0.0 or how == "": return
 	var t := "You were there for all of it."
 	if float(run.auto) > 60.0:
-		t = "The village ran itself for %s" % HudAuto.span(run.auto)
-		t += ", and you rested for %s." % HudAuto.span(run.idle) if float(run.idle) > 30.0 else "."
+		t = "Every helper was at work for %s." % HudAuto.span(run.auto)
 		t += " Hype %d%%." % roundi(float(run.hype) * 100.0)
 	Glyphs.draw(ci, "crown", Vector2(346, 876), 34, UI.GOLD, 4)
 	var x := 384.0 + UI.text(ci, Vector2(384, 877), "Won " + how, 25, UI.INK, 0, UI.black) + 18.0

@@ -1,0 +1,11 @@
+{
+	"_": "Who you play, see scripts/systems/beans.gd. mul: factors of your own, the ones boons use. block: kinds of buildings this bean may not place. good and bad: the two lines on the card.",
+	"beans": [
+		{"id": "plain", "name": "Plain Bean", "icon": "bean", "color": "#f4d9a8", "good": "Can do everything.", "bad": "Does nothing special.", "mul": {}},
+		{"id": "lone", "name": "Lone Gun", "icon": "sidearm", "color": "#ff7a59", "good": "Your guns hit 80% harder and you have 30% more health.", "bad": "You cannot build turrets or barracks.", "mul": {"gun_damage": 1.8, "player_hp": 1.3}, "block": ["turret", "barracks"]},
+		{"id": "foreman", "name": "Foreman", "icon": "hammer", "color": "#ffc93c", "good": "Turrets within 20 m of you fire twice as fast.", "bad": "You cannot fire a gun.", "mul": {"walk": 1.15}},
+		{"id": "boomer", "name": "Boom Bean", "icon": "pop", "color": "#ff5d8f", "good": "Every 3rd zombean you shoot dead explodes.", "bad": "Your guns hit 25% less.", "mul": {"gun_damage": 0.75}},
+		{"id": "sergeant", "name": "Sergeant", "icon": "flag", "color": "#6fbf4a", "good": "Barracks cost 40% less. Soldiers within 25 m of you hit twice as hard and take half the damage.", "bad": "Your guns hit 40% less.", "mul": {"gun_damage": 0.6}},
+		{"id": "coffee", "name": "Coffee Bean", "icon": "bolt", "color": "#8a5a3c", "good": "You run 25% faster and fire 30% faster. Every kill heals you by 2.", "bad": "Your health never comes back by itself.", "mul": {"walk": 1.25, "gun_rate": 1.3}}
+	]
+}

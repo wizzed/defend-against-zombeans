@@ -378,6 +378,7 @@ func _physics_process(dt: float) -> void:
 			var hit := clampf(-fall / 14.0, 0.0, 1.6)
 			_land_v -= hit * 1.5; rig.land(hit)
 			if hit > 0.35: Audio.play(&"land", -8.0 + hit * 5.0)
+			if hit > 0.3 and Boons.plus(&"stomp") > 0.0: Net.send_cmd(&"boons", &"cmd_thump", ["stomp"])
 	else: _air = true
 	_keep_inside()
 	_cur = global_position
@@ -699,6 +700,7 @@ func _health(dt: float) -> void:
 	_regen_wait -= dt
 	var r := float(DB.gear_item("vest", gear.vest).get("regen", 0.0))
 	if _regen_wait <= 0.0: r += REGEN + max_hp * Boons.plus(&"regen")
+	if Beans.now == "coffee": r = 0.0
 	if r > 0.0 and hp < max_hp: hp = minf(max_hp, hp + r * dt)
 
 ## A flower of the talent tree that saves its owner, see Boons.cmd_save().

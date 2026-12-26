@@ -2,7 +2,7 @@
 
 **Version:** 1.0 (Full Pre-Production Blueprint)  
 **Engine:** Godot 4.x (GDScript)  
-**Genre:** 3D First-Person Survival / Base-Building Automation / Speedrun Roguelike  
+**Genre:** 3D First-Person Survival / Base-Building / Speedrun Roguelike  
 **Players:** 1–4 Player Online Co-op (Solo fully balanced)  
 **Platform:** PC (Mouse & Keyboard primary; Steam Deck friendly later)  
 **Visual Style:** Stylized Low-Poly 3D — bright, readable, non-realistic (2 simple round floating hands in FPS)
@@ -57,7 +57,7 @@ Shoot threats / patrol breaches → scoop coins & mats (or let Scavenger Drones 
 Unlock a higher Siren frequency (`T1 → T2 → T3…`) → shift mix `+10%` (`90/10 → 80/20`) → push out to the next Ring with a **Forward Relay** → craft the next weapon tier → upgrade the **Master Siren** for higher max volume.
 
 ### Macro Loop (60–120 minutes Solo / 45–75 minutes Co-op)
-Transition from **manual FPS survivor** → **fortress engineer** → **high-volume automation commander** → **Colossus boss last stand**.
+Transition from **manual FPS survivor** → **fortress engineer** → **leader of a fighting village** → **Colossus boss last stand**.
 
 ---
 
@@ -82,7 +82,7 @@ The **Master Siren** stands beside the Town Hall (`x: 11, z: -8` from center). I
   - All regular zombies stop attacking, cease advancing, and wander passively outside the current Build Border.
   - All Watchtowers, Turrets, Artillery, and Barracks soldiers **hold fire** (zero passive farming while safe).
   - Sky shifts to bright, sunny, peaceful daylight; harsh siren drones fade out to calm breeze & birdsong.
-  - Players have unlimited time to neatly rebuild walls, plan kill-boxes, upgrade automation, craft gear, and coordinate in co-op.
+  - Players have unlimited time to neatly rebuild walls, plan kill-boxes, add helpers, craft gear, and coordinate in co-op.
   - **Speedrun Rule:** The **run timer KEEPS TICKING** during Relax Mode. Casual squads can relax as long as they want; speedrunners build *live* under fire to shave minutes off their PB.
 - **`10% – MAX%` — Active Apocalypse:**
   - Spawn rate, max active horde cap, and ambient wind/lighting intensity scale smoothly with total effective volume.
@@ -265,9 +265,19 @@ To guarantee we actually ship a killer game:
 
 Seed 0, or nothing typed, is the normal game on random land. Any other number or word is its own version of the game: one kind and one mean change, a zombean that turns up more often, a boss order, two guns and one building on sale, and its own sky. The same seed is always the same game.
 
-**Players are never told what a seed does** (owner's decision). No card, no message, no label in the shop. They find out by playing and tell each other.
+**The menu says what a world does** as soon as it is typed or rolled with the dice: the good thing in green, the mean thing in gold, then what is on sale, who comes more often and the sky. The co-op lobby and the pause screen say it too. (It was a secret until December 2026; the owner changed that.)
 
 Typed seeds count for your own records, which show the seed, and for badges. They are not sent to the online boards, because some are kinder than others. Data: `data/twists.json`. Code: `scripts/systems/seed_twist.gd`. Tests: `test_twist`, pictures: `view_twist`.
+
+## Beans, the weekly challenge and the pace
+
+**Beans.** Every player picks who they play (`data/beans.json`, `scripts/systems/beans.gd`). Each one has one strong point and one real price: the Lone Gun hits 80% harder but builds no turrets, the Foreman doubles the turrets around them but fires no gun, the Boom Bean, the Sergeant, the Coffee Bean, and the Plain Bean without any rules. In co-op everybody keeps their own bean, so a Lone Gun can stand behind a Foreman's towers. The records name the bean.
+
+**Weekly challenge.** One world, map, length (50,000) and bean for everybody, new every Monday (UTC), worked out from the week number alone, so no server is needed (`scripts/systems/weekly.gd`). It has two kind and two mean changes, all told openly, and its own best score on this computer. An online board waits for Steam.
+
+**Pace.** The louder the Siren, the faster they run: normal up to 30%, x2 at 100%, x2.6 at 200%, x3.2 at 400%, x3.8 at 900%. It goes by the percentage on the screen, whatever the size of the dial. The console shows it. Bosses keep their slow walk. With boss rage and the war horn on top it never passes x4.5.
+
+**Cards.** Cards that only moved a number a little are retired (`"old": true` in `data/boons.json`; saved runs keep them). New ones change how you play: standing still, jumping, holding your fire, emptying the magazine, a loud Siren, long kill streaks.
 
 ## Talents and seeds (progression)
 

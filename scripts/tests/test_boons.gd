@@ -34,6 +34,8 @@ func near(a: float, b_: float, tol := 0.02) -> bool: return absf(a - b_) <= maxf
 
 # ---------------------------------------------------------------- the deal
 
+## These look at the moment, and test_replay tries them in one.
+const REPLAY: Array[String] = ["loud_and_proud", "night_club", "hop_shot", "rooted", "last_word", "opening_line", "blowback", "heavy_landing", "last_bang", "hot_hands", "seconds_please"]
 func _deal() -> void:
 	Boons.load_data()
 	var ids := {}; var bad := []; var glyph := Glyphs._build("no such glyph").hash()
@@ -418,7 +420,7 @@ func _each() -> void:
 	await ratio("tough_crowd", pays.bind(HordeManager.Src.PLAYER), 1.35); await ratio("tough_crowd", func() -> float: return h.hp[h.spawn(0, 0, -40)], 1.2)
 	var boss := func() -> BigEnemy: Game.bosses.spawn_miniboss("hulk", Vector3(30, 0, -60)); await steps(2); return Game.bosses.active[-1]
 	await ratio("big_game", func() -> float: var g: BigEnemy = await boss.call(); return g.max_hp, 1.5); await ratio("big_game", func() -> float: var g: BigEnemy = Game.bosses.active[-1]; return coins(func() -> void: Game.bosses._pay(g)), 3.0, 0.03)
-	var missing := Boons.all.map(func(x: Dictionary) -> String: return x.id).filter(func(id: String) -> bool: return not _done.has(id)); check(missing.is_empty(), "every boon was tried %s" % [missing])
+	var missing := Boons.all.map(func(x: Dictionary) -> String: return x.id).filter(func(id: String) -> bool: return not _done.has(id) and not id in REPLAY); check(missing.is_empty(), "every boon was tried %s" % [missing])
 	await have(Boons.by_id.keys(), 3); await clean()
 	for k in 300: h.spawn(k % 5, randf_range(-20, 20), -60 + randf_range(-10, 10))
 	await secs(3.0); var kills := GameState.kills; var alive := h.alive_count

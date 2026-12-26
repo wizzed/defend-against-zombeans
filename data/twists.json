@@ -1,30 +1,30 @@
 {
-"_": "What a seed does to a run, see scripts/systems/seed_twist.gd. One kind thing, one mean thing with no factor in common. Factors are the ones boons use. Never shown to players.",
-"kind": [
- {"id": "rich", "mul": {"coins": 1.2}},
- {"id": "quick_towers", "mul": {"turret_rate": 1.12}},
- {"id": "far_towers", "mul": {"turret_reach": 1.15}},
- {"id": "big_guns", "mul": {"gun_damage": 1.3}},
- {"id": "moon", "mul": {"jump": 1.9, "walk": 1.1}},
- {"id": "traps", "mul": {"trap_damage": 1.6, "trap_coins": 1.2}},
- {"id": "scrapyard", "mul": {"lucky": 2.5}},
- {"id": "garrison", "mul": {"soldier_hp": 1.5, "soldier_damage": 1.35}},
- {"id": "oak", "mul": {"wall_hp": 1.7}},
- {"id": "tinker", "mul": {"gadget_wait": 0.55}},
- {"id": "lumber", "mul": {"build_cost": 0.88}},
- {"id": "soft_heads", "mul": {"head": 1.5}}
-],
-"mean": [
- {"id": "tough", "mul": {"zombie_hp": 1.12}},
- {"id": "hasty", "mul": {"zombie_speed": 1.12}},
- {"id": "plated", "mul": {"armor": 1.15, "zombie_hp": 1.04}},
- {"id": "frail", "mul": {"hurt": 1.35}},
- {"id": "dear", "mul": {"build_cost": 1.1}},
- {"id": "rotten", "mul": {"wall_hp": 0.7}},
- {"id": "tired_siren", "mul": {"overdrive_wait": 1.6, "siren_cost": 1.1}},
- {"id": "big_bosses", "mul": {"boss_hp": 1.3}},
- {"id": "poor", "mul": {"coins": 0.88}},
- {"id": "near_towers", "mul": {"turret_reach": 0.92}},
- {"id": "slow_hands", "mul": {"gadget_wait": 1.5, "lucky": 0.7}}
-]
+	"_": "What a seed does to a run, see scripts/systems/seed_twist.gd. One kind thing, one mean thing with no factor in common, two of each in a weekly challenge. Factors are the ones boons use. text is what the menu tells about it.",
+	"kind": [
+		{"id": "rich", "mul": {"coins": 1.2}, "text": "Kills pay 20% more"},
+		{"id": "quick_towers", "mul": {"turret_rate": 1.12}, "text": "Turrets fire 12% faster"},
+		{"id": "far_towers", "mul": {"turret_reach": 1.15}, "text": "Turrets see 15% further"},
+		{"id": "big_guns", "mul": {"gun_damage": 1.3}, "text": "Your guns hit 30% harder"},
+		{"id": "moon", "mul": {"jump": 1.9, "walk": 1.1}, "text": "Low gravity: high jumps, quick feet"},
+		{"id": "traps", "mul": {"trap_damage": 1.6, "trap_coins": 1.2}, "text": "Traps hurt 60% more and pay more"},
+		{"id": "scrapyard", "mul": {"lucky": 2.5}, "text": "Lucky kills come 2.5 times as often"},
+		{"id": "garrison", "mul": {"soldier_hp": 1.5, "soldier_damage": 1.35}, "text": "Soldiers are 50% tougher and hit harder"},
+		{"id": "oak", "mul": {"wall_hp": 1.7}, "text": "Walls have 70% more health"},
+		{"id": "tinker", "mul": {"gadget_wait": 0.55}, "text": "Gadgets are ready in half the time"},
+		{"id": "lumber", "mul": {"build_cost": 0.88}, "text": "Buildings cost 12% less"},
+		{"id": "soft_heads", "mul": {"head": 1.5}, "text": "Headshots hurt 50% more"}
+	],
+	"mean": [
+		{"id": "tough", "mul": {"zombie_hp": 1.12}, "text": "Zombeans have 12% more health"},
+		{"id": "hasty", "mul": {"zombie_speed": 1.12}, "text": "Zombeans run 12% faster"},
+		{"id": "plated", "mul": {"armor": 1.15, "zombie_hp": 1.04}, "text": "Zombeans wear thicker armor"},
+		{"id": "frail", "mul": {"hurt": 1.35}, "text": "Zombeans hurt you 35% more"},
+		{"id": "dear", "mul": {"build_cost": 1.1}, "text": "Buildings cost 10% more"},
+		{"id": "rotten", "mul": {"wall_hp": 0.7}, "text": "Walls have 30% less health"},
+		{"id": "tired_siren", "mul": {"overdrive_wait": 1.6, "siren_cost": 1.1}, "text": "The Siren costs more, Overdrive rests longer"},
+		{"id": "big_bosses", "mul": {"boss_hp": 1.3}, "text": "Bosses have 30% more health"},
+		{"id": "poor", "mul": {"coins": 0.88}, "text": "Kills pay 12% less"},
+		{"id": "near_towers", "mul": {"turret_reach": 0.92}, "text": "Turrets see 8% less far"},
+		{"id": "slow_hands", "mul": {"gadget_wait": 1.5, "lucky": 0.7}, "text": "Gadgets take 50% longer"}
+	]
 }

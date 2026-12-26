@@ -35,25 +35,39 @@ When **Siren Volume crosses `100%+`** (or inside Rings 3–4), a small percentag
 
 ## 3. Mini-Bosses
 
-Each gate of the count (`GameState.boss_at`) stops the score until somebody rings the Siren (or three minutes have passed) and whoever comes is dead. The full million has six, at 5,000, 25,000, 75,000, 200,000, 450,000 and 750,000 kills. Numbers live in `boss_manager.gd` and the three files next to it.
+Each gate of the count (`GameState.boss_at`) stops the score until somebody rings the Siren (or three minutes have passed) and whoever comes is dead. The full million has six, at 5,000, 25,000, 75,000, 200,000, 450,000 and 750,000 kills. Numbers live in `boss_manager.gd` and the five files next to it.
 
-| Kills | Who | What they are after |
+| Who | What they are after |
+| --- | --- |
+| Siege Hulk | One charge for a player, the next for walls and relays |
+| Tunnel Digger | Under the walls: a player, or a gun or house behind them, in turns |
+| Acid Broodmother | The nearest building and the nearest player, in turns |
+| Bomb Juggler | From 24 m off: a volley for a building, the next for a player |
+| War-Horn Dreadnought | The Dawn Engine, then the Town Hall; players within its arms |
+
+**The order differs from run to run.** `BossManager.order(GameState.dice())` draws it from the number behind the run, typed seed or not: the same on every machine, and after loading. How many come at a gate is fixed (`CALLS`):
+
+| Kills | How many | Who may come |
 | --- | --- | --- |
-| 5,000 | Siege Hulk | One charge for a player, the next for walls and relays |
-| 25,000 | two Siege Hulks | the same |
-| 75,000 | Acid Broodmother | The nearest building and the nearest player, in turns |
-| 200,000 | War-Horn Dreadnought | The Dawn Engine, then the Town Hall; players within its arms |
-| 450,000 | Broodmother and two Hulks | |
-| 750,000 | two Dreadnoughts | |
+| 5,000 | one | Hulk or Digger |
+| 25,000 | two of a kind | anyone but the Dreadnought |
+| 75,000 | one | anyone |
+| 200,000 | one | anyone |
+| 450,000 | one and two of another kind | anyone |
+| 750,000 | two of a kind | anyone |
 
-- **Pace:** none of them is ever faster than 3.4 m/s on foot (`BigEnemy.PACE`), a Shambler does 3.6. The Hulk's charge is faster, and its lane is painted.
-- **Painted attacks.** Red: leave. Gold: jump. Acid green: leave. Hulk: charge lane, bash disc, shock ring for whoever stands next to it. Broodmother: spit (three side by side from 60,000 kills), acid slice in front of her. Dreadnought: swat disc, slam disc, shock ring. `test_boss --only=moves` checks that each can be walked out of.
+Nobody waits at two gates in a row, and whoever has not come yet goes first, so every run with five gates or more meets all five. The 50,000 meets three different ones. `CALLS` also names the kind each part was made for: a stand-in makes up for three quarters of the difference in health (`LEVEL`), which leaves a gate at 0.76 to 1.32 times what it was. Scripted runs (`--test`, `--bot`) meet exactly the kinds in `CALLS`, unless `--order` or `--twist` asks for the drawn ones.
+
+- **Pace:** none of them is ever faster than 3.4 m/s on foot (`BigEnemy.PACE`), a Shambler does 3.6. The Hulk's charge is faster, and its lane is painted. The Digger does 5 m/s below the ground, where it hurts nobody.
+- **Painted attacks.** Red: leave. Gold: jump. Acid green: leave. Hulk: charge lane, bash disc, shock ring for whoever stands next to it. Broodmother: spit (three side by side from 60,000 kills), acid slice in front of her. Dreadnought: swat disc, slam disc, shock ring. Digger: the spot where it comes up (5 m, 1.6 s ahead), swat disc, slam disc. Juggler: a disc for every bomb (4.2 m, 2.4 s ahead), shock ring. `test_boss --only=moves` checks that each can be walked out of.
+- **Tunnel Digger** (`tunnel_digger.gd`): dives, runs as a mound of dirt for at most 8 s, comes up. Below nothing hurts it and no gun aims at it (`BigEnemy.buried`). Then it sits in the open for 3.6 s with its lamp on (x2.5, on top of the x2.5 for openings). A burst into the lamp during the dive stops it. Whatever goes wrong below, silence of the Siren and loading included, it comes up where it is.
+- **Bomb Juggler** (`bomb_juggler.gd`): 3 bombs a volley, 4 from 60,000 and 5 from 250,000 kills. They circle over its head for 1.6 s, fly, bounce once and lie there for 0.6 s. Each is a hit sphere of its own (`Bomb0`...), so every gun of a player can set it off, on any machine; the host decides. Within 8 m of the Juggler that takes 10% of its health, once a volley, sets off all others it still has, and stuns it for 3.6 s, not more often than every 10 s. Towers do not shoot bombs. Come close and it backs away.
 - **They bring their own:** the Broodmother hatches crawlers all the time, the Dreadnought comes with 10 Heavies and its horn calls up to 5 more.
 - **Health** is the number in the file times `BossManager.GROWTH`, which follows the measured fire of a village on par: about half a minute of it, plus the way in. In a pair each has 75%, in a group of three 65%. Times the crew factor.
 - **Damage to buildings** by kills: `BossManager.MIGHT`, x1.0 at 5,000 up to x6.5 at 750,000.
 - **Furious:** after 50 s one hits x2.5 as hard, and every blow sends a ring through the village. On par it is nearly dead by then.
 - **Town Hall:** one blow takes at most 25% of it, and all mini-bosses together need at least 45 s for a full one, longer once it is under 40%.
-- **Limits:** however strong the guns, the base alone needs at least 40, 44 and 48 s for a Hulk, Broodmother or Dreadnought; a player 90, 100 and 110 s on the hide and half that on a weak point. Both add up, and openings count x2.5.
+- **Limits:** however strong the guns, the base alone needs at least about 40 to 50 s, depending on the kind (`grit`); a player 90, 100 and 110 s on the hide and half that on a weak point. Both add up, and openings count x2.5.
 - **It strikes first:** until its first blow has landed, or a good shot has stopped it, a mini-boss braces: under 40% health only a tenth of the damage counts. Hurt it on the way in and it hurries.
 - **Stagger:** 4% of its health into the weak spot during a windup stops the attack, not more often than every 12 s. Stunned or kneeling, it takes x2.5 from everything.
 - **Purse:** 20 seconds of what the village earns, and a full lens for a burning Dawn Engine. A group shares one purse.

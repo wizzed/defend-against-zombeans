@@ -42,6 +42,8 @@ static func relays() -> int: return Game.build.of_kind("relay").filter(func(r: B
 static func measure(job: Array) -> Array:
 	var b := Game.build; var s := Game.siren; var n: Variant = job[1]
 	if b == null or s == null: return [0, 1]
+	# What nobody here can do is nobody's job.
+	if Beans.everybody("lone") and (String(job[0]) in ["guns", "big"] or job[1] is String and DB.building(job[1]) != null and DB.building(job[1]).kind == "turret") or Beans.everybody("foreman") and String(job[0]) in ["gun", "mark"]: return [1, 1]
 	match String(job[0]):
 		"guns": return [b.of_kind("turret").size(), int(n)]
 		"big": return [_built(cfg().big), int(n)]
@@ -83,8 +85,8 @@ static func words(job: Array) -> Dictionary:
 		"tier": return {"g": "tier%d" % n, "t": "Call %s" % HudGoal.more(DB.tiers[int(n) - 1].name)}
 		"siren": return {"g": "horn", "t": "Siren to level %d" % n}
 		"hall": return {"g": "house", "t": "Town Hall to level %d" % n}
-		"auto": return {"g": "gear", "t": {"collect": "Loot picks itself up", "repair": "Walls mend themselves", "rebuild": "Ruins rebuild themselves", "upgrade": "Turrets upgrade themselves", "siren": "The Siren runs itself"}[String(n)]}
-		"jobs": return {"g": "gear", "t": "The village runs itself"}
+		"auto": return {"g": "gear", "t": {"collect": "Get help picking up coins", "repair": "Get help repairing", "rebuild": "Get help rebuilding", "upgrade": "Get help upgrading", "siren": "Get help with the Siren"}[String(n)]}
+		"jobs": return {"g": "gear", "t": "Get every helper"}
 		"ground":
 			# Zones fall in any order: the one that is next has a name, the ones after it are a number.
 			var o := Game.objectives

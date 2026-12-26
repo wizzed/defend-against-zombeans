@@ -524,7 +524,7 @@ func _shoot(q: Squad, s: Soldier, h: HordeManager, dt: float) -> void:
 	match s.kind:
 		"breacher":
 			for i in h.in_cone(s.pos, dir, s.reach, 26.0):
-				h.damage(i, s.shot, 0, HordeManager.Src.UNIT)
+				h.damage(i, s.punch(), 0, HordeManager.Src.UNIT)
 				if i >= 0:
 					var ex := h.px[i] - s.pos.x; var ez := h.pz[i] - s.pos.z; var l := sqrt(ex * ex + ez * ez) + 0.1
 					h.push(i, ex / l * 8.0, ez / l * 8.0)
@@ -535,11 +535,11 @@ func _shoot(q: Squad, s: Soldier, h: HordeManager, dt: float) -> void:
 		"rocketeer":
 			var flight := clampf(sqrt(d2) / 45.0, 0.25, 0.8)
 			var at := p + h.vel_of(s.target) * flight; at.z = maxf(at.z, h.veil_z + 1.0); at.y = _ground(at)
-			rockets.launch(m, at, flight, 1.2, TurretShells.Kind.ROCKET, 3.5, s.shot, HordeManager.Src.UNIT, 0, 5.0, q.level)
+			rockets.launch(m, at, flight, 1.2, TurretShells.Kind.ROCKET, 3.5, s.punch(), HordeManager.Src.UNIT, 0, 5.0, q.level)
 			if fx: fx.muzzle(m, dir, 1.4 + 0.3 * q.level)
 			_sfx(&"fire_rocketpod", s.pos)
 		_:
-			h.damage(s.target, s.shot, 0, HordeManager.Src.UNIT)
+			h.damage(s.target, s.punch(), 0, HordeManager.Src.UNIT)
 			if Game.turrets:
 				# Same pools as the turrets, so a full garrison never eats into the players' own effects.
 				var art := Game.turrets.art; var ice := Color(0.75, 0.9, 1.0)

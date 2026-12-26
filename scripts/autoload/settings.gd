@@ -27,7 +27,7 @@ var values := {
 	# Alone, the Armory and the Siren console stop the world. With friends it never stops.
 	"pause_shopping": true,
 	"sound_in_background": true,
-	"player_name": "Bean", "hand_color": 0, "banner": 0,
+	"player_name": "Bean", "hand_color": 0, "bean": "plain", "banner": 0,
 }
 ## A small screen, a small battery and a small graphics chip.
 const DECK := {"shadows": 1, "render_scale": 0.8, "glow": true, "fog": true, "detail": 1, "max_fps": 40, "auto_quality": false}

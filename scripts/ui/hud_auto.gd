@@ -71,8 +71,7 @@ func _once(what: String) -> bool:
 	return true
 func _on_running(on: bool) -> void:
 	if on and _once("all"):
-		Game.hud.banner("HANDS FREE", "The village runs itself. Shoot to win sooner.", UI.GOLD, "crown", 5)
-		Game.hud.toast("[watch] Sit back and watch from above" if not Pad.active else "[pause] then Watch the village: see it from above", UI.GOLD)
+		Game.hud.toast("[watch] See your village from above" if not Pad.active else "[pause] then Watch the village: see it from above", UI.GOLD)
 
 func _process(dt: float) -> void:
 	clock += dt
@@ -187,7 +186,7 @@ func _small(ci: RID, x: float, w: float) -> void:
 	var note := _note(); var all := Game.auto != null and Game.auto.running(); var stuck := Game.auto != null and Game.auto.waiting()
 	if all or stuck:
 		Glyphs.draw(ci, "warn" if stuck else "check", Vector2(x + 26, 20), 26, UI.GOLD if stuck else UI.GREEN, 3.0)
-		UI.text(ci, Vector2(x + 48, 20), "Village waits" if stuck else "Village runs itself", 20, UI.CREAM, 0, UI.black)
+		UI.text(ci, Vector2(x + 48, 20), "Helpers wait" if stuck else "All helpers at work", 20, UI.CREAM, 0, UI.black)
 	else:
 		for k in _jobs.size(): Glyphs.draw(ci, ICON.get(_jobs[k].id, "gear"), Vector2(x + 26 + k * 37, 20), 27, _tint(_jobs[k]), 2.5); _lamp(ci, Vector2(x + 36 + k * 37, 30), _jobs[k])
 	if note != "": UI.text(ci, Vector2(x + 16, 47), note, _fit(note, 17, w - 30.0), UI.GOLD)
@@ -196,7 +195,7 @@ func _small(ci: RID, x: float, w: float) -> void:
 static func rows(ci: RID, r: Rect2, jobs: Array, cols: int) -> void:
 	var n := 0
 	for j: Dictionary in jobs: n += int(j.on)
-	var stuck := Game.auto != null and Game.auto.waiting(); var head := "Village waits" if stuck else "Village runs itself" if n == jobs.size() else "Runs itself"
+	var stuck := Game.auto != null and Game.auto.waiting(); var head := "Helpers wait" if stuck else "All helpers at work" if n == jobs.size() else "Helpers"
 	UI.text(ci, r.position + Vector2(16, 21), head, 20, UI.GOLD if stuck else UI.CREAM, 0, UI.black)
 	UI.text(ci, r.position + Vector2(r.size.x - 16, 21), "%d of %d" % [n, jobs.size()], 20, UI.GOLD if n > 0 else UI.MUTE, 2, UI.black)
 	@warning_ignore("integer_division")

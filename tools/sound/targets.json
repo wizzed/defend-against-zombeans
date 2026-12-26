@@ -1691,6 +1691,24 @@
 "loop": false,
 "fast": false
 },
+"miniboss_roar_burrower": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.9,
+"lufs": -10.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
+"miniboss_roar_juggler": {
+"dir": "sfx",
+"n": 2,
+"sec": 1.9,
+"lufs": -10.6,
+"channels": 1,
+"loop": false,
+"fast": false
+},
 "miniboss_roar_dreadnought": {
 "dir": "sfx",
 "n": 2,
