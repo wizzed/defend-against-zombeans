@@ -24,6 +24,7 @@
 {"id":"gate","name":"Reinforced Gate","cat":4,"size":[4,2],"h":2.1,"art":[1,0.8,1],"cost":{"usd":115},"hp":[600,1200,2000],"kind":"gate","desc":"Opens for friends, never for zombeans."},
 {"id":"steel_wall","name":"Steel Bunker Wall","cat":4,"size":[4,2],"h":2.1,"art":[1,0.7,1],"cost":{"usd":240},"hp":[1500,3000,5000],"kind":"wall","acid_resist":0.7,"desc":"Tough. Acid does nothing to it."},
 {"id":"titan_wall","name":"Titan Bastion Wall","cat":4,"size":[4,2],"h":3.15,"art":[1,0.7,1],"cost":{"usd":1380},"hp":[4500,9000,16000],"kind":"wall","acid_resist":0.8,"blast_resist":1.0,"desc":"The toughest wall. Low guns can't shoot over it."},
+{"id":"platform","name":"Lookout Platform","cat":4,"size":[4,4],"h":5,"cost":{"usd":220},"hp":[900,1700,3000],"kind":"platform","desc":"Walk into a ladder to climb up and shoot over your turrets."},
 {"id":"spikes","name":"Spike Strip","cat":4,"size":[4,4],"h":0.4,"cost":{"usd":60},"hp":[350,600,900],"kind":"hazard","outside":6,"wear":1.0,"dps":[16,22,30],"slow":0.1,"walkable":true,"desc":"Hurts everyone who stands on it."},
 {"id":"tar_pit","name":"Tar Pit","cat":4,"size":[4,4],"h":0.2,"cost":{"usd":240},"hp":[450,700,1000],"kind":"hazard","outside":6,"wear":0.3,"dps":[0,0,0],"slows":[0.50,0.58,0.66],"walkable":true,"desc":"Slows them. Fire burns twice as hot here."},
 {"id":"grinder","name":"Sawblade Grinder","cat":4,"size":[4,2],"h":0.8,"cost":{"usd":780},"hp":[750,1300,2000],"kind":"hazard","outside":6,"wear":0.5,"dps":[110,155,205],"slow":0.15,"walkable":true,"desc":"Saws in the floor. Cuts through armor."},

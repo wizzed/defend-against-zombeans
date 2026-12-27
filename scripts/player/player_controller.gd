@@ -369,6 +369,10 @@ func _physics_process(dt: float) -> void:
 		_jump_buf = 0.0; _coyote = 0.0
 		velocity.y = JUMP_V * sqrt(Boons.mult(&"jump")); rig.jump()
 		Audio.play(&"jump", -6.0)
+	elif _on_ladder(wish):
+		if not _climb: _climb = true; _rung = 0.0; Audio.play(&"jump", -12.0)
+		velocity.y = LADDER; _launch_t = 0.0; _rung -= dt
+		if _rung <= 0.0: _rung = 0.2; Audio.play(&"step", -9.0, Audio.dice.randf_range(1.05, 1.15))
 	elif not on_floor:
 		if b.get("hover", false) and pressed("jump") and velocity.y < 2.5 and hover > 0.0 and can_act():
 			hovering = true; hover -= dt
@@ -379,6 +383,7 @@ func _physics_process(dt: float) -> void:
 			# Letting go early makes a shorter hop.
 			if velocity.y > 2.5 and _launch_t <= 0.0 and not pressed("jump") and not virtual_input: g *= 1.7
 			velocity.y = maxf(velocity.y - g * dt, -38.0)
+	if _climb and not _on_ladder(wish): _climb = false; velocity.y = minf(velocity.y, 3.0)   # over the edge, not into the sky
 	if on_floor: hover = minf(HOVER_MAX, hover + dt * 1.4)
 	var fall := velocity.y
 	_step_up(dt, on_floor)
@@ -404,6 +409,19 @@ func _physics_process(dt: float) -> void:
 	_interact(dt); _wrench_sell(dt); _stop_key(dt)
 	_build_input(dt)
 	weapons.tick(dt)
+
+## Lookout Platforms have a ladder in the middle of every side: walk into one and up you go. Let go or turn away and you drop off.
+const LADDER := 5.2
+var _climb := false; var _rung := 0.0
+func _on_ladder(wish: Vector3) -> bool:
+	if Game.build == null or wish.length_squared() < 0.04 or not can_act() or build_mode: return false
+	for b: Building in Game.build.of_kind("platform"):
+		if absf(b.position.x - global_position.x) > 4.0 or absf(b.position.z - global_position.z) > 4.0: continue
+		var at := b.global_transform.affine_inverse() * global_position; var to := b.global_basis.inverse() * wish.normalized(); var half := b.data.size * 0.5
+		if at.y > b.height() + 0.02 or at.y < -1.5: continue
+		for q: Array in [[absf(at.x) - half.x, at.z, -signf(at.x) * to.x], [absf(at.z) - half.y, at.x, -signf(at.z) * to.z]]:
+			if q[0] > 0.0 and q[0] < 0.62 and absf(q[1]) < 0.8 and q[2] > 0.45: return true
+	return false
 
 func _dash(wish: Vector3) -> void:
 	dash_cd = DASH_CD; _dash_t = DASH_TIME; _slip_t = DASH_SLIP; _plow_t = 0.0

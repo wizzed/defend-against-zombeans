@@ -31,7 +31,7 @@ func aim_at(i: int, high := 0.0) -> void:
 	p.bot_look(atan2(-to.x, -to.z), atan2(to.y, Vector2(to.x, to.z).length()))
 
 func _ready() -> void:
-	GameState.reset(11)
+	BuildSystem.homes = false; GameState.reset(11)
 	var w := GameWorld.new(); add_child(w)
 	p = Game.player; h = Game.horde; p.virtual_input = true
 	check(p.weapons != null and p.camera != null, "player is ready right after the world")

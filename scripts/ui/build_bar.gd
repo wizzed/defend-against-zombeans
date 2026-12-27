@@ -243,7 +243,7 @@ static func stats(d: BuildingData) -> Array:
 		if t.has("ramp"): put.call("When hot", [t.ramp], "x%s")
 		if t.has("armor_ignore"): put.call("Ignores armor", pct.call(t.armor_ignore), "%s%%")
 		if t.fx != "shell" and d.h < 4.5: put.call("Shoots over", "walls up to %sm" % snappedf(d.h, 0.1))
-	if BuildSystem.is_wall(d): put.call("Height", d.raw.get("heights", d.h), "%sm")
+	if BuildSystem.is_wall(d) or d.kind == "platform": put.call("Height", d.raw.get("heights", d.h), "%sm")
 	if d.p("dps", null) is Array and float(d.raw.dps[0]) > 0:
 		put.call("Damage/s each", d.raw.dps); put.call("Bites at once", int(d.size.x * d.size.y / 4.0 * HordeManager.BITE))
 	if d.raw.has("slows"): put.call("Slow", d.raw.slows.map(func(v: float) -> int: return roundi(v * 100)), "%s%%")

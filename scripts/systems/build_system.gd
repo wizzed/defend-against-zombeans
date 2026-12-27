@@ -883,7 +883,7 @@ func _after_change() -> void:
 
 ## A relay works like a pylon: machines run in the village and inside the circle of a standing relay, wherever that stands.
 ## When it falls, everything only it kept running goes dark until there is a relay again. These need nobody's power.
-const FREE: Array[String] = ["wall", "gate", "hazard", "core", "siren", "relay", "dawn"]
+const FREE: Array[String] = ["wall", "gate", "hazard", "core", "siren", "relay", "dawn", "platform"]
 static func thirsty(d: BuildingData) -> bool: return not d.kind in FREE and not d.preplaced and not mains
 ## Test benches measure single machines on an empty field: with this on, everything has power.
 static var mains := false
@@ -971,6 +971,7 @@ static func _solid(d: BuildingData) -> bool: return not d.walkable or d.id == "m
 
 func _make_body(b: Building) -> void:
 	if not _solid(b.data): return
+	if b.data.kind == "platform": _scaffold(b); return
 	var sides: Array[float] = [0.0]
 	var size := Vector3(b.data.size.x, b.height() + 0.6, b.data.size.y)
 	# A little inside the model, and never so wide that nobody fits between two that stand side by side. Walls leave no gap.
@@ -991,6 +992,21 @@ func _make_body(b: Building) -> void:
 	for i in sides.size():
 		var c: CollisionShape3D = b.body.get_child(i)
 		c.shape = _bodies[key]; c.position = Vector3(sides[i], b.height() * 0.5 - 0.3, 0)
+
+## A platform is a deck on four legs, with a ladder on each side: you see, shoot and walk through below. The deck fills its whole
+## field, so a row of them is one long deck.
+func _scaffold(b: Building) -> void:
+	if b.body: return
+	b.body = StaticBody3D.new(); b.body.collision_layer = LAYER_BUILDING; b.body.collision_mask = 0; b.body.set_meta(&"uid", b.uid); var top := b.height(); var w := b.data.size.x
+	var put := func(size: Vector3, at: Vector3) -> void:
+		var key := "platform_%s" % size
+		if not _bodies.has(key): var s := BoxShape3D.new(); s.size = size; _bodies[key] = s
+		var c := CollisionShape3D.new(); c.shape = _bodies[key]; c.position = at; b.body.add_child(c)
+	put.call(Vector3(w, 0.4, w), Vector3(0, top - 0.2, 0))
+	for sx: int in [-1, 1]:
+		for sz: int in [-1, 1]: put.call(Vector3(0.36, top, 0.36), Vector3(sx * 1.78, top * 0.5 - 0.3, sz * 1.78))
+		put.call(Vector3(0.12, top, 0.8), Vector3(sx * (w * 0.5 - 0.08), top * 0.5 - 0.1, 0)); put.call(Vector3(0.8, top, 0.12), Vector3(0, top * 0.5 - 0.1, sx * (w * 0.5 - 0.08)))
+	b.add_child(b.body)
 
 static func _slim(w: float, art: float) -> float: return maxf(0.4, minf(w * art - 0.2, w - 0.84))
 
