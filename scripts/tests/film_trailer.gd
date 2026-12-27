@@ -53,7 +53,7 @@ func _bell() -> void:
 func _build() -> void:
 	Economy.bank = {"usd": 5200}; _mood("low"); wake(); for k in 9: if k != 4: _put("wood_wall", -32.0 + k * 8.0, -26.0, 1)
 	p.teleport(ground(2, -10)); begin(); _pack(60, -60.0, -95.0, 18.0, [0, 0, 1]); gaze_to(0.0, -0.05, 1.0); await pause(0.6)
-	await build("watchtower", Vector3(-5, 0, -19)); await pause(0.7); await build("gatling", Vector3(5, 0, -19)); await pause(0.7); await build("tesla", Vector3(0, 0, -17)); done_building(); await pause(1.5)
+	await build("watchtower", Vector3(-6, 0, -17)); await pause(0.3); await build("gatling", Vector3(6, 0, -17)); await pause(0.3); await build("tesla", Vector3(0, 0, -15)); await pause(0.5); done_building(); await pause(1.5)
 
 ## A village becomes a fortress while the camera drifts past.
 func _grow() -> void:

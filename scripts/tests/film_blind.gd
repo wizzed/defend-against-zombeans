@@ -167,7 +167,9 @@ func build(id: String, at: Vector3, browse := 0) -> Building:
 	var got: Building = null; var spot := legal(id, at)
 	for tries in 4:
 		if spot == Vector3.INF or p.downed: break
-		await _near(spot); gaze(spot, 1.3); await pause(0.75); var before := b._next_uid
+		if p.overhead: pointer = true; await point(p.camera.unproject_position(spot)); await pause(0.2)  # From above the mouse does it.
+		else: await _near(spot); gaze(spot, 1.3); await pause(0.75)
+		var before := b._next_uid
 		p.bot_press("fire"); await pause(0.25)
 		if b._next_uid > before: got = b.buildings.get(before); break
 		spot = legal(id, spot + Vector3(dice.randf_range(-3, 3), 0, dice.randf_range(-3, 3)))
