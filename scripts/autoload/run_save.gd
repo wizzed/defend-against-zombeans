@@ -1,7 +1,8 @@
 extends Node
 ## Save and continue. One slot for solo runs, user://run.save, gone when the run ends or another one starts. Co-op has
 ## its own, COOP: the host writes it, and so does the next in line with every copy it gets (host_move.gd), so that a run
-## survives whoever drops out. And one checkpoint per Siren level, for the defeat screen: back_points() and RunFlow.back_to().
+## survives whoever drops out. A fallen Town Hall is the end:
+## nothing brings a lost run back.
 ##
 ## The save is the late-join snapshot (Net.snapshot) plus what only a host knows. For the second part every system
 ## may offer two small methods, both optional:
@@ -15,7 +16,6 @@ const PATH := "user://run.save"
 const BACKUP := PATH + ".bak"
 const TEMP := PATH + ".tmp"
 const COOP := "user://coop.save"
-const LEVEL := "user://level%d.save"
 const MAGIC := 0x535A4D4F  ## "OMZS"
 ## Bump when an old save can no longer be read. New optional keys do not need it, but moving scenery does:
 ## salvage is stored by index.
@@ -42,11 +42,12 @@ var _task := -1
 var _ok := true
 ## Seed of the run in the co-op slot, if this session wrote it.
 var _coop_seed := -1
-var _level := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	GameState.phase_changed.connect(_on_phase)
+	# Checkpoints of older versions: there is no way back after a defeat any more.
+	for l in range(2, 7): if exists("user://level%d.save" % l): erase("user://level%d.save" % l)
 
 ## Bots, tests and captures leave the slot alone unless they ask for it with --save.
 func enabled() -> bool: return not Game.automated() or Game.flag("save")
@@ -81,7 +82,6 @@ func _process(_dt: float) -> void:
 		if p: save_now()
 		else: fresh = false
 	if p: return
-	if not Net.online and Game.siren and Game.siren.level > _level and unfit() == "": _level = Game.siren.level; _checkpoint()
 	if GameState.run_time >= _due: _due = GameState.run_time + EVERY; save_now()
 	# Killing the program is no way out of a lost fight either.
 	var hall := Game.build.town_hall if Game.build else null
@@ -99,13 +99,11 @@ func _on_phase(p: GameState.Phase) -> void:
 	match p:
 		GameState.Phase.PLAYING:
 			saved_at = -1.0; _due = EVERY; _danger = false; _ok = true; fresh = false
-			_level = 1
 			# Asked for in the menu. A co-op run leaves the solo slot alone, and the other way round.
-			if not loading and enabled() and Net.is_host(): erase(_here()); if not Net.online: _forget_levels()
+			if not loading and enabled() and Net.is_host(): erase(_here())
 		GameState.Phase.DEFEAT, GameState.Phase.VICTORY:
 			if not enabled(): return
 			if p == GameState.Phase.DEFEAT: Records.note_furthest()
-			elif not Net.online: _forget_levels()
 			if not Net.online or Net.is_host() or _coop_seed == GameState.run_seed: erase(_here())
 
 func _here() -> String: return COOP if Net.online else PATH
@@ -126,16 +124,6 @@ func save_now(wait := false) -> bool:
 	_task = WorkerThreadPool.add_task(_write.bind(raw, _here()), true, "Save the run")
 	if wait: _join()
 	return true
-
-func _checkpoint() -> void:
-	if _level < 2 or not enabled(): return
-	_join(); _task = WorkerThreadPool.add_task(_write.bind(var_to_bytes(gather()), LEVEL % _level), true, "Save a checkpoint")
-## Siren levels the player can go back to after a defeat, lowest first.
-func back_points() -> Array[int]:
-	var out: Array[int] = []
-	for l in range(2, 7): if exists(LEVEL % l): out.append(l)
-	return out
-func _forget_levels() -> void: for l in back_points(): erase(LEVEL % l)
 
 ## The next in line keeps what the host sent. make runs on a worker thread and returns the packed run, empty when it is no good.
 func keep_copy(make: Callable) -> void:
@@ -299,7 +287,7 @@ func restore(d: Dictionary, again := true) -> bool:
 	var ok := Game.world != null and Game.world.is_node_ready() and Game.player != null
 	if ok: _apply(d); ok = _whole(d)
 	loading = false
-	if ok: GameState.continued = int(d.head.continued) + int(again); _level = Game.siren.level
+	if ok: GameState.continued = int(d.head.continued) + int(again)
 	return ok
 
 func _apply(d: Dictionary) -> void:

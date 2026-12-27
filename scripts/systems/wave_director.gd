@@ -10,22 +10,17 @@ signal front_opened(bearing: float, lure: bool)
 signal surge
 
 const CURVE: Array[Vector2] = [Vector2(0, 0.25), Vector2(10, 0.6), Vector2(20, 1.3), Vector2(30, 2.2), Vector2(50, 4.0),
-	Vector2(80, 7.0), Vector2(100, 9.3), Vector2(120, 13.5), Vector2(160, 23.0), Vector2(200, 36.0), Vector2(240, 54.0),
-	Vector2(270, 76.0), Vector2(300, 102.0), Vector2(350, 145.0), Vector2(400, 183.0), Vector2(450, 213.0), Vector2(500, 236.0),
-	Vector2(600, 270.0), Vector2(700, 300.0), Vector2(900, 345.0), Vector2(1200, 360.0)]
+	Vector2(80, 7.0), Vector2(100, 9.3), Vector2(120, 15.0), Vector2(160, 30.0), Vector2(200, 50.0), Vector2(240, 80.0),
+	Vector2(270, 115.0), Vector2(300, 155.0), Vector2(350, 220.0), Vector2(400, 290.0), Vector2(450, 350.0), Vector2(500, 400.0),
+	Vector2(600, 460.0), Vector2(700, 510.0), Vector2(900, 580.0), Vector2(1200, 600.0)]
 ## Spawn points per kill by tier. HP climbs faster than this and coins climb too:
 ## $8, $21, $47, $85, $117 per point, so bravery always pays.
 const COST: Array[float] = [1.0, 1.15, 1.6, 2.6, 6.0]
 ## Mean cost of the mix a sensible player runs at each volume. Dividing by it calibrates CURVE.
 const TYPICAL: Array[Vector2] = [Vector2(0, 1.0), Vector2(100, 1.015), Vector2(200, 1.12), Vector2(300, 1.5), Vector2(450, 1.95), Vector2(900, 1.98)]
-## The valley needs time to wake to a volume it has never heard: points per second into new
-## territory (or this share of the current volume, whichever is more). Known volumes return fast.
-const WAKE := 1.2
-const WAKE_SHARE := 0.008
-const WAKE_KNOWN := 30.0
 ## Most bodies alive at once: enough for the whole walk from the portal, which is run at 150% at its start and walked at its end. About a third above what a coping defense ever sees, so when a base
 ## stops coping the siege levels off instead of growing until nothing could save it.
-const LIVE: Array[Vector2] = [Vector2(0, 14), Vector2(10, 30), Vector2(50, 170), Vector2(100, 330), Vector2(120, 440), Vector2(180, 900), Vector2(240, 1800), Vector2(300, 2900), Vector2(350, 4000), Vector2(450, 5600), Vector2(500, 6500), Vector2(600, 7300), Vector2(900, 7400)]
+const LIVE: Array[Vector2] = [Vector2(0, 14), Vector2(10, 30), Vector2(50, 170), Vector2(100, 330), Vector2(120, 440), Vector2(180, 1100), Vector2(240, 2300), Vector2(300, 3700), Vector2(350, 4700), Vector2(450, 6100), Vector2(500, 6700), Vector2(600, 7300), Vector2(900, 7400)]
 ## Zombies step out behind the veil line, between these two depths.
 static var SPAWN_NEAR: float:
 	get: return Terrain.DREAD - 7.0
@@ -74,6 +69,10 @@ var _look_t := 0.0
 var _told_flood := 0.0
 var _pinned := 0
 var spawned_bodies := 0
+## How many a second really came lately (host), for a console that promises no more than it gives.
+var real := 0.0
+var _real_n := 0
+var _real_t := 0.0
 var _tide_t := 0.0
 var _was_surge := false
 var _owed := PackedFloat32Array([0, 0, 0, 0, 0])
@@ -184,6 +183,8 @@ func _lure_bonus() -> float: return minf(_lure_share() * 0.4, 0.3)
 func _physics_process(dt: float) -> void:
 	_fly_orbs(dt); _hiss(dt); _announce_rise(); land_z = _land_line()
 	if not Net.is_host() or Game.horde == null or Game.siren == null: return
+	_real_t += dt
+	if _real_t >= 2.0: real = lerpf(real, (spawned_bodies - _real_n) / _real_t, 0.4); _real_n = spawned_bodies; _real_t = 0.0
 	_lure_t -= dt
 	if _lure_t <= 0.0: _lure_t = 1.0; _read_lures()
 	_drive_spitters(dt)
@@ -197,16 +198,9 @@ func _physics_process(dt: float) -> void:
 	_advance_fronts(dt, v)
 	_emit(dt, dial, v)
 
-## Turning down works at once. Turning up past anything heard before builds over seconds, so
-## a greedy step is felt coming instead of arriving as a wall. What comes on top of the dial (Overdrive, a player near the
-## portal) hits at once and is gone at once.
-func _listen(v: float, dt: float) -> float:
-	if v <= 0.0 or Game.siren.dead: heard = 0.0; return 0.0
-	if v <= heard: heard = v
-	else:
-		heard = maxf(heard, minf(v, 30.0))
-		heard = minf(v, heard + dt * (WAKE_KNOWN if heard < known else maxf(WAKE, heard * WAKE_SHARE)))
-	known = maxf(known, heard)
+## The horde answers the dial at once, up as well as down (user): no build-up, the full rate from the first moment.
+func _listen(v: float, _dt: float) -> float:
+	heard = 0.0 if Game.siren.dead else maxf(v, 0.0); known = maxf(known, heard)
 	return heard
 
 ## Dial just left zero: something must happen while the player is still looking at the horn.
@@ -216,8 +210,8 @@ func _open_night(_v: float) -> void:
 
 func _advance_fronts(dt: float, v: float) -> void:
 	_tide_t += dt
-	# Two beating sines: long swells with an uneven rhythm, mean 1. Loud sirens never let up as much.
-	var deep := lerpf(0.62, 0.38, clampf(v / 500.0, 0.0, 1.0)); var period := lerpf(46.0, 30.0, clampf(v / 500.0, 0.0, 1.0))
+	# Two beating sines: long swells with an uneven rhythm, mean 1. From 400 on they come without a gap (user).
+	var deep := lerpf(0.62, 0.1, clampf((v - 60.0) / 340.0, 0.0, 1.0)); var period := lerpf(46.0, 30.0, clampf(v / 500.0, 0.0, 1.0))
 	if full: deep *= FLOOD_LULL
 	tide = 1.0 + deep * sin(_tide_t * TAU / period) + deep * 0.4 * sin(_tide_t * TAU / (period * 0.37) + 1.0)
 	var high := tide > 1.0 + deep * 0.9
@@ -294,8 +288,8 @@ func _emit(dt: float, dial: float, v: float) -> void:
 		if f.lure >= 0: f.acc += points * share * float(_lures[f.lure].density) / maxf(_raw_density(), 0.01)
 		else: f.acc += points * (1.0 - share) * _swell(f) * stampede_share(f) / total
 	var cost := mean_cost(mix)
-	# Clumps, not drizzle: bank until a whole rank can step out together.
-	var rank := clampf(kps * 0.55 / maxf(1.0, fronts.size() * 0.5), 1.0, 36.0)
+	# Clumps, not drizzle: bank until a whole rank can step out together. On a full field ranks get smaller, so that no gate goes quiet.
+	var rank := clampf(kps * maxf(gate, 0.1) * 0.55 / maxf(1.0, fronts.size() * 0.5), 1.0, 36.0)
 	for f in fronts:
 		if f.acc >= rank * cost * (0.7 + 0.6 * fposmod(f.ph * 7.0, 1.0)): _rank(f, v, mix)
 
@@ -322,7 +316,7 @@ func _raw_density() -> float:
 	for l in _lures: s += l.density
 	return s
 ## Fronts take turns being the dangerous one.
-func _swell(f: Dictionary) -> float: return 1.0 if full else 0.25 + maxf(0.0, sin(f.t * 0.32 + f.ph)) * 1.5
+func _swell(f: Dictionary) -> float: return 1.0 if full else lerpf(0.25 + maxf(0.0, sin(f.t * 0.32 + f.ph)) * 1.5, 1.0, clampf((_now - 150.0) / 250.0, 0.0, 1.0))
 
 ## One rank of zombies, shoulder to shoulder, facing home.
 func _rank(f: Dictionary, v: float, mix: PackedInt32Array) -> void:

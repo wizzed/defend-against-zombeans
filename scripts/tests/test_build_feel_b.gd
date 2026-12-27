@@ -57,13 +57,13 @@ func _fix() -> void:
 
 func _group() -> void:
 	var at := Vector3(-14, 0, row_z()); order("wood_wall", at, 0, 0, 7); var t1 := b.place_free("watchtower", ground(-1, row_z() + 6)); var t2 := b.place_free("watchtower", ground(1, row_z() + 6)); await steps(3)
-	var w := walls(); up(w[0]); up(w[1], 2); p.teleport(ground(0, row_z() + 13)); p.select_building("wood_wall"); await secs(0.3); face(w[5].center()); await secs(0.4)
+	var w := walls(); up(w[0]); up(w[1], 2); p.teleport(ground(0, row_z() + 13)); p.select_building("wood_wall"); await secs(0.3); await over(w[5].position); await secs(0.4)
 	check(p.orders.name == "this line" and p.orders.up.total == 6, "aimed at the line: 6 of 7 can go up (%s, %d)" % [p.orders.name, p.orders.up.total]); var was := purse(); p.bot_hold("build_upgrade", true); await secs(0.6); p.bot_hold("build_upgrade", false); await steps(3)
 	var levels := walls().map(func(x: Building) -> int: return x.level); check(levels == [3, 3, 2, 2, 2, 2, 2], "one level each %s" % str(levels)); var c1 := DB.building("wood_wall").upgrade_cost(1); var c2 := DB.building("wood_wall").upgrade_cost(2); check(int(spent(was).usd) == 5 * int(c1.usd) + int(c2.usd), "for the sum of the single prices ($%d)" % spent(was).usd); check(t1.level == 1 and t2.level == 1, "towers are left alone")
 	# Money for some: weakest first.
 	for x in walls(): b._set_level(x, 1)
 	b._set_level(walls()[0], 2); Economy.bank = {"usd": int(c1.usd) * 2 + 1}; cmd(&"build", &"cmd_upgrade_many", [BuildPlan.uids(walls())]); levels = walls().map(func(x: Building) -> int: return x.level); check(levels == [2, 2, 2, 1, 1, 1, 1] and Economy.bank.usd == 1, "short of money: weakest first, whole levels only %s, $%d left" % [levels, Economy.bank.usd])
-	rich(); face(t1.center()); await secs(0.4); check(p.orders.name == "every Watchtower in view" and p.orders.up.total == 2, "aimed at a tower: %s, %d" % [p.orders.name, p.orders.up.total])
+	rich(); await over(t1.position); await secs(0.4); check(p.orders.name == "every Watchtower in view" and p.orders.up.total == 2, "aimed at a tower: %s, %d" % [p.orders.name, p.orders.up.total])
 	was = purse(); cmd(&"build", &"cmd_upgrade_many", [PackedInt32Array([1, 2, 3, 99999, -4, t1.uid, t1.uid, t1.uid])]); check(b.town_hall.level == 1 and t1.level == 2 and same(spent(was), DB.building("watchtower").upgrade_cost(1)), "the hall, strangers and repeats in the list do nothing")
 
 func _move() -> void:
@@ -93,7 +93,7 @@ func _move() -> void:
 	# The front falls back again.
 	b.grace = 0.0  # The 20 s it holds are test_objectives' business.
 	for x: Building in b.of_kind("relay").duplicate(): b.damage(x.uid, 1e6)
-	await steps(6); plan = b.plan.plan_move(null); check(plan.dz > 8.0 and plan.why == "", "relays lost: pull back %d m" % plan.dz); was = purse(); cmd(&"build", &"cmd_move_line", [0]); check(same(spent(was), plan.cost) and walls().any(func(x: Building) -> bool: return x.position.z == row_z()), "which works the same way")
+	await steps(6); plan = b.plan.plan_move(null); check(plan.dz == 0.0 and plan.why != "", "relays lost: the front stays where the flags were (%s)" % plan.why); was = purse(); cmd(&"build", &"cmd_move_line", [0]); check(same(spent(was), plan.cost) and walls().any(func(x: Building) -> bool: return x.position.z == row_z()), "which works the same way")
 	var over_top := 0; for x in walls(): for y in walls(): if x.uid < y.uid and BuildSystem.boxes_touch(x.position, x.data.size, x.yaw(), y.position, y.data.size, y.yaw(), 0.4): over_top += 1
 	check(over_top == 0, "nothing landed inside anything else (%d)" % over_top)
 

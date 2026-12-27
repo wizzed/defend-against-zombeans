@@ -86,6 +86,7 @@ func _ready() -> void:
 	move = HostMove.new(); move.name = "HostMove"; add_child(move)
 	crew = CrewLog.new(); crew.name = "CrewLog"; add_child(crew)
 	lan = LanFinder.new(); lan.name = "LanFinder"; add_child(lan)
+	GameState.phase_changed.connect(_on_phase)
 	door = NetDoor.new(); door.name = "NetDoor"; add_child(door)
 	_from_command_line.call_deferred()
 
@@ -342,9 +343,11 @@ func _rpc_hello(protocol: int, ver: String, data: int, player: String, color: in
 		kick(peer, "Different versions: the host has %s, you have %s." % [version(), ver.left(16)]); return
 	if data != data_hash():
 		kick(peer, "Your game data differs from the host's. Reinstall or remove mods."); return
+	if finished(): _refuse(peer); return
 	var id := _id_of(key)
 	await _clear_seat(id)
 	if not online or not is_host() or not peer in multiplayer.get_peers() or _keys.has(peer): return  # Things change while we wait.
+	if finished(): _refuse(peer); return
 	_keys[peer] = id
 	var one := _person(id, clean_name(player))
 	# Throwing the key away does not help: no new faces from that address either, until the host lets them in.
@@ -361,6 +364,21 @@ func _rpc_hello(protocol: int, ver: String, data: int, player: String, color: in
 	roster[peer] = {"name": one.name, "color": color, "ready": false, "slot": slot, "in_run": false}
 	_rpc_welcome.rpc_id(peer, roster, lobby, session)
 	_push_roster()
+
+## Won or lost: this game is over. Whoever is still there looks at the card at the end, nobody comes in any more. The door opens again
+## with the lobby or the next game.
+func finished() -> bool: return not session.is_empty() and GameState.phase in [GameState.Phase.VICTORY, GameState.Phase.DEFEAT]
+const OVER := "That game is over. You can join again when the host starts a new one."
+func _refuse(peer: int) -> void: _rpc_over.rpc_id(peer, GameState.run_seed); _drop.call_deferred(peer)
+@rpc("authority", "call_remote", "reliable", 0)
+func _rpc_over(which: int) -> void:
+	# No button leads back to it, and a copy of it from when we were next in line is no second chance either.
+	Records.forget_last_game(); var kept := RunSave.slot(RunSave.COOP)
+	if not kept.is_empty() and kept.why == "" and int(kept.data.net.state.seed) == which: RunSave.erase(RunSave.COOP)
+	if move.busy: move.refused = OVER
+	_fail(OVER)
+func _on_phase(_p: GameState.Phase) -> void: if online and finished(): Records.forget_last_game()
+func _note_host() -> void: if joined != "" and roster.has(1): Records.set_last_game(joined, roster[1].name)
 
 func _id_of(key: String) -> String: return (salt + key).sha256_text() if key.length() == 32 else ""
 ## Who comes there? Somebody who was here before and is gone now, by installation; {} for a new face.
@@ -521,7 +539,7 @@ func start_session(run_seed := 0, goal := 0, map := &"", kept := {}, size := &""
 func _rpc_start(s: Dictionary) -> void: _begin(s)
 
 func _begin(s: Dictionary) -> void:
-	session = s; Talents.begin(s.get("talents", {})); Beans.begin(s)
+	session = s; Talents.begin(s.get("talents", {})); Beans.begin(s); _note_host()
 	_old_world = Game.world.get_instance_id() if Game.world else 0
 	_hosting_world = false; _sent_ready = false
 	synced = is_host()
@@ -541,7 +559,7 @@ func end_session() -> void:
 	for p in roster: roster[p].in_run = false; roster[p].ready = false
 	if online: _push_roster()
 @rpc("authority", "call_remote", "reliable", 0)
-func _rpc_end() -> void: _end_run()
+func _rpc_end() -> void: _end_run(); _note_host()
 func _end_run() -> void:
 	session = {}; synced = is_host()
 	horde_sync.stop(); run_sync.stop(); move.reset()

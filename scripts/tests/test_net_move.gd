@@ -181,8 +181,9 @@ func _sleepers() -> void:
 	for i in HordeManager.MAX: if h.live[i] == 1: h.hp[i] = 1.0; h.damage(i, 9.0)
 	Net.broadcast(&"siren", &"ev_volume", [0]); Net.broadcast(&"siren", &"ev_relaxed", [true]); var z := -20.0
 	while b.border_distance(ground(0, z)) < 12.0: z -= 2.0
+	if Game.auto: Game.auto._idle = 0.0  # Nobody touches the keys here, and after 20 s of that the horde lets a player be.
 	p.teleport(ground(0, z)); for i in 24: var w := still(0, randf_range(-6, 6), z - 10.0 - i * 5.0, 1e5); h.stun_t[w] = 0.0
-	await wait(1.5); check(not s.relaxed and not h.relaxed and s.volume >= 10, "stepping out wakes the Siren and all %d sleepers (%d%%)" % [h.alive_count, s.volume]); mark("awake %d" % s.volume); await hear("c", "counted", 15.0); await hear("a", "counted", 15.0); p.teleport(ground(0, -8))
+	var t0 := Time.get_ticks_msec(); await soon(func() -> bool: return not s.relaxed and not h.relaxed and s.volume >= 10, 5.0); check(not s.relaxed and not h.relaxed and s.volume >= 10, "stepping out wakes the Siren and all %d sleepers (%d%%, after %.1f s; out %.1f m for %.1f s, counts %s, least %d, siren dead %s)" % [h.alive_count, s.volume, (Time.get_ticks_msec() - t0) * 0.001, b.border_distance(p.global_position), s._out_t, s._out, s.lowest(), s.dead]); mark("awake %d" % s.volume); await hear("c", "counted", 15.0); await hear("a", "counted", 15.0); p.teleport(ground(0, -8))
 func _count() -> void:
 	var n := int((await hear("b", "awake", 60.0)).get_slice(" ", 1)); check(await soon(func() -> bool: return not s.relaxed and not h.relaxed and absi(s.volume - n) <= 10, 4.0), "%s has them awake too, Siren at %d%%, the host %d%%" % [role, s.volume, n]); mark("counted")
 

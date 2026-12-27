@@ -167,7 +167,7 @@ void vertex() {
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * sleepy) * (1.0 - 0.52 * sleepy); em *= 1.0 - 0.9 * sleepy;
 	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.45 + 0.2 * far); em += vec3(1.0, 0.22, 0.02) * p * (0.7 + 0.8 * far); }
 	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + VERTEX.y * 9.0)); }
-	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), chill); em += vec3(0.1, 0.25, 0.35) * chill * 1.54; }
+	if ((bits & 2) != 0) { c = mix(c, vec3(0.93, 0.95, 0.96), chill * 0.35); }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	// Everything that hugs the outline is gathered in edge; the pixel only has to know how close to the outline it is.
 	vec3 rim = flat_c * (0.22 + 0.5 * far + 0.45 * gloom) * (1.0 - sleepy) + vec3(2.2, 0.264, 1.21) * fresh;
@@ -181,8 +181,8 @@ void vertex() {
 	float fl = dying > 0.0 ? max(0.0, 0.5 - dying * 2.0) : flash;
 	// Under two hundred guns a whole crowd blinks at once: keep each blink well short of white.
 	float hit = fl * blink * (1.0 - 0.5 * far);
-	COLOR.rgb = mix(c, mix(flat_c, vec3(1.0), 0.6), hit * 0.55);
-	glow = em + vec3(hit * 0.22) + vec3(0.6, 0.072, 0.33) * fresh + woke * flat_c * 0.12 * far;
+	COLOR.rgb = mix(c, mix(flat_c, vec3(1.0, 0.94, 0.82), 0.5), hit * 0.42);
+	glow = em + vec3(0.12, 0.10, 0.07) * hit + vec3(0.6, 0.072, 0.33) * fresh + woke * flat_c * 0.12 * far;
 	edge = rim;
 }
 

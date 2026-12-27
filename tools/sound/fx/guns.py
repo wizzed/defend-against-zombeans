@@ -1,7 +1,7 @@
-"""The player's guns, round two. Real powder and real metal at the front, a cartoon gesture behind it.
-Every gun is one word said with the mouth. Built the same way each time, like in a studio:
-  snap (1 to 8 ms of powder) + body (a falling tone pushed into a tube) + breath (noise under a moving filter), both spoken through
-  a vowel (mouth) + metal (the mechanism, late and separate) -> glue (saturate, squeeze, shape) -> yard (one short shared space).
+"""The player's guns, round three: soft, because they never stop shooting.
+Every gun is still one word said with the mouth, but said quietly. Built the same way each time:
+  knock (a round falling tone) + air (a puff of noise under a closing lid), both spoken through a vowel (mouth)
+  -> soften (hardly any press, few highs) -> yard (one short shared space) + part (the mechanism, late, small and dull).
     python tools/sound/fx/guns.py [filter]      writes build/sound/out/sfx"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -54,144 +54,126 @@ def yard(x, mix=.15, size=1.0, d=.2, dark=2600):
         y = svf(h * 6 + white(d, g) * 1.1 * np.clip(t / (.02 * size), 0, 1) * 10 ** (-3 * t / d), dark * np.exp(-t / d * 1.6) + 250, .6); _yards[key] = hp(y, 110) / np.sqrt((y ** 2).sum())
     w = fftconvolve(x, _yards[key]); w[:len(x)] = w[:len(x)] * mix + x; w[len(x):] *= mix; return w
 def norm(x, p=1.0): return x / (np.abs(x).max() + 1e-9) * p
-def full(x, v=.42):
-    """Turned up until its loudest 40 ms reach v (rms): what sticks out above is then shaved off by the tape."""
-    n = min(len(x), int(.04 * R)); c = np.cumsum(np.concatenate([[0], x ** 2])); return x * v / (np.sqrt((c[n:] - c[:-n]).max() / n) + 1e-9)
 def weigh(x):
     """Share of the energy below 250, 250 to 2000 and above 2000 Hz."""
     p = np.abs(np.fft.rfft(x, 32768)) ** 2; f = np.fft.rfftfreq(32768, 1 / R); s = p.sum() + 1e-20; return p[f < 250].sum() / s, p[(f >= 250) & (f < 2000)].sum() / s, p[f >= 2000].sum() / s
-def glue(x, drive=2.2, lo=.45, hi=.12, thr=-16, ratio=5.0, rel=.05, soft=-5.0, bottom=48, most=12, fat=.42, lean=4.0):
-    """The press: tube, squeeze, tone, limit. The two shelves turn themselves until lo and hi (shares of the energy below 250 and above
-    2000 Hz) are met, so every take of a gun has the same colour. lean: dB it sinks in 100 ms, so that the front stays the loudest. soft takes 3 to 5 kHz down, where a thousand shots would hurt."""
-    x = hp(norm(x), bottom, 2); x = tube(x, drive, .1); x = comp(x, thr, ratio, .002, rel, 5); x = eq(x, "peak", 3900, soft, .7); a = b = 0.0
-    for _ in range(5):
-        y = limit(tape(full(eq(eq(x, "low", 230, a, .7), "high", 2600, b, .6), fat), 1.4), -1.5, .001, .04) * amp(-lean * 10 * np.arange(len(x)) / R); l, m, h = weigh(y); mid = 1 - lo - hi
-        a = np.clip(a + 8 * np.log10(lo / mid * m / (l + 1e-9)), -most, most); b = np.clip(b + 8 * np.log10(hi / mid * m / (h + 1e-9)), -most, most)
-    return y
 def cut(x, d, b=.012): return fade(pad(x, int(d * R)), .0002, b)
 def near(g, v, by=.015): return v * g.uniform(1 - by, 1 + by)
 
+# ---------------------------------------------------------------- the soft bench: guns are heard thousands of times, so nothing here has an edge
+def swell(d, hold, rel, a=.0035, sag=.5):
+    """A push instead of a hit: it swells in a few ms, sinks while it holds, then lets go."""
+    t = T(d); return np.sin(np.pi / 2 * np.minimum(1, t / a)) ** 2 * (1 - sag * np.minimum(1, t / hold)) * np.where(t > hold, np.exp(-(np.maximum(0, t - hold) / rel) ** 1.2), 1)
+def knock(d, f0, f1, tau, hold, rel, a=.0035, harm=(1, .3, .1), late=0.0):
+    """The round body: few partials, and the pitch never stands still long enough to whistle."""
+    p = 2 * np.pi * np.cumsum(fall(d, f0, f1, tau, late)) / R; return norm(sum(h * np.sin((k + 1) * p + .4) for k, h in enumerate(harm)) * swell(d, hold, rel, a))
+def air(g, d, c0, c1, tau, hold, rel, a=.004, lo=140):
+    """The puff: noise under a closing lid."""
+    return norm(lp(svf(hp(white(d, g) * .6 + pink(d, g) * .9, lo, 1), fall(d, c0, c1, tau), .6), 8000, 1) * swell(d, hold, rel, a))
+def part(g, freqs, low, w=.9, top=2600, d=.07, t60=.03, **k):
+    """The mechanism, heard through a glove."""
+    return fade(lp(chunk(g, freqs, t60, low, w, .55, d=d, tick=.1, hard=.3, **k), top, 2), .002, .015)
+def soften(x, lo=.4, hi=.035, drive=1.2, bottom=65):
+    """Barely any press, no limiter: two shelves turn until lo and hi (shares of the energy below 250 and above 2000 Hz) are met, so all takes have one colour."""
+    x = eq(hp(tube(norm(x), drive, .05), bottom, 2), "peak", 3700, -4, .7); a = b = 0.0; mid = 1 - lo - hi
+    for _ in range(12):
+        y = eq(eq(x, "low", 230, a, .7), "high", 2300, b, .6); l, m, h = weigh(y)
+        a = np.clip(a + 7 * np.log10(lo / mid * m / (l + 1e-9)), -9, 9); b = np.clip(b + 7 * np.log10(hi / mid * m / (h + 1e-9)), -15, 14)
+    return norm(y)
+def done_soft(x, d, b=.04, a=.0025): return fade(pad(x, int(d * R)), a, b)
+def step_up(g, k, n, by=.014): """Each take sits a little higher or lower, so that no single note stands in the air."""; return 1 + ((k * 3) % n - (n - 1) / 2) * by * 2 / (n - 1) + g.uniform(-.004, .004)
+
 # ---------------------------------------------------------------- the guns
 def pistol(g, k):
-    """ "BOP-tk": lips open, a round o, lips shut, and the slide says tk."""
-    d = .13; p = near(g, 1.0); f = fall(d, 430 * p, 138 * p, .016); e = stay(d, .050, .013, sag=.1)
-    x = body(d, 430 * p, 138 * p, .016, .050, .013, 2.6) + throat(f, e) * .8 + breath(g, d, 5200, 700, .014, .034, .016) * .9
-    x = mouth(x, [(0, 560, 1050, 2300), (.03, 560, 980, 2200), (.065, 330, 700, 2000)], .62, 6)
-    x = layer((0, x), (0, snap(g, 2.2), .8)); x = yard(glue(x, 2.4, .42, .13), .15, .8, .15)
-    tk = metal(g, SMALL, .030, .06, .4, ((.011, .7),)) * .20 + pad(clunk(g, 700, 380, .03), int(.06 * R)) * .13
-    return cut(layer((0, x), (near(g, .088, .04), tk)), .215, .04)
+    """ "bop-tk": lips open, a round o, lips shut, and far behind it the slide."""
+    d = .13; p = step_up(g, k, 6, 0.03); x = knock(d, 350 * p, 145 * p, .018, .030, .026) + air(g, d, 2600, 520, .018, .022, .026) * .75
+    x = soften(mouth(x, [(0, 560, 1050, 2200), (.03, 540, 960, 2100), (.065, 330, 700, 1900)], .4, 3), 0.42, 0.038)
+    return done_soft(layer((0, yard(x, .10, .8, .12, 1600)), (near(g, .082, .04), part(g, SMALL, (640, 380)), .055)), .18)
 def revolvers(g, k):
-    """ "KAPOW": a hard k, then a wide a that closes to ow. The pitch falls all the way."""
-    d = .25; p = near(g, 1.0); f = fall(d, 520 * p, 98 * p, .045, .18)
-    x = body(d, 520 * p, 98 * p, .045, .095, .040, 2.8, late=.18) * .9 + throat(f, stay(d, .11, .035), .82, 12) * 1.3 + breath(g, d, 7000, 420, .040, .05, .04) * .9
-    x = mouth(x, [(0, 850, 1450, 2500), (.05, 780, 1200, 2400), (.15, 360, 700, 2100)], .72, 7)
-    x = layer((.013, x), (.013, snap(g, 3.2), .9), (0, metal(g, STEEL, .02, .03, .4), .45), (0, snap(g, .8, 1200), .5))
-    return cut(yard(glue(x, 2.6, .40, .13, lean=6.5), .15, 1.1, .2), .28, .03)
+    """ "pow": a wide a that closes to ow. The pitch falls all the way."""
+    d = .22; p = step_up(g, k, 6, 0.03); x = knock(d, 430 * p, 105 * p, .045, .055, .050, .0035, (1, .4, .18, .07), .15) + air(g, d, 3000, 380, .035, .035, .045) * .75
+    x = soften(mouth(x, [(0, 800, 1350, 2300), (.05, 720, 1120, 2200), (.15, 360, 700, 1900)], .5, 3.5), 0.33, 0.046)
+    return done_soft(yard(x, .11, 1.1, .16, 1600), .25, .05)
 def magnum(g, k):
-    """ "BOOMM-ka": a big o that hums behind closed lips, then the drum turns with a clunk."""
-    d = .34; p = near(g, 1.0); f = fall(d, 300 * p, 72 * p, .045, .15)
-    x = body(d, 300 * p, 72 * p, .045, .100, .065, 3.4, .35, late=.15) * 1.1 + throat(f, stay(d, .12, .06), .8, 12) * .8 + breath(g, d, 6500, 300, .035, .075, .055) * 1.3
-    x = mouth(x, [(0, 680, 1050, 2300), (.05, 520, 850, 2200), (.16, 260, 560, 1900)], .55, 5)
-    x = layer((0, x), (0, snap(g, 6.0, 500), 1.1)); x = yard(glue(x, 3.0, .50, .12, rel=.09), .16, 1.5, .26, 2000)
-    ka = chunk(g, HEAVY, .06, (380, 170), .7, 1.0, bounce=((.016, .5),)) * .20
-    return cut(layer((0, x), (near(g, .275, .03), ka)), .42, .04)
+    """ "boomm-ka": a big o behind closed lips, then the drum turns with a soft clunk."""
+    d = .32; p = step_up(g, k, 4); x = knock(d, 270 * p, 78 * p, .045, .080, .065, .0045, (1, .45, .2, .08), .12) + air(g, d, 2600, 280, .035, .050, .060, .0045) * .9
+    x = soften(mouth(x, [(0, 640, 1000, 2100), (.05, 500, 820, 2000), (.16, 280, 560, 1800)], .4, 3), 0.50, 0.050)
+    return done_soft(layer((0, yard(x, .13, 1.5, .24, 1400)), (near(g, .260, .03), part(g, HEAVY, (380, 170), d=.09, t60=.045), .10)), .40, .06)
 def autopistol(g, k):
-    """ "pap": a tiny flat pistol, three in one breath: pa-pa-pap."""
-    d = .09; p = near(g, 1.0); f = fall(d, 620 * p, 205 * p, .010)
-    x = body(d, 620 * p, 205 * p, .010, .032, .009, 2.4) + throat(f, stay(d, .032, .008), .7) * .8 + breath(g, d, 6500, 1000, .010, .022, .010) * .9
-    x = mouth(x, [(0, 850, 1400, 2500), (.03, 780, 1250, 2400), (.05, 480, 900, 2200)], .65, 6)
-    x = layer((0, x), (0, snap(g, 1.6), .8)); return cut(yard(glue(x, 2.3, .34, .14), .16, .7, .12), .150, .04)
+    """ "pup": small and flat, three in one breath: pu-pu-pup."""
+    d = .09; p = step_up(g, k, 6, 0.05); x = knock(d, 500 * p, 215 * p, .012, .018, .018, .003) + air(g, d, 2700, 700, .012, .012, .018, .003) * .7
+    x = soften(mouth(x, [(0, 760, 1250, 2300), (.03, 700, 1130, 2200), (.05, 480, 900, 2000)], .45, 3), 0.22, 0.040)
+    return done_soft(yard(x, .08, .7, .08, 1500), .115, .035)
 def pump(g, k):
-    """ "CHOOM ... ka-chak": a sh in front, a long round oo; the slide goes back at 0.20 s and home at 0.38 s, as the hands do."""
-    d = .24; p = near(g, 1.0); f = fall(d, 250 * p, 80 * p, .03)
-    x = body(d, 250 * p, 80 * p, .030, .075, .040, 3.0, .3) + throat(f, stay(d, .08, .04), .7) * .6 + breath(g, d, 9000, 420, .035, .080, .035, .8) * 1.7
-    x = mouth(x, [(0, 480, 1500, 2400), (.03, 430, 950, 2300), (.12, 320, 680, 2100)], .5, 5)
-    x = layer((0, x), (0, snap(g, 9.0, 600), 1.2)); x = yard(glue(x, 2.9, .45, .16), .17, 1.4, .24, 2200)
-    slide = lambda up: norm(svf(white(.07, g), curve([(0, 900 if up else 1700), (.07, 1900 if up else 900)], .07), 2.0, "band") * np.sin(np.linspace(0, np.pi, int(.07 * R))) ** 2)
-    ka = chunk(g, HEAVY, .05, (430, 230), .7, .9); chak = chunk(g, STEEL, .06, (520, 180), 1.0, 1.0, bounce=((.013, .6),))
-    return cut(layer((0, x), (.145, slide(True), .06), (near(g, .205, .02), ka, .24), (.315, slide(False), .06), (near(g, .375, .02), chak, .30)), .50, .04)
+    """ "choom ... ka-chak": a soft sh in front, a long round oo; the slide goes back at 0.20 s and home at 0.38 s, as the hands do."""
+    d = .24; p = step_up(g, k, 5); x = knock(d, 235 * p, 84 * p, .032, .035, .052, .004, (1, .4, .16)) * .9 + air(g, d, 3600, 380, .032, .035, .045, .0035) * 1.25
+    x = soften(mouth(x, [(0, 480, 1350, 2200), (.03, 430, 950, 2100), (.12, 320, 680, 1900)], .4, 3), 0.40, 0.062)
+    slide = lambda up: norm(svf(white(.08, g), curve([(0, 700 if up else 1300), (.08, 1400 if up else 700)], .08), 1.5, "band") * np.sin(np.linspace(0, np.pi, int(.08 * R))) ** 2)
+    return done_soft(layer((0, yard(x, .13, 1.4, .22, 1500)), (.140, slide(True), .035), (near(g, .205, .02), part(g, HEAVY, (430, 230)), .11), (.310, slide(False), .035), (near(g, .375, .02), part(g, STEEL, (480, 180), 1.0, d=.09, t60=.04), .14)), .50, .05)
 def doublebarrel(g, k):
-    """ "KRA-BOOM": two barrels a blink apart, the second far bigger. The widest noise and the deepest fall."""
-    d = .40; p = near(g, 1.0); gap = near(g, .033, .05); f = fall(d, 330 * p, 60 * p, .05, .15)
-    kra = mouth(body(.06, 520 * p, 170 * p, .012, .020, .008, 2.6) + breath(g, .06, 8000, 1500, .02, .018, .009) * 1.4, [(0, 850, 1500, 2500), (.06, 800, 1400, 2500)], .6)
-    x = body(d, 330 * p, 60 * p, .045, .090, .055, 3.6, .4, late=.15) * 1.15 + throat(f, stay(d, .1, .06), .82, 14) * .7 + breath(g, d, 8000, 300, .055, .10, .065, .8) * 1.8
-    x = mouth(x, [(0, 740, 1200, 2400), (.06, 560, 920, 2300), (.2, 300, 600, 2000)], .5, 4)
-    y = glue(x + pad(snap(g, 9.0, 450), len(x)) * 1.2, 3.2, .54, .15, rel=.08, lean=5.5); z = glue(kra + pad(snap(g, 3.0), len(kra)) * .8, 2.4, .3, .2)
-    return cut(yard(layer((0, z), (gap, y, .78)), .20, 1.9, .32, 1900), .56, .09)
+    """ "bra-BOOM": two barrels a blink apart, the second far bigger: the widest puff and the deepest fall."""
+    d = .40; p = step_up(g, k, 5); gap = near(g, .024, .04)
+    bra = soften(mouth(knock(.07, 420 * p, 180 * p, .014, .016, .013) + air(g, .07, 3400, 800, .02, .014, .014) * .9, [(0, 760, 1300, 2300), (.07, 700, 1200, 2200)], .4, 3), .3, .05)
+    x = knock(d, 290 * p, 66 * p, .045, .030, .072, .004, (1, .5, .25, .1), .12) + air(g, d, 3600, 270, .045, .030, .060, .004) * 1.2
+    x = soften(mouth(x, [(0, 680, 1100, 2200), (.06, 540, 880, 2100), (.2, 300, 600, 1900)], .4, 3), .52, .06)
+    return done_soft(yard(layer((0, bra, .42), (gap, x)), .15, 1.9, .30, 1400), .54, .10)
 def autoflak(g, k):
-    """ "DOONK": a cork in an iron pipe. One hollow note, almost no hiss, and a nk where the bolt closes."""
-    d = .2; p = near(g, 1.0, .012); f = fall(d, 250 * p, 147 * p, .020)
-    x = body(d, 250 * p, 147 * p, .020, .080, .022, 2.6, .5) * 1.1 + throat(f, stay(d, .08, .02), .6, 6) * .7 + breath(g, d, 3000, 420, .022, .05, .03) * .8
-    pipe = modal(layer((0, mallet(1.5, .8, g)), (.0, fade(white(.012, g), .0002, .01), .02)), np.array([294, 587, 893, 1210]) * p, [.16, .12, .08, .05], [1, .8, .5, .3], d)
-    x = mouth(x + norm(pipe) * .9, [(0, 420, 900, 2200), (.05, 330, 760, 2100), (.12, 300, 640, 2000)], .55, 6)
-    x = layer((0, x), (0, snap(g, 4.0, 500, 7500), 1.0)); x = yard(glue(x, 2.6, .45, .08, soft=-6, lean=9), .12, 1.2, .18, 1700)
-    nk = chunk(g, HEAVY, .05, (600, 300), .6, 1.0) * .24
-    return cut(layer((0, x), (near(g, .120, .03), nk)), .27, .04)
+    """ "doonk": a cork in a pipe full of cloth. Hollow, but it sinks and is gone before the note can ring."""
+    d = .2; p = step_up(g, k, 5, .025); x = knock(d, 265 * p, 132 * p, .040, .045, .034, .004, (1, .12, .35, .05, .1)) + air(g, d, 2000, 380, .022, .035, .035) * .8
+    x = soften(mouth(x, [(0, 420, 900, 2000), (.05, 340, 760, 1900), (.12, 300, 640, 1800)], .4, 3.5), 0.46, 0.022)
+    return done_soft(layer((0, yard(x, .10, 1.2, .16, 1300)), (near(g, .120, .03), part(g, HEAVY, (560, 300)), .09)), .24, .05)
 def scrapsmg(g, k):
-    """ "b-r-rap": a tin can with a motor in it. Three quick knocks 21 ms apart, each a step higher: the only gun that climbs."""
-    p = near(g, 1.0, .012); parts = []
-    for j, (s, f0, f1, a) in enumerate(((0, 330, 150, 1.0), (.021, 380, 185, .80), (.042, 520, 240, .85))):
-        s = s and near(g, s, .03); d = .024 if j < 2 else .034; hold = .009 if j < 2 else .017
-        x = body(d, f0 * p, f1 * p, .006, hold, .004, 2.8, .5) + throat(fall(d, f0 * p, f1 * p, .006), stay(d, hold, .004), .8, 9) * .8 + breath(g, d, 5200, 1300, .008, hold, .004) * .8
-        x = mouth(x, [(0, 620 + 90 * j, 1150 + 120 * j, 2300), (d, 560 + 90 * j, 1100 + 120 * j, 2300)], .65, 6)
-        parts.append((s, layer((0, x), (0, snap(g, 1.6 if j == 0 else .8, 800, 8000), .8 if j == 0 else .5), (0, metal(g, TIN, .020, .03, .4), .45)), a))
-    y = glue(layer(*parts), 2.2, .38, .12, thr=-10, ratio=3, soft=-6, fat=.36)
-    return cut(yard(y, .16, .7, .10), .135, .04)
+    """ "b-dup": a tin can with a motor in it. A knock and its small, higher shadow: the only gun that climbs. It used to be three hard knocks a shot."""
+    p = step_up(g, k, 8, 0.05); d = .10
+    x = knock(d, 300 * p, 165 * p, .012, .016, .014, .003, (1, .35, .2)) + air(g, d, 2400, 700, .012, .012, .015, .003) * .7
+    y = knock(.06, 380 * p, 240 * p, .012, .012, .012, .004, (1, .35, .2)) + air(g, .06, 2200, 900, .012, .010, .012) * .6
+    x = mouth(layer((0, x), (near(g, .027, .03), y, .42)), [(0, 620, 1150, 2200), (.03, 720, 1300, 2300), (.10, 640, 1150, 2200)], .45, 3.5)
+    return done_soft(layer((0, yard(soften(x, 0.28, 0.040), .08, .7, .08, 1500)), (.002, lp(part(g, TIN, (420, 300), .3), 2200), .05)), .115, .035)
 def vector(g, k):
-    """ "zip": a zipper tooth: the noise runs UP while the little body runs down, over before you know it."""
-    d = .055; p = near(g, 1.0, .01); c = curve([(0, 650), (.008, 700), (.036, 2300), (.055, 2400)], d) * p
-    up = svf(svf(white(d, g) * 2, c, 3.0, "band"), c, 2.0, "band") * np.interp(T(d), [0, .006, .030, .038, .055], [.15, .5, 1, .1, 0]); up = norm(up) * .62
-    x = body(d, 480 * p, 200 * p, .007, .017, .007, 2.2); x = layer((0, x), (0, snap(g, 1.1, 900), .75))
-    return cut(yard(layer((0, glue(x, 2.0, .42, .12, soft=-4)), (0, up)), .15, .6, .09), .095, .03)
+    """ "fip": a zipper tooth in a pocket: the puff runs up a little while the small body runs down."""
+    d = .07; p = step_up(g, k, 8, 0.055); c = curve([(0, 600), (.008, 700), (.034, 1500), (d, 1600)], d) * p
+    up = norm(svf(white(d, g) * 2, c, 1.3, "band") * np.interp(T(d), [0, .005, .020, .036, d], [0, .7, 1, .25, 0]))
+    x = knock(d, 430 * p, 215 * p, .012, .012, .012, .003, (1, .25, .08)) + air(g, d, 2200, 800, .01, .010, .012, .003) * .4 + up * .38
+    return done_soft(yard(soften(x, 0.20, 0.040), .07, .6, .07, 1500), .085, .03)
 def carbine(g, k):
-    """ "TAK-tuk": dry and square, a flat a, then the bolt a fifth lower."""
-    d = .11; p = near(g, 1.0); f = fall(d, 460 * p, 112 * p, .013)
-    x = body(d, 460 * p, 112 * p, .013, .034, .010, 3.0, .35) + throat(f, stay(d, .034, .008), .8, 12) * .8 + breath(g, d, 9500, 1200, .012, .030, .009) * 1.3
-    x = mouth(x, [(0, 900, 1650, 2600), (.03, 800, 1400, 2500), (.06, 500, 1000, 2300)], .6, 5)
-    x = layer((0, x), (0, snap(g, 3.5, 600), 1.1)); x = yard(glue(x, 2.8, .40, .17), .13, .8, .13)
-    tuk = chunk(g, HEAVY, .03, (330, 165), 1.0, .5, d=.05) * .30
-    return cut(layer((0, x), (near(g, .064, .03), tuk)), .175, .04)
+    """ "tok-tuk": dry and square, then the bolt a fifth lower."""
+    d = .11; p = step_up(g, k, 8, 0.05); x = knock(d, 390 * p, 125 * p, .015, .022, .019, .003, (1, .45, .22, .1)) + air(g, d, 3000, 650, .013, .018, .018, .003) * .85
+    x = soften(mouth(x, [(0, 820, 1450, 2300), (.03, 740, 1280, 2200), (.06, 480, 950, 2000)], .45, 3), 0.32, 0.047)
+    return done_soft(layer((0, yard(x, .09, .8, .10, 1500)), (near(g, .062, .03), part(g, HEAVY, (330, 165), 1.0, d=.05), .11)), .145, .04)
 def marksman(g, k):
-    """ "KRACK-owww": a whip, then a hollow ow that slides down behind it."""
-    d = .42; p = near(g, 1.0); t = T(d)
-    x = body(d, 640 * p, 104 * p, .020, .060, .025, 3.0, .3) * 1.2 + breath(g, d, 9500, 1100, .014, .035, .015) * 1.4
-    x = mouth(x, [(0, 900, 1600, 2600), (.05, 800, 1300, 2500), (.1, 500, 900, 2300)], .5, 5)
-    x = glue(layer((0, x), (0, snap(g, 4.5, 700, 11000), 1.25)), 2.8, .54, .16, rel=.05)
-    f = fall(d, 520 * p, 147 * p, .13); e = np.clip((t - .015) / .035, 0, 1) * 10 ** (-3 * t / .62)
-    ow = mouth(throat(f, e, .85, 14) + breath(g, d, 2600, 500, .12, .1, .15) * e * .5, [(0, 850, 1300, 2500), (.12, 640, 980, 2300), (.35, 320, 620, 2100)], .85, 7)
-    return cut(yard(layer((0, x), (0, tube(norm(ow), 1.8), .31)), .18, 1.7, .32, 2600), .46, .08)
+    """ "tock-ohhh": a round knock, and a breath of ow that slides away behind it."""
+    d = .36; p = step_up(g, k, 4); t = T(d); x = knock(d, 500 * p, 108 * p, .024, .040, .034, .0032, (1, .4, .2, .08)) + air(g, d, 3400, 600, .018, .028, .028, .0035) * .95
+    x = soften(mouth(x, [(0, 820, 1400, 2300), (.05, 700, 1150, 2200), (.1, 460, 850, 2000)], .42, 3), 0.44, 0.055)
+    e = np.clip((t - .02) / .05, 0, 1) * 10 ** (-3 * t / .50); ow = mouth(throat(fall(d, 400 * p, 130 * p, .13), e, .6, 6) * .35 + breath(g, d, 1500, 380, .12, .1, .15) * e * 1.6, [(0, 800, 1200, 2200), (.12, 600, 920, 2100), (.35, 320, 620, 1900)], .6, 3)
+    return done_soft(yard(layer((0, x), (0, norm(ow), .13)), .14, 1.7, .28, 1600), .42, .10)
 def sniper(g, k):
-    """ "KRAAKK-oooomm": the whip, a chest full of o, and the shot rolls away between the canyon walls."""
-    d = .5; p = near(g, 1.0); L = 1.05; n = int(L * R); f = fall(d, 420 * p, 56 * p, .055, .1)
-    x = body(d, 420 * p, 56 * p, .055, .120, .075, 3.8, .4, late=.1) * 1.1 + throat(f, stay(d, .11, .06), .85, 16) * .8 + breath(g, d, 11000, 400, .050, .10, .06, .8) * 1.8
-    x = mouth(x, [(0, 950, 1650, 2600), (.06, 780, 1200, 2400), (.2, 380, 720, 2100)], .5, 5)
-    x = glue(layer((0, x), (0, snap(g, 10.0, 500, 11000), 1.4)), 3.2, .48, .16, rel=.08)
-    src = lp(x[:int(.14 * R)], 1300, 2); roll = np.zeros(n)
-    for s, a, c in ((.20, 1.0, 1200), (.38, .62, 850), (.58, .36, 600), (.79, .2, 450)):
-        w = lp(fftconvolve(src, white(.10, g) * np.hanning(int(.10 * R)) * .06), c, 2); i = int(near(g, s, .02) * R); m = min(n - i, len(w)); roll[i:i + m] += (norm(w) * a)[:m]
-    om = mouth(throat(fall(L, 170 * p, 73.4 * p, .2), np.clip(T(L) / .1, 0, 1) * 10 ** (-3 * T(L) / 1.3), .72, 8), [(0, 480, 800, 2200), (1.05, 280, 540, 2000)], .7, 6)
-    return cut(layer((0, yard(x, .16, 2.2, .4, 2000)), (0, tube(roll * .8 + norm(om) * .35, 1.6), .40)), L, .25)
+    """ "KROOMM-oooomm": a chest full of o, and the shot rolls away between the canyon walls, dull and far."""
+    d = .45; p = step_up(g, k, 4); L = .98; n = int(L * R); x = knock(d, 340 * p, 62 * p, .055, .050, .085, .0045, (1, .5, .28, .12, .05), .1) + air(g, d, 4200, 320, .040, .035, .060, .004) * 1.15
+    x = soften(mouth(x, [(0, 820, 1400, 2300), (.06, 700, 1080, 2200), (.2, 380, 720, 1900)], .42, 3), .48, .065, 1.4)
+    src = lp(x[:int(.14 * R)], 1000, 2); roll = np.zeros(n)
+    for s, a, c in ((.18, 1.0, 900), (.36, .60, 650), (.55, .34, 480), (.74, .18, 380)):
+        w = lp(fftconvolve(src, white(.12, g) * np.hanning(int(.12 * R)) * .06), c, 2); i = int(near(g, s, .02) * R); m = min(n - i, len(w)); roll[i:i + m] += (norm(w) * a)[:m]
+    return done_soft(layer((0, yard(x, .14, 2.2, .36, 1300)), (0, roll, .20)), L, .25)
 
 # ---------------------------------------------------------------- seasoning under every gun
 def crack(g, k):
-    """ "tk!": only a dry edge, no body: it sits on top of a shot."""
-    return fade(eq(hp(tube(snap(g, 2.4, 1100, 9000, .22) + svf(snap(g, 5, 900, 5000, .1), 1500, 1.5, 'band') * .8, 5.0), 500), 'peak', 3900, -9, .6)[:int(.042 * R)], .0002, .012)
+    """ "tp": a finger on a cardboard box: a dry edge for a shot, without the needle."""
+    p = step_up(g, k, 4); d = .042; return done_soft(soften(air(g, d, 2600, 1100, .008, .006, .009, .003, 400) + knock(d, 900 * p, 520 * p, .006, .005, .007, .003) * .35, .08, .05), d, .015, .003)
 def thump(g, k):
     """ "bmp": a fist on a mattress."""
-    p = near(g, 1.0); return cut(glue(layer((0, body(.2, 210 * p, 78 * p, .018, .05, .05, 2.6, .4)), (0, lp(snap(g, 4, 200, 1500), 900), .5)), 2.2), .24, .06)
+    p = step_up(g, k, 4); return done_soft(soften(knock(.22, 200 * p, 80 * p, .022, .045, .045, .0045, (1, .35, .12)) + air(g, .22, 900, 250, .02, .03, .035, .0045) * .4, .72, .002), .23, .06)
 def sub(g, k):
-    """ "BHOOMM": the floor drops. Rounded, with an octave on top so that a laptop hears it too."""
-    p = near(g, 1.0); d = .52; f = fall(d, 150 * p, 49 * p, .06); x = tube(tone(f, .2) * stay(d, .12, .17, .002) + .35 * tone(f * 2, .3) * stay(d, .1, .13, .002), 2.6)
-    return cut(glue(layer((0, x), (0, breath(g, .3, 900, 160, .05, .08, .08), .5)), 2.0, bottom=40), .56, .15)
+    """ "bhoomm": the floor sinks. Rounded, with an octave on top so that a laptop hears it too."""
+    p = step_up(g, k, 3); d = .5; return done_soft(soften(knock(d, 140 * p, 51 * p, .06, .10, .15, .005, (1, .5, .22, .1)) + air(g, d, 700, 160, .05, .07, .08, .005, 60) * .35, .78, .0003, 1.4, 42), .54, .15)
 def gbody(g, k):
     """ "bup": the plain middle of a shot, for whoever wants to put one under something."""
-    d = .14; p = near(g, 1.0); x = mouth(body(d, 330 * p, 120 * p, .018, .05, .025, 2.5) + breath(g, d, 2600, 500, .02, .035, .025) * .9, [(0, 480, 950, 2300), (.09, 340, 700, 2100)], .5)
-    return cut(yard(glue(layer((0, x), (0, snap(g, 2, 500, 6000), .5)), 2.2), .1, .8, .1), .17, .04)
+    d = .14; p = step_up(g, k, 4); x = mouth(knock(d, 300 * p, 125 * p, .020, .035, .028) + air(g, d, 1900, 450, .02, .025, .028) * .7, [(0, 480, 950, 2100), (.09, 340, 700, 1900)], .4, 3)
+    return done_soft(yard(soften(x, 0.42, 0.030), .08, .8, .1, 1500), .165, .04)
 def ricochet(g, k):
-    """ "tk-pyeww": a chip off a stone, then a small spinning thing flies away."""
-    d = .24; t = T(d); up = k % 2; f0 = [1480, 1320, 1660, 1175][k % 4]; f = f0 * np.exp(-t / .20) * (1 + .10 * np.exp(-t / .02)); spin = 1 + .035 * np.sin(2 * np.pi * np.cumsum(46 - 60 * t) / R)
-    y = tube(tone(f * spin, .2) * (.72 + .28 * np.sin(2 * np.pi * np.cumsum(46 - 60 * t) / R)), 1.5) * .5 + svf(white(d, g), f * 1.0, 7, "band") * 1.4
-    y = y * np.clip(t / .006, 0, 1) * 10 ** (-3 * t / .30); return cut(yard(layer((.007, y, .8), (0, chunk(g, SMALL, .02, (900, 500), .4, 1.0, d=.04), .6)), .15, 1.0, .12), .27, .06)
+    """ "tk-pheww": a chip off a stone, then a small thing tumbles away: more wind than whistle."""
+    d = .22; t = T(d); f0 = [980, 880, 1080, 800][k % 4]; f = f0 * np.exp(-t / .16) * (1 + .10 * np.exp(-t / .02)); ph = 2 * np.pi * np.cumsum(38 - 50 * t) / R
+    y = norm(svf(white(d, g), f, 3.0, "band")) + tone(f * (1 + .04 * np.sin(ph)), .1) * .16; y = y * (.78 + .22 * np.sin(ph)) * np.sin(np.pi / 2 * np.clip(t / .008, 0, 1)) ** 2 * 10 ** (-3 * t / .26)
+    return done_soft(yard(soften(layer((.005, lp(y, 2600), .8), (0, part(g, SMALL, (760, 460), .7, d=.04, t60=.015), .45)), .06, .008), .10, 1.0, .10, 1500), .25, .06)
 
 # ---------------------------------------------------------------- hands
 MAG = (840, 1270, 1810, 2300, 7200)

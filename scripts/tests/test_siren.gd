@@ -182,11 +182,9 @@ func _births_ring() -> void:
 	s.volume = 0; step(1.1); quiet()
 
 func _wake() -> void:
-	s.level = 6; d.known = 0.0; d.heard = 0.0; s.cmd_set_volume(100); step(1.0)
-	check(d.heard < 35.0, "a new volume builds up (%.0f after 1 s)" % d.heard)
-	step(65.0); check(d.heard == 100.0, "and is there within about a minute")
+	s.level = 6; d.known = 0.0; d.heard = 0.0; s.cmd_set_volume(500); step(0.1); check(d.heard == 500.0, "the full rate at once (%.0f)" % d.heard)
 	s.cmd_set_volume(30); step(0.1); check(d.heard == 30.0, "turning down is instant")
-	s.cmd_set_volume(100); step(3.0); check(d.heard == 100.0, "a known volume comes straight back")
+	s.cmd_set_volume(100); step(0.1); check(d.heard == 100.0, "and up again")
 	s.cmd_overdrive(); step(0.1); check(d._now == 150.0, "Overdrive hits at once")
 	for x in Game.bosses.active.duplicate(): Game.bosses.ev_die(x.uid); Game.bosses._bury(x)
 	quiet()
@@ -235,8 +233,8 @@ func _rates() -> void:
 		var rate := kills / (SPAN - WARM); var err := 0.0
 		for t in 5: err = maxf(err, absf(by[t] * 100.0 / maxf(1, kills) - mixes[v][t]))
 		print("  %3d  %7.1f  %10.1f  %6.0f  %5.0f/%d  %8.1f  %8.1f" % [v, d.spawn_rate(), rate, peak, live / n, top, d.spawned_bodies / SPAN, err])
-		# The curve itself is balance. What has to hold: as many arrive as it promises.
-		var want := WaveDirector.kills_per_second(v, s.level, s.mix) * d.supply(); check(rate > want * (0.7 if v < 700 else 0.62) and rate < want * 1.35 and top < 7900, "volume %d: %.1f kills/s arrive, %.1f promised" % [v, rate, want])
+		# The curve itself is balance. What has to hold: as many arrive as it promises. At the speed a loud Siren gives them, a surge comes in one piece.
+		var want := WaveDirector.kills_per_second(v, s.level, s.mix) * d.supply(); check(rate > want * (0.7 if v < 700 else 0.62) and rate < want * 1.5 and top < 7900, "volume %d: %.1f kills/s arrive, %.1f promised" % [v, rate, want])
 	quiet(); s.level = 6; s.cmd_set_volume(500); GameState.kills = 0; GameState._next_ms = 99; GameState.phase = GameState.Phase.PLAYING
 	for k in 300: d._physics_process(DT * 2)
 	var veil := h.veil_z; h.veil_z = -INF  # Behind the gate nobody can be hurt.

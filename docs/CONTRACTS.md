@@ -65,7 +65,7 @@ A client loads its world, says it is ready, and gets one snapshot. Every `ev_` b
 
 ### Saves (`scripts/autoload/run_save.gd`)
 
-Solo runs are saved every 2 minutes, on pause, on quit and when the hall falls below 35%. One slot, `user://run.save`, deleted when the run ends or a new solo run starts. Co-op has its own slot, `RunSave.COOP`, written by the host and by the next in line, opened with `RunFlow.resume(RunSave.COOP)`. Solo runs also leave one checkpoint per Siren level for the defeat screen: `RunSave.back_points()` lists the levels, `RunFlow.back_to(level)` goes there. The save is `Net.snapshot()` (every `net_state` above) plus what only a host knows. Your lasting state has to be in one of the two:
+Solo runs are saved every 2 minutes, on pause, on quit and when the hall falls below 35%. One slot, `user://run.save`, deleted when the run ends or a new solo run starts. Co-op has its own slot, `RunSave.COOP`, written by the host and by the next in line, opened with `RunFlow.resume(RunSave.COOP)`. A defeat is final: nothing brings a lost run back. A co-op game that is won or lost lets nobody in any more (`Net.finished()`) until the lobby or the next game. The save is `Net.snapshot()` (every `net_state` above) plus what only a host knows. Your lasting state has to be in one of the two:
 
 - Other players need it: `net_state` / `net_apply`. It is saved as well, nothing more to do.
 - Only the host or this player needs it (cooldowns, timers, what was paid, hidden counters): `save_state() -> Variant` and `save_apply(state)`. Plain values only, no Objects. `save_apply` runs after `net_apply`, on a freshly built world, before anything has ticked. No sounds or toasts.

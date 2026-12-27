@@ -6,6 +6,7 @@ var _hits: Array[Dictionary] = []
 var _many := 0; var _many_t := 9.0  ## Zombies felled by one shot, and since when.
 var _arcs: Array[Dictionary] = []
 var _breach: Array[Dictionary] = []
+var _edge_at: Array[Vector2] = []
 var _spread := 8.0
 var _kick := 0.0
 var _prompt_s := Vector2.ZERO
@@ -34,7 +35,7 @@ func _ready() -> void:
 	if Game.player:
 		Game.player.hurt.connect(_on_hurt)
 		if Game.player.weapons and Game.player.weapons.has_signal("fired"): Game.player.weapons.fired.connect(func(_id: String) -> void: _kick = minf(1.6, _kick + 0.6))
-	if Game.build: Game.build.breached.connect(_on_breach)
+	if Game.build: Game.build.breached.connect(_on_breach); Game.build.struck.connect(_on_struck)
 
 func _on_hurt(amount: float, from: Vector3) -> void:
 	_hurt = minf(1.0, _hurt + clampf(amount / 40.0, 0.12, 0.6))
@@ -45,10 +46,17 @@ func _on_hurt(amount: float, from: Vector3) -> void:
 	if _arcs.size() > 6: _arcs.remove_at(0)
 func _on_breach(b: Building) -> void:
 	if Game.hud and Game.hud.alarm: Game.hud.alarm.ping(&"hall" if b.data.kind == "core" else &"breach", b.global_position)
+## A "!" on whatever is being hit: yellow, and red once it is nearly gone.
+func _on_struck(b: Building, _dying: bool) -> void:
 	for x in _breach:
-		if x.pos.distance_to(b.global_position) < 10.0: x.t = 0.0; return
-	_breach.append({"pos": b.global_position + Vector3.UP * 2.0, "t": 0.0, "name": b.data.name})
-	if _breach.size() > 4: _breach.remove_at(0)
+		if x.b == b: x.t = minf(x.t, 0.35); return
+	_breach.append({"b": b, "pos": b.global_position + Vector3.UP * 2.0, "t": 0.0})
+	if _breach.size() > 5:
+		# Those in real danger stay.
+		var k := 0
+		while k < _breach.size() - 1 and _red(_breach[k]): k += 1
+		_breach.remove_at(k)
+static func _red(x: Dictionary) -> bool: return is_instance_valid(x.b) and x.b.ratio() < BuildSystem.DYING
 ## Everything one shot does arrives within the same few frames (bullets, then their blasts and arcs) and is one mark.
 func hit(kill: bool, head: bool, n := 1, cheap := false) -> void:
 	if kill:
@@ -67,7 +75,7 @@ func _process(dt: float) -> void:
 		for x in l: x.t += dt
 	_hits = _hits.filter(func(h: Dictionary) -> bool: return h.t < 0.28)
 	_arcs = _arcs.filter(func(h: Dictionary) -> bool: return h.t < 1.3)
-	_breach = _breach.filter(func(h: Dictionary) -> bool: return h.t < 7.0)
+	_breach = _breach.filter(func(h: Dictionary) -> bool: return h.t < 7.0 and is_instance_valid(h.b) and not h.b.dead)
 	var p := Game.player
 	var low := 0.0
 	if p: low = p.weakness() * (0.8 + 0.2 * sin(clock * 5.0)) if not p.downed else 0.75
@@ -125,6 +133,8 @@ func _draw() -> void:
 		_dash_was = left
 	if p.camera:
 		for a in _arcs: _damage_arc(ci, c, a, p)
+		_edge_at.clear()
+		_breach.sort_custom(func(m: Dictionary, n: Dictionary) -> bool: return _red(m) and not _red(n))
 		for b in _breach: _breach_mark(ci, b, p)
 	if over and Pad.active:
 		# The pad's own pointer: the system one is hidden.
@@ -196,13 +206,27 @@ func _damage_arc(ci: RID, c: Vector2, a: Dictionary, p: PlayerController) -> voi
 		inn.reverse()
 		if k[0] == 0.0: o.remove_at(0); o.remove_at(o.size() - 1)
 		UI.poly(ci, o + inn, k[1])
+## The painted "warn" picture has one colour only, and this one has to turn from yellow to red.
+static func _sign(ci: RID, at: Vector2, h: float, col: Color, al: float) -> void:
+	for k in [[h * 0.62, Color(UI.INK, al)], [h * 0.47, col]]:
+		var r: float = k[0]; UI.poly(ci, PackedVector2Array([at + Vector2(0, -r * 1.05), at + Vector2(r, r * 0.75), at + Vector2(-r, r * 0.75)]), k[1])
+	var dark: bool = col.g > 0.5; var on := Color(UI.INK if dark else UI.CREAM, al)
+	UI.rr(ci, Rect2(at + Vector2(-h * 0.045, -h * 0.17), Vector2(h * 0.09, h * 0.27)), int(h * 0.04), on); UI.circle(ci, at + Vector2(0, h * 0.21), h * 0.055, on)
 ## A sign over the lost building itself, once it is in view. The way there is HudAlarm.
 func _breach_mark(ci: RID, b: Dictionary, p: PlayerController) -> void:
 	var al := clampf((7.0 - b.t) * 1.5, 0, 1); var pos: Vector3 = b.pos; var dist := p.global_position.distance_to(pos); var cam := p.camera
-	var pop := 1.0 + maxf(0.0, 0.35 - b.t) * 1.6
+	var col := Color(Color("ff3a2e") if _red(b) else UI.GOLD, al); var pop := 1.0 + maxf(0.0, 0.35 - b.t) * 1.6
 	if not cam.is_position_behind(pos):
 		var s := cam.unproject_position(pos)
 		if Rect2(Vector2(120, 170), size - Vector2(240, 400)).has_point(s):
-			Glyphs.draw(ci, "warn", s, 46 * pop + sin(clock * 9) * 4, Color(UI.GOLD, al), 4)
+			_sign(ci, s, (46 * pop + sin(clock * 9) * 4) * (1.2 if _red(b) else 1.0), col, al)
 			UI.text(ci, s + Vector2(0, 38), "%dm" % int(dist), 24, Color(UI.CREAM, al), 1, UI.black, 5, Color(UI.INK, al))
 			return
+	# Out of sight: the same mark waits at the edge of the screen, on the side to turn to. A thin tip says which way.
+	var box := Rect2(Vector2(130, 180), size - Vector2(260, 420)); var c := box.get_center(); var d := Vector2.from_angle(HudAlarm.angle_to_place(p, pos))
+	var far := minf(box.size.x * 0.5 / maxf(absf(d.x), 0.001), box.size.y * 0.5 / maxf(absf(d.y), 0.001)); var at := c + d * far
+	for o in _edge_at: if o.distance_to(at) < 70.0: return
+	_edge_at.append(at); var out := d.orthogonal() * 11.0; var tip := at + d * (40.0 + 5.0 * sin(clock * 9) + 24.0 * maxf(0.0, d.y))
+	UI.poly(ci, PackedVector2Array([tip + d * 18.0, tip - out, tip + out]), col)
+	_sign(ci, at, (46 * pop + sin(clock * 9) * 4) * (1.2 if _red(b) else 1.0), col, al)
+	UI.text(ci, at + Vector2(0, 38), "%dm" % int(dist), 24, Color(UI.CREAM, al), 1, UI.black, 5, Color(UI.INK, al))

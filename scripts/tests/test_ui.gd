@@ -94,7 +94,7 @@ func _ready() -> void:
 	# Achievement pin and breach feedback
 	Platform.achievement_unlocked.emit("first_blood"); await wait(0.3); ok(h.badge._id == "first_blood" and h.badge.visible, "achievement pin shows")
 	for id: String in Platform.achievements: if Glyphs._build(HudBadge.glyph(id)).is_empty(): ok(false, "no symbol for " + id)
-	var hall := Game.build.town_hall; Game.build.breached.emit(hall); await wait(0.05); ok(h.radar._breach.has(hall.uid) and h.reticle._breach.size() > 0, "breach reaches radar and reticle")
+	var hall := Game.build.town_hall; Game.build.breached.emit(hall); Game.build.struck.emit(hall, false); await wait(0.05); ok(h.radar._breach.has(hall.uid) and h.reticle._breach.size() > 0, "breach reaches radar and reticle")
 	# End of run
 	GameState.stats = {1: {"kills": 50.0, "siren": 2.0}} as Dictionary[int, Dictionary]; GameState.run_time = 100.0
 	ok(Records.submit(Records.current()).is_empty(), "first record has no rival"); GameState.run_time = 90.0; ok(is_equal_approx(Records.submit(Records.current()).time, 100.0), "second meets the first"); GameState.run_time = 95.0; Records.submit(Records.current()); ok(is_equal_approx(Records.best(1, GameState.GOAL).time, 90.0), "slower run does not overwrite")

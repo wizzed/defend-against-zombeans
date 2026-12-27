@@ -133,7 +133,9 @@ func _border() -> void:
 	h.tick(); check(absf(h.pace_at(0, b.front() + 4.0) - 1.0) < 0.03 and h.pace_at(0, Terrain.DREAD) > 1.45, "zombies run by the portal and walk at the line")
 	var alarm := [0]; b.breached.connect(func(_x: Building) -> void: alarm[0] += 1)
 	for k in 10: b.damage(r1.uid, 5.0)
-	check(alarm[0] == 1, "breach alarm is rate limited"); var line := b.front(); b.damage(r1.uid, 1e6)
+	check(alarm[0] == 1, "breach alarm is rate limited"); var rang := Audio._alarm_ms; var news := []
+	var on := func(x: Building, d: bool) -> void: news.append([x.uid, d])
+	b.struck.connect(on); b._struck_at.clear(); b.damage(r1.uid, 5.0); check(news == [[r1.uid, false]] and Audio._alarm_ms == rang, "a hit is a yellow mark, no sound"); b.damage(r1.uid, r1.hp - r1.max_hp() * 0.2); b.damage(r1.uid, 1.0); check(news.size() == 2 and news[1][1] and Audio._alarm_ms > rang and Reticle._red({"b": r1}), "nearly gone: red, and the alarm once"); b.struck.disconnect(on); var line := b.front(); b.damage(r1.uid, 1e6)
 	check(not b.buildings.has(r1.uid) and b.front() == line and not h.nav.sources.has(r1.uid), "losing the relay costs no land")
 	Game.objectives.claim_to(-900.0); b._update_border(); check(is_equal_approx(b.front(), Terrain.FRONT_MAX), "all of it won: %.0f" % b.front())
 	check(b.why_not("artillery", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0) != "" and b.why_not("citadel", Vector3(0, 0, Terrain.FRONT_MAX - 13.0), 0).begins_with("The Dread Towers"), "nothing goes up under the Evil Towers")

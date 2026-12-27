@@ -173,7 +173,7 @@ func now() -> Dictionary:
 	# In the wrong place for this step: the way out first.
 	if on == "siren" and not what in ["siren", "loud"]: return {"g": "horn", "t": "Close the Siren", "key": "siren_console", "d": "They are on their way."}
 	if on == "armory" and what != "gun": return {"g": "bag", "t": "Close the Armory", "key": "B" if Pad.active else "pause", "d": "Back to the zombeans."}
-	if p.build_mode and what != "turret": return {"g": "hammer", "t": "Stop building", "key": "dash" if Pad.active else "build_mode" if p.menu_open() else "alt_fire", "d": "Then you can shoot again."}
+	if p.build_mode and what != "turret": return {"g": "hammer", "t": "Stop building", "key": "dash" if Pad.active else "build_mode", "d": "Then you can shoot again."}
 	match what:
 		"siren": return _dial(FIRST_DIAL, "Ring the Siren", "It calls zombeans. Kill %s to win." % UI.commas(GameState.goal))
 		"loud": return _dial(LOUD, "Turn the Siren up", "Louder means more zombeans and more gold.")

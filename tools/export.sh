@@ -13,6 +13,10 @@ echo "version $STAMP"; [ -z "$(git status --porcelain 2>/dev/null)" ] || echo "W
 # this works for Windows and Linux. Metal shaders can only be baked on a Mac; a Mac build made here compiles them at its first start.
 for P in "$@"; do
   mkdir -p build/$P; touch build/.gdignore
+  # A running game reads its files until it closes. Written over, it goes black at the next loading screen, so an open one is left alone.
+  if [ $P = windows ] && powershell -NoProfile -Command "if (Get-Process DefendAgainstZombeans -ErrorAction SilentlyContinue) { exit 7 }"; [ $? = 7 ]; then
+    echo "ERROR: the game is open. Close it first, or the build would break it while it runs"; continue
+  fi
   case $P in windows) N="Windows Desktop" F=DefendAgainstZombeans.exe;; macos) N=macOS F=DefendAgainstZombeans-mac.zip;; *) N=Linux F=DefendAgainstZombeans.x86_64;; esac
   TIMEOUT=280 bash tools/gd.sh export --position -9000,100 --disable-vsync --export-release "$N" "$ROOT/build/$P/$F" 2>&1 | grep -E "ERROR|WARNING|error" | head -20
   ls -la build/$P; export NOMIRROR=1 NOIMPORT=1

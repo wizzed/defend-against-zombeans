@@ -18,5 +18,5 @@ void fragment() {
 		a = (0.25 + 0.75 * smoothstep(0.35, 0.75, n * 0.6 + m * 0.5)) * (shell > 1.5 ? 0.55 : 0.9) + pow(1.0 - f, 2.0) * 0.5;
 		a *= smoothstep(0.0, 0.25, f);
 	}
-	ALBEDO = c * power * a; ALPHA = clamp(a * power, 0.0, 1.0) * 0.75;
+	ALBEDO = c * power * a * (shell < 0.5 ? 0.1 : 0.2); ALPHA = clamp(a * power, 0.0, 1.0) * 0.16;
 }

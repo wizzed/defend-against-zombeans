@@ -23,6 +23,7 @@ static func best(players: int, goal: int, map := &"", size := &"") -> Dictionary
 ## The co-op game to go back to: {address, name}. {} when there is none.
 static func last_game() -> Dictionary:
 	var g = _data().get("last_game"); return g if g is Dictionary and str(g.get("address", "")) != "" else {}
+static func forget_last_game() -> void: if _data().erase("last_game"): _save()
 static func set_last_game(address: String, host: String) -> void:
 	if str(last_game().get("address", "")) == address and str(last_game().get("name", "")) == host: return
 	_data()["last_game"] = {"address": address, "name": host}; _save()

@@ -53,12 +53,9 @@ func _show(t: int) -> void:
 			for l in 3: _add(GEAR[r][0], "gear", l + 1, Rect2(230 + l * 314, 186 + r * 164, 300, 152))
 	var want: String = Game.player.weapons.current_id() if Game.player and Game.player.weapons else ""
 	var pick := _cards[0]
-	for c in _cards:
-		if c.id == want: pick = c
-	# Open on something new to want: the best thing the bank can pay for right now.
-	var top := -1
-	for c in _cards:
-		if not c.owned() and c.locked() == "" and Economy.can_afford(c.cost()) and int(c.cost().get("usd", 0)) > top: top = int(c.cost().get("usd", 0)); pick = c
+	# Open on what is in the player's hands (user), else on whatever of this shelf they carry.
+	for c in _cards: if c.equipped(): pick = c; break
+	for c in _cards: if c.id == want: pick = c
 	_select(pick)
 	for i in _cards.size(): UI.pop(_cards[i], 0.8, 0.3, i * 0.012)
 	Pad.nav.refocus()
@@ -176,30 +173,34 @@ func _draw_board() -> void:
 	# Right: the counter
 	UI.plate(ci, Rect2(1216, 148, 610, 884), UI.CREAM, {"r": 34, "lip": 16.0, "ink": 8.0, "wonk": 4.0, "seed": 9, "inset": UI.RED, "inset_gap": 13.0, "inset_w": 4.0, "shine": false})
 	if _sel == null: return
-	var c := Vector2(1521, 292); var tier := DB.weapon(_sel.id).tier if _sel.kind == "weapon" else 1
+	var c := Vector2(1521, 292)
 	for i in 16:
 		var a := i * TAU / 16.0 + clock * 0.12
 		UI.poly(ci, PackedVector2Array([c, c + Vector2.from_angle(a) * 128, c + Vector2.from_angle(a + TAU / 32.0) * 128]), Color("ffd977"))
 	UI.circle(ci, c, 96, Color("ffe49b"))
 	if _sel.kind == "gear": Glyphs.draw(ci, _sel.id, c + Vector2(0, -6 + sin(clock * 2.0) * 6.0), 180, [UI.GREEN, UI.GOLD, UI.RED][_sel.level - 1], 9, sin(clock * 1.4) * 0.05)
 	elif not _preview.has_model(): UI.icon(ci, _sel.id, Rect2(c - Vector2(100, 100), Vector2(200, 200)))
-	var y := 440.0; var nm := _sel.title() + (" " + WeaponData.mark(_sel.mk()) if _sel.mk() > 0 else ""); var fs := 42
+	var y := 440.0 if _sel.kind != "weapon" or _sel.mk() > 0 else 426.0; var nm := _sel.title() + (" " + WeaponData.mark(_sel.mk()) if _sel.mk() > 0 else ""); var fs := 42
 	while UI.width(nm, fs, UI.black) > 520: fs -= 2
 	UI.text(ci, Vector2(1521, y), nm, fs, UI.INK, 1, UI.black)
 	if _sel.mk() > 0: _draw_marks(ci); return
 	if _sel.kind == "weapon":
-		for i in 5: Glyphs.draw(ci, "star", Vector2(1521 + (i - 2) * 32, y + 40), 28, UI.GOLD if i < tier else UI.CREAM_2, 3)
+		# What the levels bring is told before anybody pays (user).
+		_draw_perks(ci)
 	var desc: String = DB.weapon(_sel.id).desc if _sel.kind == "weapon" else (DB.gadgets[_sel.id].desc if _sel.kind == "gadget" else DB.gear_item(_sel.id, _sel.level).desc)
 	# Long ones take two lines, split near the middle.
-	var dy := y + (78.0 if _sel.kind == "weapon" else 56.0); var ds := 23 if desc.length() < 46 else 20
-	if UI.width(desc, ds) > 540.0:
+	var dy := y + (33.0 if _sel.kind == "weapon" else 56.0); var ds := 23 if desc.length() < 46 else 20
+	if _sel.kind == "weapon":
+		while UI.width(desc, ds) > 540.0 and ds > 13: ds -= 1
+		UI.text(ci, Vector2(1521, dy), desc, ds, UI.PLUM_3, 1)
+	elif UI.width(desc, ds) > 540.0:
 		var cut := desc.rfind(" ", desc.length() / 2 + 4); ds = 20
 		while maxf(UI.width(desc.left(cut), ds), UI.width(desc.substr(cut + 1), ds)) > 540.0 and ds > 14: ds -= 1
 		UI.text(ci, Vector2(1521, dy - 12), desc.left(cut), ds, UI.PLUM_3, 1); UI.text(ci, Vector2(1521, dy + 13), desc.substr(cut + 1), ds, UI.PLUM_3, 1)
 	else: UI.text(ci, Vector2(1521, dy), desc, ds, UI.PLUM_3, 1)
-	var st := _stats(); var sy := y + 118
+	var st := _stats(); var sy := 632.0
 	for i in st.size():
-		var r: Array = st[i]; var ry := sy - 2.0 + i * 31.0
+		var r: Array = st[i]; var ry := sy + i * 29.0
 		if not _bars.has(r[0]): _bars[r[0]] = 0.0
 		UI.text(ci, Vector2(1388, ry), r[0], 21, UI.INK, 2)
 		if r[1] < 0.0: UI.text(ci, Vector2(1406, ry), r[2], 22, UI.INK, 0, UI.black); continue
@@ -211,8 +212,7 @@ func _draw_board() -> void:
 		# A long reload is the one number that is better small.
 		if r[4] != 0.0: Glyphs.draw(ci, "up", Vector2(1768, ry), 17, UI.GREEN if (r[4] > 0) != (r[0] == "Reload") else UI.RED, 3, 0.0 if r[4] > 0 else PI)
 	if st.size() > 0:
-		var g := DB.weapon(_sel.id); UI.text(ci, Vector2(1521, sy + st.size() * 31.0 + 4), "White mark: the gun in slot %d" % g.slot, 17, UI.CREAM_3.darkened(0.25), 1)
-		UI.text(ci, Vector2(1521, sy + st.size() * 31.0 + 30), "Upgrades:  III %s   V %s" % [g.perk(3).get("name", ""), g.perk(5).get("name", "")], 19, UI.PLUM_3, 1)
+		var g := DB.weapon(_sel.id); UI.text(ci, Vector2(1521, sy + st.size() * 29.0 + 2), "White mark: the gun in slot %d" % g.slot, 17, UI.CREAM_3.darkened(0.25), 1)
 	elif _sel.kind == "gadget":
 		var g: Dictionary = DB.gadgets[_sel.id]; var facts := []
 		if float(g.get("cd", 0)) > 0: facts.append(["clock", "Ready again in %ds" % int(g.cd)])
@@ -228,9 +228,9 @@ func _draw_board() -> void:
 			Glyphs.draw(ci, "check" if on else "star", Vector2(1312, ry), 34, UI.GREEN if on else (UI.GOLD if l + 1 == _sel.level else UI.CREAM_2), 3.5)
 			UI.text(ci, Vector2(1344, ry - 10), it.name, 23, UI.INK, 0, UI.black); UI.text(ci, Vector2(1344, ry + 14), it.desc, 19, UI.PLUM_3)
 
-## The counter for a gun you own: both signature perks, and today's numbers beside the next level's.
-func _draw_marks(ci: RID) -> void:
-	var g := DB.weapon(_sel.id); var lv := _sel.mk(); var beat := 0.5 + 0.5 * sin(clock * 5.0)
+## What Mk III and Mk V bring, for a gun you own and for one you only look at.
+func _draw_perks(ci: RID) -> void:
+	var g := DB.weapon(_sel.id); var lv := _sel.mk()
 	for k in 2:
 		var at: int = [3, 5][k]; var p := g.perk(at); var on := lv >= at; var y := 496.0 + k * 58.0
 		UI.rr(ci, Rect2(1246, y - 17, 550, 49), 12, Color(UI.GREEN, 0.28) if on else Color(UI.CREAM_2, 0.75))
@@ -239,6 +239,10 @@ func _draw_marks(ci: RID) -> void:
 		var t: String = p.get("text", ""); var fs := 19
 		while UI.width(t, fs) > 486: fs -= 1
 		UI.text(ci, Vector2(1298, y + 19), t, fs, UI.PLUM_3)
+
+## The counter for a gun you own: both signature perks, and today's numbers beside the next level's.
+func _draw_marks(ci: RID) -> void:
+	var beat := 0.5 + 0.5 * sin(clock * 5.0); _draw_perks(ci)
 	var st := _stats()
 	for i in st.size():
 		var r: Array = st[i]; var y := 630.0 + i * 30.0; var better: bool = r[4] < 0.0 if r[0] != "Reload" else r[4] > 0.0

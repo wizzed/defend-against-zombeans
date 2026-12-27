@@ -57,7 +57,7 @@ func run() -> void:
 	p.hp = p.max_hp; Economy.bank.usd = 90000; p.teleport(Vector3(0, 0.3, -18)); p.yaw = 0.0; await wait(0.2)
 	await tap(JOY_BUTTON_DPAD_UP); await wait(0.8); ok(p.build_mode and p.overhead, "D-pad up builds from above"); var c := p.cursor(); stick(true, Vector2(0.8, 0)); await wait(0.15); stick(true, Vector2.ZERO); ok(p.cursor().x > c.x + 20.0, "right stick moves the pointer")
 	var o := p._over_pos; stick(false, Vector2(-1, 0)); await wait(0.2); stick(false, Vector2.ZERO); ok(p._over_pos.x < o.x - 1.0, "left stick moves the view"); hud.build_bar.select_id("watchtower")
-	var n := Game.build.count("watchtower"); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "RT places at the pointer (%s)" % hud.reticle.prompt_text)
+	Game.horde.clear(); var n := Game.build.count("watchtower"); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "RT places at the pointer (%s)" % hud.reticle.prompt_text)
 	await tap(JOY_BUTTON_X); await wait(0.1); ok(Game.build.count("watchtower") == n, "tapping X takes the last one back"); await wait(0.3); await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); ok(Game.build.count("watchtower") == n + 1, "and RT builds it again"); await tap(JOY_BUTTON_X, 0.5); await wait(0.2); ok(Game.build.count("watchtower") == n, "holding X sells what you point at")
 	await trigger(JOY_AXIS_TRIGGER_RIGHT); await wait(0.2); var tw: Building = Game.build.of_kind("turret").filter(func(q: Building) -> bool: return q.data.id == "watchtower")[-1]; hud.build_bar.select_id(""); await wait(0.1)
 	await tap(JOY_BUTTON_A); await wait(0.2); ok(tw.level == 2, "tapping A upgrades the one you point at (level %d)" % tw.level)

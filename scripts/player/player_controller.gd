@@ -273,9 +273,20 @@ func _rumble_siren(k: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if virtual_input: return
 	if e is InputEventMouseMotion:
-		if overhead or picking: _cursor = e.position
+		if overhead or picking:
+			if overhead and pressed("alt_fire") and _run_from == Vector3.INF: _pan(e.position - e.relative, e.position)
+			_cursor = e.position
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not input_blocked(): look(e.relative)
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead and not picking: _mouse_dirty = true
+
+## Seen from above, holding the right button drags the ground along: what is under the pointer stays under it.
+func _pan(from: Vector2, to: Vector2) -> void:
+	var at := PackedVector3Array()
+	for q: Vector2 in [from, to]:
+		var o := camera.project_ray_origin(q); var d := camera.project_ray_normal(q)
+		if d.y > -0.15: return
+		at.append(o + d * ((_over_pos.y - o.y) / d.y))
+	_over_pos += (at[0] - at[1]).limit_length(40.0) * Vector3(1, 0, 1); _over_pos = Terrain.hold(_over_pos); _over_pos.y = _ground(_over_pos)
 
 ## Mouse look in pixels. Slower when zoomed so tracking feels the same.
 func look(rel: Vector2) -> void:
@@ -953,7 +964,7 @@ func ray(from: Vector3, to: Vector3, mask := 3) -> Dictionary:
 
 func set_build_mode(on: bool) -> void:
 	if on == build_mode: return
-	build_mode = on; picking = false; _mouse_dirty = true
+	build_mode = on; picking = false; _mouse_dirty = true; _carried = null
 	# Building is done from above, always.
 	if on: _set_overhead(true)
 	if on and (not virtual_input or Game.flag("film")) and not Pad.active: open_menu()
@@ -967,15 +978,35 @@ func set_build_mode(on: bool) -> void:
 		elif Game.hud.has_method("close_build"): Game.hud.call("close_build")
 
 func open_menu() -> void:
-	picking = true; _mouse_dirty = true; _run_from = Vector3.INF; _hide_ghost(); _say("")
+	_carried = null; picking = true; _mouse_dirty = true; _run_from = Vector3.INF; _hide_ghost(); _say("")
 	if not overhead: _cursor = get_viewport().get_visible_rect().size * 0.5
+## The building in hand: a click on it picked it up, the next click puts it down.
+var _carried: Building = null
+## True when it used this frame's click.
+func _carry_input() -> bool:
+	var b := Game.build
+	if _carried == null:
+		if not just("fire") or _run_from != Vector3.INF: return false
+		var t := aimed_building(BUILD_REACH)
+		if not BuildSystem.can_carry(t): return false
+		_carried = t; build_rot = t.rot; picking = false; _mouse_dirty = true; _run_wait = true; _last_place = Vector3.INF; Audio.play(&"build_rotate", -4.0, 0.8); rig.grab()
+	if not BuildSystem.can_carry(_carried): _carried = null; _hide_ghost(); _say(""); return true
+	var d := _carried.data; var at := b.snap(build_point(), d.id, build_rot); var why := b.why_not(d.id, at, build_rot, _carried)
+	b.ghost.show_at(d.id, at, posmod(build_rot, 8), why == ""); note_ok = why == ""; _say(why if why != "" else "Click to put the %s down" % d.name if not _pad_on() else "Put the %s down" % d.name)
+	if _run_wait:
+		if not pressed("fire"): _run_wait = false
+		return true
+	if just("fire"):
+		if why == "": Net.send_cmd(&"build", &"cmd_carry", [_carried.uid, at, build_rot]); _carried = null; _run_wait = true; _last_place = at; _place_cd = 0.25; _thump(1); _hide_ghost()
+		else: Audio.play(&"build_deny", -4.0)
+	return true
 ## Something was chosen: the menu goes, the hologram comes.
 func picked() -> void: picking = false; _mouse_dirty = true
 func menu_open() -> bool: return build_mode and (picking or Pad.active or (virtual_input and not Game.flag("film")))
 
 ## The build bar calls this for the card in front.
 func select_building(id: String) -> void:
-	build_id = id
+	build_id = id; _carried = null
 	if not build_mode: set_build_mode(true); build_id = id; picking = false
 	rig.build_changed()
 
@@ -993,6 +1024,7 @@ func _build_input(dt: float) -> void:
 	_place_cd -= dt
 	if not can_act(): return
 	if just("build_mode"):
+		if _carried: _carried = null; _run_wait = true; _hide_ghost(); _say(""); return
 		if build_mode and not menu_open(): open_menu(); Audio.ui(&"ui_slider")
 		else: set_build_mode(not build_mode)
 	if not build_mode or Game.build == null: return
@@ -1006,11 +1038,13 @@ func _build_input(dt: float) -> void:
 		set_build_mode(false); return
 	if _run_from != Vector3.INF and just("alt_fire"): _run_from = Vector3.INF; _run_wait = true; Audio.play(&"build_rotate", -6.0, 0.7); return
 	_orders(dt)
-	if just("alt_fire"):
+	# On a mouse the right button moves the view (_pan). Only a gamepad leaves with it.
+	if just("alt_fire") and _pad_on():
 		set_build_mode(false); return
-	if build_id == "" or picking and not _pad_on(): _hide_ghost(); return
 	# The pointer is on the menu, not on the ground behind it.
 	if overhead and _run_from == Vector3.INF and not _pad_on() and Game.hud and Game.hud.build_bar.covers(_cursor): _hide_ghost(); _say(""); return
+	if _carry_input(): return
+	if build_id == "" or picking and not _pad_on(): _hide_ghost(); return
 	if BuildPlan.can_run(DB.building(build_id)): _run_input(); return
 	_run_from = Vector3.INF
 	var at := build_point()
@@ -1018,6 +1052,10 @@ func _build_input(dt: float) -> void:
 	var why: String = Game.build.update_ghost(build_id, at, build_rot, true) if Game.build.has_method("update_ghost") else Game.build.why_not(build_id, pos, build_rot)
 	note_ok = why == ""
 	_say(why if why != "" else Game.build.ghost.cover_text)
+	# The click that put a carried building down does not build another one.
+	if _run_wait:
+		if pressed("fire"): return
+		_run_wait = false
 	# A quick click can come and go within one slow frame: it still counts.
 	if not pressed("fire") and not just("fire"): _last_place = Vector3.INF; return
 	if _place_cd > 0.0 or pos.is_equal_approx(_last_place): return

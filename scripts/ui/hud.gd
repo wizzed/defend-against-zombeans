@@ -110,7 +110,7 @@ func _on_peer_ready(peer: int) -> void:
 
 func _on_breach(sides: Array[int]) -> void:
 	if GameState.phase == GameState.Phase.BOSS: return
-	messages.callout(sides); Audio.play(&"breach", -5.0)
+	messages.callout(sides)
 ## The base grew or shrank: the biggest regular news there is.
 func _on_moved(won: bool, side: int) -> void:
 	if GameState.phase == GameState.Phase.BOSS: return

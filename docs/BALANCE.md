@@ -29,7 +29,7 @@ Only the owner edits a key. Ask the owner through the lead otherwise.
 
 | Owner | Files and keys |
 | --- | --- |
-| Early | `wave_director.gd` CURVE, LIVE and WAKE at volume <= 200; T1-T3 stats and unlocks in `zombies.json`; Siren L2-L3 cost; prices and stats of tier-1 buildings (walls, gates, watchtower, gatling, flamer, frost, barracks, scavenger hub, relay, refinery L1); starting coins; the guide |
+| Early | `wave_director.gd` CURVE and LIVE at volume <= 200; T1-T3 stats and unlocks in `zombies.json`; Siren L2-L3 cost; prices and stats of tier-1 buildings (walls, gates, watchtower, gatling, flamer, frost, barracks, scavenger hub, relay, refinery L1); starting coins; the guide |
 | Late | CURVE, LIVE above 200; T4-T5; Siren L4-L6; every other building except the mega ones; refinery L2-L3; `bot.gd` |
 | Endgame | Mega buildings (orbital beacon, aegis, mega grinder, rocket bay, breach squad, auto-upgrader, amplifier, satellite); the tipping point feature; the Colossus |
 | Guns | `weapons.json`, `gadgets.json`, `gear.json` |

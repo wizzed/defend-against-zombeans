@@ -17,8 +17,6 @@ func _ready() -> void:
 	if Net.is_host():
 		row.append(["Try again", UI.RED, func() -> void: RunFlow.retry(false), "play", 40, 350])
 		row.append(["Same world", UI.CREAM, func() -> void: RunFlow.retry(true), "flag", 30, 260])
-		var back := RunSave.back_points()
-		if not back.is_empty() and RunSave.enabled(): row.append(["Back to Siren level %d" % back[-1], UI.CREAM, func() -> void: RunFlow.back_to(back[-1]), "horn", 28, 410])
 	row.append(["Lobby" if Net.player_count() > 1 else "Title", UI.CREAM, func() -> void: RunFlow.leave(), "left", 30, 210])
 	# Something can grow: the tree is one click away, and nobody has to leave the crew for it.
 	if Talents.ripe(): row.insert(1 if Net.is_host() else 0, ["Grow a talent", UI.GREEN, _grow, "leaf", 34, 360])

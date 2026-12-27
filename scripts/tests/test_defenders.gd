@@ -41,7 +41,7 @@ func _line() -> void:
 	var r := b.place_free("relay", Vector3(0, 0, first - 8.0)); await secs(14.0); var line := b.front()
 	check(line < first - 8.0 and men().all(func(m: Soldier) -> bool: return m.pos.z < line + 18.0 and m.pos.z > line - 4.0), "a relay takes them forward to %.0f (furthest back %.0f)" % [line, men().map(func(m: Soldier) -> float: return m.pos.z).max()])
 	b.ev_removed(r.uid, false); await secs(6.5)
-	check(men().all(func(m: Soldier) -> bool: return m.pos.z > first - 4.0), "and without it they are back in 6 s (furthest out %.0f, line %.0f)" % [men().map(func(m: Soldier) -> float: return m.pos.z).min(), first])
+	check(is_equal_approx(b.front(), line) and men().all(func(m: Soldier) -> bool: return m.pos.z > line - 4.0), "without it the front stays, and so do they (furthest out %.0f, line %.0f)" % [men().map(func(m: Soldier) -> float: return m.pos.z).min(), line])
 	# As far as it goes. Nobody walks into the reach of a tower on their own.
 	for k in 12: if b.front() > Terrain.FRONT_MAX: b.place_free("citadel", Vector3([-14.0, 14.0][k % 2], 0, b.front() - 6.0))
 	await secs(16.0); var close := 1e9

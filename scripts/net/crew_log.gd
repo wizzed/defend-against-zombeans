@@ -27,6 +27,7 @@ func before(system: StringName, method: StringName, args: Array, peer: int) -> D
 		&"cmd_buy_gear", &"cmd_buy_gadget": out.what = "bought gear"
 		&"cmd_place", &"cmd_place_run":
 			if a is String and DB.building(a): out.what = "built %s" % DB.building(a).name
+		&"cmd_carry": out.what = "moved %s" % b.data.name if b else ""
 		&"cmd_upgrade": out.what = "upgraded the Siren" if system == &"siren" else "upgraded %s" % b.data.name if b else ""
 		&"cmd_unlock": out.what = "opened a Siren channel"
 		&"cmd_upgrade_many": out.what = "upgraded buildings"

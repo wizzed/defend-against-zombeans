@@ -130,7 +130,8 @@ func _siren() -> void:
 	check(Game.siren == null and track(&"calm") > 0.0, "menu plays the calm tune")
 	var s := FakeSiren.new(); s.volume = 0; s.relaxed = true; add_child(s); GameState.set_phase(GameState.Phase.PLAYING)
 	await wait(0.5); check(not Audio._horn.playing, "Relax Mode: siren silent")
-	s.relaxed = false; s.volume = 100; s.mix = PackedInt32Array([60, 20, 20, 0, 0]); await wait(1.0)
+	s.relaxed = false; s.volume = 100; s.mix = PackedInt32Array([60, 20, 20, 0, 0]); await wait(0.6); check(not Audio.siren_sounds() and Audio._stem[0] < 0.01, "turned up by nobody: not a sound")
+	Audio.siren_call(); await wait(1.0)
 	check(Audio._snd[&"siren_start"].last > Time.get_ticks_msec() - 1500 and Audio._stem[0] < 0.01, "it winds up alone first"); await wait(3.5)
 	var st := Audio._stem
 	check(Audio._horn.playing and st[0] > st[1] and absf(st[1] - st[2]) < 0.01 and st[3] < 0.001 and Audio.siren_beat() >= 0.0, "stems follow the mix %s beat %.1f" % [str(st), Audio.siren_beat()])
@@ -141,12 +142,12 @@ func _siren() -> void:
 	Settings.values["siren_comfort"] = 0.3; Settings.changed.emit("siren_comfort"); await wait(0.1)
 	check(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(&"Siren")) < -14.0 and Audio._siren_lp.cutoff_hz < 4000.0, "comfort slider softens the siren")
 	Settings.values["siren_comfort"] = 0.7; Settings.changed.emit("siren_comfort")
-	s.volume = 0; s.spin_down = 5.0
-	while s.spin_down > 0.0: s.spin_down -= get_process_delta_time(); await get_tree().process_frame
-	check(Audio._snd[&"siren_relax"].last > Time.get_ticks_msec() - 6500 and Audio._stem[0] < 0.01, "and winds down in one long slide")
+	await wait(3.0); check(not Audio.siren_sounds() and Audio._snd[&"siren_relax"].last > Time.get_ticks_msec() - 4500 and Audio._stem[0] < 0.01, "once, then it winds down by itself")
+	s.volume = 300; await wait(2.0); check(Audio._stem[0] < 0.01 and Audio._horn.playing and Audio.siren_beat() >= 0.0, "it stays quiet, the band keeps its beat")
+	s.volume = 0; await wait(0.3)
 	s.spin_down = 0.0; s.relaxed = true; await wait(5.0)
 	check(not Audio._horn.playing and track(&"relax") > 0.8 and track(&"tense") == 0.0, "then birds")
-	s.relaxed = false; s.volume = 300; await wait(3.5)
+	s.relaxed = false; s.volume = 300; Audio.siren_call(); await wait(3.5)
 	s.dead = true; Audio.siren_overload(); await wait(3.2); check(Audio._stem[0] < 0.01, "overload kills the song")
 	GameState.set_phase(GameState.Phase.BOSS); await wait(1.5); check(track(&"boss") > 0.3, "boss music")
 	s.free(); await wait(0.2); GameState.set_phase(GameState.Phase.VICTORY); await wait(0.2)

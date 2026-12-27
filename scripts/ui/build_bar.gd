@@ -37,12 +37,12 @@ func select_cat(c: int) -> void:
 	if not _lists.has(c): return
 	# The same number again walks along the row.
 	if c == cat and Game.player and Game.player.build_id == current(): _pick[c] = (_pick[c] + 1) % _lists[c].size()
-	cat = c; _apply()
+	cat = c; _looked = true; _apply()
 func step_cat(d: int) -> void:
 	cat = posmod(cat - 1 + d, 8) + 1
 	while not _lists.has(cat): cat = posmod(cat - 1 + d, 8) + 1
 	_apply()
-func step(d: int) -> void: _pick[cat] = posmod(_pick[cat] + d, _lists[cat].size()); _moved.y += d * 90.0; _apply()
+func step(d: int) -> void: _pick[cat] = posmod(_pick[cat] + d, _lists[cat].size()); _moved.y += d * 90.0; _looked = true; _apply()
 func select_id(id: String) -> void:
 	for c in _lists:
 		var i: int = _lists[c].find(id)
@@ -57,11 +57,20 @@ func _apply() -> void:
 func opened() -> void:
 	if Game.player and Game.player.build_id != "": select_id(Game.player.build_id)
 	else: _apply()
+	_looked = false
 
 # The overhead view has a free pointer: tabs and cards are buttons there.
 ## [Rect2, tab or 0, card or -1] as drawn last.
 var _hits: Array[Array] = []
 var _hover := -1
+## With the mouse the menu opens with nothing marked. Pointing at a building tells what it is, a click takes it.
+var _looked := false
+func _free() -> bool: return Game.player != null and Game.player.picking and not Pad.active
+func shown() -> bool: return _looked or not _free()
+func _point(i: int) -> void:
+	var k: int = _hits[i][2] if i >= 0 and i < _hits.size() else -1
+	if k < 0 or k >= _lists[cat].size() or (_looked and k == _pick[cat]): return
+	_looked = true; _pick[cat] = k; Audio.ui(&"ui_slider"); Game.player.select_building(current())
 func _hit(at: Vector2) -> int:
 	if not visible or _s.x < 0.6: return -1
 	var q := get_global_transform_with_canvas().affine_inverse() * at
@@ -73,7 +82,7 @@ func click(at: Vector2) -> bool:
 	var i := _hit(at)
 	if i < 0: return false
 	var c: int = _hits[i][1]; var k: int = _hits[i][2]
-	if c > 0 and c != cat and _lists.has(c): cat = c; _apply()
+	if c > 0 and c != cat and _lists.has(c): cat = c; _apply(); _looked = false
 	elif k >= 0 and k < _lists[cat].size(): _pick[cat] = k; _moved.y += 60.0; _apply(); Game.player.picked()
 	return true
 
@@ -96,7 +105,7 @@ func handle(e: InputEvent) -> bool:
 			# With the menu away a number brings that shelf back.
 			if not Game.player.menu_open(): Game.player.open_menu(); if n == cat: return true
 			select_cat(n); return true
-		if e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Game.player.picking: Game.player.picked(); return true
+		if e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Game.player.picking and _looked: Game.player.picked(); return true
 	for a in [["next_item", 1], ["prev_item", -1]]:
 		if e.is_action_pressed(a[0]): step(a[1]); return true
 	return false
@@ -109,10 +118,10 @@ func _process(dt: float) -> void:
 	if not visible: return
 	if on: _offer_lost()
 	var hover := _hit(Game.player.cursor()) if on and Game.player.picking and not Pad.active else -1
-	if hover != _hover: _hover = hover; queue_redraw()
+	if hover != _hover: _hover = hover; _point(hover); queue_redraw()
 	# Something else may pick a building too: the card follows the ghost.
 	if on and Game.player.build_id != "" and Game.player.build_id != current(): _follow(Game.player.build_id)
-	for id in _lists[cat]: _lift[id] = UI.spring(_lift.get(id, Vector2.ZERO), 1.0 if id == current() else 0.0, dt, 380, 20)
+	for id in _lists[cat]: _lift[id] = UI.spring(_lift.get(id, Vector2.ZERO), 1.0 if id == current() and shown() else 0.0, dt, 380, 20)
 	paint(dt, 60.0 if absf(_s.y) + absf(_slim.y) + absf(_moved.y) > 0.05 or _lift.values().any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 8.0)
 
 func _draw() -> void:
@@ -120,7 +129,7 @@ func _draw() -> void:
 	if _slim.x > 0.02: _draw_slim(ci, Vector2(cx, size.y + (1.0 - _slim.x) * 200.0))
 	if _s.x <= 0.02: _hits.clear(); return
 	var list: Array = _lists[cat]; var gap := 7.0; _hits = [[Rect2(cx - 498, y - 154, 996, 154), 0, -1]]
-	var free: bool = Game.player != null and Game.player.picking and not Pad.active
+	var free := _free()
 	# Tabs
 	var tw := 122.0; var tx := cx - tw * 4.0
 	for c in range(1, 9):
@@ -145,7 +154,8 @@ func _draw() -> void:
 	# What walks along the shelf stands left and right of the card. The wheel does without in a very large HUD, where the orders need the room.
 	var ch := 46.0 if Pad.active else 32.0
 	if Pad.active or HUD.zoom < 1.1: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev" if Pad.active else "prev_item"), ch, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next" if Pad.active else "next_item"), ch)
-	_card(ci, Vector2(cx, y - 246), current())
+	if shown(): _card(ci, Vector2(cx, y - 246), current())
+	else: _top = y - 330.0; _strip(ci, Vector2(cx, y - 273), "Point at a building to see what it does    [fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Move the view    ") + "[build_mode] Close")
 
 ## What one more of these costs now. Coin prices climb with every copy owned.
 static func price(id: String) -> Dictionary: return Game.build.price(id) if Game.build else DB.building(id).cost
@@ -177,12 +187,12 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The keys stand on a strip of their own above the card: the card is only about the building.
-	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Pick one    [build_mode] Close"
+	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Move the view    ") + "[build_mode] Close"
 	_strip(ci, Vector2(at.x + _moved.x, r.position.y - 27.0), keys)
 
 static func _keys(d: BuildingData) -> String:
 	var p := Game.player; var shelf := p != null and p.menu_open()
-	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place") + "    [rotate_build] Turn    Hold [sell] Sell    %s[%s] Done" % ["" if shelf else "[build_mode] Menu    ", "dash" if Pad.active else "build_mode" if shelf else "alt_fire"]
+	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place, or pick up a tower") + "    [rotate_build] Turn    Hold [sell] Sell    " + ("[dash] Done" if Pad.active else ("Hold [alt_fire] Move the view    " if p != null and p.overhead else "") + ("[build_mode] Done" if shelf else "[build_mode] Menu"))
 static func _strip(ci: RID, at: Vector2, keys: String) -> void:
 	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT)
 	UI.plate(ci, Rect2(at.x - kw * 0.5 - 20, at.y - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})

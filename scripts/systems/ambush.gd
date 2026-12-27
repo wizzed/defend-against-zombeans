@@ -42,7 +42,6 @@ static var _told := -99.0
 static func heard(at: Vector3) -> void:
 	if Game.siren and Game.build and Game.build.border_distance(at) > 0.0: Game.siren.stirred_up(DANGER)
 	if Game.fx: Game.fx.shockwave(at, 12.0, Color("e8423a"), 0.8)
-	Audio.play_at(&"horde_howl", at)
 	var p := Game.player
 	if p == null or Game.hud == null or p.global_position.distance_to(at) > 25.0 or absf(GameState.run_time - _told) < 20.0: return
 	_told = GameState.run_time; Game.hud.toast("That was loud! Zombeans are digging up around you", Color("e8423a"))

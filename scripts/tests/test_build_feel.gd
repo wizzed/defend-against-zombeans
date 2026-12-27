@@ -3,7 +3,7 @@ extends PlayKit
 ## Undo, fix, group orders and moving the line: test_build_feel_b. Two machines: tools/pair_test.sh test_build_feel_net 27775.
 func play() -> void:
 	await start()
-	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["clicks", _clicks], ["sell", _sell], ["pad", _pad]]:
+	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["clicks", _clicks], ["carry", _carry_one], ["sell", _sell], ["pad", _pad]]:
 		if want(part[0]): await start(); await (part[1] as Callable).call()
 
 # ---------------------------------------------------------------- helpers shared with part b
@@ -143,7 +143,7 @@ func _hands() -> void:
 	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await steps(10); check(p._prompt.begins_with("Hold T to sell Wood Wall for $"), "the prompt says how: %s" % p._prompt); await key(KEY_T); await steps(4); check(walls().size() == 1, "a tap of T sells nothing"); await key(KEY_T, 40); await steps(4); check(walls().is_empty(), "T held sells it")
 	await key(KEY_5); await key(KEY_ENTER); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
-	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and not p.build_mode, "right click comes down and stops building")
+	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(p.overhead and p.build_mode, "right click stays above"); await key(KEY_B); await key(KEY_B); await steps(3); check(not p.overhead and not p.build_mode, "B twice comes down and stops building")
 	p.virtual_input = true
 func key(code: Key, hold := 2) -> void:
 	for d in [true, false]:
@@ -155,6 +155,17 @@ func point(at: Vector3) -> void:
 	var e := InputEventMouseMotion.new(); e.position = p.camera.unproject_position(ground(at.x, at.z)); e.relative = Vector2(3, 0); get_viewport().push_input(e, true); await steps(2)
 
 ## B brings the menu and the pointer, from above. Choosing puts both away, and nothing gets built on the way.
+## A click on a tower picks it up, the next click puts it down as it was. The right button moves the view.
+func _carry_one() -> void:
+	var t := lay("watchtower", ground(-6, 20)); t.level = 2; t.hp = t.max_hp() * 0.6; await secs(0.3); var hp := t.hp; var was := purse(); var n := b.buildings.size(); var from := t.position
+	p.select_building("watchtower"); await over(from); p.bot_press("fire"); await steps(3)
+	check(p._carried == t and b.buildings.size() == n and same(purse(), was), "a click on it picks it up (%s)" % p._prompt)
+	await over(Vector3(8, 0, 22)); await steps(3); check(b.ghost.visible and t.position == from, "the hologram follows the pointer, it stands until it is put down"); p.bot_press("fire"); await steps(4)
+	check(p._carried == null and t.position.distance_to(from) > 8.0 and t.level == 2 and absf(t.hp - hp) < 1.0 and same(purse(), was) and b.buildings.size() == n, "the next click puts it down: same level, same health, no charge, nothing else built")
+	check(b.in_radius(t.position, 1.0).has(t) and not b.in_radius(from, 1.0).has(t), "and the old place is free")
+	await over(t.position); p.bot_press("fire"); await steps(3); p.bot_press("build_mode"); await steps(3); check(p._carried == null and p.build_mode and t.position.distance_to(from) > 8.0, "B lets go of it, it stays")
+	await over(b.town_hall.position); p.bot_press("fire"); await steps(3); check(p._carried == null, "the Town Hall stays where it is")
+	var c := p._over_pos; var mid := get_viewport().get_visible_rect().size * 0.5; p._pan(mid, mid + Vector2(120, 0)); check(p._over_pos.distance_to(c) > 1.0, "dragging moves the view (%.1f m)" % p._over_pos.distance_to(c)); p.bot_press("alt_fire"); await steps(3); check(p.build_mode and p.overhead, "the right button does not leave")
 func _clicks() -> void:
 	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
 	var bar := Game.hud.build_bar; p.teleport(ground(0, 26)); p.yaw = 0.0

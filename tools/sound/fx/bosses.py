@@ -315,10 +315,43 @@ def rib_open(g, k):
     for t in (1.95, 2.6): x += [(t, drop(150, 62, .05, .3, .2) * .4), (t + .17, drop(190, 70, .06, .4, .28) * .55), (t + .17, rock(g, 180, .07) * .5)]
     return cut(canyon(glue(layer(*x), 2.3, -18, 3.5, 1., 1., -3), .24, .7), 3.5, .001, .4)
 
+# ================================================================ arrivals: animals, not words
+# The first set of roars sang vowels ("oo-RA-aa") and the warning was a diving horn. The user found it weird. So: one jaw that opens once and
+# stays open, a pitch that barely moves, and most of the sound is torn breath that flutters, as with a lion or a bear.
+def beast(d, f, g, L, top=1900., growl=27., rag=.26, air=.3, bright=.12):
+    """d seconds, f = (start, height, end) of the pitch in Hz, L = length of the neck in cm, top = where the breath gets dark."""
+    f0 = [(0, f[0]), (.22, f[1] * .88), (d * .36, f[1]), (d * .62, f[1] * .84), (d, f[2])]; jaw = [(0, "uh"), (.14, "aa"), (d * .74, "aa"), (d, "uh")]
+    v = [(0, 0), (.05, .55), (.17, 1), (d * .55, .95), (d * .8, .55), (d, 0)]; ro = [(0, .85), (d * .3, .55), (d * .7, .65), (d, .92)]; ch = [(0, rag), (d * .3, rag * .7), (d * .7, rag), (d, .55)]
+    a = throat(d, f0, jaw, g, L, v, .8, growl, ro, .45, ch, .12, .009, .03, .0, lipf=1700); b = throat(d, [(t + .012, 1.49 * q) for t, q in f0], jaw, g, L * .72, v, .8, growl * 1.37, ro, .4, ch, .14, .011, .03, .0, lipf=2000)
+    n = int(d * R); t = T(d)[:n]; ph = np.cumsum(growl * (1 + wander(d, 7, g, .3)[:n])) / R; fl = .25 + .75 * (.5 + .5 * np.cos(2 * np.pi * ph)) ** 1.5
+    w = pink(d, g)[:n]; br = bp(w, 160, top, 1) * fl + bright * bp(white(d, g)[:n], top, top * 2.4, 1) * fl ** 2 * .35; br = br * cv(v, d)[:n]
+    return norm(a)[:n] + .6 * norm(b)[:n] + air * norm(br)
+def arrive(x, g, low, d, thump=58, room=.34, size=.9, drive=2.1):
+    x = tube(x * 1.5, 1.8); x = layer((0, x), (.10, drop(thump * 3, thump, .18, .9, .6) * .4)); x = glue(x, drive, -20, 3.2, low, 0, -6, bite=1.5); x = lp(x, 3800, 1); return cut(canyon(x, room, size), d, .004, .8)
+def roar_new(kind):
+    def f(g, k):
+        p = [1, .93][k % 2]; q = lambda a, b, c: (a * p, b * p, c * p)
+        if kind == "hulk": return arrive(beast(1.75, q(52, 88, 46), g, 46, 1700, 27), g, 5, 2.9)
+        if kind == "burrower": return arrive(layer((0, beast(1.85, q(40, 64, 34), g, 56, 1000, 22, .34)), (.1, norm(rubble(g, 1.4, 34, 150, 700, 2.0), .06))), g, 6, 3.0, 48)
+        if kind == "broodmother": return arrive(beast(1.7, q(92, 150, 74), g, 31, 2600, 38, .4, .6, .4), g, 4, 2.8, 66)
+        if kind == "dreadnought": x = beast(1.9, q(58, 96, 50), g, 60, 1100, 25, .22); h = modal(x * .02, [118, 207, 333, 490, 715], [.2, .16, .13, .11, .08], [1, .9, .7, .5, .3], len(x) / R); return arrive(x + .35 * norm(h)[:len(x)], g, 5, 3.0, 50)
+        if kind == "juggler": return arrive(beast(1.55, q(104, 172, 84), g, 28, 1900, 34, .3, .3), g, 4, 2.7, 70)
+        return arrive(beast(1.7, q(70, 112, 58), g, 37, 1500, 29, .26), g, 5, 2.8)
+    return f
+def colossus_new(g, k):
+    p = [1, .95, 1.05][k % 3]; x = beast(3.5, (33 * p, 57 * p, 27 * p), g, 74, 900, 19, .26, .3); y = beast(3.3, (66 * p, 118 * p, 52 * p), g, 44, 1300, 26, .26); return arrive(layer((0, x), (.09, y * .55)), g, 6, 5.0, 40, .38, 1.15)
+def warn_new(g, k):
+    """One blow on the biggest drum there is, and low brass that swells out of it and dies away. Once."""
+    from instruments.winds import trombone, tuba
+    x = layer((0, norm(blow(g, 44, 1.6, 1.0, .5), .34))); t = np.arange(int(2.2 * R)) / R; sw = np.interp(t, [0, .12, .5, 1.2, 2.2], [0, .75, 1, .7, 0])
+    for n, a in ((26, 1.), (33, .8), (38, .7), (39, .28)): y = mono((tuba if n < 36 else trombone)(n, 2.0, .9, g, "")); y = pad(y, len(t)); x = layer((0, x), (.03, norm(y, .12) * a * sw))
+    return cut(canyon(glue(lp(x, 2600, 1), 1.9, -20, 3, 3, 0, -5), .3, 1.), 3.6, .002, 1.0)
+
 # ================================================================ desk
 JOBS = {"colossus_roar": (colossus_roar, 3), "miniboss_roar_hulk": (lambda g, k: miniboss_roar(g, k * 3), 2), "miniboss_roar_broodmother": (lambda g, k: miniboss_roar(g, k * 3 + 1), 2), "miniboss_roar_dreadnought": (lambda g, k: miniboss_roar(g, k * 3 + 2), 2), "miniboss_roar_burrower": (roar_digger, 2), "miniboss_roar_poker": (roar_poker, 2), "miniboss_roar_juggler": (roar_juggler, 2), "colossus_hurt": (colossus_hurt, 5), "boss_die": (boss_die, 1), "miniboss_die": (miniboss_die, 3), "colossus_step": (colossus_step, 5), "horde_howl": (horde_howl, 6), "horde_roar": (horde_roar, 3), "horde_close": (horde_close, 3), "rib_open": (rib_open, 1),
     "dread_open": (lambda g, k: dread("dread_open", g, k), 1), "dread_close": (lambda g, k: dread("dread_close", g, k), 1), "dread_wake": (lambda g, k: dread("dread_wake", g, k), 1), "dread_groan": (lambda g, k: dread("dread_groan", g, k), 4)}
 LOOPS = {"horde_far": lambda: loops("horde_far"), "horde_loop": lambda: loops("horde_loop"), "stampede_loop": lambda: loops("stampede_loop"), "dread_loop": dread_loop}
+JOBS.update({"miniboss_roar_" + q: (roar_new(q), 2) for q in ("hulk", "burrower", "broodmother", "dreadnought", "juggler", "poker")}); JOBS.update({"colossus_roar": (colossus_new, 3), "miniboss_warn": (warn_new, 1)})
 def main(want=""):
     for n, (f, k) in JOBS.items():
         if want in n: takes(n, f, k); print(n, k, flush=True)

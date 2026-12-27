@@ -49,9 +49,9 @@ func _risk() -> void:
 	await desk(); con._dial_to(s.cap()); await secs(0.5); check(con._risk == SirenController.Risk.DANGEROUS and s.volume == 0, "the desk says it about the draft"); con._dial_to(10); await secs(0.5); check(con._risk == SirenController.Risk.QUIET, "and follows the hand"); Game.hud.close_all()
 	await fresh(); rich(); calm(); s.level = 5; s.unlocked = 5; s.mix = PackedInt32Array([30, 30, 20, 10, 10]); GameState.kills = 300_000; GameState._next_ms = 99; var bare := s.risk(300, s.mix, false); Real._late(b); await secs(1.0)
 	note("late, %d guns: %s" % [b.of_kind("turret").size(), ", ".join([200, 300, 400, 500, 600].map(func(v: int) -> String: return "%d %s %.2f" % [v, word(v), s.strain(v, s.mix, false)]))])
-	# What measure_risk saw these villages do in 130 s: both hold 300%, the canyon one 400% too, the round one loses 63 of 65 buildings at 400%.
+	# Since December 2026 400% calls half as many again (290 a second), so it is a danger for both.
 	check(bare == SirenController.Risk.DANGEROUS and word(300) != "Dangerous", "300%% is no danger for a big late village (%s), only without its guns" % word(300))
-	check((word(400) != "Dangerous") == Terrain.canyon(), "400%%: held in the canyon, fatal on the round map (%s)" % word(400))
+	check(word(400) == "Dangerous", "400%% is a danger even then (%s)" % word(400))
 	s.ev_volume(200); hall().hp = hall().max_hp() * 0.5; s.note_hall_damage(); check(word(200) == "Dangerous", "with the hall under attack it is dangerous whatever the sums say"); BuildSystem.mains = false
 
 func _fall() -> void:

@@ -484,7 +484,7 @@ func _haste() -> float:
 	var h := 1.0
 	if colossus and is_instance_valid(colossus) and not colossus.dead: h = [0.85, 0.85, 1.1][colossus.phase]
 	if Game.director: h *= Game.director.pace()
-	var k := (1.0 + rage()) * (Game.siren.speed() if Game.siren else 1.0)
+	var k := 1.0 + rage()  # The Siren's part is in each of them: HordeManager.drive.
 	h *= Boons.mult(&"zombie_speed") * k
 	return minf(MOST_HASTE, maxf(h, _horn_haste * k) if _horn_t > 0.0 else h)
 

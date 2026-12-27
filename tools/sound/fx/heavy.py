@@ -81,27 +81,24 @@ def minigun_spindown(g, k):
         if i / R > .28: x = layer((0, x), (i / R, ting(g, np.array([840, 1390, 2100]) * g.uniform(.97, 1.03), [.03, .025, .02], [1, .7, .4], .05, .6), .6 * (1 - .5 * i / R)))
     return cut(balance(eq(tube(unit(x), 1.8), "peak", 3700, -4), .34, .06), d, .08, .002)
 def fire_grenadelauncher(g, k):
-    """THOONK. A cork leaves a drain pipe: the pipe says OO (odd partials, closed at one end), the breech says NK."""
-    d = .32; p = 1 + g.uniform(-.025, .025); f = go([(0, 330 * p), (.028, 205 * p), (.1, 138 * p), (d, 118 * p)]); oo = osc(f, (1, .1, .5, .05, .22, 0, .1), .3) * db([(0, -30), (.003, 0), (.05, -1), (.095, -7), (.17, -26), (d, -60)])
-    th = puff(.05, g, go([(0, 2400), (.05, 700)]), .9) * perc(.05, .001, .04); nk = ting(g, np.array([415, 905, 1480, 2230]) * p, [.07, .06, .045, .03], [1, .9, .55, .25], .13, .9, .5)
-    x = layer((0, oo), (0, drop(190 * p, 62, .05, .16, .15), .85), (0, th, 1.3), (0, blast(g, .07, 8000, 500, .03, .05), .75), (.088 + g.uniform(-.004, .004), nk, 1.2), (.088, drop(170 * p, 95, .02, .07, .06), .22))
-    return cut(outside(first(glue(x, 2.4, -14, 4, .05, .5, .09, push=3), .08, 3.5), .1, "booth"), d, .05)
+    """thoomp. A cork leaves a drain pipe, heard from behind the pipe: OO, and a soft knock when the breech falls back."""
+    d = .3; p = 1 + (k - 2) * .018 + g.uniform(-.006, .006); f = go([(0, 300 * p), (.03, 205 * p), (.1, 150 * p), (d, 132 * p)])
+    oo = osc(f, (1, .1, .22, .02, .05), .3) * perc(d, .007, .22); th = lp(puff(.12, g, 520, .6), 1500) * perc(.12, .006, .11)
+    nk = lp(ting(g, np.array([330, 610, 930]) * p, [.07, .05, .04], [1, .5, .25], .13, 2.5, .1), 1600)
+    x = layer((0, unit(oo), 1), (0, unit(th), .5), (.092 + g.uniform(-.005, .005), unit(nk), .16)); return cut(unit(hp(x, 90)), d, .08, .004)
 def fire_rocketpod(g, k):
-    """FOOMP-fwoOOSHHhhh. The kick of the tube, then the fire tears off and flies away from you."""
-    d = 1.35; p = 1 + g.uniform(-.03, .03); t = T(d); up = .13 + g.uniform(-.01, .01)
-    away = db([(0, -14), (.03, -9), (up, 0), (.3, -3), (.6, -13), (1, -27), (d, -46)]); f = go([(0, 380), (up, 1250 * p), (.35, 900 * p), (.8, 420), (d, 240)])
-    growl = 1 + .5 * osc(go([(0, 52), (up, 71 * p), (.7, 44), (d, 34)]), (1, .4)); w = puff(d, g, f, 1.1) * 1.5 + puff(d, g, f * .33, 1.6) * 1.9 + .22 * puff(d, g, go([(0, 5000), (up, 9000), (.8, 5000), (d, 3000)]), .7)
-    toy = osc(go([(0, 300), (up, 587 * p), (.35, 470 * p), (.9, 294), (d, 240)]) * (1 + .012 * wander(d, 14, g)), (1, .5, .25, .1)) * away * .16
-    x = layer((0, unit(tube(w * growl, 1.5)) * away * .95 + toy), (0, drop(230 * p, 58, .06, .3, .24, (1, .5, .25)), 1.25), (0, blast(g, .14, 9000, 400, .06, .1), 1.2), (0, lp(white(d, g), 150) * away * 2.2))
-    return cut(glue(x, 2.4, -17, 4, .09, .45, .14), d, .2)
-
+    """foomp-fwoohhh. A round push, then a breath of fire that leaves. No scream, no growl: four a salvo, all day."""
+    d = 1.1; p = 1 + (k - 1.5) * .025 + g.uniform(-.008, .008); up = .12 + g.uniform(-.015, .015)
+    away = db([(0, -26), (.04, -12), (up, 0), (.3, -5), (.55, -16), (.85, -32), (d, -52)]); f = go([(0, 300), (up, 720 * p), (.35, 560 * p), (.8, 320), (d, 240)])
+    w = lp(puff(d, g, f, .8) + 1.1 * puff(d, g, f * .4, .9), 2200) * (1 + .15 * wander(d, 9, g)) * away
+    x = layer((0, unit(drop(215 * p, 92, .06, .3, .24, (1, .4, .12)) * pad(np.minimum(1, T(.3) / .008), int(.3 * R))), 1), (0, unit(lp(puff(.14, g, 500, .6), 1500) * perc(.14, .007, .13)), .5), (0, unit(w), .85))
+    return cut(unit(hp(x, 70)), d, .2, .004)
 # ==== energy guns
 def fire_plasmasmgs(g, k):
-    """pyew. A soap bubble shot from a rubber hose: up in a wink, down in a swoop, round all the way."""
-    d = .135; p = (1 + g.uniform(-.01, .01)) * (1.03 if k % 2 else .985); f = go([(0, 620 * p), (.006, 1180 * p), (.035, 640 * p), (.075, 330 * p), (d, 230 * p)]); e = db([(0, -20), (.003, 0), (.04, -3), (.08, -14), (d, -46)])
-    x = osc(f, (1, .42, .16, .06)) * e; bub = osc(f * .5 * (1 + .05 * np.sin(TAU * 46 * T(d))), (1, .3)) * e
-    y = layer((0, x), (0, bub, .7), (0, drop(260 * p, 105, .04, d, .1), 1.15), (0, blast(g, .03, 7000, 900, .012, .018), .6), (0, puff(.06, g, f[:int(.06 * R)] * 1.5, 3) * perc(.06, .002, .05), .5))
-    return cut(glue(y, 2, -15, 3.5, .03, .4, .08, 60, push=2), d, .03)
+    """bwup. A soap bubble leaves a rubber hose: a small round hump of a note, eighteen a second, with a little breath around it."""
+    d = .13; p = 1 + (k - 3.5) * .024 + g.uniform(-.006, .006); f = go([(0, 400 * p), (.014, 560 * p), (.045, 400 * p), (.09, 290 * p), (d, 260 * p)])
+    x = layer((0, unit(osc(f, (1, .14, .03)) * perc(d, .005, .1)), .7), (0, unit(osc(f * .5, (1, .15)) * perc(d, .006, .12)), .6), (0, unit(lp(puff(.09, g, 700, .6), 1800) * perc(.09, .004, .08)), .4))
+    return cut(unit(hp(x, 120)), d, .05, .004)
 def fire_laserchain(g, k):
     """pyu-pyu-pyu. A small round note that slides down, twenty a second: light enough to hold for a minute, with nothing sharp on top and no growl inside."""
     d = .24; p = 1 + (k - 3.5) * .022 + g.uniform(-.006, .006); f = go([(0, 1020 * p), (.02, 760 * p), (.06, 470 * p), (d, 350 * p)])
@@ -109,19 +106,18 @@ def fire_laserchain(g, k):
     x = layer((0, unit(note), .8), (0, unit(under), .5), (0, unit(lp(puff(.08, g, 900, .6), 2600) * perc(.08, .003, .06)), .22))
     return cut(unit(hp(x, 140)), d, .07, .003)
 def fire_pulsedmr(g, k):
-    """DZOWW. A fat zap whose mouth closes: D, bright Z, then OW falling to D2."""
-    d = .36; p = 1 + g.uniform(-.02, .02); f = go([(0, 294 * p), (.02, 170 * p), (.07, 110 * p), (.2, D2 * p), (d, 62 * p)]); src = reed(f, 40, .75) + .5 * reed(f * 1.007, 30, .9)
-    ow = svf(src, go([(0, 4200), (.03, 2300), (.08, 1050), (.17, 520), (d, 210)]), go([(0, 1.2), (.06, 3.2), (d, 1.5)]), "low") * db([(0, -20), (.002, 0), (.09, -2), (.17, -9), (.27, -27), (d, -60)])
-    y = layer((0, unit(ow)), (0, drop(240 * p, 56, .07, .25, .22), 1.0), (0, blast(g, .18, 12000, 700, .09, .14), 2.0), (0, osc(go([(0, 1900), (.05, 420)], .06), (1, .3)) * perc(.06, .001, .05), .4))
-    return cut(outside(glue(y, 2.4, -15, 4, .05, .42, .13), .09, "booth"), d, .06)
+    """pum. A soft round push of energy: a low note that sinks a little, its fifth glowing faintly inside, and air. It used to be a fat zap through a closing mouth, five a second: tiring."""
+    d = .2; p = 1 + (k - 2.5) * .02 + g.uniform(-.006, .006); f = go([(0, 310 * p), (.03, 238 * p), (.09, 210 * p), (d, 200 * p)])
+    body = osc(f, (1, .16, .03), .4) * perc(d, .007, .16); glow = osc(f * 1.5, (1, .1)) * perc(d, .012, .12)
+    x = layer((0, unit(body), .7), (0, unit(glow), .34), (0, unit(lp(puff(.17, g, 560, .5), 1500) * perc(.17, .007, .14)), .6))
+    return cut(unit(hp(x, 100)), d, .07, .004)
 def fire_railgun(g, k):
-    """KRANGGG .. eeeeZZ. It fires the moment you click, so the charging comes after: the coils fill up again and are ready when the gun is (0.69 s)."""
-    d = .9; p = 1 + g.uniform(-.015, .015); fr = np.array([D3, D3 * 1.012, D4, D4 * 1.006, A4 * 1.01, 622, 834, 1046, 1053, 1390, 1755, 2210]) * p
-    rail = ting(g, fr, [1.1, 1.1, 1.0, 1.0, .9, .7, .6, .5, .5, .35, .25, .16], [1.1, 1, 1.2, 1.1, .9, .8, .7, .5, .5, .35, .25, .12], d, 1.0, .4); rail = tube(unit(rail), 2.4) * db([(0, 0), (.14, 0), (.36, -7), (.62, -30), (d, -60)])
-    zap = puff(.16, g, go([(0, 3000), (.03, 1300), (.16, 350)]), .8) * perc(.16, .001, .13); saw = reed(go([(0, 420), (.05, 147), (.3, D2), (.4, D2)]), 30, .8); saw = svf(saw, go([(0, 3800), (.1, 900), (.4, 200)]), 2.0) * db([(0, 0), (.12, -6), (.4, -50)])
-    t = T(.46); f = go([(0, D4 * .8), (.36, A5 * p), (.46, A5 * p)]); coil = (osc(f, (1, .5, .16)) + .5 * osc(f * 1.5, (1, .2))) * (.7 + .3 * np.sin(TAU * np.cumsum(go([(0, 22), (.46, 60)])) / R)) * db([(0, -34), (.12, -14), (.33, -3), (.37, -6), (.46, -50)])
-    y = glue(layer((0, rail, 1.7), (0, drop(250 * p, 48, .1, .45, .36, (1, .5, .25)), 1.5), (0, unit(zap), .8), (0, blast(g, .34, 12000, 600, .16, .27), 2.4), (0, unit(saw), .9)), 3, -18, 5, .08, .45, .17, push=4.5); y = first(y, .07, 4)
-    y = layer((0, pad(y, int(d * R))), (.31, unit(coil), .05), (.665, unit(ting(g, [880, 1320, 2093], [.05, .04, .03], [1, .6, .3], .08, .7, .2)), .035)); return cut(outside(y, .07, "booth"), d, .08)
+    """dooommm. A heavy rail, struck with felt: a round push and a warm low ring that goes quickly, then a breath as the coils fill."""
+    d = .72; p = 1 + (k - 1) * .02 + g.uniform(-.006, .006); fr = np.array([D3, D3 * 1.012, D4, D4 * 1.006, A4 * 1.01, 622, 834, 1046]) * p
+    rail = ting(g, fr, [.9, .9, .8, .8, .6, .4, .3, .2], [.3, .27, .6, .5, .6, .4, .26, .14], d, 2.5, .05)
+    x = layer((0, unit(rail), 1), (0, unit(drop(230 * p, 88, .08, .4, .3, (1, .4, .12)) * np.minimum(1, T(.4) / .008)), .9), (0, unit(lp(puff(.26, g, go([(0, 900), (.26, 350)]), .6), 1900) * perc(.26, .007, .22)), .6))
+    air = puff(.4, g, go([(0, 300), (.33, 800), (.4, 760)]), 1.2) * np.sin(np.linspace(0, np.pi, int(.4 * R))) ** 2
+    return cut(unit(hp(layer((0, x), (.27, unit(air), .045)), 70)), d, .15, .004)
 def spark(d, g, rate, seed_f, wide=1.0):
     """A torn arc: a buzz whose every tooth is a different spark."""
     n = int(round(d * R)); y = np.zeros(n); t = 0.0
@@ -129,13 +125,11 @@ def spark(d, g, rate, seed_f, wide=1.0):
         m = min(int(.02 * R), n - int(t * R)); f = seed_f * g.uniform(.7, 1.5); s = (osc(np.full(m, f), (1, .5, .3), g.uniform(0, 6)) + 1.4 * bp(white(m / R + .001, g), 600, 2600, 1)[:m]) * 10 ** (-3 * np.arange(m) / R / g.uniform(.007, .016)); y[int(t * R):int(t * R) + m] += s * g.uniform(.45, 1); t += g.uniform(1 - .22 * wide, 1 + .22 * wide) / rate
     return y
 def fire_arccannon(g, k):
-    """KZZRAPP. K: the gap breaks. ZZR: 118 sparks a second. RAPP: it lands."""
-    d = .3; p = 1 + g.uniform(-.03, .03); hit = round(.098 + g.uniform(-.008, .008), 3); zz = unit(spark(hit + .03, g, 118 * p, 520)) * db([(0, -2), (.03, -6), (hit, -3), (hit + .03, -30)])
-    crack = puff(.05, g, go([(0, 2600), (.05, 700)]), .7) * perc(.05, .0006, .04); rap = unit(spark(.14, g, 160 * p, 400, 2)) * perc(.14, .001, .12)
-    buzz = svf(reed(np.full(int(.24 * R), 118 * p), 30, .7), go([(0, 2600), (.1, 1300), (.24, 300)]), 2) * db([(0, -4), (.09, -5), (.12, -8), (.24, -50)])
-    y = layer((0, blast(g, .06, 12000, 900, .03, .045), 1.7), (0, crack, 1.6), (0, drop(260 * p, 80, .035, .13, .11), 2.3), (0, zz, .8), (0, unit(buzz), .6), (hit, blast(g, .1, 9000, 700, .04, .07), .45), (hit, rap, .25), (hit, drop(230 * p, 62, .045, .18, .14), .2), (0, hp(dust(.26, 260, g), 6500) * perc(.26, .001, .3), .7))
-    return cut(outside(first(glue(y, 2.4, -16, 4, .05, .38, .17, push=2.5), .07, 3.5), .09, "booth"), d, .06)
-
+    """fzzup. A handful of torn sparks behind a curtain, never in step, so nothing hums, on top of a soft push."""
+    d = .23; p = 1 + (k - 2.5) * .022 + g.uniform(-.008, .008)
+    zz = lp(unit(spark(.15, g, 85 * p, 560 * p, 3)), 1700) * db([(0, -14), (.012, -2), (.05, 0), (.1, -9), (.15, -40)])
+    x = layer((0, unit(drop(250 * p, 125, .035, .2, .15, (1, .3, .08)) * np.minimum(1, T(.2) / .007)), .8), (0, unit(lp(puff(.16, g, 750, .5), 1800) * perc(.16, .006, .12)), .5), (0, unit(zz), .8))
+    return cut(unit(hp(x, 100)), d, .07, .004)
 # ==== sprayers
 def burner(n, g, deep=1.0, licks=9):
     flut = sway(n, g, 7, 15); lip = sway(n, g, 18, 34); slow = sway(n, g, .5, 2.5); roar = ring(n, g, 55, 230, .3) * (1 + .4 * flut + .3 * lip) * 1.5 * deep; hoot = (ring(n, g, 118, 134) * .8 + ring(n, g, 205, 235) * .55) * (1 + .4 * slow + .35 * lip)
@@ -143,24 +137,24 @@ def burner(n, g, deep=1.0, licks=9):
     for i in range(licks):
         L = g.uniform(.16, .3); c = go([(0, 260), (L * .4, g.uniform(700, 1100)), (L, 300)]); ev.append(((i + g.uniform(-.35, .35)) / licks * n, puff(L, g, c, 1.4) * np.sin(np.linspace(0, np.pi, int(round(L * R)))) ** 1.5 * g.uniform(1.2, 2.6)))
     pops = [(g.integers(n), ting(g, [g.uniform(500, 1500)], [.02], [1], .03, .6) * g.uniform(.1, .5)) for _ in range(int(7 * n / R))]; return roar + hoot + mid + drip(n, ev) + drip(n, pops) * .8 + ring(n, g, 5500, 12000) * .12 * (1 + .6 * flut)
-def fire_flamethrower(g, k): """ROARRR-huff-huff. Gas under pressure, burning."""; return settle(burner(int(3.2 * R), g, 1.1, 13), 1.9, .46, .09)
+def fire_flamethrower(g, k):
+    """hoooohhh. A gas flame in a big stove: low, broad and steady, licking a little."""
+    n = int(3.2 * R); lick = sway(n, g, 3, 9); slow = sway(n, g, .5, 2)
+    x = ring(n, g, 75, 260, .3) * (1 + .1 * lick) * 1.3 + turn(lambda v, c: svf(v, c, .7, "band"), ring(n, g, 150, 3000, .35), 560 * 2 ** (.22 * lick + .15 * slow)) * 1.5 + ring(n, g, 5500, 11000) * .03
+    return settle(x, 1.1, .42, .035)
 def turret_flame_loop(g, k): return settle(burner(int(3 * R), g, .7, 10), 1.5, .34, .07)
 def fire_cryo(g, k):
-    """fssHHHHH, tik, ting. A fire extinguisher full of snow. The ice in it sings in D minor."""
-    n = int(3.2 * R); flut = sway(n, g, 5, 12); slow = sway(n, g, .4, 2); jet = turn(lambda v, c: svf(v, c, 1.0, "band"), ring(n, g, 200, 9000, .2), 1050 * 2 ** (.3 * flut + .35 * slow)) * 1.7; low = ring(n, g, 170, 380, .2) * (1 + .3 * flut) * .5
-    air = ring(n, g, 7000, 13000) * (.45 + .2 * slow); notes = [D6, A6, F6, C7, G6, D6 / 2, D7, C6]; ev = []
-    for i in range(27):
-        f = notes[i * 3 % 8] * g.uniform(.997, 1.003); ev.append(((i + g.uniform(-.9, .9)) / 27 * n, ting(g, [f, f * 2.76, f * 5.4], [.3, .06, .03], [1, .08, .05], .32, .35) * g.uniform(.4, 1) ))
-    crack = drip(n, [(g.integers(n), ting(g, [g.uniform(900, 2200), g.uniform(6500, 9000)], [.012, .008], [1, .6], .02, .2, .6) * g.uniform(.1, .5)) for _ in range(70)])
-    return settle(jet + low + air + unit(drip(n, ev)) * 2.4 + unit(crack) * .7, 1.3, .13, .28, -5)
+    """fshhhhh. Snow blown through a scarf. Now and then a grain of ice rings, far inside it, in D minor."""
+    n = int(3.2 * R); flut = sway(n, g, 3, 8); slow = sway(n, g, .4, 2); jet = turn(lambda v, c: svf(v, c, .7, "band"), ring(n, g, 200, 5000, .3), 1000 * 2 ** (.12 * flut + .14 * slow)) * 1.7
+    notes = [D5, A5, F5, G5, C6, D6]; ev = [((i + g.uniform(-.9, .9)) / 14 * n, ting(g, [f, f * 2.76], [.25, .05], [1, .05], .3, 2.5, .1) * g.uniform(.4, 1)) for i in range(14) for f in [notes[i * 5 % 6] * g.uniform(.997, 1.003)]]
+    return settle(jet + ring(n, g, 170, 420, .2) * .5 + ring(n, g, 6500, 11000) * .1 + unit(drip(n, ev)) * .3, 1.1, .13, .08, -4)
 def bubble(g, f, d=.06): """A bubble in thick stuff sings upwards as it closes."""; return osc(go([(0, f), (d * .3, f * 1.1), (d, f * g.uniform(1.5, 2.1))]), (1, .25)) * np.sin(np.linspace(0, np.pi, int(round(d * R)))) ** .6 * db([(0, 0), (d, -20)])
 def fire_acidhose(g, k):
-    """bl-shhl-blub-shhlgl. A garden hose with a fat bubble stuck in it."""
-    n = int(3.2 * R); gur = sway(n, g, 6, 11); fast = sway(n, g, 16, 28); f = 520 * 2 ** (.75 * gur + .25 * fast)
-    jet = turn(lambda v, c: svf(v, c, 3.0, "band"), ring(n, g, 100, 5000, .4), f) * 2.2 * (1 + .45 * fast) + turn(lambda v, c: svf(v, c, 4.0, "band"), ring(n, g, 100, 5000, .4), f * 2.4) * 1.0; press = ring(n, g, 70, 210, .2) * (1 + .5 * gur) * 1.5
-    ev = [(g.integers(n), bubble(g, 170 * 2 ** g.uniform(0, 2.3), g.uniform(.03, .085)) * g.uniform(.2, 1)) for _ in range(150)]; spit = drip(n, [(g.integers(n), puff(.03, g, g.uniform(1200, 2400), 1.5) * perc(.03, .003, .03)) for _ in range(40)])
-    return settle(jet + press + unit(drip(n, ev)) * 2.4 + spit * .7 + ring(n, g, 6500, 12000) * .06, 1.7, .36, .08)
-
+    """shhl-blub-shhl. A garden hose with small bubbles in it, under water more than in the air."""
+    n = int(3.2 * R); gur = sway(n, g, 3, 8); f = 520 * 2 ** (.25 * gur)
+    jet = turn(lambda v, c: svf(v, c, 1.1, "band"), ring(n, g, 100, 4000, .4), f) * 2 + turn(lambda v, c: svf(v, c, 1.3, "band"), ring(n, g, 100, 4000, .4), f * 2.2) * .8
+    ev = [((i + g.uniform(-.8, .8)) / 110 * n, bubble(g, 190 * 2 ** g.uniform(0, 1.9), g.uniform(.04, .085)) * g.uniform(.3, 1)) for i in range(110)]
+    return settle(jet + ring(n, g, 80, 230, .2) * 1.1 + unit(drip(n, ev)) * .9, 1.15, .33, .017)
 # ==== turrets: the same people, across the yard
 def turret_bullet(g, k):
     """pok. A cork out of a bottle: one round knock, nothing under it, nothing over it."""
@@ -278,7 +272,7 @@ def flare(g, k):
     y = layer((0, unit(x), .9), (0, sing), (0, drop(330, 95, .03, .16, .13), 1.3), (0, puff(.03, g, 1500, .7) * perc(.03, .0008, .025), 1.8), (0, bp(dust(d, 160, g), 700, 7000, 1) * e, .7)); return cut(outside(glue(y, 1.8, -16, 3, .08, .3, .15), .1), d, .3)
 
 ALL = [n for n in TARGETS if callable(globals().get(n))]          # every sound that has a recipe in this file
-MORE = {"fire_minigun": 8, "fire_laserchain": 8, "fire_plasmasmgs": 8, "turret_bullet": 8, "turret_flame": 6, "turret_arc": 6, "grenade_bounce": 4, "throw": 4, "fire_grenadelauncher": 5, "fire_rocketpod": 4, "fire_arccannon": 6}
+MORE = {"fire_minigun": 8, "fire_laserchain": 8, "fire_plasmasmgs": 8, "fire_pulsedmr": 6, "turret_bullet": 8, "turret_flame": 6, "turret_arc": 6, "grenade_bounce": 4, "throw": 4, "fire_grenadelauncher": 5, "fire_rocketpod": 4, "fire_arccannon": 6}
 def make(want=""):
     for n in ALL:
         if want in n: takes(n, globals()[n], MORE.get(n)); print(n, end=" ", flush=True)
@@ -289,12 +283,12 @@ def make(want=""):
 SHOULD = {
     "fire_minigun": ((25, 80), (45, 140), (100, 900), (30, 70), (0, 5), 0, "a soft puff: round, low, no growl inside it"),
     "fire_laserchain": ((20, 80), (40, 140), (400, 1200), (0, 45), (0, 8), 0, "a toy ray gun: round, short, sliding down"),
-    "fire_grenadelauncher": ((60, 130), (90, 220), (200, 1200), (35, 60), (4, 20), 0, "M79: a tube note of 150 to 300 Hz, dead in 0.2 s"),
-    "fire_rocketpod": ((200, 600), (400, 900), (200, 1500), (35, 55), (8, 20), 0, "TF2 rocket launcher: thump, then a hiss that opens and goes"),
-    "fire_plasmasmgs": ((30, 80), (50, 120), (400, 1500), (25, 50), (3, 15), 0, "toy blaster: one octave or more down in 60 ms"),
-    "fire_pulsedmr": ((60, 230), (100, 280), (400, 2200), (30, 55), (8, 20), 0, "a closing mouth: centre falls by 3 or more in 0.15 s"),
-    "fire_railgun": ((80, 350), (200, 600), (400, 2200), (35, 55), (8, 20), 0, "struck rail: partials that ring past 0.3 s, pairs that beat"),
-    "fire_arccannon": ((80, 200), (120, 280), (400, 2500), (30, 55), (10, 25), (100, 135), "Tesla coil on mains: 100 to 120 sparks a second"),
+    "fire_grenadelauncher": ((35, 130), (80, 220), (150, 600), (35, 80), (0, 5), 0, "a cork from a pipe: a tube note of 150 to 300 Hz, dead in 0.2 s"),
+    "fire_rocketpod": ((60, 600), (150, 900), (150, 800), (35, 80), (0, 5), 0, "a round thump, then a breath that opens and goes"),
+    "fire_plasmasmgs": ((20, 80), (35, 120), (250, 900), (10, 60), (0, 5), 0, "a bubble: a small hump of a note, gone in 100 ms"),
+    "fire_pulsedmr": ((30, 110), (55, 170), (150, 700), (10, 80), (0, 4), 0, "a soft pum: round, low, nothing sweeping or buzzing"),
+    "fire_railgun": ((60, 300), (130, 500), (150, 800), (35, 80), (0, 5), 0, "a rail struck with felt: a warm ring under 1 kHz"),
+    "fire_arccannon": ((30, 150), (60, 210), (200, 1000), (25, 70), (0, 5), 0, "loose sparks behind a curtain, no steady buzz"),
     "turret_bullet": ((20, 60), (35, 80), (260, 800), (10, 40), (0, 4), 0, "wood block or cork: 300 to 700 Hz, gone in 60 ms"),
     "turret_heavy": ((60, 200), (120, 330), (100, 900), (40, 62), (3, 12), 0, "howitzer from 100 m: 60 to 200 Hz"),
     "turret_shell": ((60, 200), (120, 300), (100, 900), (40, 62), (3, 12), 0, "mortar: foomp at 100 to 200 Hz"),

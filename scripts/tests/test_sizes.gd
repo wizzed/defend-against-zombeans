@@ -59,7 +59,7 @@ func _march() -> void:
 func _more() -> void:
 	var seen: Array[int] = []; var fronts: Array[int] = []
 	for size: StringName in GameState.SIZES:
-		await on(size, 0); wake(true); Game.director.process_mode = PROCESS_MODE_INHERIT; s.level = 5; s.unlocked = 5; s.cmd_set_volume(500); Game.director.heard = 500.0; await secs(16.0); seen.append(h.alive_count)
+		await on(size, 0); wake(true); Game.director.process_mode = PROCESS_MODE_INHERIT; s.level = 5; s.unlocked = 5; s.cmd_set_volume(200); await secs(16.0); seen.append(h.alive_count)
 		var where := {}; for i in h.live.size(): if h.live[i] == 1: where[HordeFx.gate_of(h.px[i]) if Terrain.canyon() else roundi(atan2(h.px[i], h.pz[i]) * 4.0)] = true
 		fronts.append(where.size())
 	check(seen[1] > seen[0] * 1.1 and seen[2] > seen[1], "more of them on bigger land: %s" % str(seen)); check(fronts[2] >= fronts[0], "from more places: %s" % str(fronts))
@@ -80,6 +80,8 @@ func _flood() -> void:
 		await steps(3); h.clear(); check(not d.on_land(), "%s: no land left" % size)
 		var born := PackedInt32Array(); born.resize(24); var gaps := PackedInt32Array(); gaps.resize(24); var longest := 0
 		for k in 12:
+			# Somebody is shooting: a full field lets nobody new in.
+			if h.alive_count > 4000: h.clear()
 			var now := PackedInt32Array(); now.resize(24); var was := d.spawned_bodies
 			for t in 10: await steps(6); for i in h.live.size(): if h.live[i] == 1 and h.pz[i] < Terrain.DREAD - 5.0: now[HordeFx.gate_of(h.px[i])] += 1
 			for g in 24: born[g] += now[g]; gaps[g] = 0 if now[g] > 0 else gaps[g] + 1; if g < Terrain.GATES.size(): longest = maxi(longest, gaps[g])

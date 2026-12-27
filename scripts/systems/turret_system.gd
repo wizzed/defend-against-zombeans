@@ -793,7 +793,7 @@ func ev_orbital(pos: Vector3, peer: int) -> void:
 	# The column walks along the crowd, toward the emptier side of the map, the same way on every machine.
 	var out := Game.build.outward(pos) if Game.build else Vector3.FORWARD; var drift := Vector3(-out.z, 0, out.x) * float(d.p("walk", 0.0)) * (-1.0 if Vector3(-out.z, 0, out.x).dot(pos) > 0.0 else 1.0)
 	_orbitals.append({"p": pos, "peer": peer, "left": float(d.p("time", 4.0)), "r": float(d.p("radius", 14.0)), "dps": float(d.lv("dps", lv, 4000.0)), "v": drift, "t": 0.0, "wait": FXManager.ORBITAL_CHARGE})
-	if Game.fx: Game.fx.orbital(pos, d.p("radius", 14.0), d.p("time", 4.0), drift); Game.fx.shake(0.6, pos)
+	if Game.fx: Game.fx.orbital(pos, d.p("radius", 14.0), d.p("time", 4.0), drift)
 	Audio.play_at(&"orbital_beam", pos)
 
 ## Beacon dishes drift around the sky and swing toward a strike while it burns.

@@ -4,8 +4,6 @@ static func start(seed_value: int, goal: int, map := &"", size := &"") -> void: 
 static func retry(same_seed: bool) -> void: start(GameState.run_seed if same_seed else 0, GameState.goal)
 ## Back into the saved run. When that fails the menu says why.
 static func resume(path := RunSave.PATH) -> void: _resume.call_deferred(path)
-## After a defeat: back to the moment the Siren reached this level, see RunSave.back_points(). Counts as continued.
-static func back_to(level: int) -> void: resume(RunSave.LEVEL % level)
 static func _resume(path: String) -> void:
 	var why := RunSave.resume(path)
 	var m = Pad.nav.menu

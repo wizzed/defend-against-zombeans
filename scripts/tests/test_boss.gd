@@ -125,8 +125,8 @@ func _brood() -> void:
 func _dread() -> void:
 	world(); var x := call_in("dreadnought", Vector3(0, 0, -120))
 	check(is_equal_approx(x.max_hp, 24000.0 * BossManager.mini_growth()) and x.weak_points().size() == 2, "Dreadnought %.0f HP, two glowing knees" % x.max_hp)
-	step(12.0, func(): return m._horn_t > 0.0); step(0.1); check(h.haste > (1.0 + h.rage) * Game.siren.speed() * 1.2, "war horn hastes the horde x%.2f" % h.haste)
-	step(8.0); check(is_equal_approx(h.haste, minf(BossManager.MOST_HASTE, (1.0 + h.rage) * Game.siren.speed())), "and wears off (x%.2f, horn %.1f s, siren x%.2f, pace %.2f)" % [h.haste, m._horn_t, Game.siren.speed(), Game.director.pace()])
+	step(12.0, func(): return m._horn_t > 0.0); step(0.1); check(h.haste > (1.0 + h.rage) * 1.2, "war horn hastes the horde x%.2f" % h.haste)
+	step(8.0); check(is_equal_approx(h.haste, minf(BossManager.MOST_HASTE, 1.0 + h.rage)), "and wears off (x%.2f, horn %.1f s, siren x%.2f, pace %.2f)" % [h.haste, m._horn_t, Game.siren.speed(), Game.director.pace()])
 	var v := x.speed(); hit(x, x.part("KneeL").hp / 2.0 + 1.0, "KneeL"); check(x.act == &"kneel" and x.broken == 1 and x.speed() < v, "knee breaks, kneels, slower")
 	var p := x.global_position; step(4.0); check(x.global_position.distance_to(p) < 0.05, "stunned while kneeling")
 	step(90.0, func(): return b.town_hall.hp < 1500.0); check(b.town_hall.hp < 2000.0, "it gets to the hall and hurts it (%.0f left)" % b.town_hall.hp)
@@ -234,7 +234,8 @@ func _own() -> void:
 		var elite: int = Game.director.spawn_group(Vector3(0, 0, -95), 0.1, 1, 0)[0]; check(h.bossed[elite] == 1 and mine.all(func(i: int) -> bool: return h.bossed[i] == 1) and called.all(func(i: int) -> bool: return h.bossed[i] == 0), "who belongs to whom")
 		for i in HordeManager.MAX: if h.live[i] == 1: h.rise[i] = 0.0; h.stun_t[i] = 0.0; h.spd[i] = 3.0
 		var from := {}; for i: int in mine + called + [elite]: from[i] = Vector2(h.px[i], h.pz[i])
-		for k in 45: h.haste = 3.0 if loud else 1.0; h.tick()
+		for i: int in called: h.drive[i] = 3.0 if loud else 1.0
+		for k in 45: h.haste = 1.0; h.tick()
 		for q: Array in [["mine", mine], ["called", called], ["elite", [elite]]]:
 			var d := 0.0; for i: int in q[1]: d += from[i].distance_to(Vector2(h.px[i], h.pz[i])) / q[1].size()
 			way[q[0] + str(loud)] = d
@@ -242,7 +243,7 @@ func _own() -> void:
 	for k: String in ["mine", "elite"]: check(absf(way[k + "true"] / way[k + "false"] - 1.0) < 0.12, "but not %s (%.1f m and %.1f m)" % ["those of a boss" if k == "mine" else "an elite", way[k + "false"], way[k + "true"]])
 	# A friend's game has to know as well.
 	h._net_ex.resize(HordeManager.MAX); h._net_ez.resize(HordeManager.MAX)
-	var pack := PackedByteArray(); pack.resize(8); var i0 := h.spawn(1, 5, -90); h.bossed[i0] = 1; h.net_encode_birth(pack, 0, i0); h.net_apply_birth(pack, 0); check(h.bossed[i0] == 1 and h.live[i0] == 1, "friends are told")
+	var pack := PackedByteArray(); pack.resize(8); var i0 := h.spawn(1, 5, -90); h.bossed[i0] = 1; h.drive[i0] = 2.6; h.net_encode_birth(pack, 0, i0); h.net_apply_birth(pack, 0); check(h.bossed[i0] == 1 and h.live[i0] == 1 and absf(h.drive[i0] - 2.6) < 0.06, "friends are told")
 	var s: Dictionary = bytes_to_var(var_to_bytes(h.save_state())); h.clear(); h.save_apply(s); check(h.bossed[i0] == 1, "and so is a saved game")
 
 ## Who comes when: another order for every run, the same one on every machine.

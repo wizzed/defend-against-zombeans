@@ -172,12 +172,14 @@ func effective() -> float:
 ## Everything that comes on top of the dial, in zombies: "+50%" is half as many again on every level. The dial alone picks the
 ## place on the curve, so a brave player or an Amplifier never counts as a whole tower level.
 func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0 + stir()) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if over else 1.0)
-## The louder it calls, the faster they all run (owner's rule, December 2026): [zombeans called, speed x]. Goes by what is really
+## The louder it calls, the faster they all run (owner's rule, December 2026), from 100% on; up to there everybody walks their own pace: [zombeans called, speed x]. Goes by what is really
 ## called, so Overdrive, Amplifiers and somebody outside speed them up too. The needle's swing smooths it, nobody jumps into a sprint.
-const HURRY: Array[Vector2] = [Vector2(30, 1.0), Vector2(100, 2.0), Vector2(200, 2.6), Vector2(400, 3.2), Vector2(900, 3.8)]
+const HURRY: Array[Vector2] = [Vector2(100, 1.0), Vector2(200, 1.8), Vector2(400, 2.8), Vector2(900, 3.8)]
 static func speed_at(called: float) -> float: return WaveDirector.curve(HURRY, clampf(called, HURRY[0].x, HURRY[-1].x))
 var _hurry := 1.0
 func speed() -> float: return _hurry
+## What somebody gets who is called right now, and keeps (HordeManager.drive).
+func called_speed() -> float: return speed_at(volume * call_mult()) if volume > 0 and not dead else 1.0
 func _run_up(dt: float) -> void: _hurry = move_toward(_hurry, speed_at(volume * call_mult()) if volume > 0 and not dead else 1.0, dt * 0.8)
 ## A tenth more from the first step outside, half as many again at the worst.
 func stir() -> float: return lerpf(0.1, DANGER, danger) if danger > 0.0 or _out else 0.0
@@ -299,7 +301,7 @@ func cmd_ring() -> void:
 	if not Net.is_host() or dead: return
 	if not GameState.waiting(): _deny("Nobody to ring for yet" if not GameState.full() else "It is already here"); return
 	GameState.stat(Net.cmd_sender, "siren")
-	call_boss()
+	Net.broadcast(&"siren", &"ev_called"); call_boss()
 ## Host: whoever waits behind this gate comes now, The Colossus included.
 func call_boss() -> void:
 	if Game.bosses == null: return
@@ -354,6 +356,7 @@ func cmd_set_volume(v: int, m := PackedInt32Array(), over := false) -> void:
 		if Game.auto: Game.auto.dial_by_hand(wish)
 	if mixed: _new_mix(m)
 	if turned: Net.broadcast(&"siren", &"ev_volume", [v])
+	if turned and v > 0: Net.broadcast(&"siren", &"ev_called")
 	if over: Net.broadcast(&"siren", &"ev_overdrive", [true])
 	if dial and wish < low: _tell_keeper(); _deny(lowest_text())
 func _new_mix(m: PackedInt32Array) -> void:
@@ -457,6 +460,8 @@ func ev_denied(why: String, code := &"") -> void:
 	else: Audio.ui(&"ui_deny")
 	if Game.hud: Game.hud.toast(why if code != &"jam" else why + ". " + HudStatus.stop_text(), Color("#e8423a"))
 
+## A player had their hand on it: this is the only time it is heard.
+func ev_called() -> void: Audio.siren_call()
 func ev_volume(v: int) -> void:
 	var was := volume
 	volume = v
@@ -689,7 +694,7 @@ func _console(want: float, dt: float) -> void:
 	if _lever: _lever.rotation.x = _lever_x - _gauge * 0.9
 	if _calm: _calm.visible = relaxed and not dead
 
-## Rings ride the siren song: every 4th beat when quiet, then every 2nd, then every beat.
+## Blasts ride the siren song: every 4th beat when quiet, then every 2nd, then every beat.
 ## Without sound (muted, headless, still loading) a timer of the same length stands in.
 func _on_beat(e: float, dt: float) -> bool:
 	var every := pulse_beats(e); var beat := Audio.siren_beat()
@@ -700,16 +705,14 @@ func _on_beat(e: float, dt: float) -> bool:
 	_beat_step = step
 	return true
 
-## One horn blast: slow lazy rings at 10, an overlapping storm at 700.
+## One horn blast.
 func _pulse(e: float, k: float) -> void:
 	_pulse_t = pulse_beats(e) * BEAT
 	_kick = 1.0
+	# No rings of light: they hung in everybody's view (user). What it does to the ground and the gamepad ends with its sound.
+	if not Audio.siren_sounds(): return
 	pulsed.emit(k)
-	var c := Color("#8fd14f").lerp(Color("#ffb62e"), clampf(e / 120.0, 0, 1)).lerp(Color("#e8423a"), clampf((e - 120.0) / 230.0, 0, 1))
-	if Game.fx:
-		Game.fx.shockwave(_top(), lerpf(10.0, 46.0, sqrt(k)), c, lerpf(1.6, 1.0, k))
-		if level >= 4 and e >= 240.0: Game.fx.shockwave(global_position + Vector3.UP * 0.35, lerpf(24.0, 80.0, k), c, 1.5)
-		if e >= 450.0: Game.fx.shake(0.05 + 0.1 * k, global_position)
+	if Game.fx and e >= 450.0: Game.fx.shake(0.05 + 0.1 * k, global_position)
 
 static func pulse_beats(e: float) -> int: return 4 if e < 60.0 else 2 if e < 350.0 else 1
 

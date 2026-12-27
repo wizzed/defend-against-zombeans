@@ -6,6 +6,11 @@ signal removed(b: Building, destroyed: bool)
 signal upgraded(b: Building)
 signal border_changed
 signal breached(b: Building)
+## Somebody hits this one: a yellow "!" on screen. dying: it is nearly gone, the "!" turns red and the alarm sounds, once until it is mended.
+signal struck(b: Building, dying: bool)
+const DYING := 0.25
+const MENDED := 0.5
+var _struck_at := {}; var _dying := {}
 
 static var BN: int:
 	get: return HordeManager.HN
@@ -309,12 +314,13 @@ const RELAY_FAR := 130.0
 ## Planning to rebuild a relay together with what it kept running: do not ask for power yet, see BuildPlan.plan_fix().
 var _dry := false
 ## "" when legal, else a short reason for the player.
-func why_not(id: String, pos: Vector3, rot: int) -> String:
+## moving: this one is only being carried to a new spot, so it costs nothing and is not in its own way.
+func why_not(id: String, pos: Vector3, rot: int, moving: Building = null) -> String:
 	var d := DB.building(id)
 	if d == null: return "Unknown building"
-	var mine := Beans.why_not(Net.cmd_sender if Net.is_host() else Net.my_id(), d)
+	var mine := Beans.why_not(Net.cmd_sender if Net.is_host() else Net.my_id(), d) if moving == null else ""
 	if mine != "": return mine
-	if d.preplaced and not lost_starter(d): return "You already have one"
+	if moving == null and d.preplaced and not lost_starter(d): return "You already have one"
 	if GameState.phase == GameState.Phase.DEFEAT or GameState.phase == GameState.Phase.VICTORY: return "The run is over"
 	if not Terrain.inside(pos.x, pos.z, 1.5 if Terrain.canyon() else 13.0): return "Too close to the cliffs"
 	if Terrain.canyon() and pos.z < Terrain.FRONT_MAX - 12.0: return "The Dread Towers would flatten it"
@@ -332,12 +338,16 @@ func why_not(id: String, pos: Vector3, rot: int) -> String:
 	if not is_wall(d) and Terrain.on_spur(pos.x, pos.z, 6.0):
 		var y := lie(pos, d.size, rot * PI * 0.25)
 		if y.y - y.x > STEEP: return "Too steep here. The top of the rocks is flat"
-	var hit := _overlap(d, pos, rot)
+	var hit := _overlap(d, pos, rot, {moving.uid: true} if moving else {})
 	if hit: return "Blocked by %s" % hit.data.name
 	if d.kind == "amplifier" and not _near_siren(pos, float(d.p("radius", 14.0))): return "Needs a Siren within %dm" % int(d.p("radius", 14.0))
 	if _solid(d) and _on_player(d, pos, rot): return "Someone is standing there"
 	if _on_zombie(d, pos, rot): return "Zombeans are standing there"
-	return short_of(price(id))
+	return short_of(price(id)) if moving == null else ""
+
+## Can it be picked up with a click? Walls move as a line, and the Town Hall, the Siren and the sun stay where they are.
+static func can_carry(b: Building) -> bool:
+	return b != null and is_instance_valid(b) and not b.dead and not is_wall(b.data) and not b.data.kind in ["core", "siren", "dawn", "hazard", "gate"] and (not b.data.preplaced or b.data.kind == "ammo")
 
 ## "" when the bank can pay, else what is missing.
 static func short_of(cost: Dictionary) -> String:
@@ -450,6 +460,22 @@ func cmd_place(id: String, pos: Vector3, rot: int) -> void:
 	if buildings.has(uid): soften(buildings[uid])
 	plan.remember_one(uid, cost)
 
+## A building somebody carried here: same level, same health, no charge.
+func cmd_carry(uid: int, pos: Vector3, rot: int) -> void:
+	if not Net.is_host() or not pos.is_finite(): return
+	var b: Building = buildings.get(uid)
+	if not can_carry(b): _deny("It is gone" if b == null else "The %s cannot be moved" % b.data.name); return
+	rot = posmod(rot, 8); var at := snap(pos, b.data.id, rot); var why := why_not(b.data.id, at, rot, b)
+	if why != "": _deny(why); return
+	Net.broadcast(&"build", &"ev_carried", [uid, at, rot])
+func ev_carried(uid: int, pos: Vector3, rot: int) -> void:
+	var b: Building = buildings.get(uid)
+	if b == null: return
+	if Game.fx: Game.fx.puff(b.position + Vector3.UP * 0.5, Vector3(0, 1.4, 0), 1.4, Color(0.62, 0.5, 0.38), 0.7)
+	var was := _quiet; _quiet = true; _lift(b); b.rot = rot; b.rotation.y = b.yaw(); _land(b, pos); _quiet = was
+	_after_change()
+	if not was: visuals.arrive(b, 0.0, false, 0)
+
 ## Orders for more than one building. BuildPlan holds the rules; the host plans each again before paying.
 func cmd_place_run(id: String, from: Vector3, rot: int, dir: int, n: int) -> void: plan.place_run(id, from, rot, dir, n)
 func cmd_upgrade_many(uids: PackedInt32Array) -> void: plan.upgrade_many(uids)
@@ -553,6 +579,13 @@ func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
 	if (k == "core" or k == "relay") and clock - _breach_at.get(uid, -100.0) >= BREACH_GAP:
 		_breach_at[uid] = clock
 		Net.broadcast(&"build", &"ev_breach", [uid])
+	# Walls are there to be hit. Everything else wants to be known about.
+	if not k in ["wall", "gate"] and b.hp > 0.0:
+		var low := b.ratio() < DYING; var news := low and not _dying.has(uid)
+		if low: _dying[uid] = true
+		elif b.ratio() > MENDED: _dying.erase(uid)
+		if news or clock - _struck_at.get(uid, -100.0) >= BREACH_GAP:
+			_struck_at[uid] = clock; Net.broadcast(&"build", &"ev_struck", [uid, news])
 	if b.hp > 0.0: return
 	b.hp = 0.0
 	if b.data.kind == "dawn" and Game.dawn and Game.dawn.hold(b): return
@@ -684,8 +717,13 @@ func ev_shield(uid: int, value: float, down: bool) -> void:
 func ev_breach(uid: int) -> void:
 	var b: Building = buildings.get(uid)
 	if b == null: return
-	Audio.play_at(&"breach", b.center())
 	breached.emit(b)
+
+func ev_struck(uid: int, news: bool) -> void:
+	var b: Building = buildings.get(uid)
+	if b == null: return
+	if news: Audio.base_alarm(b.center())
+	struck.emit(b, news)
 
 func ev_denied(why: String) -> void:
 	Audio.ui(&"ui_deny")
@@ -776,7 +814,7 @@ func _create(uid: int, id: String, pos: Vector3, rot: int, peer: int) -> Buildin
 func _forget(b: Building) -> void:
 	_nav_remove(b)
 	b.dead = true
-	buildings.erase(b.uid); _dirty.erase(b.uid); _breach_at.erase(b.uid)
+	buildings.erase(b.uid); _dirty.erase(b.uid); _breach_at.erase(b.uid); _struck_at.erase(b.uid); _dying.erase(b.uid)
 	of_kind(b.data.kind).erase(b); _awake.erase(b.data.kind)
 	_counts[b.data.id] = count(b.data.id) - 1
 	var cell: Array = _grid[_bc(b.position.z) * BN + _bc(b.position.x)]

@@ -507,6 +507,7 @@ func _draw_bottom(ci: RID, s: SirenController) -> void:
 	if GameState.full(): small = "not counted right now"
 	elif drafted(): small = "now %s a minute" % UI.commas(roundi(s.due(s.volume, s.mix, s.overdrive > 0.0) * 60.0))
 	elif _rate < 0.05: small = "nobody is coming"
+	elif Net.is_host() and Game.director and absf(Game.director.real - _rate) > _rate * 0.2: small = "coming right now: %s" % UI.commas(roundi(Game.director.real * 60.0))
 	var y := 0.0 if small != "" else 12.0; var usd := "$%s a minute" % Economy.short(roundi(_rate * 60.0 * s.due_usd(_now(), _shares(), _rush())))
 	UI.text(ci, r.position + Vector2(82, 22 + y), "%s a minute" % UI.commas(roundi(_rate * 60.0)), 27, UI.RED if _rate > 0.05 else UI.INK, 0, UI.black)
 	UI.text(ci, r.position + Vector2(82, 49 + y * 1.4), usd, 21, UI.PLUM_3)

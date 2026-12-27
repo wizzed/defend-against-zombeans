@@ -190,13 +190,14 @@ func win() -> void:
 
 # ---------------------------------------------------------------- lost
 
-## One checkpoint for every Siren level, for the defeat screen.
+## The end is the end: no button, no file and no Continue leads back into a lost run.
 func _levels() -> void:
-	RunSave.erase(); await fresh(1_000_000, 15); check(RunSave.back_points().is_empty(), "a new run has no checkpoints"); lot(); await secs(1.0); cmd(&"siren", &"cmd_upgrade"); await secs(1.0); lay("gatling", Vector3(0, 0, -16)); await secs(1.0); lot(); cmd(&"siren", &"cmd_upgrade"); await secs(1.0)
-	var n := b.buildings.size(); var at := s.level; RunSave._join(); check(RunSave.back_points() == ([2, 3] as Array[int]), "two levels, two checkpoints: %s" % str(RunSave.back_points())); lay("tesla", Vector3(6, 0, -16)); GameState.kills = 5000; await secs(2.0)
-	b.damage(1, 1e9); await steps(3); RunSave._join(); check(GameState.phase == GameState.Phase.DEFEAT and not RunSave.exists() and RunSave.back_points().size() == 2, "lost: the slot is empty, the checkpoints are there"); check(int(Records.furthest(1_000_000).get("kills", 0)) >= 5000, "furthest: %s" % str(Records.furthest(1_000_000)))
-	RunFlow.back_to(3); await steps(4); grab(); check(GameState.active() and s.level == at and b.buildings.size() == n and GameState.kills < 5000 and GameState.continued == 1 and get_tree().paused, "back to Siren level 3, paused, counted as continued"); await unpause(); await secs(2.0); check(RunSave.exists() and RunSave.back_points().size() == 2, "it is the saved run now")
-	b.damage(1, 1e9); await steps(3); RunFlow.back_to(2); await steps(4); grab(); check(s.level == 2 and GameState.continued == 1 and b.count("gatling") == 0, "and further back to level 2"); await unpause(); RunFlow.retry(false); await steps(8); check(RunSave.back_points().is_empty(), "a new run forgets them"); await to_menu(); RunSave.erase()
+	RunSave.erase(); await fresh(1_000_000, 15); lot(); await secs(1.0); cmd(&"siren", &"cmd_upgrade"); await secs(1.0); GameState.kills = 5000; RunSave.save_now(true); check(RunSave.exists(), "saved on the way")
+	b.damage(1, 1e9); await steps(3); RunSave._join(); check(GameState.phase == GameState.Phase.DEFEAT and not RunSave.exists(), "lost: the saved run is gone"); check(int(Records.furthest(1_000_000).get("kills", 0)) >= 5000, "furthest: %s" % str(Records.furthest(1_000_000)))
+	var left := Array(DirAccess.get_files_at("user://")).filter(func(f: String) -> bool: return f.contains(".save")); check(left.is_empty(), "no other copy lies around %s" % str(left))
+	var card := DefeatScreen.new(); add_child(card); await steps(2); var ways := card._row.map(func(x: TinButton) -> String: return x.text); card.queue_free()
+	check("Try again" in ways and "Title" in ways and ways.all(func(t: String) -> bool: return t in ["Try again", "Same world", "Title", "Grow a talent"]), "only new runs from here: %s" % str(ways))
+	RunFlow.retry(true); await steps(8); grab(); check(GameState.active() and GameState.kills < 100 and s.level == 1 and GameState.continued == 0, "the same world starts from nothing"); await to_menu(); RunSave.erase()
 
 func _defeat() -> void:
 	RunSave.erase(); await fresh(50_000, 5); await secs(1.0); await pause(); check(RunSave.exists(), "saved"); await to_menu(); check(await load_run(), "continued"); await unpause(); b.damage(1, 1e9); await steps(3)

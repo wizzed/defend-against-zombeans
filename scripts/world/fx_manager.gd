@@ -34,7 +34,8 @@ var _look := Vector3.FORWARD
 
 func _enter_tree() -> void:
 	Game.fx = self
-	_death = _pool(FXMeshes.burst(8, 4), "fx_burst", 1500, 64, {"bit_speed": 4.6, "bit_size": 1.9, "puff_speed": 0.75, "puff_size": 0.36, "bit_glow": 0.22})
+	# A few small bits, no clouds: the body that falls over is the show, and it has to be seen (user).
+	_death = _pool(FXMeshes.burst(4, 1), "fx_burst", 1500, 64, {"bit_speed": 4.6, "bit_size": 1.0, "puff_speed": 0.5, "puff_size": 0.16, "bit_glow": 0.22})
 	_hit = _pool(FXMeshes.burst(10, 1), "fx_burst", 768, 56, {"bit_speed": 4.2, "bit_size": 0.8, "puff_speed": 0.1, "puff_size": 0.16, "by_count": true, "bit_glow": 0.9, "gravity": 12.0})
 	_boom = _pool(FXMeshes.burst(12, 13, true, true), "fx_burst", 280, 14, {"bit_speed": 2.9, "bit_size": 0.62, "bit_up": 1.5, "puff_speed": 0.66, "puff_size": 0.20, "puff_gone": 0.62, "palette": true, "rise": 0.12, "gravity": 13.0})
 	_dust = _pool(FXMeshes.burst(0, 9), "fx_burst", 96, 12, {"puff_speed": 0.85, "puff_size": 0.18, "puff_gone": 0.7, "rise": 0.06, "cream": 0.06})
@@ -222,9 +223,9 @@ func zombie_death(tier: int, pos: Vector3, vel: Vector3) -> void:
 	var s := minf(_tier_size[tier], 2.3)
 	if _hidden(pos): return
 	var c := _tier_col[tier]
-	_death.emit(now, _at(pos + Vector3.UP * 0.75 * s, s, vel * 0.35 + Vector3.UP * 1.3), c, 0.72 + 0.1 * s)
+	_death.emit(now, _at(pos + Vector3.UP * 0.75 * s, s, vel * 0.35 + Vector3.UP * 1.3), c, 0.5 + 0.08 * s)
 	if tier >= 2:
-		_star.emit(now, _at(pos + Vector3.UP * 0.8 * s, 0.9 * s * star()), Color(c.r * 1.4, c.g * 1.4, c.b * 1.4), 0.16)
+		_star.emit(now, _at(pos + Vector3.UP * 0.8 * s, 0.5 * s * star()), Color(c.r * 1.4, c.g * 1.4, c.b * 1.4), 0.12)
 	if tier == 4: _ring.emit(now, _at(pos, 4.5), c, 0.5); shake(0.25, pos)
 
 ## A shot that did far more than it had to. On top of the normal pop: bits thrown along the shot, a star, and for the
@@ -232,16 +233,16 @@ func zombie_death(tier: int, pos: Vector3, vel: Vector3) -> void:
 func overkill(tier: int, pos: Vector3, dir: Vector3, power: float) -> void:
 	if _far(pos, 90.0) or _hidden(pos): return
 	var c := _tier_col[tier]; var s := _tier_size[tier]
-	_death.emit(now, _at(pos, s * (0.8 + 0.5 * power), dir * (5.0 + 9.0 * power) + Vector3.UP * (1.5 + 2.5 * power)), c, 0.6 + 0.2 * power)
-	_star.emit(now, _at(pos, s * (0.9 + 1.3 * power) * star()), Color(c.r * 1.3 + 0.15, c.g * 1.3 + 0.15, c.b * 1.3 + 0.1), 0.13)
+	if power > 0.4: _death.emit(now, _at(pos, s * (0.6 + 0.4 * power), dir * (5.0 + 9.0 * power) + Vector3.UP * (1.5 + 2.5 * power)), c, 0.45 + 0.15 * power)
+	_star.emit(now, _at(pos, s * (0.5 + 0.7 * power) * star()), Color(c.r * 1.3 + 0.15, c.g * 1.3 + 0.15, c.b * 1.3 + 0.1), 0.13)
 	if power > 0.7: _ring.emit(now, _at(pos, 1.6 + 1.6 * power), c, 0.28)
 
 ## A bullet landing, sized by how much it hurt. dir is the way it flew: sparks come back at the shooter.
 func thud(pos: Vector3, dir: Vector3, color: Color, power: float) -> void:
 	if _far(pos, 120.0) or _hidden(pos): return
 	var c := _lin(color)
-	_hit.emit(now, _at(pos, 0.9 + 1.1 * power, Vector3.UP * (1.2 + 2.0 * power) - dir * (1.0 + 3.0 * power)), c, 0.34 + 0.2 * power, 3.0 + 7.0 * power)
-	_star.emit(now, _at(pos - dir * 0.15, 0.26 + 0.45 * power), Color(c.r * 1.2 + 0.25, c.g * 1.2 + 0.2, c.b * 1.2 + 0.1), 0.09 + 0.04 * power)
+	_hit.emit(now, _at(pos, 0.7 + 0.6 * power, Vector3.UP * (1.2 + 2.0 * power) - dir * (1.0 + 3.0 * power)), c, 0.24 + 0.12 * power, 2.0 + 2.0 * minf(power, 3.0))
+	_star.emit(now, _at(pos - dir * 0.15, 0.18 + 0.2 * power), Color(c.r * 1.2 + 0.25, c.g * 1.2 + 0.2, c.b * 1.2 + 0.1), 0.09 + 0.04 * power)
 
 ## Keeps a burning field, an acid pool or a black hole alive on the ground. Returns seconds until it wants the next call.
 func ground_fx(pos: Vector3, r: float, kind: String) -> float:
@@ -338,30 +339,29 @@ func _tick_strike(s: Dictionary, dt: float) -> void:
 	var power := 0.0; var wide := 0.02
 	if t < 0.0: power = 0.5 + 0.5 * s.t / ORBITAL_CHARGE; wide = 0.03 * (1.0 - 0.6 * s.t / ORBITAL_CHARGE)
 	elif t < s.time:
-		power = 1.0; wide = 0.55 * (1.0 - exp(-t * 14.0)) * (1.0 + 0.35 * exp(-t * 5.0)) + 0.02 * sin(now * 16.0)
+		power = 1.0; wide = 0.32 * (1.0 - exp(-t * 14.0)) + 0.01 * sin(now * 16.0)
 		if not s.hit:
 			s.hit = true
-			_star.emit(now, _at(p + Vector3.UP * r * 0.4, r * 2.2 * star()), Color(1.2, 0.6, 0.22), 0.35); _star.emit(now, _at(p + Vector3.UP * r * 0.4, r * 4.0 * star()), Color(0.9, 0.38, 0.14), 0.7, 2.0)
-			_scorch.emit(now, _at(p, r * 1.3), Color(1.0, 0.25, 0.04), 20.0); shockwave(p, r * 3.2, Color(1.0, 0.5, 0.2), 1.1); shake(1.0, p)
-			if Game.env: Game.env.flash(0.8, Color(1.0, 0.55, 0.3))
+			# It hid the whole field (user): no flash over the screen, no wall of smoke. A thin column, its edge on the ground, a few sparks.
+			_star.emit(now, _at(p + Vector3.UP * r * 0.2, r * 0.8 * star()), Color(1.2, 0.6, 0.22), 0.25)
+			_scorch.emit(now, _at(p, r * 1.1), Color(0.5, 0.13, 0.02), 6.0); shake(0.35, p)
 		s.tick -= dt
 		if s.tick <= 0.0:
-			s.tick = 0.13; s.n = int(s.get("n", 0)) + 1
-			if s.n % 3 == 0: _ring.emit(now, _at(p, r * randf_range(1.4, 2.0)), Color(1.0, 0.4, 0.12), 0.7)
-			for k in 4:
+			s.tick = 0.3; s.n = int(s.get("n", 0)) + 1
+			if s.n % 2 == 0: _ring.emit(now, _at(p, r), Color(0.7, 0.28, 0.08), 0.6)
+			for k in 1:
 				var a := randf() * TAU; var o := Vector3(cos(a), 0, sin(a))
-				puff(p + o * r * 0.95, o * r * randf_range(0.9, 1.7) + Vector3.UP * randf_range(1.5, 5.0), r * randf_range(0.10, 0.2), Color(0.42, 0.26, 0.24) if k % 2 == 0 else Color(1.0, 0.5, 0.2), 1.1, 0.0 if k % 2 == 0 else 2.0, 2.2)
-			_hit.emit(now, _at(p + Vector3.UP * 0.5, 4.0, Vector3.UP * 14.0), Color(1.6, 0.6, 0.15), 0.9, 10)
-			shake(0.45, p)
+				puff(p + o * r * 0.95, o * r * randf_range(0.9, 1.7) + Vector3.UP * randf_range(1.5, 5.0), r * randf_range(0.03, 0.06), Color(1.0, 0.5, 0.2), 0.6, 1.0, 2.2)
+			_hit.emit(now, _at(p + Vector3.UP * 0.5, 2.0, Vector3.UP * 10.0), Color(1.2, 0.5, 0.15), 0.6, 4)
 	else:
 		var e: float = (t - s.time) / 0.45
 		if e >= 1.0: s.on = false; (s.root as Node3D).visible = false; return
-		power = 1.0 - e; wide = 0.55 * pow(1.0 - e, 2.0)
+		power = 1.0 - e; wide = 0.32 * pow(1.0 - e, 2.0)
 	for k in 3:
 		var w: float = r * wide * [0.42, 0.85, 1.15][k]
 		(s.cols[k] as MeshInstance3D).scale = Vector3(w, 260.0, w); (s.cols[k] as MeshInstance3D).position.y = 128.0
 		(s.mats[k] as ShaderMaterial).set_shader_parameter("power", power); (s.mats[k] as ShaderMaterial).set_shader_parameter("now", now)
-	(s.light as OmniLight3D).light_energy = (7.0 if t >= 0.0 else 2.0) * power * soft()
+	(s.light as OmniLight3D).light_energy = (2.0 if t >= 0.0 else 1.0) * power * soft()
 
 # ---------------------------------------------------------------- numbers and words
 

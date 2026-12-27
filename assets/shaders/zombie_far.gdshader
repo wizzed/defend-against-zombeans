@@ -70,7 +70,7 @@ void vertex() {
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * calm) * (1.0 - 0.52 * calm); em *= 1.0 - 0.9 * calm;
 	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.65); em += vec3(1.0, 0.22, 0.02) * p * 1.5; }
 	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + ph)); }
-	if ((bits & 2) != 0) { c = mix(c, vec3(0.62, 0.88, 1.0), chill); em += vec3(0.1, 0.25, 0.35) * chill * 1.54; }
+	if ((bits & 2) != 0) { c = mix(c, vec3(0.93, 0.95, 0.96), chill * 0.35); }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	// The outline's light, spread over the whole body: on a ball it covers an eighth.
 	vec3 rim = flat_c * (0.72 + 0.45 * gloom) * (1.0 - calm) + vec3(2.2, 0.264, 1.21) * fresh;
@@ -81,8 +81,8 @@ void vertex() {
 	else if ((bits & 1024) != 0) { c *= 0.55; rim += vec3(0.09, 0.3375, 0.75) * (1.0 - calm); }
 	rim += woke * vec3(1.0, 0.62, 0.10) * (0.35 + 2.4 * flash * (1.0 - step(0.001, dying)));
 	float hit = (dying > 0.0 ? max(0.0, 0.5 - dying * 2.0) : flash) * blink * 0.5;
-	COLOR.rgb = mix(c, mix(flat_c, vec3(1.0), 0.6), hit * 0.55);
-	glow = em + vec3(hit * 0.22) + vec3(0.6, 0.072, 0.33) * fresh + woke * flat_c * 0.12 + rim * 0.13;
+	COLOR.rgb = mix(c, mix(flat_c, vec3(1.0, 0.94, 0.82), 0.5), hit * 0.42);
+	glow = em + vec3(0.12, 0.10, 0.07) * hit + vec3(0.6, 0.072, 0.33) * fresh + woke * flat_c * 0.12 + rim * 0.13;
 }
 
 void fragment() { ALBEDO = COLOR.rgb; EMISSION = glow; ROUGHNESS = 0.8; }

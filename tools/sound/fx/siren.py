@@ -140,14 +140,6 @@ def breach(name):
             a = np.interp(T(d), [0, .006, d - .03, d], [0, 1, .92, 0]); r = [(0, F("D4") * .9), (.02, F("D4")), (d, F("D4"))]; blasts.append((t, klaxon(r, d, g, 1.05, a) + .8 * klaxon([(x, y * 1.5) for x, y in r], d, g, 1.0, a), .55)); blasts.append((t, thud(.16, 230, 110, .12), .5))
         return cut(glue(inroom(layer((0, ring, .42), *blasts), "porch", .22), 2.0), 1.75, .25)
     takes(name, f)
-@make("miniboss_warn")
-def warn(name):
-    """aaaAH-OOOOO-gaaah ... aaaAH-OOOOOO-GAAAH! The dive horn of a submarine, twice, the second time higher, with something very large breathing under it."""
-    def f(g, k):
-        def ooga(s, d): a = np.interp(T(d), [0, .03, .16, .24, .5 * d + .1, d - .28, d - .2, d], [0, .8, .6, 1, 1, .7, .9, 0]); return klaxon([(0, 120 * s), (.15, 165 * s), (.27, 392 * s), (d - .42, 400 * s), (d - .22, 200 * s), (d, 118 * s)], d, g, 1.15, a) * a ** .3
-        t = T(3.2); low = spin(drum(4, 75, g, .3, .2), np.cumsum(np.interp(t, [0, 1.2, 3.2], [F("D2"), F("D2"), F("D2") * .97]) / 4) / R) * np.interp(t, [0, .25, 1.0, 1.4, 1.8, 2.8, 3.2], [0, .8, .5, .3, 1, .8, 0]); low = tube(norm(eq(lp(low, 700), "peak", 230, 8, 1)), 2.5)
-        return cut(glue(slap(layer((0, ooga(1, 1.22), 1.0), (1.50, ooga(F("A3") / F("G3"), 1.45), 1.1), (0, low, .24)), .5, .88, -14, -19, 1500, .6), 1.8), 3.6, .35)
-    takes(name, f)
 @make("herald_horn")
 def herald(name):
     """ba-RRROOOOOH! An ox horn from the other side: a grunt on D, a crack, and up to the fifth, with a rattle in the throat."""

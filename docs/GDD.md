@@ -277,7 +277,11 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 **Weekly challenge.** One world, map, length (50,000) and bean for everybody, new every Monday (UTC), worked out from the week number alone, so no server is needed (`scripts/systems/weekly.gd`). It has two kind and two mean changes, all told openly, and its own best score on this computer. An online board waits for Steam.
 
-**Pace.** The louder the Siren, the faster they run: normal up to 30%, x2 at 100%, x2.6 at 200%, x3.2 at 400%, x3.8 at 900%. It goes by the percentage on the screen, whatever the size of the dial. The console shows it. Bosses keep their slow walk. With boss rage and the war horn on top it never passes x4.5.
+**Flood.** The horde answers a new percentage at once, with no build-up, and from 400% on it comes without lulls. About 50 a second at 200%, 155 at 300%, 400 at 500%, 580 at 900% (`WaveDirector.CURVE`).
+
+**Kept speed.** Each zombean keeps the speed of the Siren it was called with until it dies, also when the dial goes down.
+
+**Pace.** The louder the Siren, the faster they run: normal up to 100%, x1.8 at 200%, x2.8 at 400%, x3.8 at 900%. It goes by the percentage on the screen, whatever the size of the dial. The console shows it. Bosses keep their slow walk. With boss rage and the war horn on top it never passes x4.5.
 
 **Cards.** Cards that only moved a number a little are retired (`"old": true` in `data/boons.json`; saved runs keep them). New ones change how you play: standing still, jumping, holding your fire, emptying the magazine, a loud Siren, long kill streaks.
 

@@ -139,7 +139,7 @@ var _stem := PackedFloat32Array([0, 0, 0, 0, 0])
 var _satellites: Array[Node3D] = []
 var _sat_players: Array[AudioStreamPlayer3D] = []
 var _was_live := false; var _seen_siren: Object
-var _tired := 0.0; var _tired_key := 0; var _redline := -1.0; var _overload_ms := -100000
+var _redline := -1.0; var _overload_ms := -100000
 var _siren_lp: AudioEffectLowPassFilter; var _siren_rv: AudioEffectReverb
 var _music_lp: AudioEffectLowPassFilter
 var _mono: AudioEffectStereoEnhance
@@ -578,30 +578,38 @@ func _make_horn(unit: float, max_db: float) -> AudioStreamPlayer3D:
 	var p := _spatial(AudioStreamPlayer3D.new()); p.bus = &"Siren"; p.unit_size = unit; p.max_db = max_db; p.volume_db = max_db; p.stream = _song
 	add_child(p); return p
 
+## One wail, up and down again, when a player sets the dial or rings for a boss. Nothing else makes it sound: not somebody outside, not
+## a boss who turns it up. While it is on, the song runs on without a sound, because the band and the horde keep its beat.
+const CALL := 7.0
+var _call_t := -1.0
+var _band_in := 0.0
+func siren_call() -> void:
+	if _call_t < 0.0 and GameState.active() and Game.siren and not Game.siren.dead: _call_t = 0.0; _wind = 0.0; play_at(&"siren_start", _horn_pos(), -3.0)
+func siren_sounds() -> bool: return _call_t >= 0.0
 func _tick_siren(dt: float) -> void:
 	var s := Game.siren
 	if s == null or not _make_song():
 		if _horn and _horn.playing: _horn.stop(); _stem.fill(0.0)
-		_was_live = false; _seen_siren = null
+		_was_live = false; _seen_siren = null; _call_t = -1.0
 		return
-	if s != _seen_siren: _seen_siren = s; _was_live = false; _redline = -1.0
+	if s != _seen_siren: _seen_siren = s; _was_live = false; _redline = -1.0; _call_t = -1.0
 	if s.dead and _redline < 0.0: _redline = 0.0
 	elif not s.dead and _redline >= 0.0 and Time.get_ticks_msec() - _overload_ms > 9000: _redline = -1.0
 	var live := not s.relaxed and not s.dead and s.volume > 0 and GameState.active()   # a lost run falls silent
 	var e := clampf(s.effective(), 0.0, 700.0) if live else 0.0
 	if live and not _was_live:
-		if GameState.active(): play_at(&"siren_start", _horn_pos(), -3.0)
-		_wind = 0.0
-		_horn.stop(); _horn.position = _horn_pos(); _horn.play()
-		if _tracks.has(&"tense"): _tracks.tense.p.stop()   # both restart together, so drums and horns share a downbeat
-	elif not live and _was_live and not s.dead and GameState.active(): play_at(&"siren_relax", _horn_pos(), -2.0, _note() / float(WAILS[0][0]))
+		_horn.stop(); _horn.position = _horn_pos()
+		# The music never stops for the Siren (user): the horn joins the band where it is, and the band is there at once.
+		var band: Track = _tracks.get(&"tense")
+		_horn.play(band.p.get_playback_position() if band and band.p.playing else 0.0); _band_in = 4.0
+	if _call_t >= 0.0:
+		_call_t += dt
+		if _call_t > CALL or not live and _call_t > 0.5:
+			_call_t = -1.0
+			if not s.dead and GameState.active(): play_at(&"siren_relax", _horn_pos(), -2.0, _note() / float(WAILS[0][0]))
 	_was_live = live; _wind += dt
-	# Ears tire of any constant sound: sink up to 4 dB over 90 s, and come back whenever the player touches the dial.
-	var key := hash([s.volume, s.mix, s.overdrive > 0.0])
-	if key != _tired_key: _tired_key = key; _tired = 0.0
-	_tired = minf(_tired + dt / 90.0, 1.0)
-	var loud := smoothstep(2.2, 3.3, _wind) * lerpf(0.5, 1.0, sqrt(e / 700.0)) * db_to_linear(-4.0 * _tired) if live else 0.0
-	var fall := 3.0 if live else 6.0
+	var loud := smoothstep(2.2, 3.3, _wind) * lerpf(0.5, 1.0, sqrt(e / 700.0)) if live and _call_t >= 0.0 else 0.0
+	var fall := 3.0 if _call_t >= 0.0 else 6.0
 	if _redline >= 0.0: loud = 0.8 if _redline < 2.0 else 0.0; fall = 14.0; _redline += dt
 	var any := 0.0
 	for i in 5:
@@ -679,7 +687,7 @@ func _tick_layers(dt: float) -> void:
 	var small := _act == 4 and (v == 3 or v == 8 or v == 14); _hold = move_toward(_hold, 1.0 if small else 0.0, dt * 0.8)
 	var goal := [row[0], minf(row[1] * hot, 0.15 if small else 9.0), row[2], minf(row[3], 0.15 if small else 9.0), row[4] if v < 6 else 0.0, row[4] if v >= 6 and v < 12 or v >= 14 else 0.0]
 	for i in _layer.size():
-		_layer[i] = move_toward(_layer[i], goal[i], dt * (1.6 if i > 3 and goal[i] > _layer[i] else 0.4))
+		_layer[i] = move_toward(_layer[i], goal[i], dt * (1.6 if (i > 3 or _band_in > 0.0) and goal[i] > _layer[i] else 0.4))
 		if _tense: _tense.set_sync_stream_volume(i, maxf(linear_to_db(maxf(_layer[i], 0.001)), -60.0))
 	_anthem = move_toward(_anthem, 1.0 if _act == 4 and _tracks.has(&"tense") and _tracks.tense.want > 0.0 else 0.0, dt * 0.5)
 
@@ -702,7 +710,8 @@ func _tick_music(dt: float) -> void:
 	var relax := _track(&"relax", &"relax", &"Ambience", 0.3, 0.7); var storm := _track(&"storm", &"storm", &"Ambience", 0.5, 0.3)
 	var crimson := _track(&"crimson", &"crimson", &"Ambience", 0.4, 0.4)
 	for t: Track in _tracks.values(): t.want = 0.0
-	if ph == GameState.Phase.BOSS: boss.want = 1.0; crimson.want = 0.35   # the wind stays under the theme
+	# One theme for all of them, from the moment a boss is here until the last one has fallen (user).
+	if ph == GameState.Phase.BOSS or (ph == GameState.Phase.PLAYING and Game.bosses and Game.bosses.fighting()): boss.want = 1.0; crimson.want = 0.35   # the wind stays under the theme
 	elif ph == GameState.Phase.PLAYING and s and not s.relaxed and not s.dead:
 		var e := s.effective(); var spin := clampf(s.spin_down / 5.0, 0.0, 1.0) if s.spin_down > 0.0 else (1.0 if s.volume > 0 else 0.0)
 		var hot := smoothstep(260.0, 520.0, e)
@@ -719,6 +728,9 @@ func _tick_music(dt: float) -> void:
 		if ph == GameState.Phase.DEFEAT: calm.want = 0.0
 	_tick_layers(dt)
 	_music_lp.cutoff_hz = lerpf(_music_lp.cutoff_hz, 900.0 if _stopped() or (Game.player and Game.player.downed) else 20000.0, 1.0 - exp(-dt * 6.0))
+	# The quiet tune plays on until the band is really heard.
+	if tense.want > 0.0 and tense.gain < 0.45 and calm.gain > 0.0: calm.want = calm.gain
+	_band_in = maxf(0.0, _band_in - dt)
 	for t: Track in _tracks.values():
 		t.gain = move_toward(t.gain, t.want, dt * (t.up if t.want > t.gain else t.down))
 		if t.p.stream == null:
@@ -813,7 +825,7 @@ func _tick_crowd(h: HordeManager) -> void:
 			loop_start("~run%d" % q, &"stampede_loop", mid[q] / run[q], lerpf(-20.0, 1.0, size) + lerpf(-5.0, 0.0, close), lerpf(0.9, 1.06, close))
 			shake = maxf(shake, size * close)
 		# Only a crowd that was not there a moment ago is news.
-		if near[q] >= 10.0 and _near_was[q] < 3.0 and _close_cd <= 0.0: _close_cd = 20.0; play_at(&"horde_close", edge[q] / near[q] + Vector3.UP * 2.0, 2.0); _warn(&"close", edge[q] / near[q])
+		if near[q] >= 10.0 and _near_was[q] < 3.0 and _close_cd <= 0.0: _close_cd = 45.0; play_at(&"horde_close", edge[q] / near[q] + Vector3.UP * 2.0, 2.0); _warn(&"close", edge[q] / near[q])
 		_near_was[q] = near[q]
 	_rumble = lerpf(_rumble, shake, 0.4)
 	if all < 5.0: loop_stop("~far"); return
@@ -821,6 +833,14 @@ func _tick_crowd(h: HordeManager) -> void:
 	_far_pos = c if _far_pos == Vector3.ZERO else _far_pos.lerp(c, 0.25)
 	loop_start("~far", &"horde_far", _far_pos, lerpf(-17.0, -1.0, sqrt(clampf(all / 1500.0, 0.0, 1.0))))
 	if _howl_t <= 0.0 and caller != Vector3.INF: _howl_t = dice.randf_range(4.0, 11.0); play_at(&"horde_howl", caller + Vector3.UP * 2.0, 2.0)
+
+## The alarm is for a building that is nearly gone, never for a hit (user). It rings once for each, and not again within three quarters of a minute, whatever else falls.
+const ALARM_GAP := 45.0
+var _alarm_ms := -1000000
+func base_alarm(at: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _alarm_ms < ALARM_GAP * 1000.0: return
+	_alarm_ms = now; play_at(&"breach", at)
 
 func _on_surge() -> void:
 	if _surge_cd > 0.0 or not GameState.active() or _far_pos == Vector3.ZERO: return
