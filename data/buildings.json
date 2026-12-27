@@ -7,7 +7,7 @@
 {"id":"home_c","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Everybody is in the picture."},
 {"id":"home_d","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Then came the quarrel."},
 {"id":"home_e","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Where the zombeans went."},
-{"id":"ammo_crate","name":"Ammo & Supply Crate","cat":1,"size":[2,2],"h":1.19,"art":0.85,"cost":{"usd":120},"hp":[250,500,900],"kind":"ammo","radius":8,"radii":[8,13,19],"desc":"Unlimited ammo inside its ring, and nothing overheats."},
+{"id":"ammo_crate","name":"Ammo & Supply Crate","cat":1,"size":[2,2],"h":1.19,"art":0.85,"cost":{"usd":120},"hp":[250,500,900],"kind":"ammo","radius":8,"radii":[8,13,19],"desc":"Unlimited ammo inside its ring. Guns overheat half as fast."},
 {"id":"refinery","name":"Gold Refinery","cat":1,"size":[3,3],"h":3.75,"art":0.75,"cost":{"usd":690},"hp":[500,900,1400],"kind":"refinery","radius":40,"pay_bonus":[0.10,0.15,0.20],"max_stack":3,"gold":[3,10,30],"gold_max":4,"desc":"Makes gold while the Siren calls. Kills nearby pay more."},
 
 {"id":"siren","name":"Master Siren","cat":2,"size":[3,3],"h":10.5,"art":0.75,"cost":{},"preplaced":true,"hp":[99999],"kind":"siren","desc":"Louder means more zombeans, and more coins."},

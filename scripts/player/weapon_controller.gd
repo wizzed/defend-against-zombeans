@@ -62,6 +62,8 @@ var aim := 0.0
 var spin := 0.0
 ## Standing somewhere that keeps you topped up.
 var refilling := false
+## Beside a crate, a relay or the hall a gun that needs no ammo gets hot only half as fast (owner's rule, December 2026).
+const CRATE_HEAT := 0.5
 var swap_t := 0.0
 
 var _cool := 0.0; var _trigger := 0.0; var _burst := 0; var _since := 9.0; var _bloom := 0.0
@@ -229,8 +231,6 @@ func tick(dt: float) -> void:
 	if not _clouds.is_empty(): _drift(dt)
 	# Letting go in time cools faster than being vented.
 	heat = maxf(0.0, heat - dt * (WeaponData.COOL_VENT if overheated else (WeaponData.COOL_REST if _since > 0.35 else 0.0)))
-	# Beside a crate, a relay or the hall nothing gets hot (owner's rule, December 2026), as no other gun runs dry there.
-	if refilling: heat = 0.0; overheated = false
 	if overheated and heat <= WeaponData.COOL_BACK: overheated = false
 	_boom_t -= dt; _tag_t -= dt; _guess_t -= dt
 	if _guess_t <= 0.0: _guessed = 0  # A turret got there first.
@@ -360,8 +360,8 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	if w.mag > 0 and not refilling:
 		ammo[id] = maxi(0, int(ammo[id]) - (2 if Boons.tip("flood_gates", id) else 1))
 		if ammo[id] == 0: _tell_empty()
-	elif w.heats() and not refilling:
-		heat += float(w.p("heat", 0.07))
+	elif w.heats():
+		heat += float(w.p("heat", 0.07)) * (CRATE_HEAT if refilling else 1.0)
 		if heat >= 1.0: heat = 1.0; overheated = true; Audio.play(&"overheat"); player.rig.vent()
 	var left := false
 	if w.p("dual", false): _left = not _left; left = _left
