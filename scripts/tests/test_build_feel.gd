@@ -141,6 +141,7 @@ func _hands() -> void:
 	p.virtual_input = false; Pad.use(false); var z := row_z(); await key(KEY_B); await steps(3); check(p.build_mode, "B opens building"); await key(KEY_4); await key(KEY_ENTER); await secs(0.7); check(p.overhead and p.build_id == "wood_wall", "4: walls from above (%s)" % p.build_id)
 	await point(Vector3(-14, 0, z)); var was := purse(); mouse(MOUSE_BUTTON_LEFT, true); await steps(4); await point(Vector3(5, 0, z)); check(walls().is_empty(), "nothing stands before the button is let go"); mouse(MOUSE_BUTTON_LEFT, false); await steps(5); var n := walls().size(); check(n >= 5 and same(spent(was), {"usd": 25 * n}), "drag with the mouse: %d walls" % n)
 	await key(KEY_Z); await steps(4); check(walls().is_empty() and same(purse(), was), "Z takes them back, all of the money too")
+	await key(KEY_B); await key(KEY_4); await key(KEY_ENTER); await steps(3)
 	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await steps(10); check(p._prompt.begins_with("Hold T to sell Wood Wall for $"), "the prompt says how: %s" % p._prompt); await key(KEY_T); await steps(4); check(walls().size() == 1, "a tap of T sells nothing"); await key(KEY_T, 40); await steps(4); check(walls().is_empty(), "T held sells it")
 	await key(KEY_5); await key(KEY_ENTER); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
@@ -158,15 +159,26 @@ func point(at: Vector3) -> void:
 ## B brings the menu and the pointer, from above. Choosing puts both away, and nothing gets built on the way.
 ## A click on a tower picks it up, the next click puts it down as it was. The right button moves the view.
 func _carry_one() -> void:
+	# How far it reaches, at the level it has: pointed at, and in the hand.
+	var far := func(m: MeshInstance3D) -> float: return m.mesh.get_aabb().size.x * 0.5
+	for id: String in ["magnet_pylon", "watchtower"]:
+		var c := lay(id, ground(8, 14)); c.level = c.data.max_level(); await secs(0.2); var want: float = BuildGhost.reach_of(c.data, c.level)[0][0]; p.select_building(""); p.picked(); await over(c.position); await secs(0.3)
+		check(is_same(b.ghost._reaches[0], c) and absf(far.call(b.ghost._reaches[2].get_child(0)) - want) < 1.5 and want > float(BuildGhost.reach_of(c.data)[0][0]) + 1.0, "%s at its best level shows %.0f m" % [c.data.name, want]); if Game.flag("pic"): await secs(1.0); get_viewport().get_texture().get_image().save_png(Game.arg("out", "") + id + ".png")
+		var it := c.position; p.bot_hold("fire", true); await steps(3); await over(it + Vector3(-4, 0, 0)); await steps(4); check(p._carried == c and absf(far.call(b.ghost._rings[0]) - want) < 1.5, "and in the hand too"); await over(it); p.bot_hold("fire", false); await steps(4); b.damage(c.uid, 1e9); await secs(0.3)
 	var t := lay("watchtower", ground(-6, 20)); t.level = 2; t.hp = t.max_hp() * 0.6; await secs(0.3); var hp := t.hp; var was := purse(); var n := b.buildings.size(); var from := t.position
-	p.select_building("watchtower"); await over(from); p.bot_press("fire"); await steps(3)
-	check(p._carried == t and b.buildings.size() == n and same(purse(), was), "a click on it picks it up (%s)" % p._prompt)
-	await over(Vector3(8, 0, 22)); await steps(3); check(b.ghost.visible and t.position == from, "the hologram follows the pointer, it stands until it is put down"); p.bot_press("fire"); await steps(4)
-	check(p._carried == null and t.position.distance_to(from) > 8.0 and t.level == 2 and absf(t.hp - hp) < 1.0 and same(purse(), was) and b.buildings.size() == n, "the next click puts it down: same level, same health, no charge, nothing else built")
-	check(b.in_radius(t.position, 1.0).has(t) and not b.in_radius(from, 1.0).has(t), "and the old place is free")
-	await over(t.position); p.bot_press("fire"); await steps(3); p.bot_press("build_mode"); await steps(3); check(p._carried == null and p.build_mode and t.position.distance_to(from) > 8.0, "B lets go of it, it stays")
-	await over(b.town_hall.position); p.bot_press("fire"); await steps(3); check(p._carried == null, "the Town Hall stays where it is")
-	var c := p._over_pos; var mid := get_viewport().get_visible_rect().size * 0.5; p._pan(mid, mid + Vector2(120, 0)); check(p._over_pos.distance_to(c) > 1.0, "dragging moves the view (%.1f m)" % p._over_pos.distance_to(c)); p.bot_press("alt_fire"); await steps(3); check(p.build_mode and p.overhead, "the right button does not leave")
+	p.select_building("watchtower"); p.picked(); await over(from); p.bot_hold("fire", true); await steps(3)
+	check(p.chosen() == t and p._carried == null and p.build_id == "" and b.buildings.size() == n and same(purse(), was), "a click on it only selects it (%s)" % p._prompt); p.bot_hold("fire", false); await steps(3)
+	await over(Vector3(8, 0, 22)); await steps(3); check(p.chosen() == t and p._carried == null and t.position == from and not b.ghost.visible, "let go, moving the pointer moves nothing")
+	await over(from); p.bot_hold("fire", true); await steps(3); await over(Vector3(8, 0, 22)); await steps(3); check(p._carried == t and b.ghost.visible and t.position == from, "held and dragged, the hologram follows the pointer"); p.bot_hold("fire", false); await steps(4)
+	check(p._carried == null and p.chosen() == t and t.position.distance_to(from) > 8.0 and t.level == 2 and absf(t.hp - hp) < 1.0 and same(purse(), was) and b.buildings.size() == n, "letting go puts it down: same level, same health, no charge, nothing else built")
+	check(p.build_id == "" and not b.ghost.visible, "and nothing is in hand afterwards"); check(b.in_radius(t.position, 1.0).has(t) and not b.in_radius(from, 1.0).has(t), "and the old place is free")
+	var at := t.position; await over(at); p.bot_hold("fire", true); await steps(3); await over(b.town_hall.position); await steps(3); p.bot_hold("fire", false); await steps(3); check(t.position == at and p._carried == null, "let go where there is no room it stays")
+	await over(Vector3(-2, 0, 24)); p.bot_press("fire"); await steps(3); check(p.chosen() == null and b.buildings.size() == n, "a click on the ground lets go of it")
+	await over(b.town_hall.position); p.bot_press("fire"); await steps(3); await over(Vector3(9, 0, 23)); await steps(2); check(p._carried == null, "the Town Hall stays where it is"); p._choose(null)
+	p._choose(null); p.select_building("watchtower"); p.picked(); await steps(4); var c := p._over_pos; var y0 := p.yaw; n = b.buildings.size()
+	p.bot_hold("alt_fire", true); await steps(2); p._turn_view(Vector2(120, 0)); await steps(3); check(p.turning and absf(p.yaw - y0) > 0.1 and p._over_pos.distance_to(c) < 0.01, "the right button held turns the view, and moves nothing (%.2f)" % (p.yaw - y0))
+	p.bot_hold("alt_fire", false); await steps(3); check(not p.turning and p.build_id == "watchtower" and p.build_mode, "let go: the building is still in hand")
+	p.bot_hold("alt_fire", true); await steps(3); p.bot_hold("alt_fire", false); await steps(3); check(p.build_id == "" and p.build_mode and p.overhead and not b.ghost.visible and b.buildings.size() == n, "a quick right click lets go of it, and stays in the building view")
 func _clicks() -> void:
 	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
 	var bar := Game.hud.build_bar; p.teleport(ground(0, 26)); p.yaw = 0.0
@@ -188,6 +200,10 @@ func _clicks() -> void:
 		else: face(ground(6, 20))
 		await secs(0.4); check(b.buildings.size() == n, "a press that began on the menu builds nothing outside it"); mouse(MOUSE_BUTTON_LEFT, false); await steps(4)
 		mouse(MOUSE_BUTTON_LEFT, true); await steps(4); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.buildings.size() == n + 1 and b.count("watchtower") > 0, "the next click on the ground builds it (%s, %s)" % [p.build_id, p._prompt])
+		check(p.build_id == "" and not p.picking and p.build_mode, "after it the hand is empty (%s)" % p.build_id); await point(Vector3(3, 0, 23)); await secs(0.3); check(not b.ghost.visible, "no hologram"); n = b.buildings.size(); mouse(MOUSE_BUTTON_LEFT, true); await steps(4); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.buildings.size() == n, "another click builds nothing")
+		await key(KEY_B); await secs(0.8); check(p.picking and not b.ghost.visible, "B: the shelf again"); await get_tree().process_frame
+		for go: Array in [[func(q: Array) -> bool: return q[2] == 1, true, "over a building its card is there"], [func(q: Array) -> bool: return q[1] == 6, false, "over a tab it is gone"], [func(q: Array) -> bool: return q[2] == 1, true, "and back"]]:
+			await secs(0.3); var spot: Vector2 = bar.get_global_transform_with_canvas() * (bar._hits.filter(go[0])[0][0] as Rect2).get_center(); var mv := InputEventMouseMotion.new(); mv.relative = Vector2(3, 0); mv.position = spot; get_viewport().push_input(mv, true); p.set_cursor(spot); await secs(0.25); check(bar.shown() == go[1], "%s (%s over %d, %s, %s)" % [go[2], p.cursor(), bar._hover, bar._looked, p.picking])
 		await key(KEY_4); await secs(0.4); check(p.picking and bar.cat == 4, "a number opens that shelf"); await key(KEY_B); await steps(3); check(not p.build_mode and not p.picking and not p.overhead, "B again leaves"); await sweep()
 	p.virtual_input = true
 func _press(bar: BuildBar, which: Callable, off := true) -> void:

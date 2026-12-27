@@ -6,7 +6,7 @@ func _ready() -> void:
 	if Game.flag("pad"): Pad.use(true)
 	if Game.arg("map") != "": GameState.map = StringName(Game.arg("map"))
 	var only := Game.arg("only").split(",", false)
-	for m: Array in [["row", _row], ["badge", _badge], ["build", _build], ["hold", _hold], ["vote", _vote], ["late", _late], ["risky", _risky], ["level", _level], ["outside", _outside], ["icons", _icons], ["pause", _pause], ["summary", _summary], ["defeat", _defeat]]:
+	for m: Array in [["stats", _stats], ["stats_one", _stats.bind(1)], ["stats_badge", _stats_badge], ["row", _row], ["badge", _badge], ["build", _build], ["hold", _hold], ["vote", _vote], ["late", _late], ["risky", _risky], ["level", _level], ["outside", _outside], ["icons", _icons], ["pause", _pause], ["summary", _summary], ["defeat", _defeat]]:
 		if only.size() > 0 and not m[0] in only: continue
 		GameState.reset(4); var w := GameWorld.new(); add_child(w); hud = Game.hud; await get_tree().physics_frame
 		hud.guide.off = true; await secs(0.4); hud.messages._queue.clear(); hud.messages._banner = {}
@@ -32,6 +32,10 @@ func _risky() -> void: Game.boons.ev_offer(10, ["glass_cannon", "overclocked", "
 func _level() -> void: GameState.kills = 9_600; await secs(0.6); GameState.kills = 12_300; await secs(0.45)
 ## Hurt and outside: the line about going home, and the cards over it.
 func _outside() -> void: Game.player.teleport(Vector3(0, 0.5, -90)); Game.player.hp = 30.0; Game.player._regen_wait = 99.0; _offer(3); await secs(1.4)
+## The picks every bean has at a level: six small cards. n: how many are taken already.
+func _stats(n := 0) -> void:
+	Game.boons.next = 99; Game.boons.offer.clear(); Game.boons.level = 9; Game.boons.set_physics_process(false); Game.player.stats = ["dmg", "hp", "speed", "dmg", "rate", "regen", "hp", "dmg"] + ["rate"].slice(0, n); Game.boons._sum(); Game.boons.leveled.emit(9, 4.0); await secs(1.2)
+func _stats_badge() -> void: await _stats(); await secs(9.2)
 func _badge() -> void: _offer(); await secs(10.5)
 func _build() -> void: Game.player.set_build_mode(true); _offer(); await secs(1.2)
 ## Key held: the cards are up although somebody builds.

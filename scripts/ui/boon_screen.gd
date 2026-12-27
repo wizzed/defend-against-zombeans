@@ -55,7 +55,7 @@ func _on_taken(id: String) -> void: _won = _cards.find(id); _won_t = 0.9
 ## Is there something to pick, and nothing in the way?
 static func waiting() -> bool: return Game.boons != null and not Game.boons.offer.is_empty() and GameState.active() and Game.hud != null and not Game.hud.any_open() and Game.player != null
 ## The scoreboard button belongs to the cards while they wait.
-static func on_pad() -> bool: return Pad.active and waiting()
+static func on_pad() -> bool: return Pad.active and (waiting() or StatScreen.waiting())
 static func held() -> bool: return Input.is_action_pressed("scoreboard" if Pad.active else "boons")
 
 func _input(e: InputEvent) -> void:
@@ -140,12 +140,18 @@ func _draw_card(ci: RID, r: Rect2, id: String, lift: float, i: int, over: bool) 
 	var x := 75.0; var key := PAD_KEYS[i] if Pad.active else Settings.key_text(SLOTS[i]); var kw := 0.0
 	if not over: kw = UI.keycap(ci, r.position + Vector2(CARD.x - 11, 23), key, 28.0, 2) + 6.0
 	var fs := 23
-	while fs > 18 and UI.width(d.name, fs, UI.black) > CARD.x - x - 12.0 - kw: fs -= 1
+	while fs > 13 and UI.width(d.name, fs, UI.black) > CARD.x - x - 12.0 - kw: fs -= 1
 	UI.text(ci, r.position + Vector2(x, 22), d.name, fs, UI.INK, 0, UI.black)
-	# One line, or two. Letters get smaller before there is a third.
-	var t := Boons.text(id, _grade); var ts := 20; var w := CARD.x - x - 12.0; var lines := UI.rich_lines(t, ts, w)
-	while lines.size() > 2 and ts > 16: ts -= 1; lines = UI.rich_lines(t, ts, w)
-	for k in lines.size(): UI.text(ci, r.position + Vector2(x, (54.0 if lines.size() == 1 else 45.0) + k * 20.0), lines[k], ts, UI.PLUM_3)
+	var f := fit(id, _grade)
+	for k in f.lines.size(): UI.text(ci, r.position + Vector2(x, MID + (k - (f.lines.size() - 1) * 0.5) * f.gap), f.lines[k], f.size, UI.PLUM_3)
+
+## The words of a card, never wider or taller than their place on it: letters shrink until they are in. {lines, size, gap}
+const MID := 58.0
+const TEXT := Vector2(CARD.x - 75.0 - 16.0, 50.0)
+static func fit(id: String, grade: int) -> Dictionary:
+	var t := Boons.text(id, grade); var ts := 20; var lines := UI.rich_lines(t, ts, TEXT.x)
+	while ts > 11 and (lines.size() * (ts + 1.0) > TEXT.y or Array(lines).any(func(q: String) -> bool: return UI.width(q, ts) > TEXT.x)): ts -= 1; lines = UI.rich_lines(t, ts, TEXT.x)
+	return {"lines": lines, "size": ts, "gap": ts + 1.0}
 
 func _draw_badge(ci: RID, b: Boons) -> void:
 	var building := Game.player != null and Game.player.build_mode

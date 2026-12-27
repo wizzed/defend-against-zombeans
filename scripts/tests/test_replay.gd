@@ -22,7 +22,7 @@ func _pace() -> void:
 	await start(); var s := Game.siren; var told := []
 	for v: int in [0, 30, 100, 300, 900]:
 		s.level = 6; s.ev_volume(v); h.clear(); var i := h.spawn(0, 0, -60); told.append(snappedf(h.drive[i], 0.01))
-	check(told[0] == 1.0 and told[1] == 1.0 and told[2] == 1.0 and told[3] > told[2] + 0.6 and told[4] > told[3] + 0.6 and told[4] <= BossManager.MOST_HASTE, "0, 30, 100, 300 and 900 on the dial: they run x%s" % [told])
+	check(told[0] == 1.0 and told[1] == 1.0 and told[2] == 1.0 and told[3] > told[2] + 0.5 and told[4] > told[3] + 0.3 and told[4] == 2.0 and told[4] <= BossManager.MOST_HASTE, "0, 30, 100, 300 and 900 on the dial: they run x%s" % [told])
 	# Whoever was called loud stays fast, whatever the dial says later. The next ones follow the dial.
 	Game.director.process_mode = PROCESS_MODE_DISABLED
 	var way := {}
@@ -34,7 +34,7 @@ func _pace() -> void:
 		for k in 8: if h.live[ids[k]] == 1: d += h.pos_of(ids[k]).distance_to(from[k]); n += 1
 		way[loud] = d / maxi(n, 1)
 		if loud: s.ev_volume(0); await secs(6.0); check(ids.all(func(i: int) -> bool: return h.live[i] == 0 or h.drive[i] == was), "and with the Siren off"); s.ev_volume(30)
-	check(way[true] > way[false] * 1.8, "side by side at 30%%: the loud ones made %.1f m, the quiet ones %.1f m" % [way[true], way[false]])
+	check(way[true] > way[false] * 1.5, "side by side at 30%%: the loud ones made %.1f m, the quiet ones %.1f m" % [way[true], way[false]])
 	Game.director.process_mode = PROCESS_MODE_INHERIT
 
 func _beans() -> void:

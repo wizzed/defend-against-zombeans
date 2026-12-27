@@ -67,6 +67,8 @@ var picking := false
 var ui_open := false
 ## slot name -> level 0..3 for vest, boots, magnet, gloves
 ## Runs saved before a slot existed come without it.
+## What this bean chose at its levels, in order, see Boons.STATS.
+var stats := []
 var gear := {"vest": 0, "boots": 0, "magnet": 0, "gloves": 0, "wrench": 0}:
 	set(v): gear = v.merged({"wrench": 0})
 
@@ -146,11 +148,12 @@ func _exit_tree() -> void:
 	if Game.player == self: Game.player = null
 	if not Game.automated(): Input.mouse_mode = Pad.free_cursor()
 
-const SAVED: Array[String] = ["yaw", "pitch", "hp", "stamina", "downed", "down_t", "dead", "dash_cd", "hover", "gear", "build_id", "build_rot", "_regen_wait", "_contact", "_last_portal"]
+const SAVED: Array[String] = ["yaw", "pitch", "hp", "stamina", "downed", "down_t", "dead", "dash_cd", "hover", "gear", "stats", "build_id", "build_rot", "_regen_wait", "_contact", "_last_portal"]
 ## For saves (see run_save.gd). The guns come along.
 func save_state() -> Dictionary: return {"at": global_position, "me": RunSave.pick(self, SAVED), "guns": weapons.save_state()}
 func save_apply(s: Dictionary) -> void:
 	RunSave.put(self, s.me)
+	if Game.boons: Game.boons._sum()
 	max_hp = _max_hp(); hp = minf(hp, max_hp)
 	teleport(s.at); rotation.y = yaw; _place_camera(0.0)
 	weapons.save_apply(s.guns)
@@ -274,19 +277,32 @@ func _unhandled_input(e: InputEvent) -> void:
 	if virtual_input: return
 	if e is InputEventMouseMotion:
 		if overhead or picking:
-			if overhead and pressed("alt_fire") and _run_from == Vector3.INF: _pan(e.position - e.relative, e.position)
-			_cursor = e.position
+			if overhead and _right_at != Vector2.INF and _run_from == Vector3.INF: _turn_view(e.relative)
+			if not turning: _cursor = e.position
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not input_blocked(): look(e.relative)
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead and not picking: _mouse_dirty = true
 
-## Seen from above, holding the right button drags the ground along: what is under the pointer stays under it.
-func _pan(from: Vector2, to: Vector2) -> void:
-	var at := PackedVector3Array()
-	for q: Vector2 in [from, to]:
-		var o := camera.project_ray_origin(q); var d := camera.project_ray_normal(q)
-		if d.y > -0.15: return
-		at.append(o + d * ((_over_pos.y - o.y) / d.y))
-	_over_pos += (at[0] - at[1]).limit_length(40.0) * Vector3(1, 0, 1); _over_pos = Terrain.hold(_over_pos); _over_pos.y = _ground(_over_pos)
+## Seen from above, the right button held turns the view around the spot in the middle, and tips it (owner's rule, December 2026).
+## The pointer waits where it was. A quick click with it empties the hand instead, see _right_button().
+var _warp := Vector2.INF; var turning := false; var _tip_over := 0.0; var _right_at := Vector2.INF; var _right_t := 0.0; var _right_way := 0.0
+func _turn_view(rel: Vector2) -> void:
+	_right_way += rel.length()
+	if _right_way <= PULL: return
+	if not turning: turning = true; _mouse_dirty = true
+	var k := 0.0032 * float(Settings.get_v("sensitivity"))
+	yaw = wrapf(yaw - rel.x * k, -PI, PI); _tip_over = clampf(_tip_over - rel.y * k * (-1.0 if Settings.get_v("invert_y") else 1.0), -0.25, 0.55)
+## True while the button belongs to the view, or when a click has just emptied the hand.
+func _right_button(dt: float) -> bool:
+	if _pad_on() or not overhead: turning = false; _right_at = Vector2.INF; return false
+	if just("alt_fire") and _right_at == Vector2.INF: _right_at = _cursor; _right_t = 0.0; _right_way = 0.0
+	if _right_at == Vector2.INF: return false
+	_right_t += dt
+	if pressed("alt_fire"): return turning
+	var click := not turning and _right_t < 0.35
+	if turning: _cursor = _right_at; _warp = _right_at; _mouse_dirty = true
+	turning = false; _right_at = Vector2.INF
+	if not click or (build_id == "" and _carried == null): return false
+	build_id = ""; _carried = null; _run_wait = true; _grip = Vector2.INF; _hide_ghost(); _say(""); Audio.play(&"build_rotate", -6.0, 0.7); return true
 
 ## Mouse look in pixels. Slower when zoomed so tracking feels the same.
 func look(rel: Vector2) -> void:
@@ -298,11 +314,13 @@ func look(rel: Vector2) -> void:
 
 func _update_mouse() -> void:
 	if Game.automated() or virtual_input: return
-	var want := 0 if input_blocked() or overhead or picking or not GameState.active() or get_tree().paused else 1
+	var want := 0 if input_blocked() or ((overhead or picking) and not turning) or not GameState.active() or get_tree().paused else 1
 	if want == _mouse_state and not _mouse_dirty: return
 	_mouse_state = want; _mouse_dirty = false
 	if want == 1: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif overhead or picking or input_blocked(): Input.mouse_mode = Pad.free_cursor()
+	if want == 0 and _warp != Vector2.INF: Input.warp_mouse(get_viewport().get_screen_transform() * _warp)
+	_warp = Vector2.INF
 
 # ---------------------------------------------------------------- movement
 
@@ -595,7 +613,7 @@ func _place_camera(dt: float) -> void:
 	_over = move_toward(_over, 1.0 if overhead else 0.0, dt / 0.45)
 	if _over > 0.0:
 		var e := smoothstep(0.0, 1.0, _over)
-		var top := Transform3D(Basis.from_euler(Vector3(-1.22, yaw, 0)), _over_pos + Vector3.UP * OVERHEAD + Basis(Vector3.UP, yaw) * Vector3(0, 0, 10))
+		var top := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, yaw, 0)), _over_pos + Basis.from_euler(Vector3(_tip_over, yaw, 0)) * Vector3(0, OVERHEAD, 10))
 		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(top.basis.get_rotation_quaternion(), e)), t.origin.lerp(top.origin, e))
 	camera.global_transform = t; _show_me(_over, body)
 	var want := base_fov()
@@ -982,7 +1000,7 @@ func ray(from: Vector3, to: Vector3, mask := 3) -> Dictionary:
 
 func set_build_mode(on: bool) -> void:
 	if on == build_mode: return
-	build_mode = on; picking = false; _mouse_dirty = true; _carried = null
+	build_mode = on; picking = false; _mouse_dirty = true; _carried = null; _choose(null)
 	# Building is done from above, always.
 	if on: _set_overhead(true)
 	if on and (not virtual_input or Game.flag("film")) and not Pad.active: open_menu()
@@ -996,21 +1014,47 @@ func set_build_mode(on: bool) -> void:
 		elif Game.hud.has_method("close_build"): Game.hud.call("close_build")
 
 func open_menu() -> void:
-	_carried = null; picking = true; _mouse_dirty = true; _run_from = Vector3.INF; _hide_ghost(); _say("")
+	_carried = null; _choose(null); picking = true; _mouse_dirty = true; _run_from = Vector3.INF; _hide_ghost(); _say("")
 	if not overhead: _cursor = get_viewport().get_visible_rect().size * 0.5
-## The building in hand: a click on it picked it up, the next click puts it down.
+## The building in hand. With a mouse a click only selects (_chosen), pulling it carries it and letting go puts it down. On a gamepad
+## one press picks it up and the next puts it down.
 var _carried: Building = null
+var _chosen: Building = null
+## Where the button went down on a building that may be pulled along. INF: it did not.
+var _grip := Vector2.INF; var _grip_at := Vector3.ZERO
+const PULL := 9.0
+func chosen() -> Building:
+	if _chosen != null and (not is_instance_valid(_chosen) or _chosen.dead or not _chosen.is_inside_tree()): _choose(null)
+	return _chosen
+func _choose(b: Building) -> void:
+	_chosen = b; _grip = Vector2.INF
+	if Game.build and Game.build.ghost: Game.build.ghost.mark(b)
+	if b == null: return
+	# Whoever selects something has nothing else in hand.
+	build_id = ""; picking = false; _mouse_dirty = true; _hide_ghost(); _say("")
 ## True when it used this frame's click.
 func _carry_input() -> bool:
 	var b := Game.build
+	if _carried == null and _grip != Vector2.INF:
+		if not pressed("fire") or chosen() == null: _grip = Vector2.INF
+		elif _cursor.distance_to(_grip) > PULL or build_point().distance_to(_grip_at) > 2.0: _carried = _chosen; build_rot = _carried.rot; Audio.play(&"build_rotate", -4.0, 0.8); rig.grab()
+		if _carried == null: return true
 	if _carried == null:
 		if not just("fire") or _run_from != Vector3.INF: return false
 		var t := aimed_building(BUILD_REACH)
-		if not BuildSystem.can_carry(t): return false
+		if t == null or not BuildSystem.can_carry(t) and (build_id != "" and not picking or _pad_on()):
+			if _chosen and not picking: _choose(null)
+			return false
+		if not _pad_on(): _choose(t); _grip = _cursor if BuildSystem.can_carry(t) else Vector2.INF; _grip_at = build_point(); _run_wait = true; Audio.ui(&"ui_slider"); return true
 		_carried = t; build_rot = t.rot; picking = false; _mouse_dirty = true; _run_wait = true; _last_place = Vector3.INF; Audio.play(&"build_rotate", -4.0, 0.8); rig.grab()
 	if not BuildSystem.can_carry(_carried): _carried = null; _hide_ghost(); _say(""); return true
 	var d := _carried.data; var at := b.snap(build_point(), d.id, build_rot); var why := b.why_not(d.id, at, build_rot, _carried)
-	b.ghost.show_at(d.id, at, posmod(build_rot, 8), why == ""); note_ok = why == ""; _say(why if why != "" else "Click to put the %s down" % d.name if not _pad_on() else "Put the %s down" % d.name)
+	b.ghost.reach(null); b.ghost.show_at(d.id, at, posmod(build_rot, 8), why == "", _carried.level); note_ok = why == ""; _say(why if why != "" else "Let go to put the %s down" % d.name if not _pad_on() else "Put the %s down" % d.name)
+	if not _pad_on():
+		if pressed("fire"): return true
+		if why == "": Net.send_cmd(&"build", &"cmd_carry", [_carried.uid, at, build_rot]); _place_cd = 0.25; _thump(1)
+		else: Audio.play(&"build_deny", -4.0)
+		_carried = null; _grip = Vector2.INF; _hide_ghost(); _say(""); return true
 	if _run_wait:
 		if not pressed("fire"): _run_wait = false
 		return true
@@ -1018,13 +1062,17 @@ func _carry_input() -> bool:
 		if why == "": Net.send_cmd(&"build", &"cmd_carry", [_carried.uid, at, build_rot]); _carried = null; _run_wait = true; _last_place = at; _place_cd = 0.25; _thump(1); _hide_ghost()
 		else: Audio.play(&"build_deny", -4.0)
 	return true
+## With a mouse one order is one building: then the hand is empty again. Shift keeps it for more.
+func _placed() -> void:
+	if _pad_on() or virtual_input or pressed("sprint"): return
+	build_id = ""; _run_wait = true; _hide_ghost(); _say("")
 ## Something was chosen: the menu goes, the hologram comes.
 func picked() -> void: picking = false; _mouse_dirty = true
 func menu_open() -> bool: return build_mode and (picking or Pad.active or (virtual_input and not Game.flag("film")))
 
 ## The build bar calls this for the card in front.
 func select_building(id: String) -> void:
-	build_id = id; _carried = null
+	_choose(null); build_id = id; _carried = null
 	if not build_mode: set_build_mode(true); build_id = id; picking = false
 	rig.build_changed()
 
@@ -1033,7 +1081,8 @@ func _set_overhead(on: bool) -> void:
 	overhead = on; _mouse_dirty = true
 	if on:
 		_over_pos = global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0, -6); _over_pos.y = _ground(_over_pos)
-		_cursor = get_viewport().get_visible_rect().size * 0.5
+		_cursor = get_viewport().get_visible_rect().size * 0.5; _tip_over = 0.0
+	turning = false; _right_at = Vector2.INF
 
 func set_cursor(p: Vector2) -> void: _cursor = p
 
@@ -1054,15 +1103,19 @@ func _build_input(dt: float) -> void:
 	if just("dash") and _pad_on():
 		if _run_from != Vector3.INF: _run_from = Vector3.INF; _run_wait = true; return
 		set_build_mode(false); return
-	if _run_from != Vector3.INF and just("alt_fire"): _run_from = Vector3.INF; _run_wait = true; Audio.play(&"build_rotate", -6.0, 0.7); return
+	if _run_from != Vector3.INF and just("alt_fire"): _run_from = Vector3.INF; _run_wait = true; _right_at = Vector2.INF; Audio.play(&"build_rotate", -6.0, 0.7); return
+	if _right_button(dt): return
 	_orders(dt)
-	# On a mouse the right button moves the view (_pan). Only a gamepad leaves with it.
+	# On a mouse the right button turns the view or empties the hand. Only a gamepad leaves with it.
 	if just("alt_fire") and _pad_on():
 		set_build_mode(false); return
 	# The pointer is on the menu, not on the ground behind it.
 	if overhead and _run_from == Vector3.INF and not _pad_on() and Game.hud and Game.hud.build_bar.covers(_cursor): _hide_ghost(); _say(""); return
 	if _carry_input(): return
-	if build_id == "" or picking and not _pad_on(): _hide_ghost(); return
+	if build_id == "" or picking and not _pad_on():
+		_hide_ghost(); note_ok = false
+		if not picking: _say("")
+		return
 	if BuildPlan.can_run(DB.building(build_id)): _run_input(); return
 	_run_from = Vector3.INF
 	var at := build_point()
@@ -1080,7 +1133,7 @@ func _build_input(dt: float) -> void:
 	if why == "":
 		Net.send_cmd(&"build", &"cmd_place", [build_id, pos, build_rot])
 		_last_place = pos; _place_cd = 0.07
-		_thump(1)
+		_thump(1); _placed()
 	elif just("fire"): Audio.play(&"build_deny", -4.0); _place_cd = 0.2
 
 ## Where the crosshair (or the overhead cursor) meets the ground.
@@ -1125,7 +1178,7 @@ func _run_input() -> void:
 	_run_from = Vector3.INF
 	if run.count == 0: Audio.play(&"build_deny", -4.0); return
 	Net.send_cmd(&"build", &"cmd_place_run", [o.id, o.from, o.rot, o.dir, o.n])
-	_thump(run.count)
+	_thump(run.count); _placed()
 
 ## Every order lands with a dip of the head, deeper the more goes up.
 func _thump(n: int) -> void:
@@ -1179,12 +1232,13 @@ func _orders(dt: float) -> void:
 	var b := Game.build; _orders_t -= dt
 	_sale_t -= dt
 	if _sale_t <= 0.0:
-		_sale_t = 0.1; var seen := aimed_building(BUILD_REACH); _sale = sale_text(seen) if can_sell(seen) else ""
+		_sale_t = 0.1; var seen := chosen() if chosen() else aimed_building(BUILD_REACH); _sale = sale_text(seen) if can_sell(seen) else ""
+		if b.ghost: b.ghost.reach(seen if build_id == "" and not picking and _carried == null else null)
 	if not pressed("sell"): _sold_uid = -1
 	if turn: build_rot = (build_rot + 1) % 8; Audio.play(&"build_rotate", -6.0)
 	if not (sold or undo or move or fix or up > 0) and _orders_t > 0.0: return
 	_orders_t = 0.25
-	var aim := aimed_building(BUILD_REACH); var near := build_point() if overhead else global_position
+	var aim := chosen() if chosen() else aimed_building(BUILD_REACH); var near := build_point() if overhead else global_position
 	if sold and _sell(aim): _sale = ""; _sale_t = 0.0
 	if sold and not _pad_on(): _held["sell"] = 0.0001
 	if undo: Net.send_cmd(&"build", &"cmd_undo"); rig.grab()

@@ -626,9 +626,10 @@ func last_blow(i: int) -> Dictionary:
 	if i < 0: return {}
 	return {"i": i, "t": h.tier[i], "b": h.bits[i] & (HordeManager.S_VAR_A | HordeManager.S_VAR_B | 3 << HordeManager.S_GRADE), "s": h.scl[i], "p": Vector3(h.px[i], h.py[i], h.pz[i]), "n": DB.tiers[h.tier[i]].name}
 
-func damage_area(pos: Vector3, radius: float, amount: float, source: StringName = &"blast") -> void:
+func damage_area(pos: Vector3, radius: float, amount: float, source: StringName = &"blast", spare: Building = null) -> void:
 	if not Net.is_host(): return
 	for b in in_radius(pos, radius + REACH):
+		if b == spare: continue
 		var d := b.edge_distance(pos)
 		if d <= radius: damage(b.uid, amount * (1.0 - 0.5 * d / maxf(radius, 0.01)), source)
 

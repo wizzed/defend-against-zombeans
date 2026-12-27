@@ -139,7 +139,7 @@ func _hidden(p: Vector3) -> bool: return (p - _cam).dot(_look) < -10.0 and not f
 
 func _refresh(r: TurretRig) -> void:
 	if not is_instance_valid(r.b): return
-	if r.b.level != r.level: r.load_stats()
+	if r.b.level != r.level or r.grown != Boons.towers(): r.load_stats()
 	if r.b.model != r.model: r.bind_model()
 	if r.walls_v != _walls_v and Game.build: _look_over(r)
 	r.cam_d = _cam.distance_to(r.eye)

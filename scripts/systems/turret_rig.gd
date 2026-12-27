@@ -65,6 +65,8 @@ var beam_w := 0.0; var beam_a := Vector3.ZERO; var beam_b := Vector3.ZERO; var b
 var barrel := 0; var shots := 0
 ## This shot is spent: pick a fresh target for the next one.
 var done := false
+## What the crew's level had made of the damage when it was worked out last.
+var grown := 1.0
 var phase := 0.0; var parity := 0; var last_tick := 0
 var near := false; var cam_d := 1e9
 ## Seconds left aiming at a called-in strike.
@@ -94,6 +96,8 @@ func load_stats() -> void:
 	kick_len = KICK[fx] * (0.8 if rate > 8.0 else 1.0) * buck
 	kick_time = clampf(0.85 / rate, 0.09, 0.55); climb = 0.0 if fx == Fx.FLAME or fx == Fx.LASER else (0.035 if rate > 2.0 else 0.10) * buck
 	heft = clampf(0.5 + 0.5 * log(maxf(shot, 5.0) / 5.0) / log(10.0), 0.5, 2.0)
+	# With the crew's level. How heavy the gun looks when it fires stays.
+	grown = Boons.towers(); shot *= grown; burn *= grown
 	claim = maxf(shot, shot * rate * (0.5 if fx == Fx.LASER else 0.25))
 	Boons.tune(self)
 

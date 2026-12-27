@@ -117,16 +117,16 @@ func _levels() -> void:
 		check(ok, "a run to %s: level 30 at %s, and no further %s" % [UI.commas(goal), UI.commas(at[-1]), at])
 	await begin(); o.next = Boons.CARDS_AT.size(); var told := []; o.leveled.connect(func(l: int, by: float) -> void: told.append([l, roundi(by)]))
 	p.hp = 40.0; p._regen_wait = 1e6; GameState.xp = L[1] - 1; await steps(3); check(o.level == 1 and p.max_hp == 100.0 and told.is_empty(), "a little short of it nothing happens")
-	GameState.xp = L[1]; await steps(3); check(near(p.weapons.damage_mult(), 1.04) and o.level == 2 and near(p.max_hp, 104.0) and near(p.hp, 44.0) and told == [[2, 4]], "level 2: %d of %d health, the new part filled %s" % [p.hp, p.max_hp, told])
+	GameState.xp = L[1]; await steps(3); check(near(p.weapons.damage_mult(), 1.025) and o.level == 2 and near(p.max_hp, 102.0) and near(p.hp, 42.0) and told == [[2, 2]], "level 2: %d of %d health, the new part filled %s" % [p.hp, p.max_hp, told])
 	var table := []
 	for l: int in [10, 20, 30]: GameState.xp = L[l - 1]; await steps(3); table.append(roundi(p.max_hp))
-	check(table == [136, 176, 216] and near(p.hp, 156.0), "health at 10, 20 and 30: %s, and the wounds are still there (%d)" % [table, p.hp])
-	p.set_gear("vest", 1); check(near(p.max_hp, 266.0), "a vest comes on top: %d" % p.max_hp); p.set_gear("vest", 0)
-	GameState.xp = 0.0; await steps(3); p.hp = p.max_hp; p._regen_wait = 0.0; p._safe_t = 0.0; p.call("_go_down"); GameState.xp = L[4]; await steps(3); check(p.downed and p.hp == 0.0 and near(p.max_hp, 116.0), "a level does not get anybody up"); p.revive(); check(near(p.hp, 58.0), "but counts once they stand")
+	check(table == [118, 138, 158] and near(p.hp, 98.0), "health at 10, 20 and 30: %s, and the wounds are still there (%d)" % [table, p.hp])
+	p.set_gear("vest", 1); check(near(p.max_hp, 208.0), "a vest comes on top: %d" % p.max_hp); p.set_gear("vest", 0)
+	GameState.xp = 0.0; await steps(3); p.hp = p.max_hp; p._regen_wait = 0.0; p._safe_t = 0.0; p.call("_go_down"); GameState.xp = L[4]; await steps(3); check(p.downed and p.hp == 0.0 and near(p.max_hp, 108.0), "a level does not get anybody up"); p.revive(); check(near(p.hp, 54.0), "but counts once they stand")
 	# Somebody who joins late gets the state first and the kills after it, see NetworkManager.apply_snapshot.
 	await begin(); o.next = Boons.CARDS_AT.size(); GameState.xp = L[11]; await steps(3); o.ev_taken("hair_trigger", 0, "hand"); o.ev_taken("thick_skin", 4, "hand"); var snap := bytes_to_var(var_to_bytes(Net.snapshot())) as Dictionary
 	await fresh(); o = Game.boons; var news := []; o.leveled.connect(func(l: int, _by: float) -> void: news.append(l)); Net.apply_snapshot(snap); await steps(4)
-	check(o.level == 12 and near(p.max_hp, 144.0) and near(p.hp, p.max_hp) and news.is_empty(), "joining late: level %d and %d health at once, without a fanfare" % [o.level, p.max_hp])
+	check(o.level == 12 and near(p.max_hp, 122.0) and near(p.hp, p.max_hp) and news.is_empty(), "joining late: level %d and %d health at once, without a fanfare" % [o.level, p.max_hp])
 	check(o.taken == ["hair_trigger", "thick_skin"] and o.grades == [1, 2] and near(Boons.mult(&"hurt"), Boons.effect("thick_skin", 2).mul.hurt), "and the crew's cards with their grades: %s %s" % [o.taken, o.grades])
 	GameState.xp = L[12]; await steps(3); check(news == [13], "the next level is news")
 	# A run from before there were grades and levels.
@@ -160,7 +160,7 @@ func _xp() -> void:
 	# A boss
 	var l := o.level; var half := (Boons.need(l + 1) - Boons.need(l)) * Boons.XP_BOSS; var was := GameState.xp; o.boss_down(); check(near(GameState.xp - was, half), "a boss is half a level")
 	# Level and guns
-	GameState.xp = Boons.need(30); await steps(3); check(near(p.weapons.damage_mult(), 2.45) and near(Game.gadgets._mult(1), 2.45), "level 30 hits x%.2f" % p.weapons.damage_mult())
+	GameState.xp = Boons.need(30); await steps(3); check(near(p.weapons.damage_mult(), 1.0 + 29.0 * Boons.DAMAGE) and near(Game.gadgets._mult(1), 1.0 + 29.0 * Boons.DAMAGE), "level 30 hits x%.2f" % p.weapons.damage_mult())
 
 # ---------------------------------------------------------------- picking
 

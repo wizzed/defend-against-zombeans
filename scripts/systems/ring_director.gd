@@ -29,7 +29,6 @@ func _physics_process(dt: float) -> void:
 func _open_night(v: float) -> void: super(v); _scan_border(BINS)
 
 func share_of_map() -> float: return SUPPLY
-func live_share() -> float: return 0.75
 func _drift(f: Dictionary, dt: float) -> void:
 	# A crater stays where it is. When the base comes near or somebody plugs it, they look for another.
 	if f.has("src"):
@@ -71,7 +70,7 @@ func _open_front(v: float, lure: int) -> void:
 	var at := lerpf(near, far, pow(rng.randf(), 1.3)); var src := _source(a, at)
 	if src != Vector4.ZERO: a = atan2(src.x, src.y); at = Vector2(src.x, src.y).length()
 	fronts.append({"a": a, "da": rng.randf_range(-1, 1) * lerpf(0.008, 0.035, loud) * (0.2 if lure >= 0 else 1.0), "w": rng.randf_range(0.10, 0.20) + 0.16 * loud,
-		"r": at, "t": 0.0, "life": rng.randf_range(18.0, 34.0), "ph": rng.randf() * TAU, "acc": 0.0, "lure": lure})
+		"r": at, "t": 0.0, "life": rng.randf_range(18.0, 34.0), "ph": rng.randf() * TAU, "acc": rng.randf(), "lure": lure})
 	if src != Vector4.ZERO: fronts[-1].src = src
 	front_opened.emit(a, lure >= 0)
 
@@ -83,7 +82,7 @@ func _all_open() -> int:
 		many += 1
 		if fronts.any(func(f: Dictionary) -> bool: return f.get("pin", false) and f.src == s): continue
 		var a := atan2(s.x, s.y)
-		fronts.append({"a": a, "da": 0.0, "w": 0.1, "r": Vector2(s.x, s.y).length(), "pin": true, "src": s, "t": 0.0, "life": INF, "ph": rng.randf() * TAU, "acc": 0.0, "lure": -1})
+		fronts.append({"a": a, "da": 0.0, "w": 0.1, "r": Vector2(s.x, s.y).length(), "pin": true, "src": s, "t": 0.0, "life": INF, "ph": rng.randf() * TAU, "acc": rng.randf(), "lure": -1})
 	return 0 if many > 0 else 14
 
 func _free_bearing() -> float:

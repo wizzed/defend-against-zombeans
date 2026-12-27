@@ -54,7 +54,8 @@ func _ready() -> void:
 	scores = HudScores.new().pin(0.5, 0.5, Vector2(-520, -300), Vector2(1040, 600)); _mid.add_child(scores)
 	badge = HudBadge.new(); badge.pin(0.0, 1.0, Vector2(0, -440), Vector2(680, 130)); badge.z_index = 20; root.add_child(badge)
 	messages = HudMessages.new(); _board.add_child(messages)
-	var cards := BoonScreen.new(); _board.add_child(cards); cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var picks := StatScreen.new(); _board.add_child(picks); picks.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cards := BoonScreen.new(); picks.cards = cards; _board.add_child(cards); cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	steps = HudSteps.new(); root.add_child(steps)
 	idle = IdleCam.new(); add_child(idle)
 	tale = HudTale.new(); add_child(tale)
@@ -154,7 +155,7 @@ func _closed() -> void:
 
 func _mouse() -> void:
 	if Game.automated(): return
-	var free := any_open() or not GameState.active() or (Game.player != null and (Game.player.overhead or Game.player.picking))
+	var free := any_open() or not GameState.active() or (Game.player != null and (Game.player.overhead or Game.player.picking) and not Game.player.turning)
 	Input.mouse_mode = Pad.free_cursor() if free else Input.MOUSE_MODE_CAPTURED
 
 # ---------------------------------------------------------------- input and flow

@@ -415,14 +415,14 @@ func _hunt() -> void:
 	# Behind the Town Hall: it goes around, and nothing it does there costs the hall anything.
 	x._rage_t = 1e9; x.global_position = Vector3(0, 0, -30); p.global_position = TestMap.ground(0, 26); var near := 99.0; var seen := 99.0
 	for k in 1300:
-		step(DT); near = minf(near, x.hall_distance()); seen = minf(seen, x._far(p.global_position))
+		step(DT); h.clear(); near = minf(near, x.hall_distance()); seen = minf(seen, x._far(p.global_position))
 		if x.act == &"walk": x._move_t = 9.0; x._smash_t = 9.0; x._swat_t = 9.0
-	check(near > 9.0 and seen < 40.0, "around the Town Hall, never through it (%.0f m from it, %.0f m from the player)" % [near, seen]); check(hall.hp >= hp, "which stays whole while somebody stands")
+	check(near > 9.0 and seen < 40.0, "around the Town Hall, never through it (%.0f m from it, %.0f m from the player)" % [near, seen]); check(hall.hp >= hp, "which stays whole while somebody stands, but for what his beans bite (%.0f of %.0f)" % [hall.hp, hp])
 	# Down: now it is the hall's turn.
 	x.global_position = Vector3(0, 0, -90); p.downed = true; x._queue.clear(); x.act = &"walk"; d = x.hall_distance(); var threw := false
 	for k in 1500: step(DT); threw = threw or (x.act == &"hurl" and x.act_to.length() < 3.0)
 	check(threw and hall.hp < hp, "nobody stands: it throws at the hall (%.0f%% left)" % (hall.ratio() * 100.0)); check(x.hall_distance() < d - 5.0, "and walks there, %.0f m to %.0f m" % [d, x.hall_distance()])
-	p.downed = false; step(4.0); hp = hall.hp; step(12.0); check(hall.hp >= hp, "back on their feet, they are what it wants again"); Game.players.erase(77)
+	p.downed = false; step(4.0, func(): h.clear(); return false); hp = hall.hp; step(12.0, func(): h.clear(); return false); check(hall.hp >= hp, "back on their feet, they are what it wants again"); Game.players.erase(77)
 
 ## None of them ever walks as fast as a Shambler, shot at or not.
 func _pace() -> void:

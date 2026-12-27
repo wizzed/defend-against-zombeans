@@ -30,8 +30,12 @@ const XP_BOSS := 0.5      ## Of the step to the next level.
 ## The bounty: kills in a row by one player, none more than BOUNTY_T seconds after the one before. [from this many kills, experience x]
 const BOUNTY_T := 1.5
 const BOUNTY: Array = [[0, 1.0], [10, 1.25], [25, 1.5], [60, 2.0], [150, 2.5], [400, 3.0]]
-## What a level adds to the damage of a player's guns: 2.16 times as much at level 30.
-const DAMAGE := 0.05
+## What a level adds by itself to the damage of a player's guns: 1.7 times as much at level 30. The rest is what everybody picks, see STATS.
+const DAMAGE := 0.025
+## And to the damage of every turret (owner's rule, December 2026: turrets grow with the player): 2.45 times at level 30. Guns with
+## all their picks stay ahead, 3.2 times. Only 2% for the levels past 30.
+const TOWERS := 0.05
+const TOWERS_BEYOND := 0.02
 ## What a kill is worth on average by the time of a level, measured in full games (tools/fit_xp.py): [level, experience]. The hard
 ## games give more, because their zombeans get tougher. Whoever keeps the bounty going is ahead of the kills in LEVELS.
 const RATE_EASY: Array = [[1, 9.0], [20, 9.0], [30, 20.0]]
@@ -41,10 +45,10 @@ const LEVELS: Array[int] = [0, 1_000, 1_700, 2_500, 3_800, 5_500, 7_500, 9_700, 
 	60_000, 71_500, 84_800, 100_000, 115_500, 132_000, 150_000, 177_000, 210_000, 250_000, 293_000, 343_000, 400_000, 530_000, 700_000]
 ## The levels that deal a hand of cards when the last one is 30, see card_level(). The place in this list is the number of the hand, which saves remember.
 const CARDS_AT: Array[int] = [2, 4, 7, 10, 13, 16, 19, 22, 25, 28, 30]
-## Health a level adds, as a share of what a bean has without a vest: 2.16 times as much at level 30.
-const HEALTH := 0.04
-## Levels past 30, which only veteran talents open, add this much health and damage: 3.56 times as much at level 100.
-const BEYOND := 0.02
+## Health a level adds, as a share of what a bean has without a vest: 1.6 times as much at level 30.
+const HEALTH := 0.02
+## Levels past 30, which only veteran talents open, add this much health and damage.
+const BEYOND := 0.01
 ## First level of each grade of cards. The same card is worth this much more: its good side, and the price of a risky one.
 const GRADES: Array[int] = [1, 10, 20]
 const GOOD: Array[float] = [1.0, 1.5, 2.1]
@@ -187,18 +191,57 @@ func xp_of(h: HordeManager, t: int, g := 0) -> float:
 func earn(h: HordeManager, i: int, src: int) -> void:
 	if not learning() or not GameState.active(): return
 	var peer := h.last_hit[i]; var by := XP_VILLAGE * mult(&"xp_village")
-	if src == HordeManager.Src.PLAYER and peer > 0: by = bounty_worth(_streak(peer))
-	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * by * mult(&"xp")
+	if src == HordeManager.Src.PLAYER and peer > 0: by = bounty_worth(_streak(peer, h.many[i]))
+	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * h.many[i] * by * mult(&"xp")
 ## Host: a boss is worth half a level.
 func boss_down() -> void:
 	# Half a level of thirty, whatever the last one is.
 	var l := clampi(roundi(1.0 + (level - 1.0) * (LEVELS.size() - 1.0) / (top() - 1.0)), 1, LEVELS.size() - 1)
 	if learning() and level < top(): GameState.xp += (_need(l + 1) - _need(l)) * XP_BOSS * mult(&"xp") * mult(&"xp_boss")
 
+# ---------------------------------------------------------------- what every bean picks
+
+## At every level that deals no cards each bean picks two different ones of these for itself, always the same six (owner's rule,
+## December 2026). Nobody votes and nothing runs out: what is not picked waits. [id, name, icon, colour, what one is worth, most, words]
+const STATS: Array = [["hp", "Health", "heart", Color("#e8423a"), 0.04, 999, "%s%%"], ["speed", "Move speed", "boots", Color("#6cc3ff"), 0.015, 20, "%s%%"], ["dmg", "Gun damage", "target", Color("#ff8f4a"), 0.03, 999, "%s%%"],
+	["rate", "Attack speed", "rifle", Color("#ffc93c"), 0.02, 25, "%s%%"], ["reload", "Reload speed", "clock", Color("#c9b0ff"), 0.05, 20, "%s%%"], ["regen", "Healing", "leaf", Color("#8fd46a"), 0.002, 25, "%s%%/s"]]
+const PER_LEVEL := 2
+## With more levels than 30 there are more picks, so each is worth a little less.
+static func stat_step(k: int) -> float: return snappedf(float(STATS[k][4]) * minf(1.0, sqrt((LEVELS.size() - 1.0) / (top() - 1.0))), 0.0001)
+static func stat_at(id: String) -> int: return STATS.find_custom(func(q: Array) -> bool: return q[0] == id)
+static func stat_sum(list: Array, id: String) -> float: return list.count(id) * stat_step(stat_at(id))
+static func stat_words(k: int, v: float) -> String: return "+" + STATS[k][6] % str(snappedf(v * 100.0, 0.1)).trim_suffix(".0")
+## Picks that the crew's level has brought so far.
+func stat_all() -> int:
+	var n := level - 1
+	for q in CARDS_AT.size(): if card_level(q) <= level: n -= 1
+	return n * PER_LEVEL
+func stat_left(list: Array) -> int: return maxi(0, stat_all() - list.size())
+## Why this one cannot be picked now, or nothing. The two of a level are different ones.
+static func stat_no(list: Array, id: String) -> String:
+	var k := stat_at(id)
+	return "No such thing" if k < 0 else "At its best" if list.count(id) >= int(STATS[k][5]) else "Picked" if list.size() % PER_LEVEL == 1 and list[-1] == id else ""
+func cmd_stat(id: String) -> void:
+	if not Net.is_host() or Game.gadgets == null or not GameState.active(): return
+	var l: Dictionary = Game.gadgets.loadout(Net.cmd_sender); var list: Array = l.get_or_add("stats", [])
+	if stat_left(list) == 0 or stat_no(list, id) != "": return
+	list.append(id); Net.send_to(Net.cmd_sender, &"boons", &"ev_stats", [list.duplicate(), id])
+signal stat_picked(id: String)
+func ev_stats(list: Array, id: String) -> void:
+	var p := Game.player
+	if p == null: return
+	var was := p._max_hp(); p.stats.assign(list); _sum(); p.grow(p._max_hp() - was)
+	if id != "": stat_picked.emit(id)
+static func _mine() -> Array: return Game.player.stats if is_instance_valid(Game.player) else []
+## Host: what a friend's own picks make of their damage and fire rate, against those of the player at this machine.
+static func stat_against(peer: int, id: String) -> float:
+	if peer == Net.my_id() or Game.gadgets == null: return 1.0
+	return (1.0 + stat_sum(Game.gadgets.loadout(peer).get("stats", []), id)) / (1.0 + stat_sum(_mine(), id))
+
 # ---------------------------------------------------------------- the bounty
 
-func _streak(peer: int) -> int:
-	var s: Array = streaks.get_or_add(peer, [0, 0.0]); s[0] += 1; s[1] = bounty_time(); return s[0]
+func _streak(peer: int, by := 1) -> int:
+	var s: Array = streaks.get_or_add(peer, [0, 0.0]); s[0] += by; s[1] = bounty_time(); return s[0]
 ## The talent Long Bounty gives it another half second.
 static func bounty_time() -> float: return BOUNTY_T + (0.5 if _long else 0.0)
 static var _long := false
@@ -232,6 +275,8 @@ static func vigor() -> float: return 1.0 + _gain(HEALTH)
 static func _gain(each: float) -> float: var l: int = Game.boons.level if Game.boons else 1; return each * (mini(l, LEVELS.size()) - 1) + BEYOND * maxi(0, l - LEVELS.size())
 ## And of the damage of whatever a bean fires.
 static func might() -> float: return 1.0 + _gain(DAMAGE)
+## And of whatever a turret fires.
+static func towers() -> float: var l: int = Game.boons.level if Game.boons else 1; return 1.0 + TOWERS * (mini(l, LEVELS.size()) - 1) + TOWERS_BEYOND * maxi(0, l - LEVELS.size())
 
 ## Every machine by itself: all of them have the same experience. The new health comes filled.
 func _rise() -> void:
@@ -335,7 +380,7 @@ static func steady(peer: int, id: String) -> float: return 1.8 if tip("cold_bloo
 static func gun_of(peer: int, id: String) -> float:
 	var k := mult(&"gun_damage"); var key: StringName = ELEMENT.get(id, &"")
 	if peer == Net.my_id(): return k * gun_mult(id)
-	k *= Beans.factor(peer, &"gun_damage") / Beans.factor(Net.my_id(), &"gun_damage")
+	k *= Beans.factor(peer, &"gun_damage") / Beans.factor(Net.my_id(), &"gun_damage") * stat_against(peer, "dmg")
 	return k / Talents.factor(Net.my_id(), &"gun_damage") * Talents.factor(peer, &"gun_damage") * (Talents.factor(peer, key) if key != &"" else 1.0) * (Talents.factor(peer, StringName(CLASS[id] + "_dmg")) if CLASS.has(id) else 1.0) * steady(peer, id)
 ## What one of your shots does more to this one: bosses, and whoever burns, freezes or melts already.
 static func prey(h: HordeManager, id: int) -> float:
@@ -348,13 +393,14 @@ static func room(peer: int) -> float:
 	for key: StringName in [&"gun_damage", &"gun_rate"]: k *= Beans.factor(peer, key) / Beans.factor(me, key)
 	# The cards that look at the moment: in the air, standing still, a rested gun, the end of a magazine, a loud Siren.
 	k *= loud(_loud_guns) * (1.0 + plus(&"air_shot")) * (1.0 + plus(&"still_rate")) * (1.0 + plus(&"last_rounds")) * maxf(1.0, plus(&"first_shot"))
+	k *= stat_against(peer, "dmg") * stat_against(peer, "rate")
 	return k * might() * Talents.room(peer) * mult(&"gun_rate") * mult(&"gun_damage") * mult(&"head") * (1.0 + 0.5 * (plus(&"pistol_pierce") + plus(&"bounce")) + 0.15 * plus(&"pellets") + (0.5 if Talents.kits.get(peer, {}).has("spark_plugs") else 0.0))
 
 ## Burning and slowed at the same time.
 static func shock(h: HordeManager, id: int) -> float: return mult(&"shock") if h.burn_t[id] > 0.0 and h.slow_t[id] > 0.0 else 1.0
 static func tier_speed(t: int) -> float: return mult(&"runner_speed") if t == 1 else 1.0
 ## What this zombie had when it was born.
-static func full(h: HordeManager, i: int) -> float: return h.birth_hp(h.tier[i], h.grade(i))
+static func full(h: HordeManager, i: int) -> float: return h.birth_hp(h.tier[i], h.grade(i)) * h.many[i]
 ## Coins for one kill. HAZARD is every death nobody aimed: traps, fire and pops.
 static func pay(src: int) -> float: return mult(&"coins") * (mult(&"trap_coins") if src == HordeManager.Src.HAZARD else 1.0)
 ## A price with this many coins off. Rare parts stay.
@@ -466,6 +512,8 @@ func _physics_process(dt: float) -> void:
 	if not offer.is_empty(): offer_t += dt
 	if not Net.is_host(): return
 	_work(dt)
+	# Measuring: a bot takes them in turn.
+	if Game.flag("bot") and Game.player and stat_left(Game.player.stats) > 0: Net.send_cmd(&"boons", &"cmd_stat", [["dmg", "hp", "rate", "speed"][Game.player.stats.size() % 4]])
 	if not offer.is_empty(): _settle()
 	elif next < CARDS_AT.size() and GameState.phase == GameState.Phase.PLAYING and GameState.xp >= at(next) and not _busy():
 		Net.broadcast(&"boons", &"ev_offer", [next, _cards(next), false])
@@ -549,6 +597,10 @@ func _sum() -> void:
 	var grown := Talents.effects("mul"); var more := Talents.effects("add")
 	for k: StringName in grown: _mul[k] = mult(k) * float(grown[k])
 	for k: StringName in more: _add[k] = plus(k) + float(more[k])
+	var own_stats := _mine()
+	if not own_stats.is_empty():
+		for q: Array in [["hp", &"player_hp"], ["speed", &"walk"], ["dmg", &"gun_damage"], ["rate", &"gun_rate"]]: _mul[q[1]] = mult(q[1]) * (1.0 + stat_sum(own_stats, q[0]))
+		_mul[&"reload"] = mult(&"reload") / (1.0 + stat_sum(own_stats, "reload")); _add[&"regen"] = plus(&"regen") + stat_sum(own_stats, "regen")
 	for i in taken.size():
 		var e := effect(taken[i], grade(i))
 		for k: String in e.mul:
@@ -596,9 +648,9 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 	if h.burn_t[i] > 0.0 and h.caught[i] == 0 and _add.has(&"wildfire"): _queue(FIRE, p, 3.0, h.burn_v[i], peer)
 	if h.slow_t[i] > 0.0 and _add.has(&"cold_shoulder"): _queue(CHILL, p, 3.0, h.slow_v[i], peer)
 	if _add.has(&"jackpot"):
-		_jack += 1
+		_jack += h.many[i]
 		if _jack >= 100:
-			_jack = 0
+			_jack -= 100
 			if Game.loot: Game.loot.drop(p, "usd", int(DB.tiers[t].usd * plus(&"jackpot") * pay(src) * (Game.siren.usd_mult() if Game.siren else 1.0)))
 
 var _boom: Dictionary[int, int] = {}

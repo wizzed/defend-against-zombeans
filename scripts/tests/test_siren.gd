@@ -122,7 +122,7 @@ func _spawns() -> void:
 		if first < 0.0 and h.alive_count > 0: first = t
 		if not h.in_radius(Vector3.ZERO, 14.0, 1).is_empty(): arrive = t
 	check(first > 0.0 and first < 1.0 and arrive > 0.0 and arrive < 70.0, "first zombie out at %.1f s, at the hall at %.1f s" % [first, arrive])
-	step(20.0); check(h.alive_count <= WaveDirector.live_cap(10) + 1, "volume 10 stays gentle (%d alive after 30 s)" % h.alive_count)
+	step(20.0); check(h.alive_count <= 60, "volume 10 stays gentle (%d alive after 30 s)" % h.alive_count)
 	quiet()
 	if TestMap.canyon(): _births()
 	else: _births_ring()
@@ -225,7 +225,7 @@ func _rates() -> void:
 			var there: Array = Array(h.in_radius(Vector3.ZERO, 24.0))
 			if TestMap.canyon(): for l in h.lists: for i in l: if h.live[i] == 1 and h.pz[i] > b.front() - 12.0 and not i in there: there.append(i)
 			for i: int in there:
-				if k > WARM * 30: kills += 1; win += 1; by[h.tier[i]] += 1
+				if k > WARM * 30: kills += h.many[i]; win += h.many[i]; by[h.tier[i]] += h.many[i]
 				h.damage(i, 1e9)
 			if k > WARM * 30:
 				live += h.alive_count; n += 1; top = maxi(top, h.alive_count)
@@ -238,9 +238,9 @@ func _rates() -> void:
 	quiet(); s.level = 6; s.cmd_set_volume(500); GameState.kills = 0; GameState._next_ms = 99; GameState.phase = GameState.Phase.PLAYING
 	for k in 300: d._physics_process(DT * 2)
 	var veil := h.veil_z; h.veil_z = -INF  # Behind the gate nobody can be hurt.
-	var n0 := h.alive_count; for l in h.lists: for i in l.duplicate(): h.damage(i, 1e9)
+	var n0 := 0; for l in h.lists: for i in l.duplicate(): n0 += h.many[i]; h.damage(i, 1e9)
 	h.veil_z = veil
-	check(n0 > 0 and GameState.kills == n0, "one zombie is one kill: %d fell, %d counted" % [n0, GameState.kills]); quiet()
+	check(n0 > 0 and GameState.kills == n0, "each is as many kills as it is worth: %d fell, %d counted" % [n0, GameState.kills]); quiet()
 
 func _spitters() -> void:
 	s.level = 3; s.cmd_set_volume(10); h.clear(); d.fronts.clear()

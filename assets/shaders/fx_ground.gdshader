@@ -47,7 +47,9 @@ void fragment() {
 		float edge = 0.72 + 0.12 * sin(a * 5.0 + seed * 40.0) + 0.09 * sin(a * 9.0 - seed * 70.0) + 0.05 * sin(a * 17.0 + seed * 20.0);
 		float m = smoothstep(edge, edge - 0.32, rr);
 		float heat = exp(-UV2.x * 1.8) * smoothstep(0.55, 0.0, rr);
-		ALBEDO = mix(vec3(0.030, 0.022, 0.026), tone.rgb, heat) + tone.rgb * heat * 1.6;
-		ALPHA = m * tone.a * 0.72;
+		// Only on ground one could stand on: over a ledge the mark would hang down the rock like a black curtain.
+		float level = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+		ALBEDO = mix(vec3(0.085, 0.055, 0.040), tone.rgb, heat) + tone.rgb * heat * 1.6;
+		ALPHA = m * tone.a * mix(0.26, 0.72, heat) * smoothstep(0.70, 0.88, level);
 	}
 }

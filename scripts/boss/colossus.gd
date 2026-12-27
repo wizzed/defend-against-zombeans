@@ -578,7 +578,7 @@ func _plant(side: float) -> void:
 		for k in 6: Game.fx.build_puff(at + Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 6.0) * 5.0, Vector2.ONE * 4.0)
 	Audio.play_at(&"boss_slam", at, -2.0, 0.6)
 	if not Net.is_host(): return
-	# A foot this size does not go around things.
-	if Game.build: Game.build.damage_area(at, 4.0, 160.0 * might * smash, &"boss")
+	# A foot this size does not go around things. But the hall is not what it wants while somebody stands.
+	if Game.build: Game.build.damage_area(at, 4.0, 160.0 * might * smash, &"boss", Game.build.town_hall if anyone() else null)
 	if Game.horde:
 		for i in Game.horde.in_radius(at, 5.5): Game.horde.push(i, (Game.horde.px[i] - at.x) * 2.5, (Game.horde.pz[i] - at.z) * 2.5)

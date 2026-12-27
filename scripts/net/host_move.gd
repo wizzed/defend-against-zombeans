@@ -366,6 +366,6 @@ static func rekey(d: Dictionary, me: Dictionary, ghost: int) -> void:
 		if p.peer == ghost: p.turn = Net.next_turn(d.people)
 	# My own body, guns and gear are newer than the copy.
 	var l: Dictionary = kit.loadouts.get_or_add(1, {"cd": {}})
-	l.weapons = Array(me.player.guns.owned); l.gadgets = Array(me.player.guns.gadgets); l.gear = me.player.me.gear
+	l.weapons = Array(me.player.guns.owned); l.gadgets = Array(me.player.guns.gadgets); l.gear = me.player.me.gear; l.stats = me.player.me.get("stats", [])
 	d.own[&"player"] = me.player
 	for k: String in me.own: d.own[k] = me.own[k]

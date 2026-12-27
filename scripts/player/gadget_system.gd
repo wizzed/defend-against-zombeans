@@ -63,11 +63,12 @@ func ev_returned(old: int, peer: int) -> void:
 func _on_peer_ready(peer: int) -> void:
 	if not Net.is_host() or peer == Net.my_id() or not loadouts.has(peer): return
 	var l := loadout(peer)
-	Net.send_to(peer, &"gadgets", &"ev_restored", [l.weapons, l.gadgets, l.gear])
+	Net.send_to(peer, &"gadgets", &"ev_restored", [l.weapons, l.gadgets, l.gear, l.get("stats", [])])
 
-func ev_restored(guns: Array, kit: Array, gear: Dictionary) -> void:
+func ev_restored(guns: Array, kit: Array, gear: Dictionary, stats := []) -> void:
 	var p := Game.player
 	if p == null: return
+	if Game.boons: Game.boons.ev_stats(stats, "")
 	for s: String in gear: if int(gear[s]) > 0: p.set_gear(s, int(gear[s]))
 	for id: String in guns: if id != "pistol": p.weapons.give(id)
 	for id: String in kit: p.weapons.give_gadget(id)

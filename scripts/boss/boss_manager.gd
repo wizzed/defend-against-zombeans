@@ -394,8 +394,8 @@ func ev_rise() -> void:
 
 func _raise_colossus() -> void:
 	host_event(&"ev_rise", [])
-	# It steps out of the middle gate, past the veil, where the whole village can see it.
-	var pos := Vector3(0, 0, Terrain.DREAD + 4.0)
+	# One area behind the zombeans like every boss. With all the land taken it steps out of the middle gate, past the veil.
+	var pos := Vector3(0, 0, maxf(Terrain.DREAD + 4.0, Game.director.pick_site().z if Game.director else -INF))
 	if not Terrain.canyon():
 		pos = Vector3(0, 0, -ROAR_AT)  # Up the north road, where every boss comes from.
 	if Game.terrain: pos.y = Game.terrain.height_at(pos.x, pos.z)

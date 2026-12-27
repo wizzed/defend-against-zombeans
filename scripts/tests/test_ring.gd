@@ -56,7 +56,7 @@ func _gate() -> void:
 	await fresh(); rich(); p.max_hp = 1e8; p.hp = 1e8; hall().hp = 1e8; var m := Game.bosses
 	GameState.add_kills(4_990, 1); check(GameState.cap() == 5_000 and not GameState.waiting(), "the first gate is at 5,000"); GameState.add_kills(500, 1); await steps(3)
 	check(GameState.kills == 5_000 and GameState.after == 490 and GameState.waiting(), "the count stops there: %d, %d more" % [GameState.kills, GameState.after]); await secs(20.0); check(m.active.is_empty() and GameState.splits.is_empty(), "and no boss comes by itself")
-	check(HudGoal.pick().id == "ring" and "Siege Hulk" in HudGoal.pick().d, "the goal names it: %s" % HudGoal.pick().d); check(RunSave.unfit() == "", "it can be saved"); var usd: int = Economy.total_earned.usd
+	check(HudGoal.pick().id == "ring" and "rriving" in HudGoal.pick().d, "the goal names it: %s" % HudGoal.pick().d); check(RunSave.unfit() == "", "it can be saved"); var usd: int = Economy.total_earned.usd
 	Game.hud.open_siren(); await steps(4); (Game.hud.screen as SirenConsole)._ring.pressed.emit(); check(await until(func() -> bool: return m.active.size() == 1, 5.0), "rung for, it comes"); check(s.volume > 0 and m.called and not GameState.waiting(), "with the Siren on")
 	GameState.add_kills(100, 1); check(GameState.kills == 5_000, "still nothing counts"); cmd(&"siren", &"cmd_ring"); await secs(3.0); check(m.active.size() == 1, "ringing twice changes nothing")
 	await _fell(); await secs(1.0); check(not m.called and GameState.splits.size() == 1 and GameState.cap() == 25_000, "it falls and the count goes on to 25,000"); check(Economy.total_earned.usd >= usd, "it pays"); GameState.add_kills(100, 1); check(GameState.kills >= 5_100, "counting again")

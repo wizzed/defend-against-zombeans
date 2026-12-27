@@ -102,12 +102,43 @@ func show_lost(rows: Array) -> void:
 
 # ---------------------------------------------------------------- one building
 
-func show_at(id: String, pos: Vector3, rot: int, ok: bool) -> void:
-	var fresh := id != _id
+## A gold frame on the ground around the building that was clicked.
+var _frame: Node3D; var _framed: Building
+## How far a building that stands there reaches, at the level it has: [who, its level, the rings].
+var _reaches: Array = [null, 0, null]
+func reach(b: Building) -> void:
+	if b != null and (not is_instance_valid(b) or b.dead): b = null
+	if is_same(_reaches[0], b) and (b == null or _reaches[1] == b.level and _reaches[3].is_equal_approx(b.position)): return
+	if _reaches[2]: _reaches[2].queue_free()
+	_reaches = [b, b.level if b else 0, null, b.position if b else Vector3.ZERO]
+	if b == null: return
+	var root := Node3D.new(); sys.add_child(root); _reaches[2] = root
+	for q: Array in reach_of(b.data, b.level):
+		var m := MeshInstance3D.new(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.top_level = true; m.material_override = _rings[0].material_override.duplicate()
+		var s := BuildBorder.Strip.new(); s.arc(Vector2(b.position.x, b.position.z), q[0], 0.0, TAU, 0.7, 1.1); m.mesh = s.commit(); root.add_child(m); m.global_transform = Transform3D.IDENTITY
+		(m.material_override as ShaderMaterial).set_shader_parameter("tint", q[1])
+
+func mark(b: Building) -> void:
+	reach(b)
+	_framed = b
+	if _frame: _frame.queue_free(); _frame = null
+	if b == null: return
+	_frame = Node3D.new(); sys.add_child(_frame); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color("ffc93c")
+	var s := b.data.size + Vector2(0.5, 0.5)
+	for q: Array in [[Vector3(s.x + 0.18, 0.1, 0.18), Vector3(0, 0, s.y * 0.5)], [Vector3(s.x + 0.18, 0.1, 0.18), Vector3(0, 0, -s.y * 0.5)], [Vector3(0.18, 0.1, s.y), Vector3(s.x * 0.5, 0, 0)], [Vector3(0.18, 0.1, s.y), Vector3(-s.x * 0.5, 0, 0)]]:
+		var x := MeshInstance3D.new(); var box := BoxMesh.new(); box.size = q[0]; box.material = m; x.mesh = box; x.position = q[1]; x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _frame.add_child(x)
+	_follow_frame()
+func _follow_frame() -> void:
+	if _frame == null: return
+	if not is_instance_valid(_framed) or _framed.dead: mark(null); return
+	_frame.global_transform = Transform3D(_framed.global_basis.orthonormalized(), _framed.global_position + Vector3.UP * 0.12)
+## level: of the one that is being moved. A new one has the first.
+func show_at(id: String, pos: Vector3, rot: int, ok: bool, level := 1) -> void:
+	var key := "%s %d" % [id, level]; var fresh := key != _id
 	if fresh:
 		if _model: _model.visible = false
-		if not _models.has(id): _models[id] = _build(DB.building(id))
-		_model = _models[id]; _model.visible = true; _id = id
+		if not _models.has(key): _models[key] = _build(DB.building(id), level)
+		_model = _models[key]; _model.visible = true; _id = key
 	_recall(_row)
 	_mat.set_shader_parameter("ok", 1.0 if ok else 0.0)
 	visible = true
@@ -116,15 +147,15 @@ func show_at(id: String, pos: Vector3, rot: int, ok: bool) -> void:
 	if fresh or not pos.is_equal_approx(_at):
 		if not fresh and _at != Vector3.INF: _pop = 1.0
 		_at = pos; position = pos
-		_draw_rings(DB.building(id), pos); _draw_cover(DB.building(id), pos)
+		_draw_rings(DB.building(id), pos, level); _draw_cover(DB.building(id), pos, level)
 
 ## The part of the range that lies outside the base and on open ground: the killing field this turret adds.
-func _draw_cover(d: BuildingData, pos: Vector3) -> void:
+func _draw_cover(d: BuildingData, pos: Vector3, level: int) -> void:
 	_cover.visible = false; cover_text = ""
 	if d.raw.has("border"):
 		cover_text = "Powers everything within %d m" % roundi(BuildSystem.power_radius(d))
 	if not d.raw.has("turret"): return
-	var far := TurretRig.reach_at(d.raw.turret, 1); var near := TurretRig.lv(d.raw.turret.get("min_range", 0.0), 1)
+	var far := TurretRig.reach_at(d.raw.turret, level); var near := TurretRig.lv(d.raw.turret.get("min_range", 0.0), level)
 	var past := sys.border_distance(pos + sys.outward(pos) * far)
 	if cover_text == "": cover_text = "Reaches %d m past %s" % [roundi(past), "the front line" if Terrain.canyon() else "the base"] if past >= 1.0 else "Does not reach past %s" % ("the front line" if Terrain.canyon() else "the base")
 	# A low gun behind a tall wall: say so before it is bought.
@@ -160,8 +191,8 @@ func _draw_cover(d: BuildingData, pos: Vector3) -> void:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_cover.mesh = m; _cover.global_transform = Transform3D.IDENTITY; _cover.visible = true
 
-func _build(d: BuildingData) -> Node3D:
-	var n := ModelLib.building(d.id, 1, Vector3(d.size.x, d.h, d.size.y))
+func _build(d: BuildingData, level := 1) -> Node3D:
+	var n := ModelLib.building(d.id, level, Vector3(d.size.x, d.h, d.size.y))
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		m.material_override = _mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
@@ -178,8 +209,8 @@ static func reach_of(d: BuildingData, level := 1) -> Array:
 	elif d.raw.has("launch"): out.append([float(d.p("launch")), AURA_COLOR])
 	return out
 
-func _draw_rings(d: BuildingData, pos: Vector3) -> void:
-	var list := reach_of(d)
+func _draw_rings(d: BuildingData, pos: Vector3, level: int) -> void:
+	var list := reach_of(d, level)
 	for i in _rings.size():
 		_rings[i].visible = i < list.size()
 		if i >= list.size(): continue
@@ -190,6 +221,7 @@ func _draw_rings(d: BuildingData, pos: Vector3) -> void:
 		(_rings[i].material_override as ShaderMaterial).set_shader_parameter("tint", list[i][1])
 
 func _process(dt: float) -> void:
+	_follow_frame()
 	if not visible or _model == null: return
 	_pop = maxf(0.0, _pop - dt * 7.0)
 	_model.scale.y = 1.0 + _pop * 0.06

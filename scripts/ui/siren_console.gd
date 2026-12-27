@@ -279,7 +279,7 @@ func _process(dt: float) -> void:
 	if ready: _set.modulate = Color.WHITE
 	var far := 196.0 if jam else 302.0  # Around the knob while the jam lamp is on: the highlight would run across its words.
 	_spot.position = DIAL - Vector2(far, far); _spot.size = Vector2(far, far) * 2.0
-	_up.text = "Full power" if maxed else "Siren level %d" % (s.level + 1); _up.disabled = maxed or s.dead; _up.show_cost = not maxed
+	_up.text = "Full power" if maxed else "Level %d: up to %d%%" % [s.level + 1, DB.siren.levels[s.level].cap]; _up.disabled = maxed or s.dead; _up.show_cost = not maxed
 	if not maxed:
 		_up.cost = s.upgrade_cost(); _up.color = UI.GOLD if Economy.can_afford(_up.cost) else UI.PLUM_3
 	stage.queue_redraw()
@@ -394,8 +394,10 @@ func _draw_dial(ci: RID, s: SirenController) -> void:
 		elif s.spin_down > 0.0: UI.text(ci, c + Vector2(0, -14), "%.1f" % s.spin_down, 72, UI.INK, 1, UI.black); UI.text(ci, c + Vector2(0, 42), "winding down", 24, UI.INK, 1)
 		else: UI.text(ci, c + Vector2(0, -12), "RELAX", 58, UI.INK, 1, UI.black); UI.text(ci, c + Vector2(0, 34), "they sleep", 26, UI.INK, 1)
 	else:
-		var small := "now %d%%" % live if mine != live else "heard at %d%%" % roundi(eff) if absf(eff - mine) >= 1.0 else ""; var up := 10.0 if small != "" else 0.0
-		UI.text(ci, c + Vector2(0, -20 - up), "%d%%" % mine, 82 if mine < 100 else 72, UI.RED if mine > red else UI.INK, 1, UI.black)
+		# With Overdrive the number is what they hear.
+		var top := roundi(mine * s.call_mult(_rush()))
+		var small := "now %d%%" % live if mine != live else ""; var up := 10.0 if small != "" else 0.0
+		UI.text(ci, c + Vector2(0, -20 - up), "%d%%" % top, 82 if top < 100 else 72, UI.RED if top > red else UI.INK, 1, UI.black)
 		_draw_risk(ci, c + Vector2(0, 44 - up))
 		if small != "": UI.text(ci, c + Vector2(0, 68), small, 20, UI.PLUM_3, 1, UI.black)
 		var fast := SirenController.speed_at(mine * s.call_mult(_rush()))
@@ -504,10 +506,13 @@ func _draw_bottom(ci: RID, s: SirenController) -> void:
 	Glyphs.draw(ci, "zed", r.position + Vector2(44, 48), 62, UI.tier_color(0), 4, sin(clock * minf(18.0, 2.0 + _rate * 0.1)) * 0.12 if _rate > 0.05 else 0.0)
 	# What this setting is worth, and what the village has now to compare it with. How long the whole run takes is no question for
 	# a dial that is turned every minute.
+	# Above 200% fewer come, and each stands for several.
+	var worth := WaveDirector.bundled(_now() * s.call_mult(_rush()))
 	var small := ""
 	if GameState.full(): small = "not counted right now"
 	elif drafted(): small = "now %s a minute" % UI.commas(roundi(s.due(s.volume, s.mix, s.overdrive > 0.0) * 60.0))
 	elif _rate < 0.05: small = "nobody is coming"
+	elif worth >= 1.5: small = "each counts as %d" % roundi(worth)
 	elif Net.is_host() and Game.director and absf(Game.director.real - _rate) > _rate * 0.2: small = "now coming: %s" % UI.commas(roundi(Game.director.real * 60.0))
 	var y := 0.0 if small != "" else 12.0; var usd := "$%s a minute" % Economy.short(roundi(_rate * 60.0 * s.due_usd(_now(), _shares(), _rush())))
 	UI.text(ci, r.position + Vector2(82, 22 + y), "%s a minute" % UI.commas(roundi(_rate * 60.0)), 27, UI.RED if _rate > 0.05 else UI.INK, 0, UI.black)

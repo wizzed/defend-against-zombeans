@@ -296,8 +296,8 @@ func _stampede() -> void:
 	d.fronts.clear(); d._now = 150.0; d._stamp_t = -1.0; d._peaks = 0; d._events(0.0); for k in 4: d._open_front(200.0, -1)
 	d.front_opened.connect(see); for k in 6: d._on_peak()
 	check(d._stamp_t < 0.0, "a quiet night has none"); d._now = 200.0; d._on_peak(); d._on_peak(); check(d._stamp_t < 0.0, "two peaks: not yet"); d._on_peak(); check(d._stamp_t == 0.0 and calls.size() == 1, "the third calls a stampede")
-	var got := {}; for k in 60 * 34: d._events(1.0 / 60.0); var m := d.stampede(); got[m] = got.get(m, 0.0) + 1.0 / 60.0; if k == 600: check(d.fronts.filter(func(f: Dictionary) -> bool: return d.stampede_share(f) > 1.0).size() == 1, "down one road")
-	check(absf(got.get(2.5, 0.0) - 15.0) < 0.1 and absf(got.get(0.3, 0.0) - 12.0) < 0.1 and d.stampede() == 1.0, "15 s of flood, 12 s of lull: %s" % str(got)); d.front_opened.disconnect(see); d.fronts.clear(); d._now = 0.0; _guns_off(false); await sweep()
+	var long := 0; for k in 60 * 34: d._events(1.0 / 60.0); long += int(d.stampeding()); if k == 600: check(d.fronts.filter(func(f: Dictionary) -> bool: return d.stampede_share(f) > 1.0).size() == 1, "down one road")
+	check(absf(long / 60.0 - 15.0) < 0.1 and d._stamp_t < 0.0, "for %.1f s, and then it is over" % (long / 60.0)); d.front_opened.disconnect(see); d.fronts.clear(); d._now = 0.0; _guns_off(false); await sweep()
 
 func _mean(q: PackedFloat32Array, n: int) -> float:
 	var sum := 0.0

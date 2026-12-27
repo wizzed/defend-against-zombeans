@@ -70,10 +70,13 @@ func _draw_cards(ci: RID) -> void:
 	var r := Rect2(780, 196, 1100, 836); var list: Array = Game.boons.taken if Game.boons else []
 	UI.plate(ci, r, UI.CREAM, {"r": 40, "lip": 16.0, "ink": 8.0, "inset": UI.GOLD, "inset_gap": 14.0, "inset_w": 4.0, "wonk": 6.0, "seed": 19, "screws": true, "shine": false})
 	UI.text(ci, Vector2(r.get_center().x, 250), "Your cards" if list.is_empty() else "Your cards: %d" % list.size(), 44, UI.INK, 1, UI.black)
+	var own: Array = Game.player.stats if Game.player else []; var told := PackedStringArray()
+	for k in Boons.STATS.size(): if own.has(Boons.STATS[k][0]): told.append("%s %s" % [Boons.STATS[k][1], Boons.stat_words(k, Boons.stat_sum(own, Boons.STATS[k][0]))])
+	if not told.is_empty(): var t := ",  ".join(told); UI.text(ci, Vector2(r.get_center().x, 290), t, HudAuto._fit(t, 20, 1010.0), UI.PLUM_3, 1)
 	if list.is_empty(): UI.text(ci, r.get_center(), "None yet. You pick one every few levels.", 28, UI.PLUM_3, 1); return
-	var rows := maxi(6, ceili(list.size() / 2.0)); var gap := 700.0 / rows
+	var rows := maxi(6, ceili(list.size() / 2.0)); var gap := 688.0 / rows
 	for i in list.size():
-		var id: String = list[i]; var g := Game.boons.grade(i); var c := Rect2(r.position.x + 44 + (i % 2) * 512, 296 + (i / 2) * gap, 500, gap - 10.0); var col: Color = BoonScreen.RARITY[Boons.by_id[id].rarity][1]; var d := minf(74.0, c.size.y - 22.0)
+		var id: String = list[i]; var g := Game.boons.grade(i); var c := Rect2(r.position.x + 44 + (i % 2) * 512, 312 + (i / 2) * gap, 500, gap - 10.0); var col: Color = BoonScreen.RARITY[Boons.by_id[id].rarity][1]; var d := minf(74.0, c.size.y - 22.0)
 		UI.rr(ci, c, 18, UI.INK); UI.rr(ci, c.grow(-3.0), 15, col); UI.rr(ci, c.grow(-7.0), 12, UI.CREAM)
 		BoonScreen.pin_at(ci, id, Vector2(c.position.x + 56, c.get_center().y), d, 0.0, g if g > 1 else 0)
 		var x := c.position.x + 104.0; var w := c.size.x - 122.0; UI.text(ci, Vector2(x, c.position.y + 27), Boons.title(id, g), 25, UI.INK, 0, UI.black)

@@ -172,9 +172,9 @@ func effective() -> float:
 ## Everything that comes on top of the dial, in zombies: "+50%" is half as many again on every level. The dial alone picks the
 ## place on the curve, so a brave player or an Amplifier never counts as a whole tower level.
 func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0 + stir()) * (1.0 + float(DB.siren.overdrive.boost) * 0.01 if over else 1.0)
-## The louder it calls, the faster they all run (owner's rule, December 2026), from 100% on; up to there everybody walks their own pace: [zombeans called, speed x]. Goes by what is really
+## The louder it calls, the faster they all run (owner's rule, December 2026), from 100% on; up to there everybody walks their own pace. Never more than twice: [zombeans called, speed x]. Goes by what is really
 ## called, so Overdrive, Amplifiers and somebody outside speed them up too. The needle's swing smooths it, nobody jumps into a sprint.
-const HURRY: Array[Vector2] = [Vector2(100, 1.0), Vector2(200, 1.8), Vector2(400, 2.8), Vector2(900, 3.8)]
+const HURRY: Array[Vector2] = [Vector2(100, 1.0), Vector2(200, 1.5), Vector2(400, 1.8), Vector2(900, 2.0)]
 static func speed_at(called: float) -> float: return WaveDirector.curve(HURRY, clampf(called, HURRY[0].x, HURRY[-1].x))
 var _hurry := 1.0
 func speed() -> float: return _hurry

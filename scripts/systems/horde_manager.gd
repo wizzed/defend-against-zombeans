@@ -98,10 +98,17 @@ var cost := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var attacked := {}
 ## Global speed multiplier for enraged states.
 var haste := 1.0
-## How fast the Siren made each of them when it called them, 1 to 3.8. It stays with them: turned down or off, it slows nobody who is
+## How fast the Siren made each of them when it called them, 1 to 2. It stays with them: turned down or off, it slows nobody who is
 ## already on the way, and turned up it hurries only the next ones.
 var drive := PackedFloat32Array()
-const TOP_HASTE := 4.5
+## Siren, war horn and banners together never make anybody run more than twice as fast.
+const TOP_HASTE := 2.0
+## How many kills each of them is worth (owner's rule, December 2026): above 200% the Siren calls fewer, tougher ones instead of
+## filling the screen. As much health as that many, and as many kills, coins and as much experience. Host only.
+var many := PackedByteArray()
+func bundle(i: int, n: int) -> void:
+	if i < 0 or n < 2 or bossed[i] == 1: return
+	many[i] = mini(n, 200); hp[i] *= many[i]; scl[i] *= minf(1.25, 1.0 + 0.04 * (many[i] - 1))
 ## 1: came with a boss or an elite squad, not with the Siren. These walk at a speed of their own, however loud it is and however far
 ## from the village. Only the crew's own cards (steady) change it.
 var bossed := PackedByteArray()
@@ -202,7 +209,7 @@ func _enter_tree() -> void: Game.horde = self
 func _ready() -> void:
 	for a in [px, py, pz, vx, vz, hp, spd, phase, flash, scl, hop, slow_t, slow_v, stun_t, burn_t, burn_v, acid_t, acid_v, die_t, fsin, fcos, rise, pose, ready_t, wake_t, bark_t, doze_t, stun_ok, flinch_ok, born]: a.resize(MAX)
 	for a in [tier, variant, bits, cell, hcell, slot, last_hit, _next]: a.resize(MAX)
-	caught.resize(MAX); live.resize(MAX); bossed.resize(MAX); drive.resize(MAX); drive.fill(1.0); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
+	caught.resize(MAX); many.resize(MAX); many.fill(1); live.resize(MAX); bossed.resize(MAX); drive.resize(MAX); drive.fill(1.0); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
 	for a in [_head, _count, _stamp, _att_cell]: a.resize(HN * HN)
 	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1); _spot.resize(FlowField.N * FlowField.N * 4); _firm.resize(FlowField.N * FlowField.N)
 	for i in range(MAX - 1, -1, -1): free_ids.append(i)
@@ -251,6 +258,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 		stun_t[i] = RISE
 		if risers.size() < 256: risers.append(i)
 	bossed[i] = 1 if owned or g == ELITE else 0; drive[i] = Game.siren.called_speed() if Game.siren and bossed[i] == 0 else 1.0
+	many[i] = 1
 	act[i] = 0; pose[i] = 1.0; ready_t[i] = 0.0; wake_t[i] = 0.0; bark_t[i] = 0.0; doze_t[i] = 0.0; stun_ok[i] = 0.0; flinch_ok[i] = 0.0; born[i] = maxf(0.0, _t)
 	if not relaxed: bits[i] |= S_AWAKE
 	live[i] = 1; _lit[i] = 0; _lod[i] = HordeView.FAR; _cruise[i] = 0
@@ -649,11 +657,11 @@ func _kill(i: int, src: int) -> void:
 	if net_host: net_deaths.append(i)
 	if Net.is_host():
 		if Game.build and (nav.haz_dps[cell[i]] > 0.0 or nav.haz_slow[cell[i]] > 0.0): last_hit[i] = Game.build.trap_fed(cell[i], src == Src.HAZARD, last_hit[i])
-		met[t] += 1
+		var n := int(many[i]); met[t] += n
 		# Before add_kills(): the last one ends the phase, and it counts too.
-		if GameState.phase == GameState.Phase.PLAYING and not GameState.full(): kills_kind[(t + 5 * (grade(i) % ELITE)) * 2 + int(src == Src.PLAYER)] += 1
-		GameState.add_kills(1, last_hit[i]); kills_by[src] += 1
-		if Game.loot: Game.loot.on_kill(t, p, variant[i], src, last_hit[i], _share(i, src), grade(i))
+		if GameState.phase == GameState.Phase.PLAYING and not GameState.full(): kills_kind[(t + 5 * (grade(i) % ELITE)) * 2 + int(src == Src.PLAYER)] += n
+		GameState.add_kills(n, last_hit[i]); kills_by[src] += n
+		if Game.loot: Game.loot.on_kill(t, p, variant[i], src, last_hit[i], _share(i, src), grade(i), n)
 		if Game.elites and elite(i): Game.elites.fell(i, src)
 		if Game.boons: Game.boons.on_kill(self, i, src)
 	if Game.fx: Game.fx.zombie_death(t, p, Vector3(vx[i], 0, vz[i]))
@@ -960,6 +968,7 @@ func _apply_results(jobs: int) -> void:
 					continue
 				if _al[-who - 1] >= grasp(tier[i]): dm *= 0.5
 			if who > 0:
+				if many[i] > 1: dm *= sqrt(many[i])  # Players do not feel it.
 				attacked[who] = attacked.get(who, 0.0) + dm; crowd[who] = crowd.get(who, 0) + 1
 				if who == hall: at_hall = i; attacked[who] += dm * (HALL_FISTS - 1.0)
 			else: hits[who] = hits.get(who, 0.0) + dm
@@ -1120,7 +1129,7 @@ func _sim(j: int) -> void:
 					var qx := _ax[q] - x; var qz := _az[q] - z; var qd := qx * qx + qz * qz
 					if qd < d2: d2 = qd; a = q; dx = qx; dz = qz
 				if near_x[hc] != INF: var bx := near_x[hc] - x; var bz := near_z[hc] - z; raze = bx * bx + bz * bz < d2; if raze: dx = bx; dz = bz
-			var free := mine[i] == 1; var s := spd[i] * (even if free else _haste[hc] * minf(TOP_HASTE, haste * called[i]))
+			var free := mine[i] == 1; var s := spd[i] * (even if free else minf(TOP_HASTE, _haste[hc] * haste * called[i]))
 			if slow_t[i] > 0.0: slow_t[i] -= DT; s *= 1.0 - slow_v[i]; b |= S_SLOW
 			if acid_t[i] > 0.0: acid_t[i] -= DT; b |= S_ACID
 			var hurt := 0.0
@@ -1285,13 +1294,13 @@ func _sim(j: int) -> void:
 
 # ---------------------------------------------------------------- saving (see run_save.gd)
 
-const SAVED: Array[String] = ["px", "py", "pz", "vx", "vz", "hp", "spd", "phase", "scl", "hop", "slow_t", "slow_v", "stun_t", "burn_t", "burn_v", "caught", "acid_t", "acid_v", "fsin", "fcos", "tier", "variant", "bits", "bossed", "drive", "live", "last_hit", "ready_t", "wake_t", "bark_t", "doze_t", "stun_ok", "flinch_ok", "_wave", "_was_off", "born", "halt", "_t"]
+const SAVED: Array[String] = ["px", "py", "pz", "vx", "vz", "hp", "spd", "phase", "scl", "hop", "slow_t", "slow_v", "stun_t", "burn_t", "burn_v", "caught", "acid_t", "acid_v", "fsin", "fcos", "tier", "variant", "bits", "bossed", "drive", "many", "live", "last_hit", "ready_t", "wake_t", "bark_t", "doze_t", "stun_ok", "flinch_ok", "_wave", "_was_off", "born", "halt", "_t"]
 
 ## Whole arrays: other systems remember zombies by slot, and copying them costs nothing.
 func save_state() -> Dictionary: return {"max": MAX, "live": live, "by": kills_by, "kind": kills_kind, "met": met, "f": RunSave.pick(self, SAVED)}
 func save_apply(s: Dictionary) -> void:
 	clear()
-	bossed.fill(0); drive.fill(1.0); RunSave.put(self, s.f); kills_by = s.by; kills_kind = _no_kills(); var kinds: PackedInt64Array = s.get("kind", kills_kind)
+	bossed.fill(0); drive.fill(1.0); many.fill(1); RunSave.put(self, s.f); kills_by = s.by; kills_kind = _no_kills(); var kinds: PackedInt64Array = s.get("kind", kills_kind)
 	for k in kinds.size(): kills_kind[k] = kinds[k]
 	met.fill(0)
 	if s.has("met"): met = s.met.duplicate()

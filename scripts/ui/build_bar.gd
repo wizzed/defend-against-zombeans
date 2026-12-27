@@ -69,6 +69,8 @@ func _free() -> bool: return Game.player != null and Game.player.picking and not
 func shown() -> bool: return _looked or not _free()
 func _point(i: int) -> void:
 	var k: int = _hits[i][2] if i >= 0 and i < _hits.size() else -1
+	# On a tab, or away from the shelf, nobody asks about a building. The gaps between two of them (0 is the tray) do not count.
+	if k < 0 and i != 0: _looked = false
 	if k < 0 or k >= _lists[cat].size() or (_looked and k == _pick[cat]): return
 	_looked = true; _pick[cat] = k; Audio.ui(&"ui_slider"); Game.player.select_building(current())
 func _hit(at: Vector2) -> int:
@@ -155,7 +157,7 @@ func _draw() -> void:
 	var ch := 46.0 if Pad.active else 32.0
 	if Pad.active or HUD.zoom < 1.1: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev" if Pad.active else "prev_item"), ch, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next" if Pad.active else "next_item"), ch)
 	if shown(): _card(ci, Vector2(cx, y - 246), current())
-	else: _top = y - 330.0; _strip(ci, Vector2(cx, y - 273), "Point at a building to see what it does    [fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Move the view    ") + "[build_mode] Close")
+	else: _top = y - 330.0; _strip(ci, Vector2(cx, y - 273), "Point at a building to see what it does    [fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Turn the view    ") + "[build_mode] Close")
 
 ## What one more of these costs now. Coin prices climb with every copy owned.
 static func price(id: String) -> Dictionary: return Game.build.price(id) if Game.build else DB.building(id).cost
@@ -187,12 +189,12 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The keys stand on a strip of their own above the card: the card is only about the building.
-	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Move the view    ") + "[build_mode] Close"
+	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Turn the view    ") + "[build_mode] Close"
 	_strip(ci, Vector2(at.x + _moved.x, r.position.y - 27.0), keys)
 
 static func _keys(d: BuildingData) -> String:
 	var p := Game.player; var shelf := p != null and p.menu_open()
-	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place, or pick up a tower") + "    [rotate_build] Turn    Hold [sell] Sell    " + ("[dash] Done" if Pad.active else ("Hold [alt_fire] Move the view    " if p != null and p.overhead else "") + ("[build_mode] Done" if shelf else "[build_mode] Menu"))
+	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place" + ("" if Pad.active else "    Hold [sprint] Place more")) + "    [rotate_build] Turn    Hold [sell] Sell    " + ("[dash] Done" if Pad.active else ("[alt_fire] Cancel, hold it to turn the view    " if p != null and p.overhead else "") + ("[build_mode] Done" if shelf else "[build_mode] Menu"))
 static func _strip(ci: RID, at: Vector2, keys: String) -> void:
 	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT)
 	UI.soft(ci, Rect2(at.x - kw * 0.5 - 20, at.y - 20, kw + 40, 40), UI.PLUM, {"a": 0.74, "r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
@@ -200,6 +202,10 @@ static func _strip(ci: RID, at: Vector2, keys: String) -> void:
 
 ## While something is placed only its name, its price and the keys stay.
 func _draw_slim(ci: RID, at: Vector2) -> void:
+	# Nothing in hand: only what one can do.
+	if Game.player and Game.player.build_id == "":
+		_top = at.y - 116.0; var c0 := Game.player.chosen()
+		_strip(ci, Vector2(at.x, at.y - 44.0), ("%s    " % c0.data.name + ("Hold and drag to move    " if BuildSystem.can_carry(c0) else "") + "[build_upgrade] Upgrade    Hold [sell] Sell    " if c0 else "Click a building to select it    ") + "Hold [alt_fire] Turn the view    [build_mode] Menu"); return
 	var id := Game.player.build_id if Game.player and Game.player.build_id != "" else current(); var d := DB.building(id); var c := price(id); var fs := 28
 	while fs > 18 and UI.width(d.name, fs, UI.black) > 260.0: fs -= 1
 	var w := 84.0 + UI.width(d.name, fs, UI.black) + 30.0 + UI.cost(ci, Vector2(-900, -900), c, 26, Color.TRANSPARENT) + 24.0
@@ -228,10 +234,12 @@ static func stats(d: BuildingData) -> Array:
 		var a: Array = v if v is Array else [v]
 		out.append([label, a.map(func(x: Variant) -> String: return x if x is String else f % (UI.commas(int(x)) if float(x) == floorf(float(x)) else str(x)))])
 	var pct := func(v: Variant) -> Variant: return v.map(func(x: float) -> int: return roundi(x * 100)) if v is Array else roundi(float(v) * 100)
+	# As hard as it hits now, with the crew's level.
+	var grown := func(v: Variant) -> Variant: return v.map(func(x: float) -> float: return roundf(x * Boons.towers())) if v is Array else roundf(float(v) * Boons.towers())
 	if not t.is_empty():
 		# What a gun is for: how many it hits, how hard each of them, and whom it picks.
 		var wide: bool = t.has("aoe") or t.has("cone")
-		put.call("Damage/s each" if wide or t.has("pierce") or t.has("chain") else "Damage/s", t.dps)
+		put.call("Damage/s each" if wide or t.has("pierce") or t.has("chain") else "Damage/s", grown.call(t.dps))
 		if t.has("cap"): put.call("Hits up to", t.cap)
 		elif t.has("chain"): put.call("Jumps to", t.chain)
 		else: put.call("Hits in a row", t.get("pierce", 1))

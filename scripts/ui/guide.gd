@@ -19,7 +19,7 @@ const TIPS := [
 	{"id": "sleep", "t": "They are asleep", "d": "Go outside and they wake. From inside they pay 20%.", "g": "bean_down"},
 	{"id": "edge", "t": "You are outside", "d": "The further you go, the more of them come. Up to +50%.", "g": "warn"},
 	{"id": "pistol", "t": "Gun empty?", "d": "Pistols never run dry: [slot_2]", "pad": "Pistols never run dry: [next_item]", "g": "sidearm"},
-	{"id": "bounty", "t": "Keep the bounty going", "d": "Every kill within 1.5 seconds of the last one is worth more experience. Levels make you hit harder.", "g": "star"},
+	{"id": "bounty", "t": "Keep the bounty going", "d": "Every kill within 1.5 seconds of the last one is worth more experience. Levels make you and your turrets hit harder.", "g": "star"},
 	{"id": "mark", "t": "Make your gun stronger", "d": "At the Armory. Every mark (Mk) hits harder.", "g": "up"},
 	{"id": "walls", "t": "Walls hold them back", "d": "[build_mode], then Walls. Put a few in front of your turrets.", "g": "cat4"},
 	{"id": "ammo", "t": "Running low", "d": "Refill in the ring of an ammo crate or at the Town Hall.", "g": "bag"},

@@ -214,7 +214,7 @@ func explosion(pos: Vector3, radius: float, kind: StringName = &"fire", glare :=
 	var ground: float = Game.terrain.height_at(pos.x, pos.z) if Game.terrain else 0.0
 	if pos.y - ground < radius * 0.7 + 0.5:
 		_ring.emit(now, _at(pos, radius * 1.25), _lin(col.lerp(Color.WHITE, 0.25)), 0.38)
-		if k != 5 and k != 3: _scorch.emit(now, _at(pos, radius * 0.85), _lin([Color(1, 0.4, 0.1), Color(0.45, 0.9, 0.1), Color(0.75, 0.95, 1.0)][mini(k % 4, 2)]), 13.0)
+		if k != 5 and k != 3: _scorch.emit(now, _at(pos, radius * 0.85), _lin([Color(1, 0.4, 0.1), Color(0.45, 0.9, 0.1), Color(0.75, 0.95, 1.0)][mini(k % 4, 2)]), 5.0)
 	if radius >= 3.0: shake(clampf(radius * 0.05, 0.1, 0.9), pos)
 
 func zombie_death(tier: int, pos: Vector3, vel: Vector3) -> void:

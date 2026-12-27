@@ -277,17 +277,17 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 **Weekly challenge.** One world, map, length (50,000) and bean for everybody, new every Monday (UTC), worked out from the week number alone, so no server is needed (`scripts/systems/weekly.gd`). It has two kind and two mean changes, all told openly, and its own best score on this computer. An online board waits for Steam.
 
-**Flood.** The horde answers a new percentage at once, with no build-up, and from 400% on it comes without lulls. About 50 a second at 200%, 155 at 300%, 400 at 500%, 580 at 900% (`WaveDirector.CURVE`).
+**Flood.** The horde answers a new percentage at once, with no build-up, and the rate is steady at every volume. Above 200% they are fewer and tougher instead of filling the screen (`WaveDirector.bundled`): each counts as about 2 kills at 300%, 4 at 500% and 5 at 900%, with the health, coins and experience of as many. The rate is steady at every volume (owner's rule, December 2026): no lulls, no clumps, no crowd limit but the 7,600 the game can hold, and a stampede only means that all of them take one road (`test_steady`). About 50 a second at 200%, 155 at 300%, 400 at 500%, 580 at 900% (`WaveDirector.CURVE`).
 
 **Kept speed.** Each zombean keeps the speed of the Siren it was called with until it dies, also when the dial goes down.
 
-**Pace.** The louder the Siren, the faster they run: normal up to 100%, x1.8 at 200%, x2.8 at 400%, x3.8 at 900%. It goes by the percentage on the screen, whatever the size of the dial. The console shows it. Bosses keep their slow walk. With boss rage and the war horn on top it never passes x4.5.
+**Pace.** The louder the Siren, the faster they run: normal up to 100%, x1.5 at 200%, x1.8 at 400%, x2 at 900% and never more, war horns and banners included. It goes by the percentage on the screen, whatever the size of the dial. The console shows it. Bosses keep their slow walk. With boss rage and the war horn on top it never passes x4.5.
 
 **Cards.** Cards that only moved a number a little are retired (`"old": true` in `data/boons.json`; saved runs keep them). New ones change how you play: standing still, jumping, holding your fire, emptying the magazine, a loud Siren, long kill streaks.
 
 ## Talents and seeds (progression)
 
-**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 4% health and 4% damage to every bean, 2.16 times as much at level 30.
+**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 2% health and 2.5% damage to every bean. Every turret hits 5% harder per level (2.45 times at level 30, `Boons.towers()`), so the village keeps up, and guns with their picks stay ahead. **Picks** (owner's rule, December 2026): at every level that deals no cards each bean also picks two different ones of six stats for itself, always the same six: health, move speed, gun damage, attack speed, reload speed, healing (`Boons.STATS`, `StatScreen`). Nobody votes, and what is not picked waits.
 - Each kind gives its own: 10, 16, 28, 45, 80. Giants give twice as much, titans four times, elites thirty times. A boss gives half a level.
 - Tougher ones give more: twice the health is 1.41 times the experience.
 - What the village kills gives 35%.
