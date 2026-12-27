@@ -8,6 +8,7 @@ varying vec4 tone;
 varying vec2 q;
 varying float rr;
 varying float seed;
+varying float air;          // 1: hangs in the air, high enough to pass through somebody's eyes
 void vertex() {
 	float t = now - INSTANCE_CUSTOM.x; float age = t / INSTANCE_CUSTOM.z; vec3 o = MODEL_MATRIX[3].xyz; float R = MODEL_MATRIX[0].x;
 	float a = UV.x * 6.2831; vec2 d = vec2(cos(a), sin(a)); float r; float lift = 0.05;
@@ -31,13 +32,16 @@ void vertex() {
 	vec2 p = o.xz + d * r; float g = ground_h(p);
 	// Pulses fired from a rooftop stay in the air, everything else follows the land.
 	VERTEX = (VIEW_MATRIX * vec4(vec3(p.x, (ring ? max(g, o.y - 1.2) : g) + lift, p.y), 1.0)).xyz;
+	air = ring && !steady ? smoothstep(1.4, 2.6, max(g, o.y - 1.2) - g) : 0.0;
 	q = d * UV.y; UV2 = vec2(t, 0.0);
 }
 void fragment() {
 	if (ring) {
+		// The Siren's waves go right through the camera. Close up they thin out to nothing, or the whole screen turns yellow.
+		float near = mix(1.0, smoothstep(7.0, 26.0, length(VERTEX)) * 0.6, air);
 		float band = smoothstep(0.0, 0.75, rr) * smoothstep(1.0, 0.90, rr);
 		float crest = smoothstep(0.62, 0.86, rr) * smoothstep(1.0, 0.92, rr);
-		ALBEDO = tone.rgb * (1.0 + crest * 1.1) + vec3(crest * 0.12); ALPHA = clamp((band * 0.55 + crest * 0.45) * tone.a, 0.0, 1.0);
+		ALBEDO = tone.rgb * (1.0 + crest * 1.1) + vec3(crest * 0.12); ALPHA = clamp((band * 0.55 + crest * 0.45) * tone.a, 0.0, 1.0) * near;
 	} else {
 		float a = atan(q.y, q.x);
 		float edge = 0.72 + 0.12 * sin(a * 5.0 + seed * 40.0) + 0.09 * sin(a * 9.0 - seed * 70.0) + 0.05 * sin(a * 17.0 + seed * 20.0);

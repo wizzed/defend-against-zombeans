@@ -440,7 +440,7 @@ def mound():
     for i in range(22): a = rnd.uniform(0, 6.283); r = rnd.uniform(.4, 2.8); m.rock(rnd.uniform(.16, .42), T(r * math.cos(a), r * math.sin(a), 1.12 * (1 - r / 3.0) + .05), seed=i, sub=1, rough=.4, color=mix(D, L, rnd.random()) if i % 4 else "stone")
     m.finish(); export("boss/mound")
 
-# ---------------------------------------------------------------- Bomb Juggler, 9 m: the circus left without him
+# ---------------------------------------------------------------- Bomb Jester, 9 m: the circus left without him
 def diamond(w, h): return [(w * q[0] * (1 - t) + w * n[0] * t, h * q[1] * (1 - t) + h * n[1] * t) for q, n in zip([(0, 1), (1, 0), (0, -1), (-1, 0)], [(1, 0), (0, -1), (-1, 0), (0, 1)]) for t in (0, .33, .67)]
 def juggler():
     reset(); HIP = 2.75; A, B, INKY, GOLD = "#c9343c", "#2d56a8", "#1d2547", "#e0a73c"   # a court jester: red, blue and gold
