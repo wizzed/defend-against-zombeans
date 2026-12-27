@@ -202,6 +202,7 @@ func _orbit() -> void:
 	while film_t < t0 + secs:
 		var t := film_t - t0; var u := t / secs
 		var col := g as Colossus
+		if Game.flag("angry"): col.phase = 2
 		if Game.flag("rocks"): col._spat = 99; col._rage_t = 1e9; col._roar_t = 99.0; col._move_t = 99.0; col._swat_t = 99.0; col._smash_t = 99.0; col._hurl_t = 99.0; next = INF
 		if not lava: h.clear()
 		elif t < 2.0: for i in HordeManager.MAX: if h.live[i] == 1 and h.variant[i] != HordeManager.LAVA: h.net_drop(i)

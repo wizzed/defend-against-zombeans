@@ -1,10 +1,14 @@
 class_name LavaRain extends Node3D
-## One gush of the boulder the Colossus crushed over its head: thin streaks of lava, each onto a red disc of its own. Every machine
+## One drop of the boulder the Colossus crushed over its head: thin streaks of lava, each onto a red disc of its own. Every machine
 ## draws them by its own clock, the host counts the burns. Light on purpose: one mesh for all streaks, no body, no light.
 const AIR := 1.3
 const R := 1.7
 const SHARE := 0.16
 const HIGH := 16.0
+## Seconds until the same player can be burnt again.
+const AGAIN := 0.4
+static var _burnt := {}
+static var _heard := 0
 var _from := Vector3.ZERO
 var _to := PackedVector3Array()
 var _boss: BigEnemy
@@ -39,8 +43,14 @@ func _physics_process(dt: float) -> void:
 	if _t < AIR:
 		if _mm: _draw_at(_t / AIR)
 		return
-	var hurt := {}  # One gush burns nobody twice.
+	var now := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second); var hurt := {}
+	for id: int in _burnt: if now - float(_burnt[id]) < AGAIN and now >= float(_burnt[id]): hurt[id] = true
+	var had := hurt.keys()
 	for k in _to.size():
-		if Game.fx and k % 2 == 0: Game.fx.puff(_to[k] + Vector3.UP * 0.3, Vector3.UP * 2.0, 0.6, Color("#ff7a2e"), 0.35)
+		if Game.fx: Game.fx.puff(_to[k] + Vector3.UP * 0.3, Vector3.UP * 2.0, 0.6, Color("#ff7a2e"), 0.35)
 		if is_instance_valid(_boss) and not _boss.dead: _boss.maul(_to[k] + Vector3.UP * 0.6, R, SHARE, hurt); _boss.wreck_area(_to[k], R, 60.0 * _boss.might)
-	Audio.play_at(&"spit_land", _to[0], 3.0, 0.7); queue_free()
+	for id in hurt: if not id in had: _burnt[id] = now
+	# A patter, not a drum roll.
+	_heard += 1
+	if _heard % 3 == 0: Audio.play_at(&"spit_land", _to[0], -2.0, randf_range(0.65, 0.85))
+	queue_free()

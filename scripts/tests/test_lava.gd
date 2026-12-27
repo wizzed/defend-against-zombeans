@@ -19,12 +19,12 @@ func play() -> void:
 	# Somebody who runs straight on runs into it. One dash, 4.6 m, always has room to land between the discs.
 	await until(func() -> bool: return not p.downed and not p.dead, 20.0); var burnt := 0; var before := 0.0; var least := 99
 	for nth in 5:
-		h.clear(); g.hold(0.0); g.begin_act(&"walk"); p.teleport(ground(-16, -40)); p.set_physics_process(false); p.hp = p.max_hp; await steps(3); g._gushed = 0; g.act = &"crush"; g.act_len = 99.0; g.act_t = float(BigEnemy.ACTS[&"crush"][1]) - 0.03; before = p.hp
-		for k in 84:
-			p.velocity = Vector3(8.0, 0, 0); var to := p.global_position + p.velocity / 60.0; to.y = Game.terrain.height_at(to.x, to.z); p.global_position = to; g.act_t = minf(g.act_t, float(BigEnemy.ACTS[&"crush"][1]) + 0.1); await steps(1)
-			if k != 40: continue
-			for r: Node in g.get_parent().get_children():
-				if r is LavaRain: least = mini(least, range(32).filter(func(w: int) -> bool: var land: Vector3 = r._to[0] + Vector3(cos(w * TAU / 32.0), 0, sin(w * TAU / 32.0)) * 4.6; return Array(r._to).all(func(o: Vector3) -> bool: return Vector2(o.x - land.x, o.z - land.z).length() > LavaRain.R + 0.2)).size())
+		h.clear(); g.hold(0.0); g.begin_act(&"walk"); p.teleport(ground(-16, -40)); p.set_physics_process(false); p.hp = p.max_hp; await steps(3); g._dropped = 0; g.act = &"crush"; g.act_len = 99.0; g.act_t = float(BigEnemy.ACTS[&"crush"][1]) - 0.03; before = p.hp
+		for k in 100:
+			p.velocity = Vector3(8.0, 0, 0); var to := p.global_position + p.velocity / 60.0; to.y = Game.terrain.height_at(to.x, to.z); p.global_position = to; await steps(1)
+			if k != 70: continue
+			var wet: Array[Vector3] = []; for r: Node in g.get_parent().get_children(): if r is LavaRain: wet.append_array(Array(r._to))
+			least = mini(least, range(32).filter(func(w: int) -> bool: var land := p.global_position + Vector3(cos(w * TAU / 32.0), 0, sin(w * TAU / 32.0)) * 4.6; return wet.all(func(o: Vector3) -> bool: return Vector2(o.x - land.x, o.z - land.z).length() > LavaRain.R + 0.2)).size())
 		burnt += int(p.hp < before - 0.1 * p.max_hp); g.begin_act(&"walk"); p.set_physics_process(true); await secs(0.3)
 	check(burnt == 5, "straight on is into the rain: %d of 5 times" % burnt); check(least >= 6 and least < 33, "and a dash gets out of it: %d of 32 directions at worst" % least)
 	# The volley: one after another, at the player. Dodged, shot, or taken.
@@ -36,15 +36,20 @@ func play() -> void:
 				flown[q] = g._t; if q >= 3: h.damage(g.horde_id, 50.0, 0, HordeManager.Src.PLAYER, 1, 0.0, "Rock%d" % q); shot += int(not g._pelts[q].on)
 	check(flown.size() == 6 and flown[5] - flown[0] < 3.2, "six boulders in %.1f s" % (flown.get(5, 99.0) - flown.get(0, 0.0))); check(shot == 3, "%d shot out of the air" % shot)
 	check(hp0 - p.hp > 0.5 * p.max_hp and hp0 - p.hp < 1.2 * p.max_hp, "the three others hit somebody who stands still: %.0f%%" % ((hp0 - p.hp) / p.max_hp * 100.0)); check(not g.exposed("Rock0"), "all gone")
-	# The rain: painted, never without a way out, and it follows them.
-	h.clear(); g.begin_act(&"walk"); p.teleport(ground(0, -48)); p.hp = p.max_hp; await secs(0.3); hp0 = p.hp; g.do_act(&"crush", p.global_position, g._long(&"crush")); var gushes := {}; var tight := 0; var discs := 0
-	for k in 60 * 7:
-		await steps(1)
-		for r: Node in g.get_parent().get_children():
-			if r is LavaRain and not gushes.has(r.get_instance_id()):
-				gushes[r.get_instance_id()] = true; discs += r._to.size(); for x in r._to.size(): for y in x: if r._to[x].distance_to(r._to[y]) < LavaRain.R * 2.0 - 0.1: tight += 1
-	check(gushes.size() == 5 and discs > 50, "%d gushes, %d discs" % [gushes.size(), discs]); check(tight == 0, "room between them (%d too close)" % tight)
-	check(absf((hp0 - p.hp) / p.max_hp - 0.8) < 0.25, "standing still costs %.0f%%" % ((hp0 - p.hp) / p.max_hp * 100.0))
+	# The rain: one drop after another, for seconds on end, painted, with room between them.
+	for ph: int in [1, 2]:
+		await until(func() -> bool: return not p.downed and not p.dead, 20.0); await secs(3.0); h.clear(); g.phase = ph; g.begin_act(&"walk"); p.teleport(ground(0, -48)); p.hp = p.max_hp; await secs(0.3); hp0 = p.hp; g.do_act(&"crush", p.global_position, g._long(&"crush")); var seen := {}; var tight := 0; var discs := 0; var first := -1.0; var last_at := 0.0; var most := 0
+		for k in 60 * 10:
+			await steps(1); var lying: Array[Vector3] = []
+			for r: Node in g.get_parent().get_children():
+				if not r is LavaRain: continue
+				lying.append_array(Array(r._to).filter(func(o: Vector3) -> bool: return Vector2(o.x, o.z).distance_to(Vector2(p.global_position.x, p.global_position.z)) > 0.6))
+				if not seen.has(r.get_instance_id()): seen[r.get_instance_id()] = true; discs += r._to.size(); last_at = k / 60.0; if first < 0.0: first = last_at
+			most = maxi(most, lying.size()); for x in lying.size(): for y in x: if lying[x].distance_to(lying[y]) < LavaRain.R * 2.0 + 1.0: tight += 1
+		var took: float = last_at - first; check(took > 3.0 and took < 6.3 and took / seen.size() < 0.35, "phase %d: %d drops in %.1f s, %d discs, %d at once at most" % [ph, seen.size(), took, discs, most]); check(tight == 0, "room between them (%d too close)" % tight)
+		check(hp0 - p.hp > 0.6 * p.max_hp, "standing still costs %.0f%%" % ((hp0 - p.hp) / p.max_hp * 100.0))
+	await _dodge(g)
+	g.phase = 1; await until(func() -> bool: return not p.downed and not p.dead, 20.0)
 	# What stands nearer is torn down first.
 	h.clear(); p.teleport(ground(30, -20)); var hut := b.place_free("wood_wall", ground(-24, -60)); await secs(1.0); check(hut != null, "a wall far from the player"); var full := hut.hp; h.owned = true; for k in 12: h.spawn(1, -28.0 + k * 0.7, -70.0, 5, 0)
 	h.owned = false; await secs(5.0); check(hut.dead or hut.hp < full, "they fall on the wall beside them (%.0f of %.0f)" % [hut.hp, full])
@@ -63,6 +68,21 @@ func play() -> void:
 	# Its rage: at some moment, never the same, however healthy it is.
 	h.clear(); g.hp = g.max_hp; g._spat = 0; g._rage_t = INF; g.begin_act(&"walk"); await secs(0.3); var at_t := g._rage_t - g._t; check(at_t > 40.0 and at_t < 91.0, "enraged in %.0f s" % at_t); var other := {}; for k in 12: g._rage_t = INF; g._think(0.0); other[roundi(g._rage_t - g._t)] = true
 	check(other.size() > 4, "another moment every time %s" % str(other.keys())); g._rage_t = g._t; await secs(1.0); check(g.phase == 2 and g.hp > g.max_hp * 0.99, "enraged at full health"); await _fight()
+
+## Somebody who looks down and runs, 8 m a second, no dash: it can be done.
+func _dodge(g: Colossus) -> void:
+	for ph: int in [1, 2]:
+		await until(func() -> bool: return not p.downed and not p.dead, 20.0); await secs(3.0); h.clear(); g.phase = ph; g.begin_act(&"walk"); p.teleport(ground(0, -44)); p.hp = p.max_hp; await secs(0.3); var hp0 := p.hp; g.do_act(&"crush", p.global_position, g._long(&"crush")); p.set_physics_process(false); var way := 0
+		for k in 60 * 9:
+			var falls: Array[Vector3] = []; for r: Node in g.get_parent().get_children(): if r is LavaRain: for o: Vector3 in r._to: falls.append(Vector3(o.x, o.z, LavaRain.AIR - r._t))
+			var best := way; var least_bad := 1e9
+			for q in 17:
+				var w := (way + q) % 17; var d := Vector2.ZERO if w == 16 else Vector2.from_angle(w * TAU / 16.0) * 8.0; var bad := 0.0; var here := Vector2(p.global_position.x, p.global_position.z)
+				for o in falls: if (here + d * o.z).distance_to(Vector2(o.x, o.y)) < LavaRain.R + 0.4: bad += 1.0
+				if (here + d).distance_to(Vector2(0, -44)) > 16.0: bad += 0.5
+				if bad < least_bad: least_bad = bad; best = w
+			way = best; var go := Vector2.ZERO if way == 16 else Vector2.from_angle(way * TAU / 16.0) * 8.0; p.velocity = Vector3(go.x, 0, go.y); var to := p.global_position + p.velocity / 60.0; to.y = Game.terrain.height_at(to.x, to.z); p.global_position = to; await steps(1)
+		p.set_physics_process(true); check(hp0 - p.hp < 0.5 * p.max_hp, "phase %d, dodging on foot costs %.0f%%" % [ph, (hp0 - p.hp) / p.max_hp * 100.0])
 
 ## What a burst does to somebody with a good gun who fights, and to somebody who just stands there.
 func _fight() -> void:

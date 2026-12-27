@@ -68,6 +68,16 @@ func _lava() -> void:
 	check(await soon(func() -> bool: return LavaSpout.count() > 150, 12.0), "%d Lava Beans on this machine" % LavaSpout.count()); await wait(1.0)
 	var all := 0; for i in HordeManager.MAX: if h.live[i] == 1 and h.variant[i] == HordeManager.LAVA and h.bits[i] & 96 == 96: all += 1
 	_tell.rpc("lava", all); var his: int = await hear("lava"); check(absi(his - all) < 25, "as many here as there: %d and %d" % [all, his])
+	# The volley and the rain: painted on both machines, as often here as there.
+	for deed: StringName in [&"pelt", &"crush"]:
+		await meet(String(deed))
+		if host: h.clear(); x.hold(0.0); x._rage_t = 1e9; x._spat = 99; x._roar_t = 99.0; x._move_t = 99.0; x._swat_t = 99.0; x._smash_t = 99.0; x._hurl_t = 99.0; x._slam_t = 99.0; x._shock_t = 99.0; x.begin_act(&"walk"); x.do_act(deed, p.global_position, x._long(deed))
+		var seen := {}; var until_ms := Time.get_ticks_msec() + 9000
+		while Time.get_ticks_msec() < until_ms:
+			for r: Node in x.get_parent().get_children(): if r is LavaRain: seen[r.get_instance_id()] = true
+			for k in x._pelts.size(): if x._pelts[k].on: seen[k] = true
+			await get_tree().physics_frame
+		_tell.rpc(String(deed), seen.size()); var theirs: int = await hear(String(deed)); check(seen.size() >= (5 if deed == &"pelt" else 20) and absi(theirs - seen.size()) <= 2, "%s: %d here, %d there" % [deed, seen.size(), theirs])
 	await meet("lava seen"); if host: h.clear(); Game.bosses.host_event(&"ev_die", [x.uid])
 	await wait(1.0)
 

@@ -51,13 +51,14 @@ const HURL_R := 5.5
 const PELT: Array[int] = [0, 6, 10]
 const PELT_GAP := 0.5
 const PELT_AIR := 1.6
-## A boulder crushed over its head rains down as lava, gush after gush: how many by phase, seconds between them, how many streaks for
-## each player, how far around them. Never two discs of one gush so close that nobody fits between them.
-const GUSHES: Array[int] = [0, 5, 8]
-const GUSH_GAP := 0.6
-const STREAKS := 16
-const GUSH_FAR := 13.0
-const STREAKS_MOST := 48
+## A boulder crushed over its head rains down as lava, without a break: drops by phase, seconds between two of them, how many streaks
+## for each player with every drop, how far around them. Every third drop is aimed, see _tick_crush(). The others keep so far from
+## all discs still on the ground that somebody fits between them.
+const DROPS: Array[int] = [0, 28, 60]
+const DROP_GAP: Array[float] = [1.0, 0.15, 0.1]
+const STREAKS := 2
+const RAIN_FAR := 14.0
+const STREAKS_MOST := 10
 ## Faster than a sprint it does not lead them: a dash is meant to get them out.
 const LEAD := 9.5
 const PELT_R := 3.6
@@ -118,7 +119,7 @@ var _lately: Array[StringName] = []
 var _rocks: Array[Dictionary] = []
 ## The volley: {node, on, t, a, b, mark} for every boulder of it.
 var _pelts: Array[Dictionary] = []; var _pelted := 0
-var _gushed := 0; var _held: Node3D; var _rain_told := false
+var _dropped := 0; var _wet: Array[Vector3] = []; var _held: Node3D; var _rain_told := false
 var _lump := 0.0
 var _near := INF; var _near_t := 0.0
 var _rings_told := 0
@@ -303,7 +304,7 @@ func _go_for(p: Node3D) -> void:
 	if _lately.size() > 2: _lately.pop_front()
 	_move_t = GAP[phase] * luck(); do_act(a, p.global_position, _long(a) if a in [&"pelt", &"crush"] else LONG.get(a, 0.0) if phase == 2 else 0.0)
 
-func _long(a: StringName) -> float: return float(ACTS[a][1]) + (PELT_GAP * PELT[phase] + 0.7 if a == &"pelt" else GUSH_GAP * GUSHES[phase] + 1.0)
+func _long(a: StringName) -> float: return float(ACTS[a][1]) + (PELT_GAP * PELT[phase] + 0.7 if a == &"pelt" else DROP_GAP[phase] * DROPS[phase] + 1.0)
 
 ## The spots of a barrage around this one, and of its second wave. Every machine works them out the same.
 static func rain(at: Vector3, second: bool) -> Array[Vector3]:
@@ -354,7 +355,7 @@ func told(what: StringName, args: Array) -> void:
 			var o := _pelts[args[0]]; _put_down(args[0]); o.on = true; o.t = 0.0; o.b = args[1]; o.a = _fist(args[0] % 2 == 1); (o.node as Node3D).global_position = o.a
 			o.mark = GroundWarn.disc(get_parent(), o.b, PELT_R, PELT_AIR); Audio.play_at(&"throw", o.a, 7.0, 0.55)
 		&"rain":
-			LavaRain.pour(self, args[0], args[1]); Audio.play_at(&"throw", args[0], 4.0, 0.8)
+			LavaRain.pour(self, args[0], args[1])
 		&"smash":
 			_put_down(args[0]); Audio.play_at(&"wall_break", args[1], 6.0, 0.9)
 			if Game.fx: Game.fx.build_puff(args[1], Vector2.ONE * 3.0); Game.fx.explosion(args[1], 2.6, &"shell")
@@ -376,30 +377,28 @@ func _tick_crush() -> void:
 	if shows and _held == null: _held = Node3D.new(); add_child(_held); _held.top_level = true; _held.name = "Held"; _held.add_child(ModelLib.make("props/rock_b", Vector3.ONE * 5.0))
 	if _held: _held.visible = shows
 	if shows: _held.global_position = _over_head() + Vector3.UP * 1.5 + forward() * 2.0; _held.scale = Vector3.ONE * 2.7 * smoothstep(0.35, 0.8, act_t)
-	if not on: _gushed = 0; return
-	if act_t < at or _gushed >= GUSHES[phase] or act_t < at + GUSH_GAP * _gushed: return
-	if _gushed == 0:
+	if not on: _dropped = 0; return
+	if act_t < at or _dropped >= DROPS[phase] or act_t < at + DROP_GAP[phase] * _dropped: return
+	if _dropped == 0:
 		Audio.play_at(&"wall_break", _over_head(), 9.0, 0.6)
 		if Game.fx: Game.fx.explosion(_over_head(), 7.0, &"fire"); Game.fx.shake(0.8, global_position)
 		if not _rain_told and Game.hud: _rain_told = true; Game.hud.toast("Lava rain! Look down and stay out of the red", Color("#ff7a2e"))
-	_gushed += 1
+	_dropped += 1
 	if not Net.is_host(): return
-	var out := PackedVector2Array()
+	# Discs still lying there: x, z and when they are gone.
+	_wet = _wet.filter(func(o: Vector3) -> bool: return o.z > _t); var out := PackedVector2Array()
 	for id: int in Game.players:
 		var q := DreadGate._target(id)
 		if q == null: continue
-		# It reads their way: the first one comes down where they will be if they simply go on, two more close the road to its left
-		# and right, the rest falls around that. Whoever stands gets it on the head. The way out is a dash or a turn.
-		var here := Vector2(q.global_position.x, q.global_position.z); var v: Vector3 = q.get(&"velocity") if q.get(&"velocity") != null else Vector3.ZERO
-		var go := Vector2(v.x, v.z).limit_length(LEAD) * LavaRain.AIR; var c := here + go; var spot := Terrain.hold(Vector3(c.x, 0, c.y), 1.0); c = Vector2(spot.x, spot.z)
-		var row: Array[Vector2] = [c]
-		if go.length() > 2.0: var side := go.normalized().orthogonal() * (LavaRain.R * 2.0 + 0.4); row.append(c + side); row.append(c - side)
-		for r in row: if out.size() < STREAKS_MOST and Terrain.inside(r.x, r.y, 1.0) and not Array(out).any(func(o: Vector2) -> bool: return o.distance_to(r) < LavaRain.R * 2.0): out.append(r)
-		for k in STREAKS - row.size():
-			for tries in 5:
-				var p := c + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * GUSH_FAR
-				if out.size() >= STREAKS_MOST or not Terrain.inside(p.x, p.y, 1.0) or Array(out).any(func(o: Vector2) -> bool: return o.distance_to(p) < LavaRain.R * 2.0 + 1.4): continue
-				out.append(p); break
+		# It reads their way: the aimed ones come down where they will be if they simply go on. Whoever stands gets them on the head.
+		var v: Vector3 = q.get(&"velocity") if q.get(&"velocity") != null else Vector3.ZERO; var go := Vector2(v.x, v.z).limit_length(LEAD) * LavaRain.AIR
+		var spot := Terrain.hold(q.global_position + Vector3(go.x, 0, go.y), 1.0); var c := Vector2(spot.x, spot.z)
+		if _dropped % 3 == 1 and out.size() < STREAKS_MOST: out.append(c); _wet.append(Vector3(c.x, c.y, _t + LavaRain.AIR))
+		for k in STREAKS:
+			for tries in 12:
+				var p := c.lerp(Vector2(q.global_position.x, q.global_position.z), 0.4) + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * RAIN_FAR
+				if out.size() >= STREAKS_MOST or not Terrain.inside(p.x, p.y, 1.0) or _wet.any(func(o: Vector3) -> bool: return Vector2(o.x, o.y).distance_to(p) < LavaRain.R * 2.0 + 1.05): continue
+				out.append(p); _wet.append(Vector3(p.x, p.y, _t + LavaRain.AIR)); break
 	if not out.is_empty(): _tell(&"rain", [_over_head(), out])
 func _put_down(k: int) -> void:
 	var o := _pelts[k]; o.on = false; (o.node as Node3D).visible = false; set_weak("Rock%d" % k, false)
