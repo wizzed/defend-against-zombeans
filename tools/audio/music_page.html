@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Zombeans music picker</title>
+<meta name="claude:search" content="A listening page for the background music of the game Defend against Zombeans: songs for the village, the fight and the bosses, each with a play button, a seek bar and a checkbox. Ticked songs become a prompt to copy. Plum, cream and gold cartoon look. Also: soundtrack chooser, jukebox.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Tinbean;src:url(tinbean.ttf)}
+:root{color-scheme:light dark;--bg:light-dark(#fff4dc,#241b22);--ink:light-dark(#2b1d29,#fbf0dc);--soft:light-dark(#6d5768,#c9b3bf);--row:light-dark(#fffaf0,#33262f);--on:light-dark(#ffe08a,#5a4320);--line:light-dark(#e6d3b1,#4a3843);--plum:#3c2737;--gold:#ffc93c;--red:#e8423a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:150px}
+h1,h2,h3,button,.num{font-family:Tinbean,"Arial Black",system-ui,sans-serif;font-weight:400}
+header{background:var(--plum);color:#fbf0dc;padding:34px max(16px,calc((100vw - 1100px)/2)) 26px}
+h1{font-size:clamp(32px,6vw,50px);line-height:1.05;margin:0 0 10px}header p{margin:0;max-width:62ch}
+main{padding:0 max(16px,calc((100vw - 1100px)/2))}
+h2{font-size:29px;line-height:1.1;margin:38px 0 2px}section>p{margin:0 0 14px;color:var(--soft)}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:12px}
+.song{display:grid;grid-template-columns:68px 1fr;gap:4px 14px;align-items:center;background:var(--row);border:3px solid var(--line);border-radius:18px;padding:14px}
+.song.on{background:var(--on);border-color:var(--gold)}
+h3{font-size:21px;line-height:1.15;margin:0}h3 small{font:600 13px system-ui;color:var(--soft);display:block;margin-top:3px}
+.song p{grid-column:1/-1;margin:4px 0 0}
+.play{width:64px;height:64px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--gold)}
+.play svg{width:26px;height:26px;fill:#2b1d29}.now .play{background:var(--red)}.now .play svg{fill:#fff}
+.seek{grid-column:1/-1;display:flex;gap:10px;align-items:center;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.seek input{flex:1;height:44px;accent-color:var(--red);cursor:pointer}
+.pick{grid-column:1/-1;display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;font-weight:600}
+.pick input{width:26px;height:26px;margin:0;accent-color:var(--red)}
+button{min-height:48px;padding:0 20px;font-size:17px;color:#2b1d29;background:#fff4dc;border:3px solid #241b22;border-radius:14px;box-shadow:0 4px 0 #241b22;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #241b22}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#bar{position:fixed;inset:auto 0 0;background:var(--plum);color:#fbf0dc;padding:14px max(16px,calc((100vw - 1100px)/2)) 18px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#bar .num{font-size:19px;margin-right:auto}#copy{background:var(--gold)}
+#wish{flex:1 1 260px;height:48px;border:3px solid #241b22;border-radius:12px;padding:0 12px;font:16px system-ui;background:#fff4dc;color:#2b1d29}
+#out{display:none;flex-basis:100%;width:100%;height:130px;font:14px/1.4 ui-monospace,Consolas,monospace;border-radius:10px;border:0;padding:10px;background:#fff4dc;color:#2b1d29}
+</style></head><body>
+<header><h1>Pick the music for the game</h1><p>Press play and listen. Tick the songs you want for the village, the fights and the bosses. If you tick more than one for the same place, the game takes turns. Then copy the prompt and paste it to Claude.</p></header>
+<main id="main"></main>
+<div id="bar"><span class="num" id="count" aria-live="polite">Nothing ticked yet</span><input id="wish" placeholder="Anything to change? (optional)" aria-label="Anything to change?"><button id="copy" disabled>Copy prompt</button><textarea id="out" readonly aria-label="The prompt"></textarea></div>
+<audio id="player" loop preload="none"></audio>
+<script>{
+const groups=/*GROUPS*/[];
+const $=i=>document.getElementById(i),KEY='zombeans-music',PLAY='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v15l13-7.5z"/></svg>',STOP='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v14H3zM12 3h5v14h-5z"/></svg>';
+const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),A=$('player');
+$('main').innerHTML=groups.map(g=>`<section><h2>${g.t}</h2><p>${g.s}</p><div class="list">${g.r.map(r=>`<article class="song" id="s-${r.k}"><button class="play" id="p-${r.k}" aria-label="Play ${r.n}">${PLAY}</button><h3>${r.n}<small>${r.tag}</small></h3><p>${r.d}</p><div class="seek"><span id="t-${r.k}">0:00</span><input type="range" id="k-${r.k}" min="0" max="${r.l}" step="1" value="0" aria-label="Position in ${r.n}"><span>${time(r.l)}</span></div><label class="pick"><input type="checkbox" id="c-${r.k}">Use this for ${g.w}</label></article>`).join('')}</div></section>`).join('');
+const all=Object.fromEntries(groups.flatMap(g=>g.r.map(r=>[r.k,{...r,g}])));
+let mem={};try{mem=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+let pick=(mem.pick||[]).filter(k=>all[k]);$('wish').value=mem.wish||'';let now;const at={};
+const saved=()=>{try{localStorage.setItem(KEY,JSON.stringify({pick,wish:$('wish').value}))}catch{}};
+const prompt=()=>'Put this music into Defend against Zombeans:\n\n'+groups.map(g=>{const l=g.r.filter(r=>pick.includes(r.k));return `- ${g.t}: `+(l.length?l.map(r=>`${r.n} [${r.k}]`).join(' and ')+(l.length>1?' (take turns)':''):'leave it as it is')}).join('\n')+($('wish').value.trim()?'\n\nPlease also change: '+$('wish').value.trim():'');
+const sync=()=>{for(const k in all){const on=pick.includes(k);$('c-'+k).checked=on;$('s-'+k).classList.toggle('on',on)}const n=pick.length;$('count').textContent=n?`${n} song${n===1?'':'s'} ticked`:'Nothing ticked yet';$('copy').disabled=!n;$('out').value=n?prompt():''};
+const face=()=>{for(const k in all){const on=k===now&&!A.paused;$('s-'+k).classList.toggle('now',on);const b=$('p-'+k);b.innerHTML=on?STOP:PLAY;b.setAttribute('aria-label',(on?'Pause ':'Play ')+all[k].n)}};
+// Some hosts cannot start a file in the middle: then the whole song is fetched once and played from memory.
+const blobs={},jump=async v=>{const k=now;A.currentTime=v;const q=A.seekable;if(blobs[k]||(q.length&&q.end(q.length-1)>=v))return;
+ try{blobs[k]=URL.createObjectURL(await(await fetch(all[k].f)).blob())}catch{return}
+ if(k!==now)return;const run=!A.paused;A.src=blobs[k];A.onloadedmetadata=()=>{A.currentTime=at[k]??v};if(run)A.play().catch(face)};
+const play=k=>{if(k===now){A.paused?A.play().catch(face):A.pause();return}if(now)at[now]=A.currentTime;now=k;A.src=blobs[k]||all[k].f;const s=at[k]??+$('k-'+k).value;A.onloadedmetadata=()=>{if(s)jump(s)};A.play().catch(face)};
+A.onplay=A.onpause=face;A.ontimeupdate=()=>{if(!now)return;$('k-'+now).value=A.currentTime;$('t-'+now).textContent=time(A.currentTime)};
+$('main').addEventListener('click',e=>{const b=e.target.closest('.play');if(b)play(b.id.slice(2))});
+$('main').addEventListener('input',e=>{if(e.target.type!=='range')return;const k=e.target.id.slice(2),v=+e.target.value;at[k]=v;$('t-'+k).textContent=time(v);if(k===now)jump(v)});
+$('main').addEventListener('change',e=>{if(e.target.type!=='checkbox')return;const k=e.target.id.slice(2);pick=pick.filter(x=>x!==k);if(e.target.checked)pick.push(k);saved();sync()});
+$('wish').oninput=()=>{saved();sync()};
+$('copy').onclick=async()=>{const say=t=>{$('copy').textContent=t;setTimeout(()=>$('copy').textContent='Copy prompt',2200)};try{await navigator.clipboard.writeText(prompt());say('Copied!')}catch{const o=$('out');o.style.display='block';o.focus();o.select();let ok=false;try{ok=document.execCommand('copy')}catch{}say(ok?'Copied!':'Copy it by hand')}};
+sync();
+}</script></body></html>
