@@ -3,6 +3,11 @@ class_name UiScreen extends Control
 ## because the canvas is never smaller than that at any window size.
 signal closed
 var stage: Control
+## Boards drawn to the edges looked huge (user): on a normal screen they leave room around them. A small screen needs every pixel
+## to stay readable. 1 for what has to line up with the rest of the screen.
+const AIR := 0.86
+static func air(k := AIR) -> float: return k if DisplayServer.window_get_size().y >= 1000 else 1.0
+var shrink := 1.0
 var dim := 0.62
 var clock := 0.0
 ## Action that also closes this screen, e.g. "siren_console".
@@ -17,7 +22,7 @@ func _enter_tree() -> void:
 	if stage.get_parent() == null: add_child(stage)
 	_fit(); if not resized.is_connected(_fit): resized.connect(_fit)
 func _fit() -> void:
-	stage.size = Vector2(1920, 1080); stage.position = (size - stage.size) * 0.5 if size.x > 0 else Vector2.ZERO
+	stage.size = Vector2(1920, 1080); stage.scale = Vector2.ONE * shrink; stage.position = (size - stage.size * shrink) * 0.5 if size.x > 0 else Vector2.ZERO
 func _process(dt: float) -> void: clock += dt; queue_redraw()
 func _draw() -> void: draw_rect(Rect2(Vector2.ZERO, size), Color(UI.PLUM.darkened(0.3), dim))
 func close() -> void:

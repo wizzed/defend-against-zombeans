@@ -35,6 +35,7 @@ func run() -> void:
 	button(JOY_BUTTON_X, true); await wait(0.4); button(JOY_BUTTON_X, false); await wait(0.5)
 	ok(h.screen_name == "armory" and cur() is ArmoryCard, "holding X opens the Armory"); var ar := h.screen as ArmoryScreen
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(ar.tab == 1, "RB turns the shelf"); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(ar.tab == 0 and cur() == ar._sel, "LB turns it back")
+	ok(ar._sel.id == "carbine", "it opens on the gun in hand (%s)" % ar._sel.id); await tap(JOY_BUTTON_DPAD_RIGHT); ok(ar._sel.id != "carbine" and not ar._sel.owned(), "right goes to the next one (%s)" % ar._sel.id)
 	var had := p.weapons.owned.size(); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had, "the first A after opening buys nothing"); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had + 1, "A buys the picked gun (%s)" % ar._sel.id)
 	await tap(JOY_BUTTON_B); await wait(0.2); ok(not h.any_open() and p.is_on_floor(), "B closes it")
 	# Tower

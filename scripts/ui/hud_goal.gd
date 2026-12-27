@@ -224,7 +224,7 @@ func _draw() -> void:
 	for k: String in cost:
 		if int(cost[k]) > 0: f = minf(f, float(Economy.bank.get(k, 0)) / float(cost[k]))
 	var ready := f >= 1.0 and not cost.is_empty(); var j := Game.journey; var y := 30.0 if j else 0.0
-	UI.plate(ci, Rect2(x, 0, 392, 70 + y), UI.PLUM if not ok else UI.GREEN, {"r": 20, "lip": 6.0, "wonk": 2.5, "seed": 52, "shine": false, "inset": UI.GOLD if ready and not ok else Color.TRANSPARENT, "inset_gap": 5.0})
+	UI.soft(ci, Rect2(x, 0, 392, 70 + y), UI.PLUM if not ok else UI.GREEN, {"r": 20, "lip": 6.0, "wonk": 2.5, "seed": 52, "shine": false, "inset": UI.GOLD if ready and not ok else Color.TRANSPARENT, "inset_gap": 5.0})
 	if j:
 		# The chapter, and a dot for each of its jobs.
 		var js := j.jobs().size(); var cs := 19

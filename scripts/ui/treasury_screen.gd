@@ -12,6 +12,7 @@ static func useful() -> bool:
 	return Game.auto != null and b != null and ["upgrader", "refinery", "keeper", "repair", "dawn"].any(func(k: String) -> bool: return not b.of_kind(k).is_empty())
 static func open() -> void: if Game.hud and Game.auto: Game.hud._open(TreasuryScreen.new(), "treasury")
 
+func _init() -> void: super(); shrink = air()
 func _ready() -> void:
 	close_action = "interact"; stage.draw.connect(_draw_card); var t := Game.auto.treasury
 	_keep = _pick(Treasury.KEEP_NAMES, t.keep, "keep", Rect2(LEFT, 300, 560, 56))

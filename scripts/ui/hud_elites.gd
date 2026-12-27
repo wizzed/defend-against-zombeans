@@ -31,7 +31,7 @@ func _draw() -> void:
 	var x := (1.0 - smoothstep(0.0, 1.0, shown)) * 420.0; var held := e.state() == Elites.HELD; var soon := e.soon(); var beat := 0.5 + 0.5 * sin(clock * 9.0)
 	var many := e.left(); var face := UI.PLUM.lerp(UI.RED, 0.45 + 0.4 * beat) if soon else UI.PLUM
 	var r := Rect2(x, 0, W, H).grow(beat * 1.5 if soon else 0.0)
-	UI.plate(ci, r, face, {"r": 20, "wonk": 2.0, "seed": 21, "shine": false, "inset": UI.GOLD if many > 0 else UI.PLUM_3, "inset_gap": 5.0})
+	UI.soft(ci, r, face, {"r": 20, "wonk": 2.0, "seed": 21, "shine": false, "inset": UI.GOLD if many > 0 else UI.PLUM_3, "inset_gap": 5.0})
 	var icon := 40.0 + (beat * 6.0 if soon else 0.0) + _hit * 8.0
 	Glyphs.draw(ci, "crown", Vector2(x + 36, 28), icon, UI.MUTE if held and many == 0 else UI.GOLD, 4)
 	# With a squad about the words need the room; the bar tells the time.

@@ -32,24 +32,24 @@ func _ready() -> void:
 	bounty = HudBounty.new().pin(0.5, 0.5, Vector2(-HudBounty.W * 0.5, 118), Vector2(HudBounty.W, HudBounty.H)); _mid.add_child(bounty)
 	show_ = HudShow.new()
 	radar = Radar.new().pin(1, 1, Vector2(-330, -366), Vector2(320, 320)); _br.add_child(radar)
-	counter = HudCounter.new().pin(0, 0, Vector2(28, 26), Vector2(640, 190)); _tl.add_child(counter)
-	status = HudStatus.new().pin(1, 0, Vector2(-358, 26), Vector2(330, HudStatus.H)); _tr.add_child(status)
-	elites = HudElites.new().pin(1, 0, Vector2(-358, 232), Vector2(HudElites.W, HudElites.H)); _tr.add_child(elites)
+	counter = HudCounter.new().pin(0, 0, Vector2(18, 14), Vector2(640, 126)); _tl.add_child(counter)
+	status = HudStatus.new().pin(1, 0, Vector2(-346, 12), Vector2(330, HudStatus.H)); _tr.add_child(status)
+	elites = HudElites.new().pin(1, 0, Vector2(-346, 166), Vector2(HudElites.W, HudElites.H)); _tr.add_child(elites)
 	status.crossed.connect(func(_out: bool) -> void: radar.flash_edge())
 	front = HudFront.new().pin(1, 1, Vector2(-299, -56), HudFront.PLATE); _br.add_child(front)
 	front.breach.connect(_on_breach); front.hall_hit.connect(func() -> void: _on_breach([] as Array[int])); front.moved.connect(_on_moved)
 	outside = HudOutside.new().pin(0.5, 1, Vector2(-260, -346), Vector2(520, 84)); outside.pivot_offset = Vector2(260, 346); _board.add_child(outside)
-	vitals = HudVitals.new().pin(0, 1, Vector2(26, -262), Vector2(490, 240)); _bl.add_child(vitals)
-	hotbar = HudHotbar.new().pin(0, 1, Vector2(-330, -254), Vector2(660, 240)); _bc.add_child(hotbar)
+	vitals = HudVitals.new().pin(0, 1, Vector2(18, -252), Vector2(490, 240)); _bl.add_child(vitals)
+	hotbar = HudHotbar.new().pin(0, 1, Vector2(-330, -246), Vector2(660, 240)); _bc.add_child(hotbar)
 	build_bar = BuildBar.new().pin(0.5, 1, Vector2(-560, -460), Vector2(1120, 446)); _tray.add_child(build_bar)
 	orders = BuildOrders.new().pin(0, 1, Vector2(26, -478), Vector2(500, 208)); orders.pivot_offset = Vector2(-26, 478); _board.add_child(orders)
-	team = HudTeam.new().pin(0, 0, Vector2(28, 376), Vector2(300, 260)); _tl.add_child(team)
+	team = HudTeam.new().pin(0, 0, Vector2(18, 306), Vector2(300, 260)); _tl.add_child(team)
 	chat = ChatBox.new(); _board.add_child(chat)
-	guide = Guide.new().pin(0, 0, Vector2(30, 236), Vector2(470, 140)); _tl.add_child(guide)
-	goal = HudGoal.new().pin(0, 0, Vector2(30, 222), Vector2(400, 110)); _tl.add_child(goal)
-	_tl.add_child(HudDawn.new().pin(0, 0, Vector2(30, 306), Vector2(400, 60)))
-	hype = HudHype.new().pin(0, 0, Vector2(30, 372), Vector2(400, 76)); _tl.add_child(hype)
-	auto = HudAuto.new().pin(1, 0, Vector2(-612, 222), Vector2(240, 312)); _tr.add_child(auto)
+	guide = Guide.new().pin(0, 0, Vector2(18, 166), Vector2(470, 140)); _tl.add_child(guide)
+	goal = HudGoal.new().pin(0, 0, Vector2(18, 152), Vector2(400, 110)); _tl.add_child(goal)
+	_tl.add_child(HudDawn.new().pin(0, 0, Vector2(18, 236), Vector2(400, 60)))
+	hype = HudHype.new().pin(0, 0, Vector2(18, 302), Vector2(400, 76)); _tl.add_child(hype)
+	auto = HudAuto.new().pin(1, 0, Vector2(-600, 160), Vector2(240, 312)); _tr.add_child(auto)
 	inspect = InspectCard.new().pin(1, 0.5, Vector2(-422, -INSPECT_UP), Vector2(392, 240)); _side.add_child(inspect)
 	scores = HudScores.new().pin(0.5, 0.5, Vector2(-520, -300), Vector2(1040, 600)); _mid.add_child(scores)
 	badge = HudBadge.new(); badge.pin(0.0, 1.0, Vector2(0, -440), Vector2(680, 130)); badge.z_index = 20; root.add_child(badge)
@@ -199,7 +199,7 @@ func _parts() -> Array[Node]:
 		else: out.append(c)
 	return out
 ## What 100% means. The widgets are drawn for a size that turned out too large while playing.
-const NORMAL := 0.82
+const NORMAL := 0.77
 ## Height of the map with its plate, and how far the card about a building starts above the middle.
 const MAP_H := 370.0
 const INSPECT_UP := 110.0
@@ -208,7 +208,7 @@ const INSPECT_UP := 110.0
 func _fit() -> void:
 	var v := _board.size
 	if v.x < 1.0: return
-	var ask: Variant = Settings.get_v("hud_scale"); var k := clampf(float(ask) if ask != null else 1.0, 0.8, 1.5) * NORMAL; zoom = k
+	var ask: Variant = Settings.get_v("hud_scale"); var k := clampf(float(ask) if ask != null else 1.0, 0.8, 1.5) * (NORMAL if UiScreen.air() < 1.0 else 0.82); zoom = k
 	var b := clampf(build_bar._s.x, 0.0, 1.0); var look := maxf(b, clampf(inspect._s.x, 0.0, 1.0))
 	# Bottom row: vitals 488, hotbar 660 and radar 316 wide.
 	var row := minf(k, (v.x - 56.0) / 1464.0); var tray := minf(k, minf((v.x - 26.0) / 1814.0, (v.y * 0.5 - 95.0) / 446.0)); var low := lerpf(row, tray, b)
@@ -216,21 +216,21 @@ func _fit() -> void:
 	_bc.position.x = clampf(v.x * 0.5, 26.0 + 818.0 * row, maxf(26.0 + 818.0 * row, v.x - 656.0 * row))
 	if orders.scale.x != tray: orders.scale = Vector2.ONE * tray
 	_size(outside, k)
-	# Right side: clock to Siren is 240 high, with the elites' clock under it 312, with the list of jobs beside it 534. The card about a building goes between them and the map.
-	var card := minf(k, (v.y * 0.5 - 12.0 - MAP_H * low) / (lerpf(240.0, 312.0, elites.shown) - INSPECT_UP)); var top := 534.0 if auto.visible else lerpf(240.0, 312.0, elites.shown)
+	# Right side: clock to Siren is 178 high, with the elites' clock under it 250, with the list of jobs beside it 474. The card about a building goes between them and the map.
+	var card := minf(k, (v.y * 0.5 - 12.0 - MAP_H * low) / (lerpf(178.0, 250.0, elites.shown) - INSPECT_UP)); var top := 474.0 if auto.visible else lerpf(178.0, 250.0, elites.shown)
 	_size(_side, card); _size(_tr, lerpf(minf(k, (v.y - 10.0 - MAP_H * low) / top), minf(k, (v.y * 0.5 - INSPECT_UP * card - 12.0) / top), look))
 	# Left side: down to the last card or friend, and never into the emergency stop hint beside the Siren pill.
-	var end := (632.0 + 84.0 * (1.0 - b)) if team.visible else 450.0 - 80.0 * b
+	var end := (562.0 + 84.0 * (1.0 - b)) if team.visible else 380.0 - 80.0 * b
 	var talk := CHAT_MIN * low + 14.0 if Net.player_count() > 1 else 0.0
 	_size(_tl, minf(k, minf((v.y - 8.0 - talk - lerpf(194.0 * low, 478.0 * tray, b)) / (end + guide.push()), (v.x - 690.0 * _tr.scale.x) / 660.0)))
 	_fit_chat(v, low, tray, k, b)
 	_size(_mid, minf(k, minf(v.x / 1100.0, v.y / 640.0)))
 	# The build card fills the lower middle: signs and messages stay small above it.
-	k = lerpf(k, minf(k, 1.1), b); messages.scale = Vector2.ONE * k
+	k = lerpf(k, minf(k, 1.1), b) * 0.9; messages.scale = Vector2.ONE * k
 	if messages.size != v / k: messages.set_anchors_preset(Control.PRESET_TOP_LEFT); messages.position = Vector2.ZERO; messages.size = v / k
 	var gone := clampf(counter._away.x, 0.0, 1.0)
 	var left := v.x - 372.0 * _tr.scale.x - (status.side_width() + 40.0 if status.side_text() != "" else 26.0) * _tr.scale.x
-	messages.strip = Vector2(660.0 * _tl.scale.x * (1.0 - gone), left) / k; messages.below = 222.0 * maxf(_tl.scale.x, _tr.scale.x) / k
+	messages.strip = Vector2(660.0 * _tl.scale.x * (1.0 - gone), left) / k; messages.below = 158.0 * maxf(_tl.scale.x, _tr.scale.x) / k
 	messages.head = steps.room() * HUD.zoom / k
 	messages.clock_x = (v.x - 372.0 * _tr.scale.x) / k; messages.side = maxf(480.0, minf(v.x * 0.5 - 372.0 * _tr.scale.x, v.x * 0.5 - 400.0 * _tl.scale.x) / k)
 ## The chat fills what is left between the friends and the purse, or whatever stands on the purse just then.

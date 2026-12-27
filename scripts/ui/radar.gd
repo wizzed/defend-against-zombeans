@@ -121,12 +121,7 @@ func _process(dt: float) -> void:
 		var y := Game.build.yard(); _mat.set_shader_parameter("yard", Vector4(y.position.x, y.position.y, y.end.x, y.end.y))
 func _draw() -> void:
 	var ci := get_canvas_item(); var c := _mid()
-	UI.circle(ci, c + Vector2(0, 11), R + 21, Color(0.06, 0.03, 0.05, 0.35))
-	UI.circle(ci, c + Vector2(0, 6), R + 19, UI.INK); UI.circle(ci, c, R + 19, UI.INK)
-	UI.circle(ci, c + Vector2(0, 5), R + 14, UI.BRASS_2); UI.circle(ci, c, R + 14, UI.BRASS)
-	UI.band(ci, c, R + 10.5, 3.0, -2.5, -1.1, UI.BRASS_3); UI.band(ci, c, R + 10.5, 3.0, -0.98, -0.88, UI.BRASS_3)
-	UI.circle(ci, c, R + 5, UI.INK)
-	for i in 4: UI.screw(ci, c + Vector2.from_angle(PI * 0.25 + i * PI * 0.5) * (R + 9.5), 5.0, i * 1.1)
+	UI.circle(ci, c, R + 8, Color(UI.INK, 0.6)); UI.circle(ci, c, R + 5, UI.BRASS); UI.circle(ci, c, R + 1.5, UI.INK)
 
 ## Who comes from where, along the rim: the thicker the more, with the number inside. A side under pressure has an arrow that
 ## pushes in, a broken one a bigger, red one that is already through.

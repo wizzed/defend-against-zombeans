@@ -134,18 +134,18 @@ func _draw() -> void:
 	var tw := 122.0; var tx := cx - tw * 4.0
 	for c in range(1, 9):
 		var on := c == cat; var r := Rect2(tx + (c - 1) * tw + 3, y - 224 - (8 if on else 0), tw - 6, 66); var lit := free and _hover == _hits.size(); _hits.append([r, c, -1])
-		UI.plate(ci, r, UI.RED if on else UI.PLUM_3 if lit else UI.PLUM_2, {"r": 16, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 50 + c, "shine": false, "shadow": false})
+		UI.soft(ci, r, UI.RED if on else UI.PLUM_3 if lit else UI.PLUM_2, {"a": 0.74, "r": 16, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 50 + c, "shine": false, "shadow": false})
 		if not Pad.active: UI.keycap(ci, r.position + Vector2(17, 9), str(c), 26, 1)
 		Glyphs.draw(ci, "cat%d" % c, r.position + Vector2(r.size.x * 0.5, 23), 34, UI.GOLD if on else UI.MUTE, 3)
 		UI.text(ci, r.position + Vector2(r.size.x * 0.5, 47), DB.CATEGORIES[c], 18, UI.CREAM if on else UI.MUTE, 1, UI.black)
 	if Pad.active: UI.keycap(ci, Vector2(tx - 6, y - 238), Settings.key_text("tab_prev"), 40, 2); UI.keycap(ci, Vector2(tx + tw * 8.0 + 6, y - 238), Settings.key_text("tab_next"), 40)
 	# Tray
-	UI.plate(ci, Rect2(cx - 498, y - 154, 996, 144), UI.PLUM, {"r": 26, "inset": UI.PLUM_3, "wonk": 2.5, "seed": 44, "shine": false})
+	UI.soft(ci, Rect2(cx - 498, y - 154, 996, 144), UI.PLUM, {"a": 0.74, "r": 26, "inset": UI.PLUM_3, "wonk": 2.5, "seed": 44, "shine": false})
 	var x0 := cx - (list.size() * (CARD.x + gap) - gap) * 0.5
 	for i in list.size():
 		var id: String = list[i]; var c := price(id); var l: float = _lift.get(id, Vector2.ZERO).x; var ok := Economy.can_afford(c)
 		var r := Rect2(x0 + i * (CARD.x + gap), y - 144 - l * 14.0, CARD.x, CARD.y).grow(l * 5.0); var lit := free and _hover == _hits.size(); _hits.append([r, 0, i])
-		UI.plate(ci, r, UI.CREAM if l > 0.5 else UI.PLUM_3 if lit else UI.PLUM_2, {"r": 14, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 90 + i, "inset": UI.GOLD if l > 0.5 else Color.TRANSPARENT, "inset_gap": 5.0, "inset_w": 3.5, "shine": false, "shadow": false})
+		UI.soft(ci, r, UI.CREAM if l > 0.5 else UI.PLUM_3 if lit else UI.PLUM_2, {"r": 14, "lip": 6.0, "ink": 4.0, "wonk": 2.0, "seed": 90 + i, "inset": UI.GOLD if l > 0.5 else Color.TRANSPARENT, "inset_gap": 5.0, "inset_w": 3.5, "shine": false, "shadow": false})
 		UI.icon(ci, id, Rect2(r.position + Vector2(10, 6), Vector2(r.size.x - 20, r.size.y - 44)), Color.WHITE if ok else Color(0.62, 0.52, 0.58, 0.85))
 		var usd := int(c.get("usd", 0)); var short := int(Economy.bank.usd) < usd
 		var fg := UI.INK if l > 0.5 else UI.CREAM
@@ -195,7 +195,7 @@ static func _keys(d: BuildingData) -> String:
 	return ("[fire] Drag a row" if BuildPlan.can_run(d) and d.kind != "gate" else "[fire] Place, or pick up a tower") + "    [rotate_build] Turn    Hold [sell] Sell    " + ("[dash] Done" if Pad.active else ("Hold [alt_fire] Move the view    " if p != null and p.overhead else "") + ("[build_mode] Done" if shelf else "[build_mode] Menu"))
 static func _strip(ci: RID, at: Vector2, keys: String) -> void:
 	var kw := UI.rich(ci, Vector2.ZERO, keys, 19, Color.TRANSPARENT)
-	UI.plate(ci, Rect2(at.x - kw * 0.5 - 20, at.y - 20, kw + 40, 40), UI.PLUM, {"r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
+	UI.soft(ci, Rect2(at.x - kw * 0.5 - 20, at.y - 20, kw + 40, 40), UI.PLUM, {"a": 0.74, "r": 18, "lip": 4.0, "ink": 4.0, "wonk": 2.0, "seed": 62, "shine": false, "shadow": false})
 	UI.rich(ci, Vector2(at.x, at.y - 1), keys, 19, UI.CREAM, 1)
 
 ## While something is placed only its name, its price and the keys stay.

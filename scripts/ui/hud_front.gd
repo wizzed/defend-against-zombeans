@@ -215,7 +215,7 @@ func _draw() -> void:
 	elif state == BREAK: word = "BREACHED"; g = "skull"; face = UI.RED if int(clock * 5.0) % 2 == 0 else UI.RED_2; gc = UI.CREAM
 	elif state == PUSHED or (Game.siren and Game.siren._hall_hurt < 2.0): word = "UNDER PRESSURE"; g = "warn"; face = UI.GOLD; fg = UI.INK; gc = UI.RED
 	elif Game.siren and Game.siren.relaxed: word = "QUIET" if calm else "ASLEEP"; g = "check"; fg = UI.MUTE; gc = UI.GREEN
-	UI.plate(ci, Rect2(Vector2.ZERO, PLATE), face, {"r": 20, "lip": 6.0, "ink": 5.0, "wonk": 1.5, "seed": 33, "shine": false})
+	UI.soft(ci, Rect2(Vector2.ZERO, PLATE), face, {"r": 20, "lip": 6.0, "ink": 5.0, "wonk": 1.5, "seed": 33, "shine": false})
 	Glyphs.draw(ci, g, Vector2(28, 20), 34, gc, 3)
 	# All of them, near or far.
 	var n: int = Game.horde.alive_count if Game.horde else 0; var t := UI.commas(n) if n < 100_000 else Economy.short(n); var nw := UI.width(UI.steady(t), 24, UI.black)
@@ -251,7 +251,7 @@ func _draw_chip(ci: RID) -> void:
 	# Never past the edge of the screen: what is longer than the map grows to the left.
 	var x := minf(-(w + tag) * 0.5, PLATE.x * 0.5 - w - tag + 4.0); UI.tilt(ci, Transform2D(0.0, Vector2(z, z), 0.0, Vector2(PLATE.x * 0.5, CHIP_Y + 21.0)))
 	if t != "":
-		UI.plate(ci, Rect2(x, -21.0 - low, w + (tag - 6.0 if tag > 0.0 else 0.0), 42.0 + low), UI.PLUM, {"r": 15, "lip": 5.0, "ink": 4.0, "wonk": 1.0, "seed": 12, "inset": _chip_c.c, "inset_gap": 4.0, "shine": false})
+		UI.soft(ci, Rect2(x, -21.0 - low, w + (tag - 6.0 if tag > 0.0 else 0.0), 42.0 + low), UI.PLUM, {"r": 15, "lip": 5.0, "ink": 4.0, "wonk": 1.0, "seed": 12, "inset": _chip_c.c, "inset_gap": 4.0, "shine": false})
 		Glyphs.draw(ci, _chip_c.g, Vector2(x + 28, -3.0 - low), 30, _chip_c.c, 3); var tw := UI.text(ci, Vector2(x + 50, -2.0 - low), t, fs, (_chip_c.c as Color).lightened(0.25), 0, UI.black)
 		if up != 0:
 			# They run up one after the other, quicker the faster it climbs.

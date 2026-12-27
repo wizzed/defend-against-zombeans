@@ -23,7 +23,7 @@ func _draw() -> void:
 	if not l.is_empty():
 		# Over what the bank holds, where one looks for money. The middle belongs to the prompt.
 		var t := Economy.cost_text(l); var tw := UI.width(t, 34, UI.black); var w := tw + 74.0 + UI.width("Take it home", 22, UI.black) + 18.0; var box := Rect2(28.0 - global_position.x / maxf(0.01, get_global_transform().get_scale().x), 10, w, 58)
-		UI.plate(ci, box, UI.PLUM, {"r": 18, "lip": 5.0, "ink": 4.0, "shine": false, "wonk": 1.5, "seed": 9})
+		UI.soft(ci, box, UI.PLUM, {"r": 18, "lip": 5.0, "ink": 4.0, "shine": false, "wonk": 1.5, "seed": 9})
 		Glyphs.draw(ci, "bag", box.position + Vector2(30, 27), 42 + 10.0 * _bump, Color("ffe27a"), 3.5)
 		UI.text(ci, box.position + Vector2(56, 28), t, 34, UI.CREAM.lerp(UI.GOLD, _bump), 0, UI.black); UI.text(ci, Vector2(box.end.x - 16, box.position.y + 28), "Take it home", 22, Color("ffe27a"), 2, UI.black)
 	if r.showing() and r.held > 0.0:

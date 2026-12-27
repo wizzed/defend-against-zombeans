@@ -8,6 +8,7 @@ var _hot := -1
 ## Meters from the middle of the dial to its edge. In the round valley it zooms to fit the flags.
 var _reach := 134.0 + Land.longer * 0.5
 var _mid := Vector2(0, (Terrain.TOP + Terrain.BACK) * 0.5) if Terrain.canyon() else Vector2.ZERO
+func _init() -> void: super(); shrink = air()
 func _ready() -> void:
 	stage.mouse_filter = MOUSE_FILTER_PASS; stage.draw.connect(_draw_map); stage.gui_input.connect(_click)
 	var b := Game.build

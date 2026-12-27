@@ -148,7 +148,7 @@ func _draw() -> void:
 		var w := UI.rich(ci, Vector2.ZERO, _shown_prompt, fs, Color.TRANSPARENT) + 48
 		var a := clampf(s * 1.4 - 0.2, 0, 1)
 		if a > 0.5:
-			UI.plate(ci, Rect2(c.x - w * 0.5, y - fs - 3, w, fs * 2 + 8), UI.PLUM if not deny else UI.RED, {"r": 20, "wonk": 2.0, "seed": 77, "shine": false, "inset": UI.PLUM_3 if not deny else Color.TRANSPARENT, "inset_gap": 5.0})
+			UI.soft(ci, Rect2(c.x - w * 0.5, y - fs - 3, w, fs * 2 + 8), UI.PLUM if not deny else UI.RED, {"r": 20, "wonk": 2.0, "seed": 77, "shine": false, "inset": UI.PLUM_3 if not deny else Color.TRANSPARENT, "inset_gap": 5.0})
 			UI.rich(ci, Vector2(c.x, y - 3), _shown_prompt, fs, UI.CREAM, 1)
 
 func _cross(ci: RID, c: Vector2, p: PlayerController) -> void:

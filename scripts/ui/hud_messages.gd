@@ -165,7 +165,7 @@ func _draw() -> void:
 		for l in lines: w = maxf(w, UI.rich(ci, Vector2.ZERO, l, fs, Color.TRANSPARENT) + 74.0)
 		if a > 0.3:
 			var r := Rect2(cx - w * 0.5, ty - (1.0 - s) * 40.0, w, h)
-			UI.plate(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "wonk": 2.0, "seed": hash(x.text), "shine": false, "ink": 4.5})
+			UI.soft(ci, r, UI.PLUM, {"r": 16, "lip": 6.0, "wonk": 2.0, "seed": hash(x.text), "shine": false, "ink": 4.5})
 			var c: Color = x.col if x.col != Color.WHITE else UI.CREAM
 			UI.rr(ci, Rect2(r.position + Vector2(9, 9), Vector2(10, h - 24.0)), 5, c)
 			for i in lines.size(): UI.rich(ci, r.position + Vector2(40, 26 + i * 32), lines[i], fs, UI.CREAM)

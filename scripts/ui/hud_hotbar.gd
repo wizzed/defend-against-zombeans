@@ -1,7 +1,7 @@
 class_name HudHotbar extends HudPart
 ## Four weapon slots with ammo, heat and gadget cooldowns, and on their left the way into building. Folds away in build mode.
 ## Until there is a second gun only the slots with something in them show, see HudShow.
-const SLOT := Vector2(98, 66)
+const SLOT := Vector2(88, 58)
 const NAMES := ["Primary", "Secondary", "Heavy", "Gadget"]
 var _lift: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _fold := Vector2.ZERO
@@ -31,9 +31,9 @@ static func endless(ci: RID, c: Vector2, r: float, col: Color) -> void:
 ## The hammer: what the build key is for.
 func _draw_build(ci: RID, x0: float, y0: float) -> void:
 	var w := 52.0 if Pad.active else 66.0; var r := Rect2(x0 - 12.0 - w - (36.0 if Pad.active else 6.0), y0, w, SLOT.y); var hot := Game.hud.guide.id() == "turret" and not Game.hud.guide.off
-	UI.plate(ci, r, UI.PLUM if not hot else UI.GOLD, {"r": 14, "wonk": 1.6, "seed": 38, "inset": UI.PLUM_3 if not hot else UI.CREAM, "inset_gap": 4.5, "inset_w": 1.5, "shine": false, "lip": 6.0, "ink": 5.0})
-	Glyphs.draw(ci, "hammer", r.get_center() + Vector2(3, -9), 34, UI.GOLD if not hot else UI.RED, 3.5)
-	UI.text(ci, Vector2(r.get_center().x, r.end.y - 18), "Build", 16, UI.CREAM if not hot else UI.INK, 1, UI.black)
+	UI.soft(ci, r, UI.PLUM if not hot else UI.GOLD, {"r": 14, "wonk": 1.6, "seed": 38, "inset": UI.PLUM_3 if not hot else UI.CREAM, "inset_gap": 4.5, "inset_w": 1.5, "shine": false, "lip": 6.0, "ink": 5.0})
+	Glyphs.draw(ci, "hammer", r.get_center() + Vector2(3, -8), 30, UI.GOLD if not hot else UI.RED, 3.5)
+	UI.text(ci, Vector2(r.get_center().x, r.end.y - 12), "Build", 17, UI.CREAM if not hot else UI.INK, 1, UI.black)
 	UI.keycap(ci, r.position + Vector2(9, 9), Settings.key_text("build_mode"), 24 if not Pad.active else 30, 1)
 
 func _draw() -> void:
@@ -47,14 +47,14 @@ func _draw() -> void:
 		var id: String = w.slots[i + 1]; var l := _lift[i].x; var on := w.current == i + 1
 		if id == "" and full < 0.6: continue
 		var r := Rect2(lerpf(fx + here.find(i) * (SLOT.x + gap), x0 + i * (SLOT.x + gap), full if id != "" else 1.0), y0 - l * 5.0, SLOT.x, SLOT.y).grow(l * 2.0)
-		var face := UI.CREAM if on else UI.PLUM
+		var face := UI.CREAM if on else UI.PLUM_2
 		if id == "": face = Color(UI.PLUM, 1)
-		UI.plate(ci, r, face, {"r": 14, "wonk": 1.6, "seed": 30 + i, "inset": UI.GOLD if on else UI.PLUM_3, "inset_gap": 4.5, "inset_w": 2.5 if on else 1.5, "shine": false, "lip": 6.0, "ink": 5.0})
+		UI.soft(ci, r, face, {"r": 14, "wonk": 1.6, "seed": 30 + i, "inset": UI.GOLD if on else UI.PLUM_3, "inset_gap": 4.5, "inset_w": 2.5 if on else 1.5, "shine": false, "lip": 6.0, "ink": 5.0})
 		var mid := r.get_center() - Vector2(0, 3)
 		if id == "":
 			UI.text(ci, mid + Vector2(6, 2), "Empty", 16, UI.PLUM_3.lightened(0.2), 1)
 		else:
-			UI.icon(ci, id, Rect2(r.position + Vector2(9, 6), r.size - Vector2(18, 18)))
+			UI.icon(ci, id, Rect2(r.position + Vector2(9, 6), r.size - Vector2(18, 14)))
 		UI.keycap(ci, r.position + Vector2(13, 11), Settings.key_text("slot_%d" % (i + 1)), 21 if not Pad.active else 30, 1)
 		if id == "": continue
 		if DB.gadgets.has(id): UI.keycap(ci, Vector2(r.end.x - 12, r.position.y + 11), Settings.key_text("gadget"), 21 if not Pad.active else 30, 1)
@@ -76,18 +76,18 @@ func _draw() -> void:
 				UI.bar(ci, Rect2(r.position + Vector2(14, r.size.y - 18), Vector2(r.size.x - 28, 5)), f, UI.GOLD if f > 0.25 else UI.RED)
 	if Pad.active: UI.keycap(ci, Vector2(left - 10, y0 + 28), Settings.key_text("next_item"), 32, 2)
 	# Ammo line for the gun in hand
-	var d := w.current_data(); var y := y0 - 48; var x1 := lerpf(fx + here.size() * (SLOT.x + gap) - gap, x0 + SLOT.x * 4 + gap * 3, full); x0 = left
+	var d := w.current_data(); var y := y0 - 40; var x1 := lerpf(fx + here.size() * (SLOT.x + gap) - gap, x0 + SLOT.x * 4 + gap * 3, full); x0 = left
 	var nm: String = (d.name if d.mk == 1 else "%s  %s" % [d.name, WeaponData.mark(d.mk)]) if d else DB.gadgets.get(w.current_id(), {}).get("name", "")
 	UI.text(ci, Vector2(x0 + 2, y), nm, 23, Color(UI.CREAM, clampf(_name_t * 2.0, 0.0, 1.0)), 0, UI.black, 5, Color(UI.INK, clampf(_name_t * 2.0, 0.0, 1.0)))
 	if d == null: return
-	var rail := Rect2(x0 + 4, y0 - 29, x1 - x0 - 8, 7)
+	var rail := Rect2(x0 + 4, y0 - 20, x1 - x0 - 8, 5)
 	if d.endless:
 		# Pistols never run dry: say so where the others count.
-		UI.bar(ci, rail, 1.0, UI.GOLD); endless(ci, Vector2(x1 - 24, y - 1), 20.0, UI.CREAM)
+		UI.thin(ci, rail, 1.0, UI.GOLD); endless(ci, Vector2(x1 - 24, y - 1), 20.0, UI.CREAM)
 		return
 	if d.mag == 0:
 		var hc := UI.RED if w.overheated and int(clock * 8) % 2 == 0 else (Color("ff7a1f") if w.heat > 0.6 else UI.GOLD)
-		UI.bar(ci, rail, w.heat, hc)
+		UI.thin(ci, rail, w.heat, hc)
 		UI.text(ci, Vector2(x1, y - 2), "OVERHEATED" if w.overheated else "HEAT %d%%" % int(w.heat * 100), 25, hc, 2, UI.black, 6)
 		return
 	var mag := w.mag_size(d.id); var a := int(w.ammo.get(d.id, 0)); var low := a <= mag * 0.25
@@ -95,16 +95,16 @@ func _draw() -> void:
 	var rw := UI.text(ci, Vector2(x1, y + 3), "/ " + rt, 22, UI.CREAM, 2, UI.black, 5)
 	if w.reloading > 0.0:
 		var f := 1.0 - w.reloading / maxf(0.01, w.reload_total)
-		UI.bar(ci, rail, f, UI.CREAM)
+		UI.thin(ci, rail, f, UI.CREAM)
 		UI.text(ci, Vector2(x1 - rw - 10, y - 2), "RELOADING", 25, UI.CREAM, 2, UI.black, 6)
 		return
-	UI.text(ci, Vector2(x1 - rw - 10, y - 4), str(a), int(38 + _kick * 7), UI.RED.lightened(0.15) if low else UI.CREAM, 2, UI.black, 7)
+	UI.text(ci, Vector2(x1 - rw - 10, y - 4), str(a), int(34 + _kick * 6), UI.RED.lightened(0.15) if low else UI.CREAM, 2, UI.black, 7)
 	# Time for a new magazine, and there is one.
 	if low and w.can_reload(): UI.keycap(ci, Vector2(x1 - rw - 74, y - 3), Settings.key_text("reload"), 32, 2)
 	if mag <= 40:
 		# One pip per round: you can count them.
 		var pw := rail.size.x / mag
-		UI.rr(ci, rail.grow(4), 8, UI.INK)
+		UI.rr(ci, rail.grow(2.5), 6, Color(UI.INK, 0.6))
 		for k in mag:
 			UI.rr(ci, Rect2(rail.position.x + k * pw + 1.5, rail.position.y, pw - 3.0, rail.size.y), 3, (UI.RED if low else UI.GOLD) if k < a else UI.PLUM_3)
-	else: UI.bar(ci, rail, a / float(mag), UI.RED if low else UI.GOLD)
+	else: UI.thin(ci, rail, a / float(mag), UI.RED if low else UI.GOLD)

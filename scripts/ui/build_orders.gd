@@ -52,7 +52,7 @@ func _draw() -> void:
 	var ci := get_canvas_item(); var x := (_s.x - 1.0) * (W + 60.0); var y := size.y - _rows.size() * (ROW + 6.0)
 	for i in _rows.size():
 		var r := _rows[i]; var box := Rect2(x, y + i * (ROW + 6.0), W, ROW)
-		UI.plate(ci, box, UI.PLUM, {"r": 14, "lip": 5.0, "ink": 4.0, "wonk": 1.5, "seed": 30 + i, "shine": false, "shadow": false, "inset": UI.RED if r.has("hot") else Color.TRANSPARENT, "inset_gap": 3.0, "inset_w": 2.5})
+		UI.soft(ci, box, UI.PLUM, {"r": 14, "lip": 5.0, "ink": 4.0, "wonk": 1.5, "seed": 30 + i, "shine": false, "shadow": false, "inset": UI.RED if r.has("hot") else Color.TRANSPARENT, "inset_gap": 3.0, "inset_w": 2.5})
 		# The time left to change your mind runs down along the bottom.
 		if r.has("f"): UI.rr(ci, Rect2(box.position + Vector2(12, ROW - 12), Vector2((W - 24) * float(r.f), 4)), 2, UI.GOLD)
 		var cost_w := 0.0; var fs := 21; var t: String = r.t

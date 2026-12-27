@@ -47,7 +47,10 @@ func _ready() -> void:
 	elif Net.online: go.call_deferred("lobby")
 	elif _note != "" and not Records.last_game().is_empty(): go.call_deferred("coop")  # The way back in is right there.
 
-func _fit() -> void: stage.size = Vector2(1920, 1080); stage.position = Vector2(0, (root.size.y - 1080.0) * 0.5)
+## A little smaller than the screen, except for the tree, which fills it.
+func _fit() -> void:
+	var k := UiScreen.air(0.88) if page != "talents" else 1.0
+	stage.size = Vector2(1920, 1080); stage.scale = Vector2.ONE * k; stage.position = Vector2(0, (root.size.y - 1080.0 * k) * 0.5)
 func note(t: String) -> void: _note = t; _note_t = 6.0
 func _on_failed(why: String) -> void: _busy = false; note(why); Net.last_error = ""; if page in ["lobby", "coop", "moving"]: go("coop", true)
 func _on_peers() -> void:
@@ -74,7 +77,7 @@ func go(p: String, refresh := false) -> void:
 	if p == page and not refresh: p = "" if p != "lobby" else p
 	var typing := page == "lobby" and p == "lobby" and is_instance_valid(_seed_edit) and _seed_edit.has_focus(); var caret := _seed_edit.caret_column if typing else 0
 	if _page: _page.hide(); _page.queue_free(); _page = null  # Hidden first: a page on its way out must not draw again.
-	var was := page; page = p
+	var was := page; page = p; _fit()
 	_sure = false; Net.lan.listen(p == "coop")
 	for i in _nav.size(): _nav[i].tilt = TILT[i]; _nav[i].visible = not p in ["talents", "lobby"]
 	_talk(p == "lobby")
@@ -517,7 +520,7 @@ func _draw_stage() -> void:
 	if _note_t > 0.0 and _note != "":
 		var w := UI.width(_note, 26) + 110; var c := Vector2(1280, 1012)
 		UI.plate(ci, Rect2(c.x - w * 0.5, c.y - 34, w, 66), UI.CREAM, {"r": 18, "lip": 8.0, "seed": 4, "inset": UI.RED, "inset_gap": 6.0, "shine": false}); Glyphs.draw(ci, "warn", Vector2(c.x - w * 0.5 + 42, c.y - 5), 40, UI.RED, 4); UI.text(ci, Vector2(c.x + 24, c.y - 4), _note, 26, UI.INK, 1)
-	UI.text(ci, Vector2(1890, 1054), _version(), 20, UI.CREAM, 2, null, 4)
+	UI.text(ci, stage.get_transform().affine_inverse() * (root.size - Vector2(30, 26)), _version(), 20, UI.CREAM, 2, null, 4)
 
 ## The number and the day of this build, see tools/export.sh. Straight from the project there is no day.
 static func _version() -> String:

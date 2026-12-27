@@ -37,6 +37,7 @@ var _spot: PadSpot; var _spin := 0.0; var _spin_a := INF
 
 var _why := ""; var _why_t := 0.0
 func _denied(why: String) -> void: _why = why + (".   " + HudStatus.stop_text() if Game.siren.deny_code == &"jam" else ""); _why_t = 3.5
+func _init() -> void: super(); shrink = air()
 func _ready() -> void:
 	Game.siren.denied.connect(_denied)
 	close_action = "siren_console"
@@ -284,7 +285,7 @@ func _process(dt: float) -> void:
 	stage.queue_redraw()
 	# The whole desk hums along with the volume.
 	var hum := (0.0 if s.relaxed else minf(1.0, s.effective() / 500.0) * 1.6) + _deny * 7.0
-	stage.position = (size - stage.size) * 0.5 + Vector2(sin(clock * 71.0), cos(clock * 53.0)) * hum if clock > 0.5 else stage.position
+	stage.position = (size - stage.size * shrink) * 0.5 + Vector2(sin(clock * 71.0), cos(clock * 53.0)) * hum if clock > 0.5 else stage.position
 
 func _ucost() -> Dictionary: return Game.siren.unlock_cost()
 
@@ -507,7 +508,7 @@ func _draw_bottom(ci: RID, s: SirenController) -> void:
 	if GameState.full(): small = "not counted right now"
 	elif drafted(): small = "now %s a minute" % UI.commas(roundi(s.due(s.volume, s.mix, s.overdrive > 0.0) * 60.0))
 	elif _rate < 0.05: small = "nobody is coming"
-	elif Net.is_host() and Game.director and absf(Game.director.real - _rate) > _rate * 0.2: small = "coming right now: %s" % UI.commas(roundi(Game.director.real * 60.0))
+	elif Net.is_host() and Game.director and absf(Game.director.real - _rate) > _rate * 0.2: small = "now coming: %s" % UI.commas(roundi(Game.director.real * 60.0))
 	var y := 0.0 if small != "" else 12.0; var usd := "$%s a minute" % Economy.short(roundi(_rate * 60.0 * s.due_usd(_now(), _shares(), _rush())))
 	UI.text(ci, r.position + Vector2(82, 22 + y), "%s a minute" % UI.commas(roundi(_rate * 60.0)), 27, UI.RED if _rate > 0.05 else UI.INK, 0, UI.black)
 	UI.text(ci, r.position + Vector2(82, 49 + y * 1.4), usd, 21, UI.PLUM_3)

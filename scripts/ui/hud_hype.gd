@@ -32,7 +32,7 @@ func _draw() -> void:
 	if Game.hype == null: return
 	var ci := get_canvas_item(); var x := (_s.x - 1.0) * 470.0; var step := maxi(_step, 0); var full := step >= 5
 	var talk := _talk < TALK or GameState.phase == GameState.Phase.BOSS
-	UI.plate(ci, Rect2(x, 0, 392, H if talk else 46.0), UI.PLUM, {"r": 20, "lip": 6.0, "wonk": 2.5, "seed": 83, "shine": false, "inset": UI.GOLD if full else Color.TRANSPARENT, "inset_gap": 5.0})
+	UI.soft(ci, Rect2(x, 0, 392, H if talk else 46.0), UI.PLUM, {"r": 20, "lip": 6.0, "wonk": 2.5, "seed": 83, "shine": false, "inset": UI.GOLD if full else Color.TRANSPARENT, "inset_gap": 5.0})
 	Glyphs.draw(ci, "bolt", Vector2(x + 36, 32 if talk else 20), (42 if talk else 34) + _pop * 12.0, UI.GOLD if step > 0 else UI.MUTE, 4, sin(clock * 6.0) * 0.012 * step)
 	UI.text(ci, Vector2(x + 66, 21), "Hype", 24, UI.CREAM, 0, UI.black)
 	# Five blocks, each a step. The one being filled shows how far it is.

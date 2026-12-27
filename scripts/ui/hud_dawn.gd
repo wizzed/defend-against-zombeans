@@ -13,7 +13,7 @@ func _draw() -> void:
 	var d := Game.dawn
 	if d == null or not is_instance_valid(d.b): return
 	var ci := get_canvas_item(); var x := (_s.x - 1.0) * 460.0; var full := d.charge >= 1.0; var beat := 0.5 + 0.5 * sin(clock * 8.0)
-	UI.plate(ci, Rect2(x, 0, size.x, 58), UI.PLUM, {"r": 18, "inset": UI.GOLD if d.running() else UI.PLUM_3, "inset_gap": 5.0, "wonk": 2.0, "seed": 77, "shine": false})
+	UI.soft(ci, Rect2(x, 0, size.x, 58), UI.PLUM, {"r": 18, "inset": UI.GOLD if d.running() else UI.PLUM_3, "inset_gap": 5.0, "wonk": 2.0, "seed": 77, "shine": false})
 	Glyphs.draw(ci, "star", Vector2(x + 36, 26), 40 + (6.0 * beat if full else 0.0), UI.RED if d.dim else UI.GOLD if d.lit else UI.MUTE, 4, clock * 0.6 if d.running() else 0.0)
 	if not d.lit:
 		UI.text(ci, Vector2(x + 66, 26), "Dawn Engine", 24, UI.CREAM, 0, UI.black)

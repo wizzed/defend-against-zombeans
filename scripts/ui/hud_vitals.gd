@@ -13,7 +13,7 @@ var _fresh := 9.0
 ## so 999.9K and 1.00M taking turns do not make the whole purse breathe.
 const HOLD := 4.0
 var _wide := {"usd": 0.0}; var _wide_t := {"usd": 0.0}
-static func _full(k: String) -> int: return 32 if k == "usd" else 26
+static func _full(k: String) -> int: return 30 if k == "usd" else 26
 func _measure(dt: float) -> void:
 	for k in Economy.KEYS:
 		var w := UI.width(UI.steady(_short(k, int(_shown[k]))), _full(k), UI.black); _wide_t[k] -= dt
@@ -65,14 +65,13 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	var ci := get_canvas_item(); var h := size.y
 	# Bank
-	var fit := purse(); var bank := Rect2(0, h - 172, fit.w, 62)
-	UI.plate(ci, bank, UI.PLUM, {"r": 22, "inset": UI.PLUM_3, "inset_gap": 6.0, "wonk": 2.5, "seed": 21, "shine": false})
+	var fit := purse(); var bank := Rect2(-6, h - 128, fit.w, 46)
 	var xs: Dictionary = fit.x
 	for k in Economy.KEYS:
-		var p: Vector2 = bank.position + Vector2(xs[k], 27); var b: float = _bump[k]; var s := 1.0
-		Glyphs.draw(ci, k, p - Vector2(0, b * 5.0), (40 + b * 9.0) * s, UI.RES_COLOR[k], 4, sin(b * 6.0) * 0.12)
+		var p: Vector2 = bank.position + Vector2(xs[k], 23); var b: float = _bump[k]; var s := 1.0
+		Glyphs.draw(ci, k, p - Vector2(0, b * 5.0), (34 + b * 8.0) * s, UI.RES_COLOR[k], 4, sin(b * 6.0) * 0.12)
 		var v := int(_shown[k])
-		UI.text(ci, p + Vector2(26, 0), _short(k, v), (32 if k == "usd" else 26) - fit.small, UI.CREAM.lerp(UI.GOLD, b), 0, UI.black)
+		UI.text(ci, p + Vector2(26, 0), _short(k, v), (30 if k == "usd" else 26) - fit.small, UI.CREAM.lerp(UI.GOLD, b), 0, UI.black, 5)
 	for p in _pops:
 		var e: float = 1.0 - pow(1.0 - minf(1.0, p.t / 0.45), 3.0); var a := clampf((0.9 - p.t) * 4.0, 0, 1)
 		UI.text(ci, bank.position + Vector2(xs[p.k] + 10, -6 - e * 30.0), "+" + (UI.commas(p.n) if p.n < 10000 else Economy.short(p.n)), 28, Color(UI.RES_COLOR[p.k].lightened(0.2), a), 1, UI.black, 5, Color(UI.INK, a))
@@ -80,26 +79,26 @@ func _draw() -> void:
 	var pl := Game.player
 	if pl == null: return
 	var base: float = DB.gear.base_hp * Boons.vigor() * Boons.mult(&"player_hp"); var low := _hp < 0.35 and not pl.downed
-	var bar := Rect2(44, h - 84, 390, 34)
+	var bar := Rect2(44, h - 68, 350, 20)
 	var glow := clampf(_up * 1.6, 0.0, 1.0)
 	if glow > 0.0: UI.rr(ci, bar.grow(9.0 + 3.0 * sin(_up * 12.0)), 26, Color(UI.GOLD, glow))
-	UI.bar(ci, bar, _hp, UI.RED, _ghost, UI.CREAM)
+	UI.thin(ci, bar, _hp, UI.RED, _ghost, UI.CREAM)
 	if pl.max_hp > base + 1.0 and pl.hp > base:
 		# Everything above bean health is armor: steel plate on the end of the bar.
 		var a := bar.size.x * base / pl.max_hp; var r := Rect2(bar.position.x + a, bar.position.y, bar.size.x * _hp - a, bar.size.y)
-		if r.size.x > 6: UI.rr(ci, r, 8, UI.BLUE_2); UI.rr(ci, Rect2(r.position, Vector2(r.size.x, r.size.y * 0.76)), 7, UI.BLUE)
+		if r.size.x > 6: UI.rr(ci, r, 8, UI.BLUE)
 	if _flash > 0.0: UI.rr(ci, bar, 17, Color(1, 1, 1, _flash * 0.6))
-	var tw := UI.text(ci, bar.get_center() + Vector2(10, 0), "%d / %d" % [mini(ceili(pl.hp), roundi(pl.max_hp)), roundi(pl.max_hp)], 25, UI.CREAM, 1, UI.black, 5)
+	var tw := UI.text(ci, bar.get_center() + Vector2(10, 0), "%d / %d" % [mini(ceili(pl.hp), roundi(pl.max_hp)), roundi(pl.max_hp)], 23, UI.CREAM, 1, UI.black, 5)
 	if glow > 0.0 and _more >= 1.0: UI.text(ci, bar.get_center() + Vector2(22 + tw * 0.5, 0), "+%d" % roundi(_more), 25, Color(UI.GOLD, glow), 0, UI.black, 5, Color(UI.INK, glow))
 	var beat := absf(sin(clock * 6.0)) * 14.0 if low else 0.0
-	Glyphs.draw(ci, "heart", Vector2(34, h - 64), 74 + beat, UI.RED, 5, -0.08)
+	Glyphs.draw(ci, "heart", Vector2(28, h - 56), 52 + beat, UI.RED, 5, -0.08)
 	if int(pl.gear.vest) > 0:
-		Glyphs.draw(ci, "shield", Vector2(bar.end.x - 6, h - 66), 54, UI.BLUE, 5)
-		UI.text(ci, Vector2(bar.end.x - 6, h - 67), str(pl.gear.vest), 24, UI.CREAM, 1, UI.black, 4)
+		Glyphs.draw(ci, "shield", Vector2(bar.end.x + 4, h - 58), 42, UI.BLUE, 4)
+		UI.text(ci, Vector2(bar.end.x + 4, h - 59), str(pl.gear.vest), 20, UI.CREAM, 1, UI.black, 4)
 	_draw_level(ci, h)
 	# Stamina
-	var st := Rect2(60, h - 10, 280, 11)
-	if _fresh < 1.5: UI.bar(ci, st, pl.stamina, UI.CREAM if pl.stamina > 0.25 else UI.GOLD)
+	var st := Rect2(60, h - 9, 280, 7)
+	if _fresh < 1.5: UI.thin(ci, st, pl.stamina, UI.CREAM if pl.stamina > 0.25 else UI.GOLD)
 	if int(pl.gear.boots) >= 2:
 		var ready: bool = pl.dash_cd <= 0.0
 		Glyphs.draw(ci, "boots", Vector2(370, h - 4), 32, UI.GOLD if ready else UI.PLUM_3, 4)
@@ -110,14 +109,14 @@ func _draw() -> void:
 func _draw_level(ci: RID, h: float) -> void:
 	var k := clampf(Game.hud.show_.k("level"), 0.0, 1.0) if Game.hud else 1.0
 	if k < 0.05 or Game.boons == null: return
-	var l := Game.boons.level; var top := Boons.top(); var y := h - 31.0
+	var l := Game.boons.level; var top := Boons.top(); var y := h - 29.0
 	var from := 1; var to := top
 	for q in Boons.CARDS_AT.size():
 		var c := Boons.card_level(q)
 		if c > l: to = c; break
 		from = c
 	var done := l >= top; var a := 98.0; var w := (290.0 if not done else 336.0) * k; var n := maxi(1, to - from)
-	UI.rr(ci, Rect2(a - 4, y - 7, w + 8, 14), 7, UI.INK)
+	UI.rr(ci, Rect2(a - 3, y - 6, w + 6, 12), 6, Color(UI.INK, 0.6))
 	for i in n:
 		var r := Rect2(a + w * i / n + (1.5 if i > 0 else 0.0), y - 3, w / n - (3.0 if n > 1 else 0.0), 6)
 		var f := 1.0 if done or from + i < l else Boons.progress(GameState.xp) if from + i == l else 0.0

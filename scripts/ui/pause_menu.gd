@@ -6,6 +6,7 @@ var _keep := false
 var _page := ""; var _tabs: Dictionary = {}; var _list_b: TinButton
 const PAGES := {"crew": "Players", "list": "Checklist", "cards": "Your cards", "keys": "Keys"}
 var _team: Control; var _who := ""; var _sure_of := 0
+func _init() -> void: super(); shrink = air()
 func _ready() -> void:
 	dim = 0.7; stage.draw.connect(_draw_stage)
 	_menu = Control.new(); _menu.mouse_filter = MOUSE_FILTER_IGNORE; UI.place(_menu, stage, Rect2(0, 0, 1920, 1080))

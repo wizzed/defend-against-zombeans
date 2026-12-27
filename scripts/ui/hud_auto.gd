@@ -54,7 +54,7 @@ func _pause_list() -> void:
 func reports() -> bool: return _report != null and _report.visible
 func _draw_report() -> void:
 	var ci := _report.get_canvas_item(); var r := Rect2(Vector2.ZERO, _report.size)
-	UI.plate(ci, r, UI.PLUM, {"r": 22, "lip": 8.0, "wonk": 3.0, "seed": 72, "shine": false})
+	UI.soft(ci, r, UI.PLUM, {"r": 22, "lip": 8.0, "wonk": 3.0, "seed": 72, "shine": false})
 	rows(ci, r, _jobs, 3)
 	if Game.hud.background.held: UI.text(ci, Vector2(720.0, -632), "Held here while you were away: The Colossus is next", 28, UI.GOLD, 2, UI.black, 5)
 func _link() -> void:
@@ -178,7 +178,7 @@ func _draw() -> void:
 	modulate.a = clampf(_s.x, 0.0, 1.0) * (1.0 - _duck)
 	if _jobs.is_empty() or _duck >= 1.0: return
 	var ci := get_canvas_item(); var f := clampf(_open.x, 0.0, 1.0); var w := plate_width(); var x := size.x - w; var h := list_height()
-	UI.plate(ci, Rect2(x, 0, w, h), UI.PLUM, {"r": 18, "lip": 6.0, "wonk": 2.0, "seed": 71, "shine": false})
+	UI.soft(ci, Rect2(x, 0, w, h), UI.PLUM, {"r": 18, "lip": 6.0, "wonk": 2.0, "seed": 71, "shine": false})
 	if f > 0.5: rows(ci, Rect2(x, 0, w, h), _jobs, 1)
 	else: _small(ci, x, w)
 

@@ -185,6 +185,19 @@ static func screw(ci: RID, p: Vector2, r: float, a := 0.6) -> void:
 	RenderingServer.canvas_item_add_line(ci, p - d, p + d, BRASS_2.darkened(0.3), r * 0.38)
 
 ## Chunky bar. frac 0..1, extra is a second segment drawn after it (armor, damage ghost).
+## For what stands on the screen while playing: a see-through pane without rim or lip, so the fight shows behind it. Takes what
+## plate() takes; a colored inset becomes a small stripe on the left.
+static func soft(ci: RID, rect: Rect2, col: Color, o := {}) -> void:
+	var dim := col in [PLUM, PLUM_2, PLUM_3]
+	rr(ci, rect, o.get("r", 14.0), Color(INK, o.get("a", 0.5 if col != PLUM_3 else 0.62)) if dim else Color(col, 0.88))
+	var i: Color = o.get("inset", Color.TRANSPARENT)
+	if dim and i.a > 0.0 and i != PLUM_3: rr(ci, Rect2(rect.position + Vector2(5, 8), Vector2(4, rect.size.y - 16)), 2, i)
+## The bar for the same places: thin, flat, no rim.
+static func thin(ci: RID, rect: Rect2, frac: float, col: Color, ghost := 0.0, ghost_col := CREAM) -> void:
+	rr(ci, rect.grow(2.5), rect.size.y * 0.5 + 2.5, Color(INK, 0.6))
+	for q: Array in [[ghost, ghost_col], [frac, col]]:
+		if q[0] > 0.0: rr(ci, Rect2(rect.position, Vector2(roundf(maxf(rect.size.y, rect.size.x * clampf(q[0], 0, 1))), rect.size.y)), rect.size.y * 0.5, q[1])
+
 static func bar(ci: RID, rect: Rect2, frac: float, col: Color, ghost := 0.0, ghost_col := CREAM, _sd := 3) -> void:
 	rr(ci, rect.grow(5), rect.size.y * 0.5 + 5, INK)
 	rr(ci, rect, rect.size.y * 0.5, PLUM_2)

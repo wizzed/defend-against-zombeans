@@ -16,6 +16,7 @@ var _bars := {}
 var _grid: Control; var _pegs: Control
 ## On a pad A buys whatever is lit up. The first press after opening only asks, so a leftover tap never spends the bank.
 
+func _init() -> void: super(); shrink = air()
 func _ready() -> void:
 	stage.draw.connect(_draw_board)
 	_pegs = Control.new(); _pegs.mouse_filter = MOUSE_FILTER_IGNORE; _pegs.show_behind_parent = true; stage.add_child(_pegs); _pegs.draw.connect(_draw_pegs)

@@ -163,7 +163,7 @@ func _first() -> void:
 	var lose := func(kills: int) -> int: await start(50_000); GameState.kills = kills; var had := Talents.seeds(); GameState.set_phase(GameState.Phase.DEFEAT); await steps(2); return Talents.seeds() - had
 	clean.call(); check(await lose.call(569) == 1, "a scripted run that does not ask gets what it earned"); Talents.ask_first = true
 	clean.call(); var got: int = await lose.call(569); check(got == Talents.least() and Talents.gained == got and Talents.ripe(), "a lost first game of 569 kills pays %d, enough to plant" % got); check(Talents.plant("steady_hands"), "and it grows"); Talents.dig_up()
-	check(await lose.call(569) == 1, "the second pays what it earned"); clean.call(); await start(50_000); GameState.kills = 569; RunFlow.leave(); await secs(1.0); check(Talents.seeds() == 1, "walking out is not finishing: %d" % Talents.seeds())
+	got = await lose.call(569); check(got == 1, "the second pays what it earned: %d for %d kills" % [got, GameState.kills]); clean.call(); await start(50_000); GameState.kills = 569; RunFlow.leave(); await secs(1.0); check(Talents.seeds() == 1, "walking out is not finishing: %d" % Talents.seeds())
 	check(await lose.call(100) == Talents.least(), "the first finished one still counts"); clean.call(); Records._data().furthest = {"x": {"kills": 9}}; check(await lose.call(569) == 1, "nor is somebody new who has lost before")
 	clean.call(); await start(50_000); GameState.kills = 50000; GameState._next_ms = 3; GameState.set_phase(GameState.Phase.VICTORY); check(Talents.seeds() == 29 and Talents.garden().get("first", false), "a first win pays what it always did"); Talents.ask_first = false; Records._data().furthest = {}
 	# The defeat card: one line, one click to the tree and back.
