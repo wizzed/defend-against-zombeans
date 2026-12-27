@@ -500,11 +500,11 @@ static func _ago(when: int) -> String:
 
 func _draw_stage() -> void:
 	if page == "talents": return
-	var ci := stage.get_canvas_item(); var hum := Vector2(sin(_t * 41.0), cos(_t * 37.0)) * 0.6
-	# Two lines of the same lettering. The big word has a head for its O.
+	var ci := stage.get_canvas_item()
+	# Two lines of the same lettering. The big word has a head for its O, and only that head moves.
 	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 112)))
 	UI.title(ci, Vector2(14, 44), "DEFEND AGAINST", 86, UI.CREAM, 0, 12.0, 9)
-	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 122) + hum))
+	UI.tilt(ci, Transform2D(-0.03, Vector2(_logo, _logo), 0.0, Vector2(96, 122)))
 	var x := UI.title(ci, Vector2(8, 184), "Z", 166, UI.GOLD, 0, 15.0, 17) + 8.0; var ow := 128.0
 	UI.title(ci, Vector2(x + ow + 2, 184), "MBEANS", 166, UI.GOLD, 0, 15.0, 17)
 	Glyphs.draw(ci, "zed", Vector2(x + ow * 0.5, 178 - absf(sin(_t * 2.4)) * 7.0), 176, UI.tier_color(0), 14, sin(_t * 1.7) * 0.07)
@@ -517,4 +517,8 @@ func _draw_stage() -> void:
 	if _note_t > 0.0 and _note != "":
 		var w := UI.width(_note, 26) + 110; var c := Vector2(1280, 1012)
 		UI.plate(ci, Rect2(c.x - w * 0.5, c.y - 34, w, 66), UI.CREAM, {"r": 18, "lip": 8.0, "seed": 4, "inset": UI.RED, "inset_gap": 6.0, "shine": false}); Glyphs.draw(ci, "warn", Vector2(c.x - w * 0.5 + 42, c.y - 5), 40, UI.RED, 4); UI.text(ci, Vector2(c.x + 24, c.y - 4), _note, 26, UI.INK, 1)
-	UI.text(ci, Vector2(1890, 1054), "v" + str(ProjectSettings.get_setting("application/config/version", "")), 20, UI.CREAM, 2, null, 4)
+	UI.text(ci, Vector2(1890, 1054), _version(), 20, UI.CREAM, 2, null, 4)
+
+## The number and the day of this build, see tools/export.sh. Straight from the project there is no day.
+static func _version() -> String:
+	var day := str(ProjectSettings.get_setting("application/config/built", "")); return "v" + Net.version() + ("" if day == "" else "  ·  " + day)

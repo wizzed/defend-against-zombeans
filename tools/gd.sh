@@ -45,6 +45,11 @@ if [ -z "${NOMIRROR:-}" ]; then
   [ -d "$BOX/p/.godot" ] || [ ! -f "$TPL/ready" ] || copy_tree "$TPL/p" "$BOX/p"
   mirror
 fi
+# STAMP=0.2.95: the version this copy of the game goes by, see tools/export.sh. The project itself stays as it is.
+if [ -n "${STAMP:-}" ] && [ -z "${NOMIRROR:-}" ]; then
+  sed -i -E "s|^config/version=.*|config/version=\"$STAMP\"\nconfig/built=\"$(LC_ALL=C date '+%-d %b %Y')\"|" "$BOX/p/project.godot"
+  sed -i -E "s#^(application/(file|product)_version)=.*#\1=\"$STAMP.0\"#; s#^(application/(short_)?version)=.*#\1=\"$STAMP\"#" "$BOX/p/export_presets.cfg"
+fi
 # MOVIE=1920x1080: the size of a recorded film comes from the project settings, not from --resolution.
 [ -z "${MOVIE:-}" ] || printf '[display]\nwindow/size/window_width_override=%s\nwindow/size/window_height_override=%s\nwindow/size/borderless=true\n[editor]\nmovie_writer/video_quality=0.9\nmovie_writer/ogv/encoding_speed=4\nmovie_writer/ogv/audio_quality=0.8\n' "${MOVIE%x*}" "${MOVIE#*x}" >"$BOX/p/override.cfg"
 export APPDATA="$(cygpath -w "$BOX/appdata")" LOCALAPPDATA="$(cygpath -w "$BOX/appdata")"

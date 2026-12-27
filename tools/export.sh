@@ -5,6 +5,10 @@ set -u; cd "$(dirname "$0")/.."; ROOT=$(cygpath -m "$PWD"); [ $# -gt 0 ] || set 
 export OMZ_SANDBOX="${OMZ_SANDBOX:-$ROOT/../.omz-sandbox}"; BOX="$OMZ_SANDBOX/export"
 . tools/boxes.sh; keep_boxes "$BOX"
 TPL="$BOX/appdata/Godot/export_templates/4.7.stable"; mkdir -p "$TPL"; cp -n "$USERPROFILE/AppData/Roaming/Godot/export_templates/4.7.stable"/{windows_*x86_64*,linux_*x86_64*,macos.zip,version.txt,icudt_godot.dat} "$TPL/" 2>/dev/null
+# Every build has a number of its own, shown in the corner of the menu: the first two parts from project.godot, then how many commits
+# went into it. Friends with different numbers cannot join each other. Commit first, or two different builds share a number.
+export STAMP="$(sed -nE 's/^config\/version="([0-9]+\.[0-9]+).*/\1/p' project.godot).$(git rev-list --count HEAD)"
+echo "version $STAMP"; [ -z "$(git status --porcelain 2>/dev/null)" ] || echo "WARNING: there are changes that are not committed"
 # Not headless: the shaders are baked into the build (no compiling at the first start), and that needs a graphics device. From Windows
 # this works for Windows and Linux. Metal shaders can only be baked on a Mac; a Mac build made here compiles them at its first start.
 for P in "$@"; do
