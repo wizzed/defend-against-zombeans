@@ -239,7 +239,7 @@ func _compare(a: Dictionary, b: Dictionary, peer: int) -> void:
 	var wrong := 0; var live := 0; var sum := 0.0; var worst := 0.0; var over := 0
 	for i in HordeManager.MAX:
 		if a.slots[i] != b.slots[i]: wrong += 1
-		elif a.slots[i] > 0:
+		elif a.slots[i] > 0 and is_finite(a.x[i]) and is_finite(b.x[i]):
 			live += 1
 			var d := Vector2(a.x[i] - b.x[i], a.z[i] - b.z[i]).length(); sum += d; worst = maxf(worst, d)
 			if d > 1.5: over += 1
@@ -253,6 +253,7 @@ func _compare(a: Dictionary, b: Dictionary, peer: int) -> void:
 
 func _report() -> Dictionary:
 	var h := Game.horde; var slots := PackedByteArray(); slots.resize(HordeManager.MAX)
+	for i in mini(_fb.size(), HordeManager.MAX): if h.born[i] != _fb[i]: _fx[i] = INF
 	for i in HordeManager.MAX: slots[i] = 1 + h.tier[i] + h.variant[i] * 5 if h.live[i] == 1 else 0
 	var list: Array[String] = []
 	for uid: int in Game.build.buildings:
@@ -272,11 +273,12 @@ func _report() -> Dictionary:
 		"siren": [s.volume, s.level, s.unlocked, Array(s.mix), s.relaxed], "me": _fme, "repairs": Net.horde_sync.repairs, "hits": _hits_sent}
 
 ## Positions are compared as they were in this instant, motion and all.
-var _fx := PackedFloat32Array(); var _fz := PackedFloat32Array(); var _fme := Vector3.ZERO
+## Whoever was still on the way over the network then has no position to compare.
+var _fb := PackedFloat32Array(); var _fx := PackedFloat32Array(); var _fz := PackedFloat32Array(); var _fme := Vector3.ZERO
 @rpc("authority", "call_remote", "reliable")
 func _freeze() -> void:
 	_done = true
-	_fx = Game.horde.px.duplicate(); _fz = Game.horde.pz.duplicate(); _fme = Game.player.global_position
+	_fb = Game.horde.born.duplicate(); _fx = Game.horde.px.duplicate(); _fz = Game.horde.pz.duplicate(); _fme = Game.player.global_position
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 
 @rpc("authority", "call_remote", "reliable")
