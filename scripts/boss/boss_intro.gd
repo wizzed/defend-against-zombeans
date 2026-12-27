@@ -23,6 +23,7 @@ var _from := Transform3D.IDENTITY; var _fov := 75.0; var _to := Vector3.ZERO; va
 var _was: Camera3D
 var _cam: Camera3D
 var _card: Control
+var _lens: CameraAttributesPractical
 var _roared := false
 var _skip := false
 
@@ -44,6 +45,9 @@ func _ready() -> void:
 	b.process_mode = PROCESS_MODE_ALWAYS; b.hold(_len)
 	if Game.fx: Game.fx.process_mode = PROCESS_MODE_ALWAYS
 	_cam = Camera3D.new(); _cam.near = 0.1; _cam.far = 900.0; add_child(_cam); _place()
+	# Sharp in front, soft behind, like through a real lens. Slow machines are spared.
+	if int(Settings.get_v("detail")) >= 2:
+		_lens = CameraAttributesPractical.new(); _lens.dof_blur_far_enabled = true; _lens.dof_blur_far_transition = 45.0; _lens.dof_blur_amount = 0.0; _cam.attributes = _lens
 	var layer := CanvasLayer.new(); layer.layer = 9; add_child(layer)
 	_card = Control.new(); _card.set_anchors_preset(Control.PRESET_FULL_RECT); _card.mouse_filter = Control.MOUSE_FILTER_IGNORE; _card.draw.connect(_draw_card); layer.add_child(_card)
 	get_tree().paused = true; _fly(); _cam.make_current()
@@ -73,6 +77,7 @@ func _fly() -> void:
 	# Slowly closer while it stands there. Without screen shake the picture keeps still.
 	elif float(Settings.get_v("shake")) > 0.0: at = at.lerp(_aim, 0.05 * u * clampf((_t - FLY) / 3.0, 0.0, 1.0))
 	_cam.global_transform = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(there.basis.get_rotation_quaternion(), u)), at); _cam.fov = lerpf(_fov, 55.0, u)
+	if _lens: _lens.dof_blur_far_distance = at.distance_to(_aim) + b.height * 0.8; _lens.dof_blur_amount = 0.09 * smoothstep(0.75, 1.0, u)
 
 var _roar_t := 0.0
 func _process(dt: float) -> void:

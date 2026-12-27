@@ -65,6 +65,25 @@ func material(mat_name: String) -> Material:
 	_mats[key] = m
 	return m
 
+## The skin of a detailed boss: real rock, fuzzy moss, crawling heat, wet eyes. For models of Medium quality and up.
+var _rock: Texture2D
+func dress(n: Node) -> void:
+	for c: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		for s in c.mesh.get_surface_count():
+			var key := c.mesh.surface_get_material(s).resource_name.get_slice(".", 0) if c.mesh.surface_get_material(s) else ""
+			if key == "M": key = "M_vcol"   # the importer takes "_vcol" for an order to itself and cuts it off
+			if key in ["M_vcol", "M_glow", "M_metal"]: c.set_surface_override_material(s, _fine(key, c.name.begins_with("Eyes")))
+func _fine(key: String, eye: bool) -> Material:
+	var id := "fine_%s%s" % [key, "_eye" if eye else ""]
+	if _mats.has(id): return _mats[id]
+	if _rock == null:
+		# Made here, not on import: far away the grain has to melt together instead of sparkling.
+		var im: Image = (load("res://assets/textures/rock.png") as Texture2D).get_image(); im.decompress(); im.generate_mipmaps(); _rock = ImageTexture.create_from_image(im)
+	var m := ShaderMaterial.new(); m.shader = preload("res://assets/shaders/boss_fine.gdshader"); m.set_shader_parameter("rock", _rock)
+	if key == "M_glow": m.set_shader_parameter("emission_strength", 2.2); m.set_shader_parameter("wet", 1.0 if eye else 0.0)
+	if key == "M_metal": m.set_shader_parameter("roughness", 0.42); m.set_shader_parameter("metallic", 0.65); m.set_shader_parameter("bump", 0.35)
+	_mats[id] = m; return m
+
 func _swap(n: Node) -> void:
 	for c: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		for s in c.mesh.get_surface_count():

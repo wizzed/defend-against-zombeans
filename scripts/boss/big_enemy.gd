@@ -220,6 +220,8 @@ func _arrive() -> void:
 func inward() -> Vector3:
 	return -Game.build.outward(global_position) if Game.build else -Vector3(global_position.x, 0, global_position.z).normalized()
 
+## Who wears the detailed skin, see ModelLib.dress().
+const FINE: Array[String] = ["colossus"]
 ## Two of everything: the light model, and one with many times the polygons (tools/blender/char_hi.py) from Medium quality on.
 static func art(id: String) -> String:
 	var fine := "boss/%s_hi" % id
@@ -245,6 +247,7 @@ static func _box_of(n: Node, t: Transform3D, box: AABB, first: bool) -> Array:
 
 func _build_rig() -> void:
 	model = ModelLib.make(art(kind)) if ModelLib.has_model("boss/" + kind) else _box_rig()
+	if kind in FINE and art(kind).ends_with("_hi") and not Game.flag("plain"): ModelLib.dress(model)
 	model.name = "Model"; add_child(model)
 	for n in PART_NAMES:
 		var f := model.find_child(n, true, false) as Node3D

@@ -111,6 +111,7 @@ func _setup() -> void:
 	weak_point("Crown", 3.0, Color("#ff7a2a"), false, 0.0, 2.0, false, 4.2)
 	_light = OmniLight3D.new(); _light.omni_range = 34.0; _light.light_color = Color(1.0, 0.25, 0.2); _light.light_energy = 0.0
 	(rig.get("Chest", self) as Node3D).add_child(_light); _light.position = Vector3(0, 0, -4)
+	add_child(Slabs.of(self))
 	if DisplayServer.get_name() != "headless": add_child(BossSight.of(self))
 
 ## Metres outside the area the Town Hall itself opens. Whatever relays add does not count. 0 inside.

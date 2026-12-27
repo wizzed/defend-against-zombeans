@@ -192,6 +192,34 @@ func _duel() -> void:
 		if n == 4 and t > 7.0: n = 5; _dash(Vector2(-1, 0))
 		_play_step(Vector2.ZERO, g); await get_tree().physics_frame
 
+## The camera walks once round the Colossus and the bean who fights him.  --turn=degrees  --secs=
+func _orbit() -> void:
+	Settings.values["detail"] = int(Game.arg("detail", "3")); _ready_up(false); Game.hud.visible = false; Settings.values["damage_numbers"] = false; var spot := float(Game.arg("at", "-86")); home = ground(0, spot + 22.0); p.teleport(home); begin(); near_ok = 9.0; reach = 26.0; _arm(Game.arg("guns", "minigun"), 5); _clear_set(ground(0, spot), 7.0, 44.0)
+	GameState.kills = 1_000_000; Game.bosses.start_finale(); await until(func() -> bool: return not Game.bosses.active.is_empty(), 25.0); var g: BigEnemy = Game.bosses.active[0]; g.global_position = ground(0, spot); h.clear(); _mood(Game.arg("mood", "high")); s.volume = 0
+	var hero := FilmHero.new(); hero.loud = 0.2; Game.world.add_child(hero); cam.make_current(); cam.fov = 69.0; var c := g.global_position; var secs := float(Game.arg("secs", "16")); var from := deg_to_rad(float(Game.arg("from", "20"))); var turn := deg_to_rad(float(Game.arg("turn", "360"))); var n := 0; var next := 1.2; var kinds: Array[StringName] = [&"slam", &"shock", &"barrage", &"slam"]
+	await pause(1.0); say("go"); var t0 := film_t; c = g.global_position; var eye := Vector3.ZERO
+	while film_t < t0 + secs:
+		var t := film_t - t0; var u := t / secs
+		h.clear(); g.hp = g.max_hp * lerpf(0.97, float(Game.arg("left", "0.55")), u); g.global_position.x = 0.0; g.global_position.z = spot
+		if t > next: g.do_act(kinds[n % 4], p.global_position); say(kinds[n % 4]); n += 1; next += 3.4; _dash_at = t + 1.3
+		if t > _dash_at: _dash_at = INF; _dash(Vector2(1 if n % 2 else -1, 0.2)); say("dash")
+		# He keeps his place on the far side of the boss from nobody: the bean runs round him with the camera.
+		var a := from + turn * u; home = c + Vector3(sin(a - 0.07), 0, cos(a - 0.07)) * 29.0; _play_step(Vector2.ZERO, g); c = c.lerp(g.global_position, 0.08)
+		var r := 35.0; var at := Terrain.hold(c + Vector3(sin(a), 0, cos(a)) * r, 1.5); at.y = maxf(Game.terrain.height_at(at.x, at.z) + 2.2, c.y + lerpf(3.2, 6.5, 0.5 - 0.5 * cos(u * TAU)))
+		eye = at if eye == Vector3.ZERO else eye.lerp(at, 0.12); cam.look_at_from_position(eye, c.lerp(p.global_position, 0.15) + Vector3.UP * 14.0); await get_tree().physics_frame
+var _dash_at := INF
+## Trees and rocks a camera would run into are taken off the set.
+func _clear_set(c: Vector3, near: float, far: float) -> void:
+	var n := 0
+	for q: MultiMeshInstance3D in Game.world.find_children("*", "MultiMeshInstance3D", true, false):
+		if q.multimesh == null or q.multimesh.transform_format != MultiMesh.TRANSFORM_3D or q.multimesh.mesh == null or q.multimesh.mesh.get_aabb().size.y < 0.9 or q.multimesh.instance_count > 3000: continue
+		for i in q.multimesh.instance_count:
+			var t := q.multimesh.get_instance_transform(i); var at := q.global_transform * t.origin; var d := Vector2(at.x - c.x, at.z - c.z).length()
+			if d > near and d < far: q.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.001), t.origin - Vector3.UP * 50.0)); n += 1
+	for r: Node3D in Game.world.find_children("Rim", "MeshInstance3D", true, false):
+		var at := r.global_position; if Vector2(at.x - c.x, at.z - c.z).length() < far + 6.0: (r.get_parent() as Node3D).visible = false
+	say("cleared", {"n": n})
+
 ## The same dance seen by the drone.
 func _above() -> void:
 	_ready_up(false); Game.hud.visible = false; var ring := not Terrain.canyon(); Settings.values["damage_numbers"] = false; var at := ground(0, -40 if ring else -72); near_ok = 9.0; wide = 2.2; reach = 26.0; home = at; p.teleport(at); begin(); _arm(Game.arg("guns", "minigun"), 5)

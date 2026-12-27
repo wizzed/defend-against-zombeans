@@ -3,6 +3,7 @@ Hierarchy (all bosses): Body (origin at the hips) > Head, ArmL/R > ForeL/R, Ches
 LegL/R (origin at the hip) > KneeL/R, ShinL/R. Head > Eyes, Crown."""
 import sys, os; sys.path.insert(0, os.path.dirname(__file__))
 from char_kit import *
+import json
 HI = False  # char_hi.py builds the same bosses with many more polygons, and with what only shows up close.
 
 def surf(prof, a, z, sy=1.0, out=0.0):
@@ -74,7 +75,43 @@ def siren_horn(m, M, l=1.0, r=1.0, color="red", broken=False, seg=9, rim="brass"
     if glow: m.ball(.3 * r, M @ T(0, 0, l * .62, s=(1, 1, .4)), seg=8, rings=4, color=glow, mat="M_glow")
 
 # ---------------------------------------------------------------- The Colossus, 32 m
+class Slabs:
+    """Numbers the slabs of the Colossus while he is built, so the game can take them off one by one: scripts/boss/slabs.gd.
+    A slab's number sits in the UV of its corners, and in that of the ember shell below it, which glows once the slab is gone."""
+    MOST = 512; HIGHEST = {"Body": 11.0, "Head": 3.6}   # above that he carries trees, grass and his crown
+    def __enter__(self):
+        self.K = K = CMesh; self.n = 0; self.out = []; self.was = K.tiles, K.finish; tiles, finish = self.was; me = self
+        def numbered(m, *a, **k):
+            before = set(m.bm.faces); shell = [f for f in before if len(m.mats) and m.mats[f.material_index] == "M_glow"]; tiles(m, *a, **k); new = [f for f in m.bm.faces if f not in before]; seen = set(); mine = []
+            for f0 in new:
+                if f0 in seen: continue
+                todo = [f0]; piece = []; seen.add(f0)
+                while todo:
+                    f = todo.pop(); piece.append(f)
+                    for v in f.verts:
+                        for g in v.link_faces:
+                            if g not in seen: seen.add(g); todo.append(g)
+                vs = {v for f in piece for v in f.verts}; c = sum((v.co for v in vs), Vector()) / len(vs); r = max((v.co - c).length for v in vs)
+                if c.z > me.HIGHEST.get(m.name, 99): continue
+                assert me.n < me.MOST; u = .5 + (me.n + .5) / (2 * me.MOST)
+                for f in piece:
+                    for l in f.loops: l[m.uv].uv = (u, .5)
+                mine.append((c, r, u)); me.out.append([m.name, round(c.x, 3), round(c.z, 3), round(-c.y, 3), round(r, 3)]); me.n += 1
+            for f in shell:
+                for l in f.loops:
+                    d, u = min((((l.vert.co - c).length / r, u) for c, r, u in mine), default=(9, 0))
+                    if d < 1.5: l[m.uv].uv = (u, .5)
+        K.tiles = numbered; return self
+    def __exit__(self, *e):
+        self.K.tiles = self.was[0]
+        if e[0]: return
+        p = os.path.join(ROOT, "data", "colossus_slabs.json"); s = "[\n" + ",\n".join(json.dumps(q) for q in self.out) + "\n]\n"; old = open(p).read() if os.path.exists(p) else ""
+        if HI: assert [q[0] for q in json.loads(old)] == [q[0] for q in self.out], "build the light one first: the two must have the same slabs"
+        else: open(p, "w").write(s)
+        print("SLABS", self.n)
 def colossus():
+    with Slabs(): _colossus()
+def _colossus():
     reset(); HIP = 10.6; SY = .86; ST, SD = "#a39a9e", "#4e4854"; MOSS = "leaf"
     bp = [(0, -2.3), (3.6, -2.1), (6.3, -.6), (7.7, 1.9), (8.2, 4.6), (8.0, 7.5), (7.5, 10.2), (6.7, 12.6), (5.5, 14.6), (3.6, 16.0), (0, 16.6)]
     CX, CZ, CW, CH = 0, 7.6, 3.5, 3.9

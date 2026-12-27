@@ -118,6 +118,11 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 3. **Earthshaking Roar:** The Colossus stands up in front of the middle gate, or 125 m from the Town Hall on the round map, **`32m` tall**.
 4. **Final March:** Nobody comes but what it calls. It roars every 28 s, and about 200 answer (300 and a tier higher once it is enraged; fewer in shorter games). Those kills come on top of the count. **Relax Mode is permanently locked out.**
 
+### Looks
+- **Skin:** on Medium and High he wears `boss_fine.gdshader` (rock from `assets/textures/rock.png`, moss, crawling heat, wet eyes), put on by `ModelLib.dress()` for the kinds in `BigEnemy.FINE`. Below Medium he keeps plain colors: on a weak built-in chip the skin costs about 6.5 ms a picture at 1080p.
+- **He falls apart:** 272 numbered slabs break off as his health drops, near where you shoot, and the embers show (`slabs.gd`, on every quality). Only for the eye. The numbers are written into the model by `Slabs` in `tools/blender/char_boss.py`: build the light model first, then `char_hi.py`.
+- **The arrival** has a soft background behind him from Medium on.
+
 ### Numbers (`colossus.gd`)
 - **Health (1P):** 45 million at 1M, 55% of that at 300K, 4.5% at 50K, three times it at 5M (`Colossus.health`); 2P x1.6, 3P x2.2, 4P x2.8. It follows the roster when somebody joins or leaves.
 - **Walk:** about 2 m/s, never more than 3.4, 35% slower from 25 m before the first building on. Nothing pushes it back.
