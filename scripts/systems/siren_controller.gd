@@ -176,6 +176,11 @@ func call_mult(over := overdrive > 0.0) -> float: return (1.0 + _amp_vol) * (1.0
 ## called, so Overdrive, Amplifiers and somebody outside speed them up too. The needle's swing smooths it, nobody jumps into a sprint.
 const HURRY: Array[Vector2] = [Vector2(100, 1.0), Vector2(200, 1.5), Vector2(400, 1.8), Vector2(900, 2.0)]
 static func speed_at(called: float) -> float: return WaveDirector.curve(HURRY, clampf(called, HURRY[0].x, HURRY[-1].x))
+## And back: what was called when somebody runs this fast.
+static func called_at(fast: float) -> float:
+	for i in range(1, HURRY.size()):
+		if fast <= HURRY[i].y: return lerpf(HURRY[i - 1].x, HURRY[i].x, clampf(inverse_lerp(HURRY[i - 1].y, HURRY[i].y, fast), 0.0, 1.0))
+	return HURRY[-1].x
 var _hurry := 1.0
 func speed() -> float: return _hurry
 ## What somebody gets who is called right now, and keeps (HordeManager.drive).

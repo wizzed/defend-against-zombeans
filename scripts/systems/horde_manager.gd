@@ -108,7 +108,8 @@ const TOP_HASTE := 2.0
 var many := PackedByteArray()
 func bundle(i: int, n: int) -> void:
 	if i < 0 or n < 2 or bossed[i] == 1: return
-	many[i] = mini(n, 200); hp[i] *= many[i]; scl[i] *= minf(1.25, 1.0 + 0.04 * (many[i] - 1))
+	many[i] = mini(n, 200); hp[i] *= many[i]; scl[i] *= bulk(many[i])
+static func bulk(n: int) -> float: return minf(1.25, 1.0 + 0.04 * (n - 1))
 ## 1: came with a boss or an elite squad, not with the Siren. These walk at a speed of their own, however loud it is and however far
 ## from the village. Only the crew's own cards (steady) change it.
 var bossed := PackedByteArray()
@@ -1372,6 +1373,8 @@ func net_apply_birth(b: PackedByteArray, o: int) -> int:
 	spd[i] = _base_speed(i) * (0.8 + b[o + 6] / 637.5); phase[i] = ((b[o + 7] & 7) + (i * 13 & 31) / 32.0) / 8.0; drive[i] = 1.0 + (b[o + 7] >> 3) / 11.0
 	# Whoever comes in during the last dance has to be told who stands still.
 	if k & 64: bossed[i] = 1
+	# How fast it was called says how loud the Siren was, and that how many it stands for: here only its size matters.
+	elif drive[i] > 1.0: scl[i] *= bulk(roundi(WaveDirector.bundled(SirenController.called_at(drive[i]))))
 	if k & 32: halt = maxf(halt, 0.0); born[i] = 0.0
 	elif halt >= 0.0: born[i] = maxf(born[i], halt + DT)
 	_net_ex[i] = 0.0; _net_ez[i] = 0.0
