@@ -12,7 +12,7 @@ var values := {
 	# The host lets the router open the game's port, see NetDoor.
 	"open_door": false,
 	# The starter guide has been read to the end or sent away.
-	"master": 0.8, "sfx": 0.9, "alerts": 0.9, "music": 0.7, "siren_comfort": 0.7, "mono": false,
+	"master": 0.8, "sfx": 0.9, "alerts": 0.9, "music": 0.7, "voice": 0.8, "siren_comfort": 0.7, "mono": false,
 	# window_mode: 0 window, 1 borderless, 2 exclusive. window_size only counts for 0. See DisplayOptions.
 	"window_mode": 1, "window_size": Vector2i(1600, 900), "vsync": true, "max_fps": 60, "shadows": 2, "render_scale": 1.0,
 	# detail: 0 the least a scene can do with, 3 everything: ground, grass, edges, far things. steady: fewer pixels while a scene is too heavy.

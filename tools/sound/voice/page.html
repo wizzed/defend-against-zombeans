@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bean voice test</title><meta name="claude:search" content="A sound test for a cartoon bean voice. Type a sentence and hear it babbled letter by letter in four voices with pitch, speed and wobble sliders. Every letter from A to Z can be played alone and marked as wrong."><style>
+:root{--bg:#fbf5ea;--card:#fff;--ink:#2b2230;--soft:#6d6270;--line:#d9cdbb;--hit:#ffc93c;--bad:#c93440}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#211a26;--card:#2f2636;--ink:#fbf5ea;--soft:#b9adbd;--line:#51455a;--bad:#ff7a80}}
+:root[data-theme=dark]{--bg:#211a26;--card:#2f2636;--ink:#fbf5ea;--soft:#b9adbd;--line:#51455a;--bad:#ff7a80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"Segoe UI",system-ui,sans-serif}main{max-width:760px;margin:auto;padding:24px 16px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}p{margin:0 0 12px;color:var(--soft)}
+textarea{width:100%;min-height:84px;padding:12px;font:inherit;font-size:18px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px 14px;cursor:pointer}button:focus-visible,textarea:focus-visible{outline:3px solid var(--hit);outline-offset:2px}
+.on,#say{background:var(--hit);color:#2b2230;border-color:var(--hit)}.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#show{min-height:40px;font-size:24px;font-weight:700;overflow-wrap:anywhere}#show b{background:var(--hit);color:#2b2230;border-radius:6px}
+label{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:10px;margin:6px 0}input[type=range]{width:100%;accent-color:#e0a000}
+.tick{display:flex;min-height:44px;cursor:pointer}.tick input{width:22px;height:22px;flex:none;accent-color:#e0a000}
+#abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.l{display:flex;flex-direction:column;gap:4px}.l button{font-size:20px;padding:10px 4px}.l small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.l .no{font-size:13px;min-height:44px;padding:4px;color:var(--soft)}.l .no[aria-pressed=true]{color:var(--bad);border-color:var(--bad)}</style></head><body><main>
+<h1>Bean voice test</h1><p>Type something and let a bean say it.</p>
+<textarea id="t" maxlength="200" aria-label="What the bean says">Hello! Are you ready? The zombeans are coming!</textarea>
+<div class="row"><button id="say">Say it</button><button id="stop">Stop</button></div><div id="show" aria-live="off"></div>
+<h2>Voice</h2><div class="row" id="v"></div>
+<label>Pitch<input type="range" id="p" min="0.5" max="2.2" step="0.01"></label><label>Speed<input type="range" id="s" min="6" max="32" step="0.5"></label><label>Wobble<input type="range" id="w" min="0" max="0.2" step="0.01"></label><label>Closeness<input type="range" id="c" min="0" max="0.8" step="0.05" value="0.55"></label>
+<label class="tick"><input type="checkbox" id="run"> No pauses: read straight through spaces and punctuation</label>
+<h2>Every letter</h2><p>Tap to hear it alone. Mark the ones that sound wrong, then copy the list for me.</p><div id="abc"></div>
+<div class="row"><button id="copy">Copy my notes</button></div><textarea id="out" readonly aria-label="Notes to copy" hidden></textarea>
+</main><script>
+const D=/*DATA*/;const HINT={a:"ah",b:"buh",c:"kuh",d:"duh",e:"eh",f:"fff",g:"g(uh)",h:"haaa (breath)",i:"ih",j:"juh",k:"kuh",l:"lll",m:"mmm",n:"nnn",o:"oh",p:"p(uh)",q:"kwuh",r:"rrr",s:"ssss",t:"t(uh)",u:"uh",v:"vuh",w:"wuh",x:"ks",y:"yuh",z:"zuh",sh:"shhh",ch:"chh",th:"fff",ee:"eee",oo:"ooo"};
+const VO={"Bean":[1.59,14,.03],"Tiny bean":[1.75,21,.08],"Big bean":[.88,15,.05],"Zombean":[.62,11,.12]};const $=i=>document.getElementById(i);let ac,buf={},live=[],timers=[],who="Bean",bad=new Set();
+function wake(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();for(const k in D){const r=atob(D[k]),n=r.length/2,b=ac.createBuffer(1,n,32000),c=b.getChannelData(0);for(let i=0;i<n;i++){let v=r.charCodeAt(2*i)|r.charCodeAt(2*i+1)<<8;c[i]=(v>32767?v-65536:v)/32768}buf[k]=b}}return ac.resume()}
+function hush(){live.forEach(s=>{try{s.stop()}catch(e){}});live=[];timers.forEach(clearTimeout);timers=[]}
+// A letter is cut short by the next one, so "b" before "a" is only its beginning: that is what melts them together.
+function one(k,at,rate,vol,len,fade=.03){const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf[k];s.playbackRate.value=rate;s.connect(g).connect(ac.destination);g.gain.setValueAtTime(vol,at);if(len){g.gain.setValueAtTime(vol,at+len);g.gain.linearRampToValueAtTime(0,at+len+fade);}s.start(at);if(len)s.stop(at+len+fade+.01);live.push(s)}
+// Reads whole syllables: a consonant and the vowel after it are one sound, the mouth already on its way.
+const VOW={a:"a",e:"e",i:"i",o:"o",u:"u",ee:"ee",oo:"oo",ea:"ee",ie:"ee",ou:"oo",ew:"oo",ai:"e",ay:"e",ey:"e"},SAME={ck:"k",ph:"f",wh:"w",qu:"q",kn:"n",wr:"r"};
+function word(w,i0,o){let i=0;const vow=()=>{const two=w.substr(i,2);if(two[1]&&VOW[two])return[VOW[two],2];const c=w[i];if(VOW[c]){let n=1;while(w[i+n]===c)n++;return[VOW[c],n]}
+  if(c==="y"&&i>0&&!VOW[w[i+1]])return[i+1===w.length&&w.length>3?"ee":"i",1];return null};
+ while(i<w.length){let v=vow(),a=i;if(v){if(w[i]==="e"&&v[1]===1&&i===w.length-1&&/[aiouy]/.test(w.slice(0,i))&&i>1){o.push({silent:1,i:i0+i,n:1});i++;continue}i+=v[1];o.push({k:v[0],v:1,i:i0+a,n:i-a});continue}
+  let c=w.substr(i,2),n=2;if(SAME[c])c=SAME[c];else if(!["sh","ch","th"].includes(c)){c=w[i];n=1;while(w[i+n]===c)n++;if(c==="c"&&/[eiy]/.test(w[i+n]||""))c="s"}i+=n;v=i<w.length?vow():null;
+  if(v&&w[i]==="e"&&v[1]===1&&i===w.length-1&&/[aeiouy]/.test(w.slice(0,a)))v=null;
+  if(c==="g"&&!v&&i===w.length&&a>0){o.push({silent:1,i:i0+a,n:i-a});continue}   // big, dog, coming: the g at the very end is not said
+  if(v){i+=v[1];o.push({k:c+"_"+v[0],v:1,c:1,i:i0+a,n:i-a})}else o.push({k:c,c:1,i:i0+a,n:i-a})}}
+function plan(text){const t=text.toLowerCase().replace(/[\u00e0-\u017f]/g,c=>c.normalize("NFD")[0]),o=[];for(const m of t.matchAll(/[a-z']+|[^a-z']/g)){if(/[a-z]/.test(m[0]))word(m[0].replace(/'/g,""),m.index,o);else o.push({gap:/[.!?]/.test(m[0])?3:/[,;:]/.test(m[0])?2:.45,i:m.index,n:1})}return o}
+// No pauses: gaps go, and a consonant at the end of a word takes the vowel of the next one along.
+function run(o){const r=[];for(const q of o){if(q.gap||q.silent)continue;const z=r[r.length-1];if(z&&z.c&&!z.v&&q.v&&!q.c&&D[z.k+"_"+q.k]){z.k+="_"+q.k;z.v=1;z.n=q.i+q.n-z.i}else r.push({...q})}return r}
+async function say(){await wake();hush();const text=$("t").value,o=$("run").checked?run(plan(text)):plan(text),step=1/+$("s").value,P=+$("p").value,W=+$("w").value,C=+$("c").value;let at=ac.currentTime+.06,t0=at;
+ const ends=[...text.matchAll(/[^.!?]+[.!?]*/g)].map(m=>({a:m.index,b:m.index+m[0].length,q:/\?/.test(m[0]),x:/!/.test(m[0])}));
+ o.forEach((q,j)=>{let d;if(q.silent)return;if(q.gap)d=q.gap*step;else{const e=ends.find(e=>q.i>=e.a&&q.i<e.b)||{a:0,b:1},u=(q.i-e.a)/Math.max(1,e.b-e.a);
+  let r=P*(1+(Math.random()*2-1)*W)*(1.05-.1*u);if(e.q&&u>.6)r*=1+(u-.6)*.8;if(e.x)r*=1.08;d=step*(q.v&&q.c?2:q.v?1.4:1);const nx=o.slice(j+1).find(z=>!z.silent),last=!nx||nx.gap;if(last&&q.v)d*=1.25;const near=nx&&!nx.gap?C:0,go=d*(1-near*.6);one(q.k,at,r,e.x?.95:.75,near?go:d+.012,near?Math.max(.03,d-go+.02):.03);d=go}
+  timers.push(setTimeout(()=>mark(text,q),(at-ac.currentTime)*1000));at+=d});timers.push(setTimeout(()=>mark(text,null),(at-ac.currentTime)*1000+150));window.lastPlan={n:o.length,secs:at-t0}}
+function mark(t,q){const s=$("show");s.textContent="";if(!q){s.textContent=t;return}const b=document.createElement("b");b.textContent=t.substr(q.i,q.n);s.append(t.slice(0,q.i),b,t.slice(q.i+q.n))}
+function pick(n){who=n;[$("p").value,$("s").value,$("w").value]=VO[n];[...$("v").children].forEach(b=>{const y=b.textContent===n;b.classList.toggle("on",y);b.setAttribute("aria-pressed",y)})}
+for(const n in VO){const b=document.createElement("button");b.textContent=n;b.onclick=()=>{pick(n);say()};$("v").append(b)}pick(who);
+for(const k in D){if(k.includes("_"))continue;const d=document.createElement("div");d.className="l";const b=document.createElement("button"),h=document.createElement("small"),x=document.createElement("button");b.textContent=k.toUpperCase();h.textContent=HINT[k];b.append(h);b.onclick=async()=>{await wake();hush();one(k,ac.currentTime+.02,+$("p").value,.85)};x.className="no";x.textContent="Sounds wrong";x.setAttribute("aria-pressed","false");x.onclick=()=>{bad.has(k)?bad.delete(k):bad.add(k);x.setAttribute("aria-pressed",bad.has(k))};d.append(b,x);$("abc").append(d)}
+const F=["t","p","s","w","c"];addEventListener("input",()=>self.claude?.hot?.snapshot(()=>({f:F.map(i=>$(i).value)})));self.claude?.hot?.ready?.(d=>{d?.f?.forEach((v,i)=>$(F[i]).value=v)});
+$("say").onclick=say;$("run").onchange=say;$("stop").onclick=hush;$("copy").onclick=async()=>{const m=`Bean voice notes. Voice: ${who}, pitch ${$("p").value}, speed ${$("s").value}, wobble ${$("w").value}, closeness ${$("c").value}, pauses ${$("run").checked?"off":"on"}. Sounds wrong: ${[...bad].join(", ")||"none"}.`;$("out").hidden=false;$("out").value=m;$("out").select();try{await navigator.clipboard.writeText(m);$("copy").textContent="Copied"}catch(e){$("copy").textContent="Copy the text below"}setTimeout(()=>$("copy").textContent="Copy my notes",1800)};
+</script></body></html>

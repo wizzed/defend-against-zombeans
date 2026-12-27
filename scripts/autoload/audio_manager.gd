@@ -285,7 +285,7 @@ func _bus(n: StringName) -> int:
 func _make_buses() -> void:
 	# SFX is the battle, Guns is your own trigger, Alerts are warnings. The last two never pass through the battle's squeeze.
 	# Siren is the song, Horn its single blasts: same slider, but not muffled while the song winds down.
-	for n: StringName in [&"Master", &"SFX", &"Music", &"Ambience", &"Siren", &"Horn", &"UI", &"Guns", &"Alerts"]: _bus(n)
+	for n: StringName in [&"Master", &"SFX", &"Music", &"Ambience", &"Siren", &"Horn", &"UI", &"Guns", &"Alerts", &"Voice"]: _bus(n)
 	# Folding left and right into one is done last, so nothing panned is lost to an ear that does not hear it.
 	_mono = AudioEffectStereoEnhance.new(); _mono.pan_pullout = 0.0
 	_fx(&"Master", [_mono, _limiter(-0.8, 0.12)])
@@ -293,6 +293,7 @@ func _make_buses() -> void:
 	_fx(&"SFX", [_squeeze(-11.0, 3.0, 3.5, 1500.0, 140.0), r, _squeeze(-20.0, 1.6, 0.0, 2000.0, 160.0, &"Guns"), _squeeze(-26.0, 2.0, 0.0, 5000.0, 400.0, &"Alerts"), _limiter(-5.0, 0.08)])
 	_fx(&"Guns", [_squeeze(-10.0, 2.0, 2.0, 4000.0, 90.0), _limiter(-3.0, 0.06)])
 	_fx(&"Alerts", [_limiter(-3.0, 0.1)])
+	_fx(&"Voice", [_limiter(-4.0, 0.08)])   # the beans' chat, see BeanVoice
 	_fx(&"Horn", [_cliffs(), _valley(), _squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts"), _limiter(-3.0, 0.1)])
 	_music_lp = AudioEffectLowPassFilter.new(); _music_lp.cutoff_hz = 20000.0; _music_lp.resonance = 0.3
 	_fx(&"Music", [_music_lp, _squeeze(-30.0, 3.0, 0.0, 5000.0, 500.0, &"Alerts")])
@@ -323,7 +324,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN: AudioServer.set_bus_mute(0, _level("master") <= 0.001)
 
 func _on_setting(key: String) -> void:
-	if key in ["master", "sfx", "alerts", "music", "siren_comfort"]: _volumes()
+	if key in ["master", "sfx", "alerts", "music", "siren_comfort", "voice"]: _volumes()
 	elif key == "mono": _set_mono()
 
 func _set_mono() -> void:
@@ -341,7 +342,7 @@ func _set_bus(n: StringName, v: float, off := 0.0) -> void:
 	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v * v, 0.00001)) + off); AudioServer.set_bus_mute(i, v <= 0.001)
 
 func _volumes() -> void:
-	_set_bus(&"Master", _level("master")); _set_bus(&"Alerts", _level("alerts")); _set_bus(&"Horn", _level("siren_comfort"), HORN_UP)
+	_set_bus(&"Master", _level("master")); _set_bus(&"Alerts", _level("alerts")); _set_bus(&"Voice", _level("voice")); _set_bus(&"Horn", _level("siren_comfort"), HORN_UP)
 	for n: StringName in [&"SFX", &"Guns", &"UI", &"Ambience"]: _set_bus(n, _level("sfx"))
 	_mix_buses()
 

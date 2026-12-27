@@ -44,6 +44,7 @@ var _symbol_id := ""
 var _rest := {}                  ## animated part -> transform it was modelled with
 var _walk := 0.0; var _amt := 0.0; var _recoil := 0.0; var _fire_t := 0.0; var _lie := 0.0; var _hop := 0.0; var _air := false
 var _emote := ""; var _emote_t := 0.0; var _bubble: EmoteBubble
+var talk_t := 0.0                 ## seconds this bean still talks, see BeanVoice
 var _clock := 0.0; var _last_hit := -9.0; var _last_big := -9.0; var _hurt := 0.0; var _hit := 0.0; var _heal := 0.0; var _hurt_t := 0.0; var _flinch := 0.0
 var _flags := 0
 var _blink := 2.0
@@ -185,7 +186,7 @@ func _animate(dt: float) -> void:
 	_amt = lerpf(_amt, clampf(flat / 5.0, 0.0, 1.35) if not _airborne() else 0.0, 1.0 - exp(-10.0 * dt))
 	_walk += dt * (5.5 + flat * 1.25)
 	_recoil = move_toward(lerpf(_recoil, 0.0, 1.0 - exp(-13.0 * dt)), 0.0, dt * 0.05)
-	_fire_t = maxf(0.0, _fire_t - dt); _emote_t = maxf(0.0, _emote_t - dt); _flinch = maxf(0.0, _flinch - dt * 4.0)
+	_fire_t = maxf(0.0, _fire_t - dt); _emote_t = maxf(0.0, _emote_t - dt); talk_t = maxf(0.0, talk_t - dt); _flinch = maxf(0.0, _flinch - dt * 4.0)
 	_lie = lerpf(_lie, 1.0 if downed else 0.0, 1.0 - exp(-7.0 * dt))
 	var air := _airborne()
 	if _air and not air: _hop = 1.0
@@ -195,7 +196,7 @@ func _animate(dt: float) -> void:
 	# The waddle: weight rolls from foot to foot, the belly squashes on every step.
 	var roll := s * 0.11 * _amt
 	var breathe := sin(t * 2.1) * 0.012 * (1.0 - _amt)
-	var squash := 1.0 - absf(s) * 0.035 * _amt - _hop * 0.16 + breathe + (0.07 if air else 0.0)
+	var squash := 1.0 - absf(s) * 0.035 * _amt - _hop * 0.16 + breathe + (0.07 if air else 0.0) + (sin(t * 34.0) * 0.035 if talk_t > 0.0 else 0.0)   # chatters while talking
 	var lift := absf(cos(_walk)) * 0.055 * _amt
 	if _body:
 		var wide := 1.0 + (1.0 - squash) * 0.6

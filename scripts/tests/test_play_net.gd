@@ -53,6 +53,10 @@ func _chat() -> void:
 	check(Net.chats.any(func(m: Dictionary) -> bool: return m.name == Net.name_of(1)) and Net.chats.any(func(m: Dictionary) -> bool: return m.name == Net.name_of(Net.my_id())), "and a name"); await wait(0.2)
 	check(box._rows.size() > Net.chats.size() and box._rows.all(func(r: Dictionary) -> bool: return r.x + UI.width(r.t, ChatBox.FS) <= box.size.x), "long words stay inside the box (%d rows)" % box._rows.size())
 	await wait(7.0); check(box.visible and heard("Hi from the lobby"), "it does not go away")
+	# Out loud: from the friend's mouth, my own in my ears, and nothing at all once the slider is at 0.
+	var pal := mate().peer; var n0 := Net.voice.spoken; await meet(20); Net.say("Hello! Are you ready?"); check(await soon(func() -> bool: return Net.voice.spoken >= n0 + 2, 6.0), "both lines are spoken (%d)" % (Net.voice.spoken - n0))
+	var mouth: AudioStreamPlayer3D = Net.voice._mouths[pal][0]; check(mouth.stream != null and mouth.global_position.distance_to(mate().global_position) < 3.0 and mouth.playing and not Net.voice._mouths[pal][1].playing, "the friend's comes from the friend"); check(Net.voice._mouths[Net.my_id()][0].stream == null, "mine does not come from a place")
+	check(AudioServer.get_bus_index(&"Voice") > 0 and mouth.bus == &"Voice", "on its own slider"); var vol: float = Settings.values["voice"]; Settings.values["voice"] = 0.0; await meet(21); n0 = Net.voice.spoken; Net.say("psst %s" % host); await soon(func() -> bool: return heard("psst true") and heard("psst false")); await wait(0.8); check(Net.voice.spoken == n0, "switched off, nobody talks"); await meet(22); Settings.values["voice"] = vol; await wait(3.0)
 	if not host: for i in 20: Net.say("spam %d" % i)
 	await wait(1.5); var got := Net.chats.filter(func(c: Variant) -> bool: return "spam " in str(c)).size(); check(got >= 5 and got <= 9, "nobody floods it: %d of 20 lines" % got)
 

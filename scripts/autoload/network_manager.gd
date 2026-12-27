@@ -73,7 +73,7 @@ var joined := ""
 var install_key := ""
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; voice = BeanVoice.new(); voice.name = "Voice"; add_child(voice)
 	# Clients only ever talk to the host.
 	(multiplayer as SceneMultiplayer).server_relay = false
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -660,6 +660,7 @@ const CHAT_KEEP := 200
 var chats: Array[Dictionary] = []
 var chat_n := 0
 var _chat_bank := {}
+var voice: BeanVoice   # says it out loud
 func say(text: String) -> void:
 	text = _clean_line(text)
 	if text == "" or not online: return

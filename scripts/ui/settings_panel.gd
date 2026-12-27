@@ -86,6 +86,7 @@ func _sound() -> void:
 	_line("Everything", _slider("master", 0, 1, 0.05, _pct)); _line("Effects", _slider("sfx", 0, 1, 0.05, _pct))
 	_line("Warnings", _slider("alerts", 0, 1, 0.05, _pct), "Breaches, giants, a horde close by"); _line("Music", _slider("music", 0, 1, 0.05, _pct))
 	_line("Siren", _slider("siren_comfort", 0.0, 1.0, 0.05, _pct), "Lower is softer and duller, 0% is silent")
+	_line("Bean voices", _slider("voice", 0, 1, 0.05, _pct), "Beans say their chat out loud, 0% is off")
 	_line("Mono sound", _toggle("mono"), "The same in both ears")
 	_line("Sound in the background", _toggle("sound_in_background"), "While another window is in front")
 var _quality: TinPicker
