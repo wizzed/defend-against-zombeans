@@ -52,9 +52,9 @@ func _chat() -> void:
 	var clock := RegEx.create_from_string("^[0-2][0-9]:[0-5][0-9]$"); check(Net.chats.all(func(m: Dictionary) -> bool: return clock.search(m.time) != null), "every line has its time (%s)" % Net.chats[-1].time)
 	check(Net.chats.any(func(m: Dictionary) -> bool: return m.name == Net.name_of(1)) and Net.chats.any(func(m: Dictionary) -> bool: return m.name == Net.name_of(Net.my_id())), "and a name"); await wait(0.2)
 	check(box._rows.size() > Net.chats.size() and box._rows.all(func(r: Dictionary) -> bool: return r.x + UI.width(r.t, ChatBox.FS) <= box.size.x), "long words stay inside the box (%d rows)" % box._rows.size())
-	await wait(7.0); check(box.visible and heard("Hi from the lobby"), "it does not go away"); var n := Net.chats.size()
+	await wait(7.0); check(box.visible and heard("Hi from the lobby"), "it does not go away")
 	if not host: for i in 20: Net.say("spam %d" % i)
-	await wait(1.5); check(Net.chats.size() - n >= 5 and Net.chats.size() - n <= 9, "nobody floods it: %d of 20 lines" % (Net.chats.size() - n))
+	await wait(1.5); var got := Net.chats.filter(func(c: Variant) -> bool: return "spam " in str(c)).size(); check(got >= 5 and got <= 9, "nobody floods it: %d of 20 lines" % got)
 
 func play() -> void:
 	host = Game.arg("role", "host") == "host"
