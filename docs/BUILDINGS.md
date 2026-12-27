@@ -23,6 +23,11 @@ The tables come from `data/buildings.json` through `python tools/docs/building_t
 | **Town Hall** | 6 x 6 m | free | $1,400<br>$22,000<br>$265,000 | 2,000 / 4,000 / 6,500 / 10,000 | The heart of the village. Lose it and the run ends. |
 | **Armory / Forge** | 4 x 4 m | free | none | 1,000 | Buy guns, gadgets and gear. |
 | **Armory Link** | 2 x 2 m | $460 | none | 600 | A second Armory, closer to the fight. |
+| **Villager House** | 4 x 4 m | free | none | 500 | Beans and zombeans, the day they met. |
+| **Villager House** | 4 x 4 m | free | none | 500 | They built this town together. |
+| **Villager House** | 4 x 4 m | free | none | 500 | Everybody is in the picture. |
+| **Villager House** | 4 x 4 m | free | none | 500 | Then came the quarrel. |
+| **Villager House** | 4 x 4 m | free | none | 500 | Where the zombeans went. |
 | **Ammo & Supply Crate** | 2 x 2 m | $120 | $168<br>$312 | 250 / 500 / 900 | Refills your ammo inside its ring. |
 | **Gold Refinery** | 3 x 3 m | $690 | $966<br>$1,794 | 500 / 900 / 1,400 | Makes gold while the Siren calls. Kills nearby pay more. |
 <!-- /table -->
@@ -42,11 +47,11 @@ The Master Siren:
 | Level | Loudest dial | Cost |
 | --- | --- | --- |
 | 1 | 120 | free |
-| 2 | 200 | $2,300 |
-| 3 | 300 | $30,000 |
-| 4 | 430 | $700,000 |
-| 5 | 600 | $6,000,000 |
-| 6 | 900 | $20,000,000 |
+| 2 | 200 | $1,000 |
+| 3 | 300 | $9,000 |
+| 4 | 430 | $180,000 |
+| 5 | 600 | $1,500,000 |
+| 6 | 900 | $5,000,000 |
 <!-- /table -->
 
 ## Ground and travel
@@ -71,9 +76,9 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 | **Reinforced Gate** | 4 x 2 m | 2.1 m | $115 | $161<br>$299 | 600 / 1,200 / 2,000 | Opens for friends, never for zombeans. |
 | **Steel Bunker Wall** | 4 x 2 m | 2.1 m | $240 | $336<br>$624 | 1,500 / 3,000 / 5,000 | Tough. Acid does nothing to it. |
 | **Titan Bastion Wall** | 4 x 2 m | 3.15 m | $1,380 | $1,932<br>$3,588 | 4,500 / 9,000 / 16,000 | The toughest wall. Low guns can't shoot over it. |
-| **Spike Strip** | 4 x 4 m | 0.4 m | $60 | $84<br>$156 | 350 / 600 / 900 | 18 / 28 / 42 damage a second, 16 bodies at once; up to 6 m outside the base; 1 HP gone per kill; Hurts everyone who stands on it. |
+| **Spike Strip** | 4 x 4 m | 0.4 m | $60 | $84<br>$156 | 350 / 600 / 900 | 16 / 22 / 30 damage a second, 16 bodies at once; up to 6 m outside the base; 1 HP gone per kill; Hurts everyone who stands on it. |
 | **Tar Pit** | 4 x 4 m | 0.2 m | $240 | $336<br>$624 | 450 / 700 / 1,000 | slows 50% / 58% / 66%; up to 6 m outside the base; 0.3 HP gone per kill; Slows them. Fire burns twice as hot here. |
-| **Sawblade Grinder** | 4 x 2 m | 0.8 m | $780 | $1,092<br>$2,028 | 750 / 1,300 / 2,000 | 140 / 220 / 320 damage a second, 8 bodies at once; up to 6 m outside the base; 0.5 HP gone per kill; Saws in the floor. Cuts through armor. |
+| **Sawblade Grinder** | 4 x 2 m | 0.8 m | $780 | $1,092<br>$2,028 | 750 / 1,300 / 2,000 | 110 / 155 / 205 damage a second, 8 bodies at once; up to 6 m outside the base; 0.5 HP gone per kill; Saws in the floor. Cuts through armor. |
 <!-- /table -->
 
 - **Traps wear.** Zombies never attack them, but every kill takes health, so a trap line lives off repairs. Its kills count for whoever laid it, and it bites harder under the Dawn Engine like every gun.
@@ -83,15 +88,15 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 <!-- table:5 -->
 | Building | Cost | Upgrades | Damage a second, each | Hits | Aims at | Range | Extra | HP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Watchtower** | $110 | $154<br>$286 | 28 / 56 / 95 | 1 / 2 / 3 in a row | the nearest | 34 m / 38 m / 44 m | - | 300 / 520 / 850 |
-| **Twin Gatling** | $480 | $672<br>$1,248 | 85 / 160 / 270 | 2 / 3 / 4 in a row | the nearest | 30 m / 32 m / 35 m | slows 15% / 20% / 25% | 450 / 800 / 1,300 |
-| **Flamer Pillbox** | $580 | $812<br>$1,508 | 72 / 130 / 220 | up to 12 / 18 / 26, cone | the nearest | 15 m / 17 m / 20 m | burns for 12 / 20 / 32 | 700 / 1,200 / 1,900 |
-| **Frost Turret** | $1,040 | $1,456<br>$2,704 | 35 / 60 / 100 | up to 16 / 24 / 36, 4.5 m / 5.5 m / 7 m circle | the thickest crowd | 28 m | slows 50% / 60% / 70% | 450 / 800 / 1,300 |
-| **Rail-Sniper Tower** | $2,300 | $3,220<br>$5,980 | 160 / 300 / 520 | 6 / 10 / 16 in a row | the toughest | 85 m / 95 m / 110 m | ignores 80% of armor | 400 / 700 / 1,100 |
-| **Arc Tesla Coil** | $3,580 | $5,012<br>$9,308 | 110 / 200 / 340 | jumps to 6 / 9 / 13 | the thickest crowd | 26 m / 28 m / 31 m | - | 500 / 900 / 1,400 |
-| **Mortar Pit** | $2,600 | $3,640<br>$6,760 | 135 / 240 / 400 | up to 24 / 34 / 48, 6 m / 7 m / 8.5 m circle | the thickest crowd | 18 to 90 m | - | 550 / 950 / 1,500 |
-| **Heavy Artillery Battery** | $14,000 | $19,600<br>$36,400 | 420 / 760 / 1,250 | up to 50 / 70 / 100, 11 m / 12.5 m / 14 m circle | the thickest crowd | 30 to 180 m | - | 900 / 1,500 / 2,400 |
-| **Laser Prism Spire** | $20,000 | $28,000<br>$52,000 | 350 / 600 / 1,000 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
+| **Watchtower** | $110 | $154<br>$286 | 24 / 38 / 51 | 1 / 2 / 3 in a row | the nearest | 34 m / 38 m / 44 m | - | 300 / 520 / 850 |
+| **Twin Gatling** | $480 | $672<br>$1,248 | 72 / 108 / 144 | 2 / 3 / 4 in a row | the nearest | 30 m / 32 m / 35 m | slows 15% / 20% / 25% | 450 / 800 / 1,300 |
+| **Flamer Pillbox** | $580 | $812<br>$1,508 | 61 / 88 / 117 | up to 12 / 18 / 26, cone | the nearest | 15 m / 17 m / 20 m | burns for 12 / 20 / 32 | 700 / 1,200 / 1,900 |
+| **Frost Turret** | $1,040 | $1,456<br>$2,704 | 30 / 40 / 53 | up to 16 / 24 / 36, 4.5 m / 5.5 m / 7 m circle | the thickest crowd | 28 m | slows 50% / 60% / 70% | 450 / 800 / 1,300 |
+| **Rail-Sniper Tower** | $2,300 | $3,220<br>$5,980 | 136 / 202 / 277 | 6 / 10 / 16 in a row | the toughest | 85 m / 95 m / 110 m | ignores 80% of armor | 400 / 700 / 1,100 |
+| **Arc Tesla Coil** | $3,580 | $5,012<br>$9,308 | 94 / 135 / 181 | jumps to 6 / 9 / 13 | the thickest crowd | 26 m / 28 m / 31 m | - | 500 / 900 / 1,400 |
+| **Mortar Pit** | $2,600 | $3,640<br>$6,760 | 115 / 162 / 213 | up to 24 / 34 / 48, 6 m / 7 m / 8.5 m circle | the thickest crowd | 18 to 90 m | - | 550 / 950 / 1,500 |
+| **Heavy Artillery Battery** | $14,000 | $19,600<br>$36,400 | 357 / 513 / 666 | up to 50 / 70 / 100, 11 m / 12.5 m / 14 m circle | the thickest crowd | 30 to 180 m | - | 900 / 1,500 / 2,400 |
+| **Laser Prism Spire** | $20,000 | $28,000<br>$52,000 | 298 / 405 / 533 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
 <!-- /table -->
 
 - **Walls in the way.** A gun shoots over every wall no taller than itself. Watchtower, Rail-Sniper, Tesla and Laser see over all of them, shells come down from above, a Gatling or Frost Turret needs a wall of 3 m or less, a Flamer 2.4 m or less, or a place in the line itself.
@@ -131,5 +136,5 @@ See `docs/AUTOMATION.md` for what these do together.
 | **Mega Meat-Grinder Gate** | 6 x 5 m | $37,000 | $51,800<br>$96,200 | 4,000 / 7,000 / 11,000 | Grinds everyone inside and throws giant saws. |
 | **Aegis Shield Dome** | 3 x 3 m | $44,500 | $62,300<br>$115,700 | 1,500 / 2,500 / 4,000 | A shield over everything nearby. |
 | **Orbital Ion Beacon** | 5 x 5 m | $93,500 | $130,900<br>$243,100 | 1,500 / 2,500 / 4,000 | A column of fire from the sky. |
-| **The Dawn Engine** | 6 x 6 m | $157,000 | $515,000<br>$1,520,000<br>$4,050,000<br>$9,050,000 | 3,000 / 5,000 / 8,000 / 12,000 / 20,000 | Build your own sun, in five stages. |
+| **The Dawn Engine** | 6 x 6 m | $80,000 | $515,000<br>$1,520,000<br>$4,050,000<br>$9,050,000 | 3,000 / 5,000 / 8,000 / 12,000 / 20,000 | Build your own sun, in five stages. |
 <!-- /table -->

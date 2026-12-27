@@ -2,6 +2,11 @@
 {"id":"town_hall","name":"Town Hall","cat":1,"size":[6,6],"h":6,"art":0.75,"cost":{},"preplaced":true,"hp":[2000,4000,6500,10000],"kind":"core","aura":[0,5,10,15],"interest":[0,0.004,0.007,0.010],"up":[{"usd":1400},{"usd":22000},{"usd":265000}],"desc":"The heart of the village. Lose it and the run ends."},
 {"id":"armory","name":"Armory / Forge","cat":1,"size":[4,4],"h":3.12,"art":0.78,"cost":{},"preplaced":true,"hp":[1000],"kind":"armory","desc":"Buy guns, gadgets and gear."},
 {"id":"armory_link","name":"Armory Link","cat":1,"size":[2,2],"h":2.1,"art":0.7,"cost":{"usd":460},"hp":[600],"kind":"armory","desc":"A second Armory, closer to the fight."},
+{"id":"home_a","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Beans and zombeans, the day they met."},
+{"id":"home_b","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"They built this town together."},
+{"id":"home_c","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Everybody is in the picture."},
+{"id":"home_d","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Then came the quarrel."},
+{"id":"home_e","name":"Villager House","cat":1,"size":[4,4],"h":3.6,"art":0.75,"cost":{},"preplaced":true,"hp":[500],"kind":"home","desc":"Where the zombeans went."},
 {"id":"ammo_crate","name":"Ammo & Supply Crate","cat":1,"size":[2,2],"h":1.19,"art":0.85,"cost":{"usd":120},"hp":[250,500,900],"kind":"ammo","radius":8,"radii":[8,13,19],"desc":"Refills your ammo inside its ring."},
 {"id":"refinery","name":"Gold Refinery","cat":1,"size":[3,3],"h":3.75,"art":0.75,"cost":{"usd":690},"hp":[500,900,1400],"kind":"refinery","radius":40,"pay_bonus":[0.10,0.15,0.20],"max_stack":3,"gold":[3,10,30],"gold_max":4,"desc":"Makes gold while the Siren calls. Kills nearby pay more."},
 

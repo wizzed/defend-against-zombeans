@@ -102,6 +102,15 @@ const FRIEND := Vector3(-6, 0, -20)
 ## The Gatling of Welcome Party.
 const PARTY := Vector3(0, 0, -23)
 
+## The villagers' houses, in the order of the story their pictures tell: at the sides and behind the hall, out of everybody's way.
+## They do nothing. Zombeans tear them down like anything else, and a rebuild puts them back for free. [canyon, turn, round map, turn]
+const HOMES := {
+	"home_a": [Vector3(-20, 0, 8), 6, Vector3(-17, 0, 10), 6], "home_b": [Vector3(-10, 0, 20), 7, Vector3(-9, 0, 17), 7], "home_c": [Vector3(0, 0, 25), 0, Vector3(-14, 0, -16), 5],
+	"home_d": [Vector3(10, 0, 20), 1, Vector3(9, 0, 17), 1], "home_e": [Vector3(20, 0, 8), 2, Vector3(17, 0, 10), 2]}
+static func home_at(id: String) -> Vector3: return HOMES[id][0 if Terrain.canyon() else 2]
+## Test benches want the ground empty.
+static var homes := true
+
 ## Every machine runs this, so the starters always hold uids 1 to 4.
 func setup() -> void:
 	_quiet = true
@@ -113,6 +122,8 @@ func setup() -> void:
 		var b := _create(_next_uid, "watchtower", snap(_ground(FRIEND), "watchtower", 0), 0, 1); b.paid_usd = 0
 		if Talents.has("old_friend"): _set_level(b, 3)
 	if Talents.has("welcome_party"): _create(_next_uid, "gatling", snap(_ground(PARTY), "gatling", 0), 0, 1).paid_usd = 0
+	if homes:
+		for id: String in HOMES: var r: int = HOMES[id][1 if Terrain.canyon() else 3]; _create(_next_uid, id, snap(_ground(home_at(id)), id, r), r, 1).paid_usd = 0
 	_quiet = false
 	_after_change()
 	if Game.siren:
@@ -580,7 +591,7 @@ func damage(uid: int, amount: float, source: StringName = &"zombie") -> void:
 		_breach_at[uid] = clock
 		Net.broadcast(&"build", &"ev_breach", [uid])
 	# Walls are there to be hit. Everything else wants to be known about.
-	if not k in ["wall", "gate"] and b.hp > 0.0:
+	if not k in ["wall", "gate", "home"] and b.hp > 0.0:
 		var low := b.ratio() < DYING; var news := low and not _dying.has(uid)
 		if low: _dying[uid] = true
 		elif b.ratio() > MENDED: _dying.erase(uid)

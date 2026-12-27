@@ -29,8 +29,8 @@
 "music_boss": {
 "dir": "music",
 "n": 1,
-"sec": 32.0,
-"lufs": -18.7,
+"sec": 92.31,
+"lufs": -18.5,
 "channels": 2,
 "loop": true,
 "fast": false
@@ -38,8 +38,8 @@
 "music_calm": {
 "dir": "music",
 "n": 1,
-"sec": 51.2,
-"lufs": -21.1,
+"sec": 142.65,
+"lufs": -21.0,
 "channels": 2,
 "loop": true,
 "fast": false
@@ -1725,6 +1725,33 @@
 "lufs": -10.6,
 "channels": 1,
 "loop": false,
+"fast": false
+},
+"music_fence_bed": {
+"dir": "music",
+"n": 1,
+"sec": 97.63,
+"lufs": -20.0,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_fence_beat": {
+"dir": "music",
+"n": 1,
+"sec": 97.63,
+"lufs": -19.3,
+"channels": 2,
+"loop": true,
+"fast": false
+},
+"music_fence_heat": {
+"dir": "music",
+"n": 1,
+"sec": 97.63,
+"lufs": -23.0,
+"channels": 2,
+"loop": true,
 "fast": false
 }
 }

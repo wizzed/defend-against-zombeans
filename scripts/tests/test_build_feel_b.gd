@@ -1,6 +1,7 @@
 extends "res://scripts/tests/test_build_feel.gd"
 ## The second half: taking back, fixing, group upgrades, moving the wall line, and proof that no order of clicks makes money.
 func play() -> void:
+	BuildSystem.homes = false
 	await start()
 	for part: Array in [["undo", _undo], ["fix", _fix], ["group", _group], ["move", _move], ["fuzz", _fuzz]]:
 		if want(part[0]): await start(); await (part[1] as Callable).call()

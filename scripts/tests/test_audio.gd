@@ -70,6 +70,7 @@ func _files() -> void:
 		for n_: String in g:
 			var l := Audio._stream(Audio._snd[StringName(n_)], 0).get_length(); one = l if one == 0.0 else one; var r := l / Audio.SIREN_LOOP
 			check(absf(l - one) < 0.00005 and absf(r - roundf(r)) < 0.00001 and r > 0.5, "%s: %.5f s, %.5f rounds" % [n_, l, r])
+	var f := Audio.FENCE.map(func(n_: StringName) -> float: return Audio._stream(Audio._snd[n_], 0).get_length()); check(absf(f.max() - f.min()) < 0.00005 and f[0] > 60.0, "the layers of the fence are equally long %s" % str(f))
 	Audio.play(&"no_such_sound"); Audio.play_at(&"nor_this", Vector3.ONE); Audio.ui(&"nope"); Audio.loop_start(1, &"nothing"); Audio.loop_stop(99)
 	await get_tree().process_frame
 	check(true, "missing sounds are silent")
@@ -126,6 +127,16 @@ func _loops() -> void:
 	check(Audio._loops.has("~fire_cryo") and Audio._loops["~fire_cryo"].gain == 1.0, "repeated play() of a loop holds it open")
 	await wait(0.7); check(Audio._loops.is_empty(), "and it stops when the trigger is released (%s)" % str(Audio._loops.keys()))
 
+## The band grows with the Siren, and the two fight songs take turns.
+func _turns(s: FakeSiren) -> void:
+	var act := Audio._act; s.volume = 60; await wait(9.0); var low: Array = Audio._layer.duplicate(); check(low[0] > 0.4 and low[2] > 0.5 and low[3] < 0.1 and low[5] < 0.05, "a low Siren: only a few of them %s" % str(low))
+	s.volume = 500; await wait(9.0); var high: Array = Audio._layer.duplicate(); check(high[0] > 0.9 and high[1] > 0.9 and high[3] > 0.9 and high[2] < 0.1 and high[5] > 0.4, "a loud one: the whole band %s" % str(high))
+	var a: AudioStreamPlayer = Audio._tracks[&"tense"].p; var b: AudioStreamPlayer = Audio._tracks[&"fence"].p; check(a.playing and not b.playing and Audio._turn == 0, "the battle has the first round")
+	var gap := 0.0; var most := 0.0
+	a.seek(127.8); for i in 30: await wait(0.05); var g := track(&"tense") + track(&"fence"); gap = maxf(gap, 1.0 - g); most = maxf(most, minf(track(&"tense"), track(&"fence")))
+	check(Audio._turn == 1 and b.playing and not a.playing and track(&"fence") > 0.9 and b.get_playback_position() < 2.5, "then the fence, from its first bar (%.2f, %.1f s)" % [track(&"fence"), b.get_playback_position()]); check(gap < 0.6 and most < 0.6, "no hole and no jumble between them (%.2f, %.2f)" % [gap, most])
+	check(Audio._fence_on.min() > 0.8, "all of its layers %s" % str(Audio._fence_on)); b.seek(97.45); await wait(1.5); check(Audio._turn == 0 and a.playing and not b.playing, "and back to the battle"); check(Audio._act == act, "still the same act")
+
 func _siren() -> void:
 	check(Game.siren == null and track(&"calm") > 0.0, "menu plays the calm tune")
 	var s := FakeSiren.new(); s.volume = 0; s.relaxed = true; add_child(s); GameState.set_phase(GameState.Phase.PLAYING)
@@ -144,6 +155,7 @@ func _siren() -> void:
 	Settings.values["siren_comfort"] = 0.7; Settings.changed.emit("siren_comfort")
 	await wait(3.0); check(not Audio.siren_sounds() and Audio._snd[&"siren_relax"].last > Time.get_ticks_msec() - 4500 and Audio._stem[0] < 0.01, "once, then it winds down by itself")
 	s.volume = 300; await wait(2.0); check(Audio._stem[0] < 0.01 and Audio._horn.playing and Audio.siren_beat() >= 0.0, "it stays quiet, the band keeps its beat")
+	await _turns(s)
 	s.volume = 0; await wait(0.3)
 	s.spin_down = 0.0; s.relaxed = true; await wait(5.0)
 	check(not Audio._horn.playing and track(&"relax") > 0.8 and track(&"tense") == 0.0, "then birds")

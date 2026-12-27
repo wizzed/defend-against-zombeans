@@ -201,7 +201,7 @@ ui_buy|Buy something
 ui_unlock|Unlock something, or a step is done
 ui_deny|Not possible"""),
 ("Music and background", "The first 20 seconds of each", """
-music_calm|Music: calm, menu and quiet times
+music_calm|Music: village tune, menu and quiet times
 music_tense_1|Music: battle, bass and drums
 music_tense_2|Music: battle, hotter
 music_thin|Music: battle, early game
@@ -209,6 +209,9 @@ music_drive|Music: battle, village at work
 music_dawn|Music: battle, end game
 music_boss|Music: boss fight
 music_hero|Music: hero theme
+music_fence_bed|Music: second fight song, quiet Siren
+music_fence_beat|Music: second fight song, band
+music_fence_heat|Music: second fight song, loud Siren
 relax|Background: peaceful day
 storm|Background: storm
 crimson|Background: red sky"""),

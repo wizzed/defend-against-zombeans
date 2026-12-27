@@ -51,13 +51,10 @@ const HORN_UP := 3.0
 const WARN_GAP := 30.0
 ## Warnings push the battle, the music and the siren down for as long as they sound.
 const ALERTS: Array[String] = ["alarm", "miniboss_warn", "horde_close", "dread_wake", "sapper_fuse", "critical", "heartbeat"]
-## Music layers per act: bass and drums, their hot layer (follows _heat), thin, drive, anthem. Row by row these were weighed against the siren.
-const ACTS := [
-	[0.22, 0.30, 1.00, 0.00, 0.00],   # act 1
-	[0.90, 0.80, 0.60, 0.00, 0.00],   # act 2
-	[0.75, 0.75, 0.00, 0.95, 0.00],   # act 3
-	[0.45, 0.35, 0.00, 0.55, 1.00],   # act 4
-]
+## The anthem of the last act: bass and drums, their hot layer (follows _heat), thin, drive, anthem. Before that the band grows with the Siren.
+const ANTHEM := [0.45, 0.35, 0.00, 0.55, 1.00]
+## The second fight song, "Hold the Fence": bones, band, everybody. It takes turns with the battle, one round each.
+const FENCE: Array[StringName] = [&"music_fence_bed", &"music_fence_beat", &"music_fence_heat"]
 const STEMS: Array[StringName] = [&"music_tense_1", &"music_tense_2", &"music_thin", &"music_drive", &"music_dawn", &"music_hero"]
 ## Other names for the same sound: [real name, volume offset, pitch].
 const ALIAS := {
@@ -127,6 +124,8 @@ var _duck := 0.0; var _duck_hold := 0.0; var _duck_now := 0.0
 var _coin_i := 0; var _coin_t := -10000; var _coin_heat := 0.0
 var _tracks: Dictionary[StringName, Track] = {}
 var _tense: AudioStreamSynchronized
+var _fence: AudioStreamSynchronized; var _fence_on: Array[float] = [0.0, 0.0, 0.0]
+var _turn := 0   # whose round it is: 0 the battle, 1 the fence
 var _heat := 0.0
 var _calm_t := 0.0
 var _phase := -1
@@ -655,6 +654,13 @@ func _open(t: Track) -> void:
 			if _snd.has(STEMS[i]): _tense.set_sync_stream(i, _stream(_snd[STEMS[i]], 0))
 			_tense.set_sync_stream_volume(i, -60.0)
 		t.p.stream = _tense
+	elif t.sound == &"fence":
+		if not _snd.has(FENCE[0]) or not _arrived(FENCE): return
+		_fence = AudioStreamSynchronized.new(); _fence.stream_count = FENCE.size()
+		for i in FENCE.size():
+			if _snd.has(FENCE[i]): _fence.set_sync_stream(i, _stream(_snd[FENCE[i]], 0))
+			_fence.set_sync_stream_volume(i, -60.0)
+		t.p.stream = _fence
 	elif _snd.has(t.sound) and _arrived([t.sound]): t.p.stream = _stream(_snd[t.sound], 0)
 
 func _wanted_act() -> int:
@@ -681,11 +687,17 @@ func _tick_act() -> void:
 	act_changed.emit(want)
 
 func _tick_layers(dt: float) -> void:
-	var row: Array = ACTS[clampi(_act, 1, 4) - 1]; var v := _verse % 18   # eight bars each: one anthem to its end, the other one, sixteen bars of only the machine, and back into the hymn
+	var row: Array = ANTHEM; var v := _verse % 18   # eight bars each: one anthem to its end, the other one, sixteen bars of only the machine, and back into the hymn
 	var hot := maxf(_heat, 0.35) if _act >= 2 else _heat
 	# A lone whistler and a hummer sing in the middle of the anthems: there the machine and the siren hold their breath.
 	var small := _act == 4 and (v == 3 or v == 8 or v == 14); _hold = move_toward(_hold, 1.0 if small else 0.0, dt * 0.8)
 	var goal := [row[0], minf(row[1] * hot, 0.15 if small else 9.0), row[2], minf(row[3], 0.15 if small else 9.0), row[4] if v < 6 else 0.0, row[4] if v >= 6 and v < 12 or v >= 14 else 0.0]
+	# Few of them while the Siren is low, the whole band when it is loud, as in the trailers (user).
+	if _act != 4: goal = [lerpf(0.55, 1.0, _heat), smoothstep(0.08, 0.4, _heat), 0.9 * (1.0 - smoothstep(0.15, 0.5, _heat)), smoothstep(0.3, 0.65, _heat), 0.0, 0.8 * smoothstep(0.6, 0.9, _heat)]
+	var climb := [1.0, smoothstep(0.08, 0.35, _heat), smoothstep(0.45, 0.8, _heat)]
+	for i in _fence_on.size():
+		_fence_on[i] = move_toward(_fence_on[i], climb[i], dt * (1.6 if _band_in > 0.0 else 0.4))
+		if _fence: _fence.set_sync_stream_volume(i, maxf(linear_to_db(maxf(_fence_on[i], 0.001)), -60.0))
 	for i in _layer.size():
 		_layer[i] = move_toward(_layer[i], goal[i], dt * (1.6 if (i > 3 or _band_in > 0.0) and goal[i] > _layer[i] else 0.4))
 		if _tense: _tense.set_sync_stream_volume(i, maxf(linear_to_db(maxf(_layer[i], 0.001)), -60.0))
@@ -697,7 +709,19 @@ func _long(n: StringName, or_else: float) -> float:
 	return st.get_length() if st else or_else
 func _tune() -> float: var one := maxf(_long(&"music_calm", 50.0), 10.0); return ceilf(90.0 / one) * one
 
+## One round of the battle, one round of the fence. The change comes on the last bar, where the band breathes anyway.
+var _swap_t := 0.0
+func _take_turns(tense: Track, fence: Track) -> void:
+	if _act == 4 or not _snd.has(FENCE[0]):   # the anthem of the last act belongs to the battle
+		if _turn == 1: _turn = 0; _swap_t = 1.0
+		return
+	var t := fence if _turn == 1 else tense
+	if not t.p.playing or t.p.stream == null: return
+	var long := _long(FENCE[0] if _turn == 1 else STEMS[0], 0.0)
+	if long > 10.0 and t.p.get_playback_position() > long - 0.35: _turn = 1 - _turn; _swap_t = 1.0
+
 func _tick_music(dt: float) -> void:
+	_swap_t = maxf(0.0, _swap_t - dt)
 	var ph := GameState.phase; var s := Game.siren
 	if ph != _phase:
 		if _phase >= 0 and ph == GameState.Phase.VICTORY: play(&"victory"); _jingle_t = _long(&"victory", 8.0)
@@ -706,6 +730,7 @@ func _tick_music(dt: float) -> void:
 		_phase = ph
 	_jingle_t = maxf(_jingle_t - dt, 0.0)
 	var calm := _track(&"calm", &"music_calm", &"Music", 1.5, 0.6); var tense := _track(&"tense", &"tense", &"Music", 0.8, 0.35, -1.0)
+	var fence := _track(&"fence", &"fence", &"Music", 0.8, 0.35, -0.5)
 	var boss := _track(&"boss", &"music_boss", &"Music", 1.5, 0.5, 2.0)
 	var relax := _track(&"relax", &"relax", &"Ambience", 0.3, 0.7); var storm := _track(&"storm", &"storm", &"Ambience", 0.5, 0.3)
 	var crimson := _track(&"crimson", &"crimson", &"Ambience", 0.4, 0.4)
@@ -715,9 +740,10 @@ func _tick_music(dt: float) -> void:
 	elif ph == GameState.Phase.PLAYING and s and not s.relaxed and not s.dead:
 		var e := s.effective(); var spin := clampf(s.spin_down / 5.0, 0.0, 1.0) if s.spin_down > 0.0 else (1.0 if s.volume > 0 else 0.0)
 		var hot := smoothstep(260.0, 520.0, e)
-		tense.want = (0.6 + 0.4 * smoothstep(0.0, 200.0, e)) * spin
+		_take_turns(tense, fence)
+		(fence if _turn == 1 else tense).want = (0.6 + 0.4 * smoothstep(0.0, 200.0, e)) * spin
 		storm.want = (0.2 + 0.8 * smoothstep(0.0, 300.0, e)) * (1.0 - hot) * spin; crimson.want = hot * spin
-		_heat = lerpf(_heat, clampf(smoothstep(90.0, 380.0, e) * 0.8 + smoothstep(40.0, 600.0, GameState.kps) * 0.4, 0.0, 1.0), 1.0 - exp(-dt * 0.5))
+		_heat = lerpf(_heat, clampf(smoothstep(40.0, 320.0, e) * 0.85 + smoothstep(40.0, 600.0, GameState.kps) * 0.4, 0.0, 1.0), 1.0 - exp(-dt * 0.5))
 		_calm_t = 0.0
 	elif ph == GameState.Phase.PLAYING and s and s.dead: crimson.want = 0.8   # the hush before The Colossus
 	elif _jingle_t <= 0.0:
@@ -729,10 +755,11 @@ func _tick_music(dt: float) -> void:
 	_tick_layers(dt)
 	_music_lp.cutoff_hz = lerpf(_music_lp.cutoff_hz, 900.0 if _stopped() or (Game.player and Game.player.downed) else 20000.0, 1.0 - exp(-dt * 6.0))
 	# The quiet tune plays on until the band is really heard.
-	if tense.want > 0.0 and tense.gain < 0.45 and calm.gain > 0.0: calm.want = calm.gain
+	if tense.want + fence.want > 0.0 and tense.gain + fence.gain < 0.45 and calm.gain > 0.0: calm.want = calm.gain
 	_band_in = maxf(0.0, _band_in - dt)
 	for t: Track in _tracks.values():
-		t.gain = move_toward(t.gain, t.want, dt * (t.up if t.want > t.gain else t.down))
+		var swap := (t == tense and fence.want > 0.0) or (t == fence and tense.want > 0.0)   # the other one has begun: out of its way
+		t.gain = move_toward(t.gain, t.want, dt * (3.0 if swap else 4.0 if _swap_t > 0.0 and t.want > 0.0 else t.up if t.want > t.gain else t.down))
 		if t.p.stream == null:
 			if t.want > 0.0: _open(t)
 			t.gain = 0.0; continue

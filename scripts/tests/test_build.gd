@@ -17,7 +17,7 @@ func step(n: int) -> void:
 	for k in n: h.tick(); b._physics_process(HordeManager.DT); b.passives._physics_process(HordeManager.DT)
 
 func _ready() -> void:
-	GameState.reset(7)
+	BuildSystem.homes = false; GameState.reset(7)
 	add_child(Terrain.new())
 	h = HordeManager.new(); add_child(h); h.set_physics_process(false)
 	b = BuildSystem.new(); b.grace = 0.0; add_child(b); b.set_physics_process(false); b.passives.set_physics_process(false)

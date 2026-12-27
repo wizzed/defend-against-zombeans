@@ -2,6 +2,7 @@ extends PlayKit
 ## Building by the row: drags, money that runs out half way, snapping, swaps. Real inputs (mouse, keys, pad) and the bot's.
 ## Undo, fix, group orders and moving the line: test_build_feel_b. Two machines: tools/pair_test.sh test_build_feel_net 27775.
 func play() -> void:
+	BuildSystem.homes = false
 	await start()
 	for part: Array in [["drag", _drag], ["poor", _poor], ["snap", _snap], ["swap", _swap], ["hands", _hands], ["clicks", _clicks], ["carry", _carry_one], ["sell", _sell], ["pad", _pad]]:
 		if want(part[0]): await start(); await (part[1] as Callable).call()

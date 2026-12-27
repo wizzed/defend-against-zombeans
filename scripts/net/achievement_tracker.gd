@@ -156,7 +156,7 @@ func metrics(won: bool) -> Dictionary:
 		"goal": GameState.goal, "time": GameState.run_time, "players": _players(),
 		"relax_after": GameState.relax_time - maxf(0.0, _first_horn), "kps": maxf(_top, GameState.kps), "overdrives": GameState.overdrives,
 		"volume": s.volume if s else 0, "horns": s.unlocked if s else 1, "relaxed": 1 if s == null or s.relaxed else 0,
-		"buildings": b.buildings.size() if b else 0, "turrets": b.of_kind("turret").size() if b else 0, "hall_low": _hall_low,
+		"buildings": b.buildings.size() - b.of_kind("home").size() if b else 0, "turrets": b.of_kind("turret").size() if b else 0, "hall_low": _hall_low,
 		"alive": Game.horde.alive_count if Game.horde else 0, "usd": Economy.bank.usd, "earned": Economy.total_earned.usd,
 		"share": float(Records.toll(Records.current()).get("share", 0.0)) if won else 0.0, "weekly": 1 if Weekly.on() else 0, "hype_full": Game.hype.full_share() if Game.hype and Game.hype.lit_time() >= 300.0 else 0.0,
 		"canyon": 1 if Terrain.canyon() else 0, "present": 1.0 - _missed / maxf(1.0, GameState.run_time),

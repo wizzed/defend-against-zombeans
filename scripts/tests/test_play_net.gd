@@ -101,7 +101,7 @@ func play() -> void:
 	await meet(6); if host: RunFlow.retry(false)
 	check(await soon(func() -> bool: return Game.world != null and GameState.active() and GameState.run_time < 5.0 and mate() != null, 20.0), "both are in the new run"); await wait(1.0); grab()
 	var ids := b.buildings.values().map(func(x: Building) -> String: return x.data.id); ids.sort()
-	check(ids == ["ammo_crate", "armory", "siren", "town_hall"] and Economy.bank.usd == Economy.START_USD + Economy.START_MATE and s.volume == 0 and p.weapons.owned.size() == 1 and Game.players.size() == 2, "a clean one: %s, $%d, Siren %d, %s, %d players" % [ids, Economy.bank.usd, s.volume, p.weapons.owned, Game.players.size()]); await meet(7)
+	check(ids == ["ammo_crate", "armory", "home_a", "home_b", "home_c", "home_d", "home_e", "siren", "town_hall"] and Economy.bank.usd == Economy.START_USD + Economy.START_MATE and s.volume == 0 and p.weapons.owned.size() == 1 and Game.players.size() == 2, "a clean one: %s, $%d, Siren %d, %s, %d players" % [ids, Economy.bank.usd, s.volume, p.weapons.owned, Game.players.size()]); await meet(7)
 	await _again()
 
 ## Leaves in the middle of the run and comes back under the same name: everything they had is still theirs.
