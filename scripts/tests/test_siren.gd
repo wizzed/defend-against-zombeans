@@ -238,7 +238,7 @@ func _rates() -> void:
 	quiet(); s.level = 6; s.cmd_set_volume(500); GameState.kills = 0; GameState._next_ms = 99; GameState.phase = GameState.Phase.PLAYING
 	for k in 300: d._physics_process(DT * 2)
 	var veil := h.veil_z; h.veil_z = -INF  # Behind the gate nobody can be hurt.
-	var n0 := 0; for l in h.lists: for i in l.duplicate(): n0 += h.many[i]; h.damage(i, 1e9)
+	var n0 := 0; for l in h.lists: for i in l.duplicate(): n0 += h.many[i] * HordeManager.KILLS[h.tier[i]]; h.damage(i, 1e9)
 	h.veil_z = veil
 	check(n0 > 0 and GameState.kills == n0, "each is as many kills as it is worth: %d fell, %d counted" % [n0, GameState.kills]); quiet()
 

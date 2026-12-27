@@ -103,7 +103,15 @@ var haste := 1.0
 var drive := PackedFloat32Array()
 ## Siren, war horn and banners together never make anybody run more than twice as fast.
 const TOP_HASTE := 2.0
-## How many kills each of them is worth (owner's rule, December 2026): above 200% the Siren calls fewer, tougher ones instead of
+## Kills by tier (owner's rule, December 2026: bigger ones count for more, one each took far too long). Coins and experience grow
+## by the same, so a crew stands at every boss as rich and as strong as before, only sooner.
+const KILLS: Array[int] = [1, 2, 3, 5, 10]
+## Of a crowd in these shares (percent), the kills in an average one.
+static func kills_in(mix: Array) -> float:
+	var n := 0.0; var all := 0.0
+	for t in 5: n += float(mix[t]) * KILLS[t]; all += float(mix[t])
+	return n / all if all > 0.0 else 1.0
+## How many of its kind each of them stands for (owner's rule, December 2026): above 200% the Siren calls fewer, tougher ones instead of
 ## filling the screen. As much health as that many, and as many kills, coins and as much experience. Host only.
 var many := PackedByteArray()
 func bundle(i: int, n: int) -> void:
@@ -235,7 +243,7 @@ func set_player_count(n: int) -> void:
 
 func capacity_left() -> int: return free_ids.size()
 
-## Returns the new id, or NONE when the pool is full. One zombie is one kill, always.
+## Returns the new id, or NONE when the pool is full. How many kills it is: KILLS by tier, times what it stands for (many).
 func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	if free_ids.is_empty() or (net_client and not _net_apply): return NONE
 	var i := free_ids[-1]; free_ids.resize(free_ids.size() - 1)
@@ -660,7 +668,7 @@ func _kill(i: int, src: int) -> void:
 	if net_host: net_deaths.append(i)
 	if Net.is_host():
 		if Game.build and (nav.haz_dps[cell[i]] > 0.0 or nav.haz_slow[cell[i]] > 0.0): last_hit[i] = Game.build.trap_fed(cell[i], src == Src.HAZARD, last_hit[i])
-		var n := int(many[i]); met[t] += n
+		var n := int(many[i]) * KILLS[t]; met[t] += n
 		# Before add_kills(): the last one ends the phase, and it counts too.
 		if GameState.phase == GameState.Phase.PLAYING and not GameState.full(): kills_kind[(t + 5 * (grade(i) % ELITE)) * 2 + int(src == Src.PLAYER)] += n
 		GameState.add_kills(n, last_hit[i]); kills_by[src] += n
@@ -947,7 +955,7 @@ func _count_hunters(jobs: int, doze: bool) -> void:
 		elif _tell_t <= 0.0:
 			_tell_t = 20.0
 			var id := find_target(Game.player.global_position, 60.0)
-			if id >= 0: Audio.play_at(&"zombie_alert", pos_of(id), 6.0); Audio.play_at(&"horde_roar", pos_of(id), -6.0)
+			if id >= 0: Audio.play_at(&"zombie_alert", pos_of(id))
 
 func _apply_results(jobs: int) -> void:
 	attacked.clear(); stirred = 0

@@ -17,7 +17,7 @@ func _process(dt: float) -> void:
 	var b: Array = Game.boons.bounty() if Game.boons else [0, 0.0]; var n := int(b[0])
 	if n > _was: _pop = maxf(_pop, 0.5)
 	var m := Boons.bounty_mult(n)
-	if m > _rank and n >= LEAST: _pop = 1.0; Audio.play(&"ui_unlock", -10.0)
+	if m > _rank and n >= LEAST: _pop = 1.0
 	_rank = m; _was = n
 	if n >= LEAST: _gone = 0.0
 	words = "%d x%s EXP" % [n, _x(Boons.bounty_worth(n))] if n >= LEAST else "Bounty broke at %d" % _lost if _gone > 0.0 else ""

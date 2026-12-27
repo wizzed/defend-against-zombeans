@@ -41,7 +41,6 @@ const HEFT := {"pistol": 0.30, "revolvers": 0.42, "magnum": 0.80, "autopistol": 
 const STREAKS: Array[int] = [10, 25, 50, 100, 250, 500]
 ## Zombies one shot has to fell for the low crunch, and for the floor to drop.
 const MANY := 5
-const LOTS := 20
 ## Seconds a laser beam stays in the air: two or three hang there at once, so a held trigger is a flickering sheaf.
 const LASER := 0.11
 const SPRAY_KIND := {"flamethrower": &"fire", "cryo": &"frost", "acidhose": &"acid"}
@@ -392,9 +391,8 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 func _bang(w: WeaponData, heft: float) -> void:
 	Audio.play(StringName("fire_" + w.id), 0.5 * (w.mk - 1), Audio.dice.randf_range(0.97, 1.05) - 0.018 * (w.mk - 1))
 	if w.mode == "spray" or w.p("spinup") > 0.0: return  # Eighteen snaps a second are a drill, not a gun.
-	Audio.play(&"gun_crack", lerpf(-26.0, -17.0, heft), lerpf(1.18, 0.9, heft))
-	if heft >= 0.8: Audio.play(&"gun_thump", lerpf(-19.0, -15.0, (heft - 0.8) * 5.0) + 0.6 * (w.mk - 1), 0.85)
-	if heft >= 0.8: Audio.play(&"gun_sub", lerpf(-19.0, -13.0, (heft - 0.8) * 5.0) + 0.5 * (w.mk - 1), lerpf(1.15, 0.95, (heft - 0.8) * 5.0))
+	# One sound a shot, not four on top of each other (owner's rule, December 2026: subtle). Only the heavy ones have a body under it.
+	if heft >= 0.8: Audio.play(&"gun_thump", lerpf(-7.0, -3.0, (heft - 0.8) * 5.0), 0.85)
 
 ## The talents at the tips that look at the single shot.
 var _rested := false; var _held := 0.0
@@ -797,7 +795,6 @@ func _many(n: int) -> void:
 	_boom_t = 0.12
 	var k := clampf(log(n / float(MANY)) / log(12.0), 0.0, 1.0)
 	Audio.play(&"kill_crowd", lerpf(-9.0, -1.0, k), lerpf(1.2, 0.85, k))
-	if n >= LOTS: Audio.play(&"gun_sub", lerpf(-7.0, 0.0, k), 0.9)
 	player.add_punch(Vector2(randf_range(-0.5, 0.5), 1.0) * lerpf(0.5, 1.8, k)); player.add_shake(lerpf(0.12, 0.42, k))
 	Pad.rumble(0.3 + 0.4 * k, 0.3 + 0.6 * k, 0.1 + 0.15 * k)
 

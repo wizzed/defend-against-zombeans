@@ -145,7 +145,7 @@ func _xp() -> void:
 		h.clear(); await steps(2); var was := GameState.xp; h.damage(h.spawn(t, 30.0, -30.0), 1e9, 0, src, 1 if src == HordeManager.Src.PLAYER else 0); await steps(1); return GameState.xp - was
 	var got := []
 	for t in 5: o.streaks.clear(); got.append(await one.call(t, HordeManager.Src.PLAYER))
-	check(range(5).all(func(t: int) -> bool: return near(got[t], o.xp_of(h, t))) and range(1, 5).all(func(t: int) -> bool: return got[t] > got[t - 1] * 1.4), "five kinds, five worths: %s" % [got.map(func(x: float) -> int: return roundi(x))])
+	check(range(5).all(func(t: int) -> bool: return near(got[t], o.xp_of(h, t) * HordeManager.KILLS[t])) and range(1, 5).all(func(t: int) -> bool: return got[t] > got[t - 1] * 1.4), "five kinds, five worths: %s" % [got.map(func(x: float) -> int: return roundi(x))])
 	o.streaks.clear(); var village: float = await one.call(0, HordeManager.Src.TURRET); check(near(village, got[0] * Boons.XP_VILLAGE) and o.streaks.is_empty(), "a tower's kill gives %d%% and starts no bounty" % roundi(village / got[0] * 100.0))
 	h._hp_mult = 4.0; o._tough_t = 0.0; o.streaks.clear(); var tough: float = await one.call(0, HordeManager.Src.PLAYER); check(near(tough / got[0], 2.0, 0.05), "four times the health, twice the experience (x%.2f)" % (tough / got[0])); h._hp_mult = 1.0; o._tough_t = 0.0
 	# The bounty

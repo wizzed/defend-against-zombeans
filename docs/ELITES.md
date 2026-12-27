@@ -7,7 +7,7 @@ Bosses are rung for. Elites come by themselves, on a clock, whatever the Siren d
 - **Kinds,** in turn: Bruisers, Blitzers, Gluttons, Tin Knights, Royal Guards, then Bruisers II and so on. Each is a bigger, golden version of one ordinary kind, with a crown and a health bar over its head.
 - **Strength:** health = `hp[Siren level]` x 1.08 per squad x the kind's own factor x the mini-bosses beaten x co-op. The level says what guns the village can afford, the number makes every visit harder. Never less than 5 seconds under the best gun anybody carries (`stand`, measured by the host as the squad comes), and no single blow takes more than a fifth of it (`bite`), so nothing fells one in one hit. Meant to last 3 to 8 seconds under a normal player's own gun. 50,000: 60% health, 70% blows. 5,000,000: double health.
 - **Number:** 3, growing to 12, times the kind's factor (Blitzers more, Royal Guards fewer), 35% more for every friend. From 8 on they use two portals.
-- **Behaviour:** ordinary zombeans of the horde with grade 3 (`HordeManager.ELITE`): same paths, same targets, one kill each. They never sleep, and are harder to push and stun.
+- **Behaviour:** ordinary zombeans of the horde with grade 3 (`HordeManager.ELITE`): same paths, same targets, as many kills as their tier. They never sleep, and are harder to push and stun.
 - **Pay:** a squad is worth about 25 seconds of what the village earns at that moment, split over its heads, on top of the ordinary coins.
 - **Co-op:** the host decides. `ev_warn`, `ev_squad`, `ev_health` (4 a second) and `ev_clock` (every 5 s) keep friends in step.
 

@@ -11,28 +11,48 @@ signal front_moved(gained: bool)
 signal warned(what: StringName, at: Vector3)
 
 const DIRS: Array[String] = ["sfx", "ui", "music", "siren", "ambience"]
-const VOICES_2D := 24
-const VOICES_3D := 44
+const VOICES_2D := 18
+const VOICES_3D := 26
 const LOOP_VOICES := 14
 const PAN := 0.8
 ## Most new voices started in one frame. A thousand kills in a frame is a crunch, not a thousand voices.
-const FRAME_BUDGET := 20
+const FRAME_BUDGET := 8
+## Something happened somewhere: all of these together get one sound in EVENT_GAP seconds, the others stay silent, their banner or arrow
+## says it (owner's rule, December 2026: "the events sound effects are playing so much more often than not, so annoying").
+const EVENTS: Array[StringName] = [&"horde_roar", &"horde_howl", &"horde_close", &"herald_horn", &"milestone", &"front_push", &"front_lost", &"act_rise", &"kill_streak", &"thunder"]
+const EVENT_GAP := 30.0
+## The few that always sound. After one of them the others keep quiet as well.
+const BIG_EVENTS: Array[StringName] = [&"boss_appear", &"boss_die", &"alarm_breach", &"dawn_horn", &"siren_start", &"siren_explode", &"victory", &"defeat"]
+var _event_ms := -1000000
+func _too_soon(sound: StringName) -> bool:
+	var now := Time.get_ticks_msec()
+	if sound in EVENTS:
+		if now - _event_ms < EVENT_GAP * 1000.0: return true
+		_event_ms = now
+	elif sound in BIG_EVENTS: _event_ms = now
+	return false
+## Subtle, all of it (owner's rule, December 2026, see tools/sound/SOFT.md): whoever plays a sound may ask for more than its file
+## has, but gets only this share of it, and never more than LIFT_MOST dB.
+const LIFT := 0.3
+const LIFT_MOST := 2.0
+## A big moment pushes the music down by this share of what DUCKS says. Dips that go up and down all the time are tiring too.
+const DIP := 0.45
 
 ## prefix: [max voices, min ms between starts, priority, reach in meters, pitch jitter]. First match wins.
 const RULES := [
 	["dread_shot", 4, 70, 8, 230.0, 0.03], ["dread_hit", 4, 60, 7, 230.0, 0.05], ["dread_charge", 3, 90, 5, 170.0, 0.03],
 	["stampede", 4, 0, 9, 300.0, 0.0], ["horde_far", 1, 0, 9, 420.0, 0.0],
-	["horde_howl", 2, 900, 4, 330.0, 0.06], ["horde_close", 1, 3000, 10, 260.0, 0.02], ["front_", 1, 900, 10, 100.0, 0.0], ["act_rise", 1, 3000, 10, 100.0, 0.0], ["dawn_", 1, 500, 10, 900.0, 0.0],
-	["gun_sub", 2, 90, 7, 90.0, 0.02], ["minigun_spinup", 1, 250, 8, 60.0, 0.0], ["minigun_spindown", 1, 250, 8, 60.0, 0.0], ["gun_", 4, 34, 7, 90.0, 0.03], ["kill_confirm", 3, 45, 8, 60.0, 0.0], ["kill_crowd", 2, 110, 8, 60.0, 0.04], ["kill_streak", 2, 200, 8, 60.0, 0.0], ["heartbeat", 1, 300, 9, 60.0, 0.0], ["critical", 1, 2000, 10, 60.0, 0.0], ["upgrade", 1, 100, 9, 60.0, 0.0],
-	["fire_", 5, 28, 8, 150.0, 0.02], ["reload", 2, 80, 6, 25.0, 0.02], ["hit_head", 4, 32, 6, 60.0, 0.0],
-	["hit_", 4, 38, 4, 60.0, 0.05], ["kill_pop_big", 3, 60, 5, 120.0, 0.05], ["kill_pop", 7, 20, 3, 90.0, 0.07],
-	["explosion_big", 4, 70, 9, 420.0, 0.05], ["explosion_medium", 4, 60, 8, 260.0, 0.05], ["explosion_", 4, 50, 7, 190.0, 0.05],
-	["turret_shell", 3, 70, 4, 220.0, 0.05], ["turret_rail", 3, 60, 4, 170.0, 0.04], ["turret_", 5, 36, 2, 100.0, 0.05],
-	["artillery", 3, 120, 4, 160.0, 0.05], ["groan_apex", 2, 400, 5, 120.0, 0.05], ["groan_", 3, 140, 1, 55.0, 0.07],
-	["zombie_", 4, 110, 1, 50.0, 0.07], ["horde_roar", 1, 1500, 8, 300.0, 0.03], ["coin", 5, 42, 5, 60.0, 0.0],
-	["footstep", 3, 60, 2, 25.0, 0.02], ["wall_hit", 4, 60, 3, 80.0, 0.06], ["wall_break", 3, 80, 7, 160.0, 0.05],
+	["horde_howl", 1, 8000, 4, 330.0, 0.06], ["horde_close", 1, 20000, 10, 260.0, 0.02], ["front_", 1, 900, 10, 100.0, 0.0], ["act_rise", 1, 3000, 10, 100.0, 0.0], ["dawn_", 1, 500, 10, 900.0, 0.0],
+	["gun_sub", 2, 90, 7, 90.0, 0.02], ["minigun_spinup", 1, 250, 8, 60.0, 0.0], ["minigun_spindown", 1, 250, 8, 60.0, 0.0], ["gun_", 2, 70, 7, 90.0, 0.03], ["kill_confirm", 2, 110, 8, 60.0, 0.0], ["kill_crowd", 1, 350, 8, 60.0, 0.04], ["kill_streak", 2, 200, 8, 60.0, 0.0], ["heartbeat", 1, 300, 9, 60.0, 0.0], ["critical", 1, 2000, 10, 60.0, 0.0], ["upgrade", 1, 100, 9, 60.0, 0.0],
+	["fire_", 5, 28, 8, 150.0, 0.02], ["reload", 2, 80, 6, 25.0, 0.02], ["hit_head", 2, 90, 6, 60.0, 0.0],
+	["hit_", 2, 90, 4, 60.0, 0.05], ["kill_pop_big", 2, 180, 5, 120.0, 0.05], ["kill_pop", 3, 110, 3, 70.0, 0.07],
+	["explosion_big", 2, 220, 9, 420.0, 0.05], ["explosion_medium", 2, 180, 8, 260.0, 0.05], ["explosion_", 2, 150, 7, 190.0, 0.05],
+	["turret_bullet", 3, 130, 2, 75.0, 0.05], ["turret_shell", 2, 200, 4, 220.0, 0.05], ["turret_rail", 3, 60, 4, 170.0, 0.04], ["turret_", 3, 120, 2, 85.0, 0.05],
+	["artillery", 3, 120, 4, 160.0, 0.05], ["groan_apex", 2, 400, 5, 120.0, 0.05], ["groan_", 2, 600, 1, 45.0, 0.07],
+	["zombie_", 2, 350, 1, 45.0, 0.07], ["horde_roar", 1, 6000, 8, 300.0, 0.03], ["coin", 3, 80, 5, 60.0, 0.0],
+	["footstep", 3, 60, 2, 25.0, 0.02], ["wall_hit", 2, 160, 3, 60.0, 0.06], ["wall_break", 2, 250, 7, 130.0, 0.05],
 	["alarm", 1, 2500, 10, 500.0, 0.0], ["siren_", 2, 200, 10, 900.0, 0.0],
-	["colossus_", 3, 110, 10, 900.0, 0.03], ["miniboss", 3, 150, 10, 500.0, 0.03], ["boss", 2, 200, 10, 900.0, 0.0],
+	["colossus_step", 2, 350, 8, 160.0, 0.03], ["colossus_", 2, 200, 10, 900.0, 0.03], ["miniboss", 3, 150, 10, 500.0, 0.03], ["boss", 2, 200, 10, 900.0, 0.0],
 	["orbital", 2, 300, 9, 500.0, 0.0], ["rib_open", 1, 500, 10, 900.0, 0.0], ["herald", 2, 300, 7, 200.0, 0.02], ["shield", 3, 90, 5, 120.0, 0.0], ["build_upgrade", 4, 30, 5, 90.0, 0.0], ["build_sell", 4, 30, 5, 90.0, 0.0], ["harvest", 4, 30, 5, 90.0, 0.0],
 	["victory", 1, 4000, 10, 100.0, 0.0], ["defeat", 1, 4000, 10, 100.0, 0.0], ["milestone", 1, 600, 10, 100.0, 0.0],
 	["ui_", 4, 16, 9, 100.0, 0.02], ["thunder", 2, 300, 4, 900.0, 0.05], ["drone_", 3, 60, 1, 40.0, 0.04], ["soldier_", 3, 60, 2, 60.0, 0.05],
@@ -46,7 +66,8 @@ const OWN: Array[String] = ["fire_", "gun_", "minigun", "hit_", "kill_confirm", 
 ## The Siren's own noises follow its slider like the song does. When it blows up, that is an explosion like any other.
 const NOT_SIREN: Array[String] = ["siren_explode"]
 ## Lifts the blasts back to where they were beside the battle when they still sat on the effects bus.
-const HORN_UP := 3.0
+const HORN_UP := 0.0
+const OVER := {&"SFX": 6.0, &"Guns": 5.0, &"UI": 2.0}
 ## Seconds before the same warning is written on screen again.
 const WARN_GAP := 30.0
 ## Warnings push the battle, the music and the siren down for as long as they sound.
@@ -151,7 +172,7 @@ var _layer := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var _later: Array[Array] = []                # [seconds left, Callable]
 # The crowd by bearing (north, east, south, west of the listener), so the hill and an all-round siege both sound right.
 var _run := PackedFloat32Array([0, 0, 0, 0]); var _near_was := PackedFloat32Array([0, 0, 0, 0])
-var _rumble := 0.0; var _far_pos := Vector3.ZERO; var _howl_t := 6.0; var _close_cd := 0.0; var _surge_cd := 0.0
+var _rumble := 0.0; var _far_pos := Vector3.ZERO; var _howl_t := 40.0; var _close_cd := 0.0; var _surge_cd := 0.0
 var _base: Object; var _base_t := 0.0; var _area := -1; var _area_new := -1; var _area_t := 0.0
 
 # ---------------------------------------------------------------- public
@@ -161,6 +182,7 @@ func play(sound: StringName, volume_db := 0.0, pitch := 1.0) -> void:
 	if a: sound = a[0]; volume_db += a[1]; pitch *= a[2]
 	var s: Snd = _snd.get(sound)
 	if s == null: return
+	if _too_soon(sound): return
 	if s.loop: _keep(s, null, volume_db, pitch); return
 	if sound == &"coin": _coin_heat += 1.0
 	var now := Time.get_ticks_msec()
@@ -176,6 +198,7 @@ func play_at(sound: StringName, pos: Vector3, volume_db := 0.0, pitch := 1.0) ->
 	if s == null:
 		if sound.begins_with("shot_"): play_at(StringName("fire_" + sound.trim_prefix("shot_")), pos, volume_db, pitch)
 		return
+	if _too_soon(sound): return
 	if s.loop: _keep(s, pos, volume_db, pitch); return
 	if sound == &"coin": _coin_heat += 1.0
 	var now := Time.get_ticks_msec()
@@ -289,8 +312,8 @@ func _make_buses() -> void:
 	_mono = AudioEffectStereoEnhance.new(); _mono.pan_pullout = 0.0
 	_fx(&"Master", [_mono, _limiter(-0.8, 0.12)])
 	var r := AudioEffectReverb.new(); r.room_size = 0.32; r.damping = 0.75; r.wet = 0.06; r.dry = 1.0; r.predelay_msec = 22.0; r.predelay_feedback = 0.1; r.hipass = 0.15
-	_fx(&"SFX", [_squeeze(-11.0, 3.0, 3.5, 1500.0, 140.0), r, _squeeze(-20.0, 1.6, 0.0, 2000.0, 160.0, &"Guns"), _squeeze(-26.0, 2.0, 0.0, 5000.0, 400.0, &"Alerts"), _limiter(-5.0, 0.08)])
-	_fx(&"Guns", [_squeeze(-10.0, 2.0, 2.0, 4000.0, 90.0), _limiter(-3.0, 0.06)])
+	_fx(&"SFX", [_squeeze(-24.0, 3.0, 0.0, 1500.0, 220.0), r, _squeeze(-20.0, 1.6, 0.0, 2000.0, 160.0, &"Guns"), _squeeze(-26.0, 2.0, 0.0, 5000.0, 400.0, &"Alerts"), _limiter(-5.0, 0.08)])
+	_fx(&"Guns", [_squeeze(-24.0, 2.5, 0.0, 3000.0, 160.0), _limiter(-3.0, 0.06)])
 	_fx(&"Alerts", [_limiter(-3.0, 0.1)])
 	_fx(&"Voice", [_limiter(-4.0, 0.08)])   # the beans' chat, see BeanVoice
 	_fx(&"Horn", [_cliffs(), _valley(), _squeeze(-28.0, 2.0, 0.0, 5000.0, 500.0, &"Alerts"), _limiter(-3.0, 0.1)])
@@ -342,7 +365,8 @@ func _set_bus(n: StringName, v: float, off := 0.0) -> void:
 
 func _volumes() -> void:
 	_set_bus(&"Master", _level("master")); _set_bus(&"Alerts", _level("alerts")); _set_bus(&"Voice", _level("voice")); _set_bus(&"Horn", _level("siren_comfort"), HORN_UP)
-	for n: StringName in [&"SFX", &"Guns", &"UI", &"Ambience"]: _set_bus(n, _level("sfx"))
+	# The files are very soft (SOFT.md). This sets them against the music: heard when you listen for them, about ten below it.
+	for n: StringName in [&"SFX", &"Guns", &"UI", &"Ambience"]: _set_bus(n, _level("sfx"), OVER.get(n, 0.0))
 	_mix_buses()
 
 func _mix_buses() -> void:
@@ -404,7 +428,8 @@ func _start(s: Snd, pool: Pool, now: int, vol: float, pitch: float, pos: Vector3
 	if s.name == &"coin": pitch = _coin_pitch(now); vol -= clampf(_coin_heat * 0.12, 0.0, 6.0)
 	elif s.jitter > 0.0: pitch *= 1.0 + dice.randf_range(-s.jitter, s.jitter)
 	# Voices we refused add a little weight to the one that speaks: 500 pops sound bigger than 5.
-	if s.skipped > 0: vol += minf(log(1.0 + s.skipped) * 0.9, 3.5); s.skipped = 0
+	if s.skipped > 0: vol += minf(log(1.0 + s.skipped) * 0.3, 1.0); s.skipped = 0
+	if vol > 0.0: vol = minf(vol * LIFT, LIFT_MOST)
 	s.last = now; s.last_d = d; s.last_var = v
 	if pool == _p2: s.last_own = now
 	_budget -= 1
@@ -418,7 +443,7 @@ func _start(s: Snd, pool: Pool, now: int, vol: float, pitch: float, pos: Vector3
 		p.stream = st; p.volume_db = vol; p.max_db = clampf(vol, -24.0, 6.0); p.pitch_scale = maxf(pitch, 0.05)
 		p.unit_size = s.reach * 0.13; p.max_distance = s.reach * 1.3; p.position = pos; p.bus = _bus_of(s, true); p.play()
 	var du = DUCKS.get(s.name)
-	if du: duck(du[0] * (1.0 - 0.8 * clampf(d / s.reach, 0.0, 1.0)), du[1])
+	if du: duck(du[0] * DIP * (1.0 - 0.8 * clampf(d / s.reach, 0.0, 1.0)), du[1])
 	if (s.name == &"fire_minigun" or s.name == &"fire_laserchain") and _snd.has(&"minigun_spin"): _keep(_snd[&"minigun_spin"], pos if pool == _p3 else null, 0.0, 1.0, 350)
 
 func _bus_of(s: Snd, spatial: bool) -> StringName:
@@ -789,9 +814,9 @@ func _tick_world(dt: float) -> void:
 		loop_start("~horde", &"horde_loop", _ear + c / m, lerpf(-16.0, 1.0, sqrt(clampf(n / 150.0, 0.0, 1.0))) - (9.0 if h.relaxed else 0.0))
 	if n == 0 or _groan_t > 0.0: return
 	var id := ids[dice.randi() % n]; var t := h.tier[id]
-	if h.relaxed: play_at(&"zombie_calm", h.pos_of(id)); _groan_t = dice.randf_range(2.5, 6.0); return
+	if h.relaxed: play_at(&"zombie_calm", h.pos_of(id)); _groan_t = dice.randf_range(6.0, 14.0); return
 	play_at(&"zombie_alert" if dice.randf() < 0.15 else StringName("groan_" + DB.tiers[t].id), h.pos_of(id) + Vector3.UP * 1.2)
-	_groan_t = dice.randf_range(0.35, 1.1) * lerpf(2.2, 1.0, clampf(n / 40.0, 0.0, 1.0))
+	_groan_t = dice.randf_range(1.5, 4.0) * lerpf(2.2, 1.0, clampf(n / 40.0, 0.0, 1.0))
 
 ## Kills pop even if nobody calls play_at(&"kill_pop"). Steps aside as soon as somebody does.
 func _auto_pops(h: HordeManager) -> void:
@@ -852,17 +877,18 @@ func _tick_crowd(h: HordeManager) -> void:
 			loop_start("~run%d" % q, &"stampede_loop", mid[q] / run[q], lerpf(-20.0, 1.0, size) + lerpf(-5.0, 0.0, close), lerpf(0.9, 1.06, close))
 			shake = maxf(shake, size * close)
 		# Only a crowd that was not there a moment ago is news.
-		if near[q] >= 10.0 and _near_was[q] < 3.0 and _close_cd <= 0.0: _close_cd = 45.0; play_at(&"horde_close", edge[q] / near[q] + Vector3.UP * 2.0, 2.0); _warn(&"close", edge[q] / near[q])
+		if near[q] >= 10.0 and _near_was[q] < 3.0 and _close_cd <= 0.0: _close_cd = 90.0; play_at(&"horde_close", edge[q] / near[q] + Vector3.UP * 2.0, -2.0); _warn(&"close", edge[q] / near[q])
 		_near_was[q] = near[q]
 	_rumble = lerpf(_rumble, shake, 0.4)
 	if all < 5.0: loop_stop("~far"); return
 	var c: Vector3 = all_mid[busiest] / all_at[busiest]
 	_far_pos = c if _far_pos == Vector3.ZERO else _far_pos.lerp(c, 0.25)
 	loop_start("~far", &"horde_far", _far_pos, lerpf(-17.0, -1.0, sqrt(clampf(all / 1500.0, 0.0, 1.0))))
-	if _howl_t <= 0.0 and caller != Vector3.INF: _howl_t = dice.randf_range(4.0, 11.0); play_at(&"horde_howl", caller + Vector3.UP * 2.0, 2.0)
+	# A far howl now and then, not a choir (it was every 4 to 11 seconds).
+	if _howl_t <= 0.0 and caller != Vector3.INF: _howl_t = dice.randf_range(100.0, 180.0); play_at(&"horde_howl", caller + Vector3.UP * 2.0, -4.0)
 
-## The alarm is for a building that is nearly gone, never for a hit (user). It rings once for each, and not again within three quarters of a minute, whatever else falls.
-const ALARM_GAP := 45.0
+## The alarm is for a building that is nearly gone, never for a hit (user). It rings once for each, and not again within a minute and a half, whatever else falls.
+const ALARM_GAP := 90.0
 var _alarm_ms := -1000000
 func base_alarm(at: Vector3) -> void:
 	var now := Time.get_ticks_msec()
@@ -871,7 +897,7 @@ func base_alarm(at: Vector3) -> void:
 
 func _on_surge() -> void:
 	if _surge_cd > 0.0 or not GameState.active() or _far_pos == Vector3.ZERO: return
-	_surge_cd = 28.0; play_at(&"horde_roar", _far_pos, -1.0); _warn(&"surge", _far_pos)
+	_surge_cd = 28.0; _warn(&"surge", _far_pos)
 
 ## The visible half of a warning, an arrow around the crosshair. Off in the finale, where the boss bar owns the top of the screen and everything is close.
 func _warn(what: StringName, at: Vector3) -> void:

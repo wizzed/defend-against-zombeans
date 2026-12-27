@@ -700,7 +700,7 @@ func _heart(dt: float) -> void:
 	_safe_t -= dt; _slip_t -= dt; _brace_t -= dt; _brace_cd -= dt; _ache_t -= dt; _beat_t -= dt
 	var f := weakness()
 	if f <= 0.0 or _beat_t > 0.0 or not can_act() or left_alone() or not GameState.active(): return
-	_beat_t = lerpf(1.15, 0.5, f); Audio.play(&"heartbeat", lerpf(-12.0, 0.0, f), lerpf(0.95, 1.1, f))
+	_beat_t = lerpf(1.15, 0.5, f); Audio.play(&"heartbeat", lerpf(-6.0, 0.0, f), lerpf(0.95, 1.1, f))
 
 func _nearest_threat() -> Vector3:
 	if Game.horde:

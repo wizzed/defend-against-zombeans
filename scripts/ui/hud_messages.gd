@@ -72,7 +72,7 @@ func toast(t: String, col: Color, pri := -1) -> void:
 
 ## Big ribbon in the upper middle, most important first. pri -1 looks the headline up in PRI.
 ## sound plays when it appears; &"" for moments that already have their own.
-func banner(head: String, sub := "", col := UI.GOLD, glyph := "", pri := -1, sound := &"milestone") -> void:
+func banner(head: String, sub := "", col := UI.GOLD, glyph := "", pri := -1, sound := &"") -> void:
 	if pri < 0: pri = PRI.get(head, 2)
 	var b := {"head": head, "sub": sub, "col": col, "g": glyph, "t": 0.0, "pri": pri, "age": 0.0, "snd": sound}
 	for q in _queue:

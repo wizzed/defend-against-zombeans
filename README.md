@@ -13,7 +13,7 @@
   - `Volume = 10% → MAX` → faster spawns, denser hordes, louder shockwave rings.
   - **5 Horn Frequency Channels** → unlock and blend zombean tiers (`100/0 → 90/10 → 80/20…`) right on the Siren console.
   - **Upgradeable (`Lv.1 → Lv.6`)** → physically grows taller with more megaphone cones, higher volume cap, and farther pull range.
-- **One zombean is one kill** — always. No packs, no multipliers: a million kills is a million bodies, with thousands on the field at once.
+- **Bigger zombeans count for more** — a Shambler is 1 kill, a Runner 2, a Bloater 3, an Armored Heavy 5, an Apex 10, and coins and experience grow with it. Turning up the dangerous channels is the fast way through.
 - **They hunt you** — zombeans go for the player before the village, tear down whatever you hide behind, and the closer you get to their portal, the more of them come.
 - **Emergency stop** — one key cuts the Siren. Clear your base and the rest fall asleep, until somebody steps outside.
 - **Two maps, your choice at the start:**

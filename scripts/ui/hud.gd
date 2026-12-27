@@ -97,7 +97,7 @@ func prompt(text: String) -> void:
 	reticle.prompt_text = text
 ## pri: 1 trivia, 2 news, 4-5 the front line, 8 the endgame's big event, 9+ the finale (cuts in). -1 looks the headline up.
 ## sound: &"" when the moment already has its own.
-func banner(head: String, sub := "", color := UI.GOLD, glyph := "", pri := -1, sound := &"milestone") -> void: if messages: messages.banner(head, sub, color, glyph, pri, sound)
+func banner(head: String, sub := "", color := UI.GOLD, glyph := "", pri := -1, sound := &"") -> void: if messages: messages.banner(head, sub, color, glyph, pri, sound)
 ## The run did not start here (late join, loaded save): what is already done is not news.
 func catch_up() -> void:
 	messages.catch_up(); front.settle(); auto.catch_up(); show_.settle()

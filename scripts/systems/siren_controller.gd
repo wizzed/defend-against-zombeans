@@ -232,18 +232,20 @@ func note_hall_damage() -> void: _hall_hurt = 0.0
 # ---------------------------------------------------------------- what a setting would bring
 
 ## The console asks this about what somebody is about to set, so nothing here reads the dial itself.
-## Zombeans a second once the horde has caught up with that setting, not the ramp on the way there.
-func due(v: int, m: PackedInt32Array, over: bool) -> float:
+## Kills a second with that setting. Bigger ones are several each.
+func due(v: int, m: PackedInt32Array, over: bool) -> float: return bodies(v, m, over) * HordeManager.kills_in(Array(SeedTwist.crowd(m)))
+## Zombeans a second with it, every one that stands for several counted as that many of its kind.
+func bodies(v: int, m: PackedInt32Array, over: bool) -> float:
 	if v <= 0 or dead: return 0.0
 	var d := Game.director; var more := 1.0
 	# The director answers for the dial as it stands. The end of the scale has a flood of its own.
 	if d: more = d.supply() * d.flood * (WaveDirector.FLOOD if v >= cap() else 1.0) / (WaveDirector.FLOOD if d.full else 1.0)
 	return WaveDirector.kills_per_second(v, level, SeedTwist.crowd(m)) * call_mult(over) * more
-## Coins of an average one of them.
+## Coins of an average kill.
 func due_usd(v: int, m: PackedInt32Array, over: bool) -> float:
 	var c := SeedTwist.crowd(m); var usd := 0.0
-	for t in 5: usd += c[t] * 0.01 * float(DB.tiers[t].usd)
-	return usd * usd_mult(v, over)
+	for t in 5: usd += c[t] * 0.01 * float(DB.tiers[t].usd) * HordeManager.KILLS[t]
+	return usd / HordeManager.kills_in(Array(c)) * usd_mult(v, over)
 
 enum Risk { QUIET, STEADY, BUSY, DANGEROUS }
 const RISK: Array[String] = ["Quiet", "Steady", "Busy", "Dangerous"]
@@ -257,7 +259,7 @@ func risk(v: int, m: PackedInt32Array, over: bool) -> Risk:
 	return RISK_AT.filter(func(at: float) -> bool: return k >= at).size() as Risk
 ## Health that walks in every second over the health the village can shoot away in that time.
 func strain(v: int, m: PackedInt32Array, over: bool) -> float:
-	var n := due(v, m, over)
+	var n := bodies(v, m, over)
 	if n <= 0.0 or Game.horde == null: return 0.0
 	var c := SeedTwist.crowd(m); var hp := 0.0
 	for t in 5: if c[t] > 0: hp += c[t] * 0.01 * Game.horde.birth_hp(t) / (1.0 - DB.tiers[t].armor)
@@ -522,7 +524,7 @@ func _hints(dt: float) -> void:
 	var p := Game.player
 	if p == null or Game.hud == null or Game.horde == null: return
 	if relaxed and Game.horde.stirred > (Game.elites.left() if Game.elites else 0) and _stir_t <= 0.0 and Game.build and Game.build.border_distance(p.global_position) > 0.0:
-		_stir_t = 25.0; Game.hud.toast("You are outside. Sleepers near you wake up", Color("#e8423a")); Audio.play(&"horde_howl")
+		_stir_t = 25.0; Game.hud.toast("You are outside. Sleepers near you wake up", Color("#e8423a"))
 	if not relaxed and volume > 0 and _hall_hurt < 0.5 and _help_t <= 0.0:
 		_help_t = 60.0; Game.hud.toast("Town Hall under attack! Too many? %s" % HudStatus.stop_text(), Color("#e8423a"))
 

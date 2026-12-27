@@ -133,11 +133,11 @@ func ev_clock(running: bool, k: int, left_t: float) -> void:
 	# Two clocks that agree are left alone, or the bar would twitch.
 	if absf(t - left_t) > 0.7: t = left_t
 func ev_warn(k: int) -> void:
-	_said = true; warned.emit(k); Audio.play(&"herald_horn", 2.0, 1.15)
+	_said = true; warned.emit(k)
 	if Game.hud: Game.hud.banner("ELITES IN %d" % roundi(t), "%s are on their way" % title(k), RED, "crown", 4)
 func ev_squad(k: int, count_: int, bearing: float, stand: float) -> void:
 	n = k + 1; tough = stand; t = every(); _said = false; arrived.emit(k)
-	Audio.play(&"horde_howl", 3.0); Audio.play(&"herald_horn", 3.0, 0.9)
+	Audio.play(&"herald_horn", 0.0, 0.9)
 	if Game.hud: Game.hud.banner(title(k).to_upper(), "%d elites. Good gold on every head" % count_, GOLD, "crown", 5)
 	if Game.director: Game.director.front_opened.emit(bearing, false)
 func ev_health(ids: PackedInt32Array, part: PackedFloat32Array) -> void:

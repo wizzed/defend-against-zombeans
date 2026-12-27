@@ -285,7 +285,7 @@ func power(off: Array[Building], on: Array[Building]) -> void:
 	for b in off + on: _shade(b)
 	_near.clear(); _t_near = 0.0
 	if sys._quiet or RunSave.loading: return
-	if not off.is_empty(): Audio.play_at(&"siren_shift", off[0].position, -4.0, 0.8)
+	if not off.is_empty(): Audio.play_at(&"siren_shift", off[0].position, -8.0, 0.8)
 	elif not on.is_empty(): Audio.play_at(&"build_upgrade", on[0].position)
 var _signs: MultiMesh
 ## A bolt that blinks over every machine without power.

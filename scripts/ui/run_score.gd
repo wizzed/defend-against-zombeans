@@ -3,7 +3,8 @@ class_name RunScore
 ## still wins, but far down the list. Kills are points, a kill by a player ten times one by the village, and three things multiply them.
 const HAND := 10.0
 const VILLAGE := 1.0
-const TIER: Array[float] = [1.0, 2.0, 4.0, 8.0, 16.0]
+## A kill of each kind. Bigger ones are several kills (HordeManager.KILLS), so this grows slower than what a whole one is worth.
+const TIER: Array[float] = [1.0, 1.25, 1.5, 1.75, 2.0]
 const GRADE: Array[float] = [1.0, 2.0, 4.0]
 ## Points for a whole goal of Shamblers shot by hand would be ten a kill: shown a tenth of that, or nobody could read them.
 const SHOWN := 0.1

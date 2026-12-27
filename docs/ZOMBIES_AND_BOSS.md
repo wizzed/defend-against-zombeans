@@ -16,7 +16,7 @@ Players unlock higher channels on the **Master Siren Console** and shift the **1
 | **T4** | Ch.4 — *Industrial Steel Klaxon* | **Armored Heavy** | `560` *(40% armor)* | `3.2 m/s` | `65` | **`$220`**, 6% lucky | Blue-steel helmet + shoulder plates. Shrugs off light guns; rewards Acid, Sniper, Tesla, Heavy Barracks. |
 | **T5** | Ch.5 — *Sub-Bass Doom Pulse* | **Apex Juggernaut** | `2,200` | `3.9 m/s` | `160` | **`$700`**, 8% lucky | Towering horned crimson brute. Mini-boss energy — shakes ground & pays best. |
 
-*(Each zombie always counts as **1 base kill** — keeping the 1,000,000 goal pure and transparent!)*
+*(Kills by tier, `HordeManager.KILLS`: **1, 2, 3, 5, 10**. Coins and experience are multiplied by the same number. Owner, December 2026: one each took too long.)*
 
 ---
 
@@ -100,7 +100,7 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 1. **GPU-Instanced `MultiMeshInstance3D` Horde Renderer:**
    - Individual zombies are pure lightweight data structs in a flat pool array (`pos, vel, hp, tier, anim_phase`) — **no `CharacterBody3D` node per zombie!**
    - Up to **`2,500` live 3D zombies** render simultaneously in **just 5 draw calls** (1 MultiMesh per tier T1–T5!).
-2. **One zombie is one kill. Always.** There are no packs and no option for them. The kill counter rips upward because thousands of real bodies are on the field: up to 7,400 alive at once, 500 to 1,000+ falling every second after the Dawn Engine lights.
+2. **Bigger ones are several kills:** 1, 2, 3, 5 and 10 by tier. The kill counter rips upward because thousands of real bodies are on the field: up to 7,400 alive at once, 500 to 1,000+ falling every second after the Dawn Engine lights.
 3. **They hunt you first.** A zombie notices a player from 40 m, or from 75 m once the player is outside the base, and goes for them before the village. Whatever stands in between, like a tower you hide behind, gets torn down first.
    They run at 150% speed near their own portal and slow down evenly to a normal walk by the time they reach your base.
 4. **The portal smells you.** The closer a player is to the enemy gate, the more the Siren calls: up to +50%, so 100% becomes 150% right at the portal. On Surrounded it grows with the distance from the base.

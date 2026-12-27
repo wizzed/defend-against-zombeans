@@ -192,7 +192,7 @@ func earn(h: HordeManager, i: int, src: int) -> void:
 	if not learning() or not GameState.active(): return
 	var peer := h.last_hit[i]; var by := XP_VILLAGE * mult(&"xp_village")
 	if src == HordeManager.Src.PLAYER and peer > 0: by = bounty_worth(_streak(peer, h.many[i]))
-	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * h.many[i] * by * mult(&"xp")
+	GameState.xp += xp_of(h, h.tier[i], h.grade(i)) * h.many[i] * HordeManager.KILLS[h.tier[i]] * by * mult(&"xp")
 ## Host: a boss is worth half a level.
 func boss_down() -> void:
 	# Half a level of thirty, whatever the last one is.

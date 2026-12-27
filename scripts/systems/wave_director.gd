@@ -2,7 +2,7 @@ class_name WaveDirector extends Node
 ## Turns siren volume and mix into marching columns out of the Dread Gate, drives Spitters, triggers mini-bosses.
 ## Host only: clients receive zombies through the horde sync and orbs through ev_orbs.
 ##
-## The unit of account is the spawn point: a Shambler costs 1, an Apex 6. One zombie is one kill, always.
+## The unit of account is the spawn point: a Shambler costs 1, an Apex 6. Rates here are zombeans; the kills in one: HordeManager.KILLS.
 ## CURVE gives kills per second for the mix a sensible player runs at that volume; other
 ## mixes trade bodies for money. Balance it with tools/sim/curve.tscn.
 signal front_opened(bearing: float, lure: bool)
@@ -69,7 +69,7 @@ var _pinned := 0
 var spawned_bodies := 0
 ## How many a second really came lately (host), for a console that promises no more than it gives.
 var real := 0.0
-var _real_n := 0
+var _called := 0
 var _real_t := 0.0
 var _tide_t := 0.0
 var _was_surge := false
@@ -126,7 +126,7 @@ static func mean_cost(mix: PackedInt32Array) -> float:
 ## Spawn points per second for this mix.
 static func points_per_second(v: float, level: int, mix: PackedInt32Array) -> float: return kills_per_second(v, level, mix) * mean_cost(mix)
 
-## Average kills per second walking in, before anybody shoots.
+## Average zombeans per second walking in, before anybody shoots. In kills it is more, see SirenController.due().
 ## A taller tower calls a little better at the same volume.
 static func kills_per_second(v: float, level: int, mix: PackedInt32Array) -> float:
 	if v <= 0.0: return 0.0
@@ -180,7 +180,7 @@ func _physics_process(dt: float) -> void:
 	_fly_orbs(dt); _hiss(dt); _announce_rise(); land_z = _land_line()
 	if not Net.is_host() or Game.horde == null or Game.siren == null: return
 	_real_t += dt
-	if _real_t >= 2.0: real = lerpf(real, (spawned_bodies - _real_n) / _real_t, 0.4); _real_n = spawned_bodies; _real_t = 0.0
+	if _real_t >= 2.0: real = lerpf(real, _called / _real_t, 0.4); _called = 0; _real_t = 0.0
 	_lure_t -= dt
 	if _lure_t <= 0.0: _lure_t = 1.0; _read_lures()
 	_drive_spitters(dt)
@@ -349,7 +349,7 @@ func _rank(f: Dictionary, v: float, mix: PackedInt32Array) -> void:
 		for k in 5: _owed[k] += mix[k] * 0.01
 		_owed[t] -= 1.0
 		var w := floori(_worth) + int(rng.randf() < fposmod(_worth, 1.0)); h.bundle(id, w)
-		spawned_bodies += w
+		spawned_bodies += w; _called += w * HordeManager.KILLS[t]
 
 func _roll_tier(mix: PackedInt32Array) -> int:
 	var x := rng.randi() % 100
@@ -483,7 +483,7 @@ func call_stampede() -> void:
 	Net.broadcast(&"director", &"ev_stampede", [_bearing(best)])
 func _bearing(f: Dictionary) -> float: return f.a if f.has("a") else atan2(f.x, Terrain.GATE_Z)
 func ev_stampede(bearing: float) -> void:
-	Audio.play(&"horde_howl", 4.0); Audio.play(&"herald_horn", 4.0)
+	Audio.play(&"herald_horn")
 	if Game.hud: Game.hud.banner("STAMPEDE", "They all come down one road", Color("#e8423a"), "horn")
 	front_opened.emit(bearing, false)
 

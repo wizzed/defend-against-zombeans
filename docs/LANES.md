@@ -16,7 +16,7 @@ An outside critique is being worked through. Reports: `shots/critics/<slug>.md`.
 | Lead | everything else |
 
 ## Owner's rules that stay
-One zombie is one kill. Pistols never need ammo. Zombies hunt the player first. Portal danger up to +50%. The emergency stop (`X`, hold the Siren button on a controller) works in every state. Sleepers wake when a player leaves the base. 20% gold for sleepers shot from inside. AFK wins once the village is automated; playing wins faster.
+Bigger zombies are several kills (1, 2, 3, 5, 10). Pistols never need ammo. Zombies hunt the player first. Portal danger up to +50%. The emergency stop (`X`, hold the Siren button on a controller) works in every state. Sleepers wake when a player leaves the base. 20% gold for sleepers shot from inside. AFK wins once the village is automated; playing wins faster.
 
 ## Words (use these two everywhere on screen)
 **base** (inside the border) and **outside**. Not: safe zone, border, zone, ground, village edge.

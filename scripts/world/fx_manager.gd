@@ -219,7 +219,7 @@ func explosion(pos: Vector3, radius: float, kind: StringName = &"fire", glare :=
 
 func zombie_death(tier: int, pos: Vector3, vel: Vector3) -> void:
 	if _far(pos, 190.0): return
-	Audio.play_at(&"kill_pop_big" if tier >= 2 else &"kill_pop", pos)
+	Audio.play_at(&"kill_pop_big" if tier >= 2 else &"kill_pop", pos, -2.5)
 	var s := minf(_tier_size[tier], 2.3)
 	if _hidden(pos): return
 	var c := _tier_col[tier]

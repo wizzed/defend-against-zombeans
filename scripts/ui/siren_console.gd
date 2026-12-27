@@ -438,10 +438,10 @@ func _draw_lever(ci: RID, s: SirenController) -> void:
 
 static func odds(p: float) -> String: return ("%.1f" % (p * 100.0)).trim_suffix(".0") + "%"
 ## Why a higher horn is worth it: what each of them pays, and how often one pays five times that.
-func _draw_drops(ci: RID, x: float, d: ZombieTierData, open: bool) -> void:
-	var c := UI.CREAM if open else UI.CREAM_3; var y := 386.0
-	for l: Array in [["usd", UI.GOLD, UI.commas(int(d.usd))], ["star", UI.GOLD, odds(d.lucky * Boons.mult(&"lucky"))]]:
-		Glyphs.draw(ci, l[0], Vector2(x + 30, y), 27, l[1], 2.5); UI.text(ci, Vector2(x + 50, y), l[2], 24, c, 0, UI.black); y += 31.0
+func _draw_drops(ci: RID, x: float, d: ZombieTierData, open: bool, t: int) -> void:
+	var c := UI.CREAM if open else UI.CREAM_3; var y := 377.0; var n := HordeManager.KILLS[t]
+	for l: Array in [["skull", UI.CREAM, "%d kill%s" % [n, "" if n == 1 else "s"]], ["usd", UI.GOLD, UI.commas(int(d.usd) * n)], ["star", UI.GOLD, odds(d.lucky * Boons.mult(&"lucky"))]]:
+		Glyphs.draw(ci, l[0], Vector2(x + 28, y), 23, l[1], 2.5); UI.text(ci, Vector2(x + 46, y), l[2], 21, c, 0, UI.black); y += 25.0
 
 func _draw_columns(ci: RID, s: SirenController) -> void:
 	var mix := _shares()
@@ -456,7 +456,7 @@ func _draw_columns(ci: RID, s: SirenController) -> void:
 		else: UI.circle(ci, Vector2(mid, 288), 44, UI.INK); UI.circle(ci, Vector2(mid, 288), 37, UI.PLUM_3); UI.tier(ci, t, Vector2(mid, 288), 42, 3.0, true)
 		UI.text(ci, Vector2(mid, 350), d.name if d.name.length() < 11 else String(d.name).get_slice(" ", 1), 21, UI.CREAM if open else UI.MUTE, 1, UI.black)
 		if GameState.giants(): UI.text(ci, Vector2(mid, 242), "Tier %d, %d, %d" % [t + 1, t + 6, t + 11], 16, UI.CREAM_2 if open else UI.MUTE, 1, UI.black)
-		_draw_drops(ci, x, d, open)
+		_draw_drops(ci, x, d, open, t)
 		if not open:
 			Glyphs.draw(ci, "lock", Vector2(mid, 476), 54, UI.GOLD if t == s.unlocked else UI.PLUM_3, 5)
 			if t == s.unlocked:

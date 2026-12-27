@@ -54,7 +54,6 @@ func _process(dt: float) -> void:
 	# A loaded run, a late join or a fresh one jumps by more than a step or two: no cheer for that.
 	if st > _step and _step >= 0 and st - _step < 4 and st < 100:
 		_cheer_big = st / 10 > _step / 10; _cheer = 1.0; _kick.y += 5.0 if _cheer_big else 2.5
-		if _cheer_big: Audio.play(&"milestone", -8.0)
 	_step = st; _cheer = maxf(0.0, _cheer - dt * (0.5 if _cheer_big else 1.1))
 	_kick = UI.spring(_kick, 0.0, dt, 300, 14)
 	_kps = lerpf(_kps, GameState.kps, 1.0 - exp(-dt * 4.0))
