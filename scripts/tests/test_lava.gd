@@ -67,7 +67,11 @@ func play() -> void:
 	check(bursts == 1, "skipping four marks: %d burst" % bursts); check(h.var_counts[5] < 300, "of the ordinary size (%d)" % h.var_counts[5])
 	# Its rage: at some moment, never the same, however healthy it is.
 	h.clear(); g.hp = g.max_hp; g._spat = 0; g._rage_t = INF; g.begin_act(&"walk"); await secs(0.3); var at_t := g._rage_t - g._t; check(at_t > 40.0 and at_t < 91.0, "enraged in %.0f s" % at_t); var other := {}; for k in 12: g._rage_t = INF; g._think(0.0); other[roundi(g._rage_t - g._t)] = true
-	check(other.size() > 4, "another moment every time %s" % str(other.keys())); g._rage_t = g._t; await secs(1.0); check(g.phase == 2 and g.hp > g.max_hp * 0.99, "enraged at full health"); await _fight()
+	check(other.size() > 4, "another moment every time %s" % str(other.keys())); g._rage_t = g._t; await secs(1.0); check(g.phase == 2 and g.hp > g.max_hp * 0.99, "enraged at full health"); 
+	# A drop that burnt a soldier used to stop every later one from ending: they burnt on for good.
+	var one := Node3D.new(); var gone := Node3D.new(); add_child(one); LavaRain._burnt[one] = Engine.get_physics_frames() / 60.0 + 1.2; LavaRain._burnt[gone] = 0.0; gone.free()
+	LavaRain.pour(g, g.global_position + Vector3.UP * 20.0, PackedVector2Array([Vector2(60, -60)])); await secs(LavaRain.AIR + 1.5)
+	check(g.get_parent().get_children().filter(func(q: Node) -> bool: return q is LavaRain and q._t > LavaRain.AIR + 0.2).is_empty() and LavaRain._burnt.keys().all(func(k: Variant) -> bool: return typeof(k) != TYPE_OBJECT or is_instance_valid(k)), "a drop ends, soldiers burnt or not"); one.queue_free(); await _fight()
 
 ## Somebody who looks down and runs, 8 m a second, no dash: it can be done.
 func _dodge(g: Colossus) -> void:

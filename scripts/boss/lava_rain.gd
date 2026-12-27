@@ -44,12 +44,15 @@ func _physics_process(dt: float) -> void:
 		if _mm: _draw_at(_t / AIR)
 		return
 	var now := Engine.get_physics_frames() / float(Engine.physics_ticks_per_second); var hurt := {}
-	for id: int in _burnt: if now - float(_burnt[id]) < AGAIN and now >= float(_burnt[id]): hurt[id] = true
+	# Players go by number, soldiers by themselves, and one of those may be gone by now.
+	for id: Variant in _burnt.keys():
+		if (typeof(id) == TYPE_OBJECT and not is_instance_valid(id)) or now < float(_burnt[id]) or now - float(_burnt[id]) >= AGAIN: _burnt.erase(id)
+		else: hurt[id] = true
 	var had := hurt.keys()
 	for k in _to.size():
 		if Game.fx: Game.fx.puff(_to[k] + Vector3.UP * 0.3, Vector3.UP * 2.0, 0.6, Color("#ff7a2e"), 0.35)
 		if is_instance_valid(_boss) and not _boss.dead: _boss.maul(_to[k] + Vector3.UP * 0.6, R, SHARE, hurt); _boss.wreck_area(_to[k], R, 60.0 * _boss.might)
-	for id in hurt: if not id in had: _burnt[id] = now
+	for id: Variant in hurt: if not id in had: _burnt[id] = now
 	# A patter, not a drum roll.
 	_heard += 1
 	if _heard % 3 == 0: Audio.play_at(&"spit_land", _to[0], -2.0, randf_range(0.65, 0.85))
