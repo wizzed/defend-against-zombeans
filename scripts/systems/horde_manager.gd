@@ -96,6 +96,11 @@ var cost := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var attacked := {}
 ## Global speed multiplier for enraged states.
 var haste := 1.0
+## 1: came with a boss or an elite squad, not with the Siren. These walk at a speed of their own, however loud it is and however far
+## from the village. Only the crew's own cards (steady) change it.
+var bossed := PackedByteArray()
+var owned := false
+var steady := 1.0
 ## Damage multiplier against zombies while the Dawn Engine burns. Bosses do not feel it.
 var fury := 1.0
 
@@ -191,7 +196,7 @@ func _enter_tree() -> void: Game.horde = self
 func _ready() -> void:
 	for a in [px, py, pz, vx, vz, hp, spd, phase, flash, scl, hop, slow_t, slow_v, stun_t, burn_t, burn_v, acid_t, acid_v, die_t, fsin, fcos, rise, pose, ready_t, wake_t, bark_t, doze_t, stun_ok, flinch_ok, born]: a.resize(MAX)
 	for a in [tier, variant, bits, cell, hcell, slot, last_hit, _next]: a.resize(MAX)
-	caught.resize(MAX); live.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
+	caught.resize(MAX); live.resize(MAX); bossed.resize(MAX); act.resize(MAX); _lod.resize(MAX); _cruise.resize(MAX); _lit.resize(MAX); pose.fill(1.0)
 	for a in [_head, _count, _stamp, _att_cell]: a.resize(HN * HN)
 	_haste.resize(HN * HN); _dens.resize(FlowField.N * FlowField.N); _head.fill(-1); _spot.resize(FlowField.N * FlowField.N * 4); _firm.resize(FlowField.N * FlowField.N)
 	for i in range(MAX - 1, -1, -1): free_ids.append(i)
@@ -238,6 +243,7 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	if rise[i] > 0.0:
 		stun_t[i] = RISE
 		if risers.size() < 256: risers.append(i)
+	bossed[i] = 1 if owned or g == ELITE else 0
 	act[i] = 0; pose[i] = 1.0; ready_t[i] = 0.0; wake_t[i] = 0.0; bark_t[i] = 0.0; doze_t[i] = 0.0; stun_ok[i] = 0.0; flinch_ok[i] = 0.0; born[i] = maxf(0.0, _t)
 	if not relaxed: bits[i] |= S_AWAKE
 	live[i] = 1; _lit[i] = 0; _lod[i] = HordeView.FAR; _cruise[i] = 0
@@ -1006,7 +1012,7 @@ func _sim(j: int) -> void:
 	var HALF := HordeManager.HALF; var west := Land.west; var east := Land.east
 	var l := lists[t]; var cruise := _cruise; var beat := _beat
 	var block := nav.block; var floors := nav.floors; var beside := nav.beside; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
-	var mad := fury / (1.0 + rage)
+	var mad := fury / (1.0 + rage); var mine := bossed; var even := steady
 	var hmap := nav.height; var border := nav.border; var leap := nav.leap; var dens := _dens
 	var dead := PackedInt32Array(); var atk := PackedInt32Array()
 	var agile: float = [0.20, 0.26, 0.12, 0.12, 0.10][t]
@@ -1075,7 +1081,7 @@ func _sim(j: int) -> void:
 				elif host and a >= 0 and _aw[a] == 1 and d2 < _att_wr[a]: woken.append(i)
 			elif waving and doze_t[i] > 0.0: doze_t[i] -= DT; nohaz = doze_t[i] > 0.0; dozes = true
 			if not nohaz: b |= S_AWAKE
-			var s := spd[i] * _haste[hc] * haste
+			var free := mine[i] == 1; var s := spd[i] * (even if free else _haste[hc] * haste)
 			if slow_t[i] > 0.0: slow_t[i] -= DT; s *= 1.0 - slow_v[i]; b |= S_SLOW
 			if acid_t[i] > 0.0: acid_t[i] -= DT; b |= S_ACID
 			var hurt := 0.0
@@ -1091,7 +1097,7 @@ func _sim(j: int) -> void:
 				hurt *= mad * (1.35 if slow_v[i] >= 0.5 and slow_t[i] > 0.0 else 1.0)
 				hp[i] -= hurt
 				if hp[i] <= 0.0: dead.append(i)
-			if not nohaz: s *= pace[hc]
+			if not nohaz and not free: s *= pace[hc]
 			var chase := false; var by_path := false
 			var still := born[i] <= calm
 			var busy := still or dozes or (off and not nohaz)
@@ -1237,13 +1243,13 @@ func _sim(j: int) -> void:
 
 # ---------------------------------------------------------------- saving (see run_save.gd)
 
-const SAVED: Array[String] = ["px", "py", "pz", "vx", "vz", "hp", "spd", "phase", "scl", "hop", "slow_t", "slow_v", "stun_t", "burn_t", "burn_v", "caught", "acid_t", "acid_v", "fsin", "fcos", "tier", "variant", "bits", "live", "last_hit", "ready_t", "wake_t", "bark_t", "doze_t", "stun_ok", "flinch_ok", "_wave", "_was_off", "born", "halt", "_t"]
+const SAVED: Array[String] = ["px", "py", "pz", "vx", "vz", "hp", "spd", "phase", "scl", "hop", "slow_t", "slow_v", "stun_t", "burn_t", "burn_v", "caught", "acid_t", "acid_v", "fsin", "fcos", "tier", "variant", "bits", "bossed", "live", "last_hit", "ready_t", "wake_t", "bark_t", "doze_t", "stun_ok", "flinch_ok", "_wave", "_was_off", "born", "halt", "_t"]
 
 ## Whole arrays: other systems remember zombies by slot, and copying them costs nothing.
 func save_state() -> Dictionary: return {"max": MAX, "live": live, "by": kills_by, "kind": kills_kind, "met": met, "f": RunSave.pick(self, SAVED)}
 func save_apply(s: Dictionary) -> void:
 	clear()
-	RunSave.put(self, s.f); kills_by = s.by; kills_kind = _no_kills(); var kinds: PackedInt64Array = s.get("kind", kills_kind)
+	bossed.fill(0); RunSave.put(self, s.f); kills_by = s.by; kills_kind = _no_kills(); var kinds: PackedInt64Array = s.get("kind", kills_kind)
 	for k in kinds.size(): kills_kind[k] = kinds[k]
 	met.fill(0)
 	if s.has("met"): met = s.met.duplicate()
@@ -1296,7 +1302,7 @@ static func net_uq(v: int) -> float: return v / _q() - HALF + 6.0
 ## 8 bytes: slot 13b, tier 3b | x 12b, z 12b | variant 3b, grade 2b, stands still for a boss 1b | speed | phase.
 func net_encode_birth(b: PackedByteArray, o: int, i: int) -> void:
 	b.encode_u16(o, i | tier[i] << 13)
-	b.encode_u32(o + 2, net_q(px[i]) | net_q(pz[i]) << 12 | (variant[i] | grade(i) << 3 | int(halted(i)) << 5) << 24)
+	b.encode_u32(o + 2, net_q(px[i]) | net_q(pz[i]) << 12 | (variant[i] | grade(i) << 3 | int(halted(i)) << 5 | bossed[i] << 6) << 24)
 	b[o + 6] = clampi(roundi((spd[i] / _base_speed(i) - 0.8) * 637.5), 0, 255)
 	b[o + 7] = clampi(int(phase[i] * 256.0), 0, 255)
 
@@ -1314,6 +1320,7 @@ func net_apply_birth(b: PackedByteArray, o: int) -> int:
 	_net_apply = false
 	spd[i] = _base_speed(i) * (0.8 + b[o + 6] / 637.5); phase[i] = b[o + 7] / 256.0
 	# Whoever comes in during the last dance has to be told who stands still.
+	if k & 64: bossed[i] = 1
 	if k & 32: halt = maxf(halt, 0.0); born[i] = 0.0
 	elif halt >= 0.0: born[i] = maxf(born[i], halt + DT)
 	_net_ex[i] = 0.0; _net_ez[i] = 0.0

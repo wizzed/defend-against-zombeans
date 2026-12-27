@@ -51,6 +51,7 @@ static func beast() -> BigEnemy:
 	return out
 ## Where to shoot it, by what is open right now. What opens only for a moment goes first.
 static func aim(x: BigEnemy) -> String:
+	if PokerBean.trick(): return "Smallest number = the real one"
 	if x.exposed("Throat"): return "Shoot her throat, now!"
 	if x.exposed("Horn"): return "Shoot the horn, now!"
 	if x.exposed("Lamp"): return "Shoot the lamp, now!"

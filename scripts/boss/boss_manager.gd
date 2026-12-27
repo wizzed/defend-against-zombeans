@@ -19,8 +19,8 @@ enum Finale { NONE, OVERLOAD, SILENCE, MARCH, DONE }
 ## (order) brings about its health. They share one purse. Scripted runs meet exactly these.
 const CALLS: Array[Array] = [["hulk"], ["hulk", "hulk"], ["broodmother"], ["dreadnought"], ["broodmother", "hulk", "hulk"], ["dreadnought", "dreadnought"],
 	["broodmother", "dreadnought"], ["dreadnought", "dreadnought", "hulk"], ["broodmother", "dreadnought", "dreadnought"]]
-const NAMES := {"hulk": "Siege Hulk", "burrower": "Tunnel Digger", "broodmother": "Acid Broodmother", "juggler": "Bomb Juggler", "dreadnought": "War-Horn Dreadnought", "colossus": "The Colossus"}
-const KINDS: Array[String] = ["hulk", "burrower", "broodmother", "juggler", "dreadnought"]
+const NAMES := {"hulk": "Siege Hulk", "burrower": "Tunnel Digger", "broodmother": "Acid Broodmother", "juggler": "Bomb Jester", "poker": "Poker Bean", "dreadnought": "War-Horn Dreadnought", "colossus": "The Colossus"}
+const KINDS: Array[String] = ["hulk", "burrower", "broodmother", "juggler", "poker", "dreadnought"]
 ## The first gate is for these. The second, where two come early on, is not for the one that brings a guard of Heavies.
 const EASY: Array[String] = ["hulk", "burrower"]
 const LATE: Array[String] = ["dreadnought"]
@@ -147,7 +147,7 @@ func income() -> float: return maxf(0.0, _income[-1] - _income[0]) if _income.si
 ## Every run has its own order, normal ones and typed seeds alike. Suites and bots measure the fixed one, unless they ask.
 static func drawn() -> bool: return Game.flag("order") or Game.flag("twist") or not (Game.flag("test") or Game.flag("bot"))
 ## Who comes at each gate with this number behind the run: the same on every machine and after loading. Nobody waits at two gates in
-## a row, and whoever has not come yet goes first, so by the fifth gate all of them have been there.
+## a row, and whoever has not come yet goes first, so by the sixth gate all of them have been there.
 ## The third call is the second gate of the smallest game, see _call_no(): nobody from LATE there either.
 static var _order: Array[Array] = []
 static var _order_of := 0
@@ -237,8 +237,15 @@ static func _make(kind: String) -> BigEnemy:
 		"dreadnought": return WarHornDreadnought.new()
 		"burrower": return TunnelDigger.new()
 		"juggler": return BombJuggler.new()
+		"poker": return PokerBean.new()
+		"poker_fake": var x := PokerBean.new(); x.fake = true; return x
 		"colossus": return Colossus.new()
 	return SiegeHulk.new()
+
+## Another one that looks and fights like this one, but folds instead of dying and is worth nothing. Host only.
+func spawn_decoy(of: BigEnemy, pos: Vector3, share: float, fists: float) -> BigEnemy:
+	_uid += 1; var id := _uid
+	host_event(&"ev_spawn", [of.kind + "_fake", id, _free_slot(), pos, of.max_hp * share, of.might * fists, 0.0, of.rotation.y]); return by_uid(id)
 
 ## Same negative id on every machine, late joiners included.
 func _free_slot() -> int:
@@ -252,7 +259,7 @@ func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might:
 	for k in b.loot: b.loot[k] = b.loot[k] * purse
 	b.position = pos; b.rotation.y = yaw
 	_uid = maxi(_uid, uid)
-	var scene := BossIntro.wanted()
+	var scene := not b.decoy() and BossIntro.wanted()
 	add_child(b); active.append(b)
 	if not RunSave.loading and active.size() == 1 and not b.final_boss: _cry = 1.2
 	if Game.horde:
@@ -263,7 +270,7 @@ func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might:
 		colossus = b; finale = Finale.MARCH
 		b.phase_changed.connect(func(p: int) -> void: boss_phase.emit(p))
 		boss_started.emit(b)
-	else:
+	elif not b.decoy():
 		if Game.fx: Game.fx.shockwave(pos + Vector3.UP, 30.0, Color("#e8423a"), 1.4)
 		if not RunSave.loading:
 			if Game.hud and not scene: Game.hud.toast("%s incoming" % b.display_name, Color("#ffb62e"))
@@ -436,7 +443,7 @@ func _physics_process(dt: float) -> void:
 	if Game.horde and not is_instance_valid(HallFall.now): Game.horde.halt = -1.0
 	_tell_rage(dt)
 	_horn_t = maxf(0.0, _horn_t - dt)
-	if Game.horde: Game.horde.rage = rage(); Game.horde.haste = _haste()
+	if Game.horde: Game.horde.rage = rage(); Game.horde.haste = _haste(); Game.horde.steady = Boons.mult(&"zombie_speed")
 	_patience(dt)
 	if colossus and is_instance_valid(colossus) and colossus.dead: _sweep(dt)
 	for i in range(_corpses.size() - 1, -1, -1):
@@ -493,7 +500,7 @@ func _sweep(dt: float) -> void:
 ## Plain variables of the big ones worth keeping. Add new timers here; a kind that lacks one is fine.
 const SAVED_BIG: Array[String] = ["loot", "asleep", "_heat", "_slow_v", "_slow_t", "_look_t", "_rest_t", "_brood", "_hatch_t", "_spit_t", "_horn_t", "_swat_t", "_slam_t", "_escort",
 	"struck", "_steady_t", "_angry_t", "_turn", "_hunt", "_smash_t", "_chase_t", "_spray_t", "_called", "furious", "_alive", "dealt", "_pool_t",
-	"buried", "_dive_t", "_volley_t"]
+	"buried", "_dive_t", "_volley_t", "of", "_deal_t", "_trick_t", "_crew_t", "_caught", "_up_t"]
 func save_state() -> Dictionary:
 	var bigs := {}
 	for b in active:
@@ -525,7 +532,7 @@ func net_state() -> Variant:
 		var pools := {}
 		for p in b.parts:
 			if p.weak and (p.hp > 0.0 or p.on): pools[p.name] = p.hp
-		list.append([b.kind, b.uid, -b.horde_id - 2, b.global_position, b.max_hp, b.might, b.rotation.y, b.hp, b.phase, b.broken, pools, b.act_t if b.act == &"enter" else -1.0])
+		list.append([b.role(), b.uid, -b.horde_id - 2, b.global_position, b.max_hp, b.might, b.rotation.y, b.hp, b.phase, b.broken, pools, b.act_t if b.act == &"enter" else -1.0])
 	return {"finale": finale, "called": called, "bigs": list, "crew": _crew, "rise": _rise_at, "tally": [GameState.after, GameState.goal_time, GameState.boss_time]}
 
 func net_apply(state: Variant) -> void:

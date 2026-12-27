@@ -1,7 +1,7 @@
 extends PlayKit
 ## The light and the detailed model of every boss: same joints, same places to hit, and the quality setting decides which one comes.
 ##   tools/gd.sh <box> --headless --fixed-fps 60 res://scripts/tests/test_boss_art.tscn -- --test [--map=ring]
-const ALL: Array[String] = ["hulk", "burrower", "broodmother", "juggler", "dreadnought", "colossus"]
+const ALL: Array[String] = ["hulk", "burrower", "broodmother", "juggler", "poker", "dreadnought", "colossus"]
 func _tris(root: Node) -> int:
 	var n := 0
 	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):

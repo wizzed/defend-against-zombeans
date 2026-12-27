@@ -501,7 +501,7 @@ func _lead(r: TurretRig, h: HordeManager, t: int) -> void:
 	# Walk with them a little at a time: they slow down after the sprint, and stop at whatever is in the way.
 	var x0 := x; var z0 := z; var run := h.pace_at(x, z); var step := r.flight * 0.25
 	for k in 4:
-		var m := h.pace_at(x, z) / run * step; var nx := x + vx * m; var nz := z + vz * m
+		var m := (h.pace_at(x, z) / run if h.bossed[t] == 0 else 1.0) * step; var nx := x + vx * m; var nz := z + vz * m
 		if h.nav.block[FlowField.cell_of(nx, nz)] > 0: break
 		x = nx; z = nz
 	r.drift = Vector3(x - x0, 0, z - z0) / maxf(r.flight, 0.1)

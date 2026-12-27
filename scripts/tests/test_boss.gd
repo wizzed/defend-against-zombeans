@@ -44,7 +44,7 @@ func call_in(kind: String, at: Vector3, kills := 5000) -> BigEnemy:
 	GameState.kills = kills; m.spawn_miniboss(kind, at); return m.active[-1]
 
 func _ready() -> void:
-	var all: Array[String] = ["intro", "minis", "hulk", "brood", "dread", "digger", "juggler", "order", "limits", "moves", "fury", "pace", "hunt", "finale", "sun", "crew", "defeat", "short"]
+	var all: Array[String] = ["intro", "minis", "hulk", "brood", "dread", "digger", "juggler", "poker", "own", "order", "limits", "moves", "fury", "pace", "hunt", "finale", "sun", "crew", "defeat", "short"]
 	for n in all: if Game.arg("only", n) == n: call("_" + n)
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails))
 	Engine.time_scale = 1.0
@@ -156,7 +156,7 @@ func _digger() -> void:
 	x.act = &"walk"; x.buried = true; step(0.1); check(x.act == &"emerge", "lost its way: it comes up"); step(1.8); check(not x.buried, "and is there")
 	x.act = &"walk"; x.do_act(&"dive", Vector3(0, 0, -40)); step(2.2); Game.siren.ev_relaxed(true); step(3.0); check(not x.buried, "the Siren falls silent: it sleeps above ground"); Game.siren.ev_volume(10)
 	x.do_act(&"dive", Vector3(0, 0, -40)); step(2.4); h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT); step(0.1); check(x.dead and x.model.visible, "and dies where all can see it")
-	for kind: String in ["burrower", "juggler"]: _lonely(kind)
+	for kind: String in ["burrower", "juggler", "poker"]: _lonely(kind)
 
 ## Nobody plays: it comes all the way, breaks things and gets to the hall.
 func _lonely(kind: String) -> void:
@@ -184,6 +184,67 @@ func _juggler() -> void:
 	step(5.0); var p := dummy(x.global_position + x.forward() * 11.0); x._smash_t = 99.0; x._volley_t = 99.0; var from := x.global_position; step(4.0); check(x.global_position.distance_to(p.global_position) > 14.0, "it backs away from people (%.0f m)" % from.distance_to(x.global_position)); Game.players.erase(77)
 	x.do_act(&"juggle", x.global_position + x.forward() * 30.0); step(2.5); h.damage(x.horde_id, 1e9, 0, HordeManager.Src.CHEAT); step(0.2); check(x.dead and x._bombs.all(func(o: Dictionary) -> bool: return not o.on), "its bombs go out with it")
 
+func lone_poker(kills := 5000) -> PokerBean:
+	world(); h.clear(); var x := call_in("poker", Vector3(0, 0, -90), kills) as PokerBean; x.act = &"walk"; x._pos.Root = Vector3.ZERO; x._digs = false; x.rotation.y = PI; x.set_physics_process(false)
+	x._deal_t = 99.0; x._smash_t = 99.0; x._crew_t = 99.0; x._trick_t = 99.0; return x
+func shuffle(x: PokerBean) -> Array:
+	x.do_act(&"shuffle", x.global_position); step(2.0); var f := x.fakes(); for y: PokerBean in f + [x]: y._deal_t = 99.0; y._smash_t = 99.0
+	step(1.7); return f
+## Several of him, and only the numbers tell.
+func _poker() -> void:
+	for kills: int in [5000, 80000, 300000]:
+		var x := lone_poker(kills); var usd: int = Economy.bank.usd; var had := GameState.kills; var fell := [0]; m.miniboss_defeated.connect(func(_y: BigEnemy) -> void: fell[0] += 1)
+		check(not PokerBean.trick(), "one of him at first"); var f := shuffle(x); var want := 2
+		check(f.size() == want and PokerBean.trick() and x.hiding(), "%d kills: %d wrong ones stand around (%d wanted)" % [kills, f.size(), want])
+		var all: Array = f + [x]; var least := INF; for i in all.size(): for j in i: least = minf(least, all[i].global_position.distance_to(all[j].global_position))
+		check(least > 6.0 and all.all(func(y: BigEnemy) -> bool: return Terrain.inside(y.global_position.x, y.global_position.z, 2.0)), "each in a place of their own, %.0f m apart" % least)
+		check(all.all(func(y: BigEnemy) -> bool: return y.display_name == x.display_name and y.height == x.height and y.weak_points().size() == x.weak_points().size() and y.parts.size() == x.parts.size() and y.act == x.act and y.furious == x.furious), "nothing about them is different")
+		x.struck = true; hit(x, 1000.0); var low := x.took; var high: Array = f.map(func(y: BigEnemy) -> float: hit(y, 1000.0); return y.took)
+		check(is_equal_approx(low, 1000.0 * PokerBean.HIDDEN) and high.all(func(v: float) -> bool: return v > low * 2.0), "the same shot: %.0f on him, %.0f on the wrong ones" % [low, high[0]]); check(x.hp == x.max_hp - low, "and that is what he lost")
+		# A wrong one falls: little ones, no gold, no kill, no banner.
+		var n := h.alive_count; hit(f[0], 1e9); step(0.2); check(f[0].dead and not f[0] in m.active and h.alive_count >= n + 3 and GameState.kills == had and Economy.bank.usd == usd and fell[0] == 0 and not x.dead, "a wrong one bursts into %d little ones, and counts for nothing" % (h.alive_count - n))
+		# Whoever keeps at him finds him.
+		var shots := 0
+		while x.hiding() and shots < 400: hit(x, x.max_hp * 0.01); shots += 1
+		check(not x.hiding() and x.act == &"dazed" and x.opened() and x.fakes().is_empty() and not PokerBean.trick(), "called after %.0f%% of his health fired at him: he sees stars, the others are gone" % shots); step(1.5); check(m.active.size() == 1, "only he is left")
+		var hp := x.hp; hit(x, 100.0); check(is_equal_approx(hp - x.hp, 100.0 * BigEnemy.OPEN), "and now it hurts x%.1f" % BigEnemy.OPEN)
+	# Nobody finds him: all of them send theirs. Then he does it again.
+	var x := lone_poker(); shuffle(x); var n := h.alive_count; for k in 60: step(0.5); if not x.hiding(): break
+	check(not x.hiding() and x._t > PokerBean.HIDES and h.alive_count > n + 6, "nobody finds him for %.0f s: %d little ones" % [PokerBean.HIDES, h.alive_count - n]); x._trick_t = 0.0; x.act = &"walk"; step(4.0, func(): h.clear(); return false); check(x.hiding(), "and he shuffles again")
+	# Fury waits until there is one of him.
+	x._alive = BigEnemy.FURY_AT + 5.0; step(3.0, func(): h.clear(); return false); check(not x.furious, "he does not lose his temper while he hides")
+	# Towers alone never call him.
+	for k in 30: h.damage(x.horde_id, x.max_hp * 0.05); 
+	check(x.hiding(), "towers do not find him"); hit(x, 1e9); check(x.dead and m.active.is_empty() and GameState.kills == 5001, "the end of him is the end of them all, one kill"); step(7.5); check(m._corpses.is_empty() and m.get_children().all(func(y): return not y is PokerBean or y.is_queued_for_deletion()), "and all of them are buried %s" % str(m.get_children().filter(func(y): return y is PokerBean and not y.is_queued_for_deletion()).map(func(y): return [y.role(), y.uid, y.dead, y.act, y.act_t, y.act_len, y in m._corpses])))
+	# The shot in the eyes that stops it.
+	x = lone_poker(); x._steady_t = 0.0; x.do_act(&"shuffle", x.global_position); step(0.5); hit(x, x.max_hp * 0.05, "Eyes"); step(2.5); check(x.act == &"dazed" and not PokerBean.trick(), "a shot in the eyes stops the shuffle"); step(4.0); x._steady_t = 0.0; shuffle(x); hit(x, x.max_hp * 0.05, "Eyes"); check(x.act != &"dazed" or not x.hiding(), "but never gives him away while he hides")
+	# The little ones: his, small, on their way to somebody.
+	x = lone_poker(); var p := dummy(Vector3(0, 0, -62)); x.do_act(&"pocket", p.global_position); step(1.6); var ids: Array = []
+	for i in HordeManager.MAX: if h.live[i] == 1: ids.append(i)
+	check(ids.size() >= 5 and ids.all(func(i: int) -> bool: return h.bossed[i] == 1 and h.scl[i] < 0.85) and PokerCrew.count() == ids.size(), "%d little ones, dressed" % ids.size()); var far := 0.0; for i: int in ids: far += Vector2(h.px[i] - p.global_position.x, h.pz[i] - p.global_position.z).length() / ids.size()
+	step(2.5); var near := 0.0; var left := 0; for i: int in ids: if h.live[i] == 1: near += Vector2(h.px[i] - p.global_position.x, h.pz[i] - p.global_position.z).length(); left += 1
+	check(left > 0 and near / left < far - 6.0, "they run at the player: %.0f m to %.0f m" % [far, near / maxi(1, left)]); Game.players.erase(77)
+
+## The Siren hurries only whom it called. What comes with a boss, and elites, have a speed of their own.
+func _own() -> void:
+	var way := {}
+	for loud: bool in [false, true]:
+		world(); h.clear(); b.town_hall.hp = 1e9; h.haste = 1.0; seed(3)
+		var mine: Array = Array(Game.director.spawn_group(Vector3(-14, 0, -95), 4.0, 12, 0)); var called: Array = []; for k in 12: called.append(h.spawn(0, 8.0 + k % 4 * 2.0, -95.0 + k / 4 * 2.0))
+		var elite: int = Game.director.spawn_group(Vector3(0, 0, -95), 0.1, 1, 0)[0]; check(h.bossed[elite] == 1 and mine.all(func(i: int) -> bool: return h.bossed[i] == 1) and called.all(func(i: int) -> bool: return h.bossed[i] == 0), "who belongs to whom")
+		for i in HordeManager.MAX: if h.live[i] == 1: h.rise[i] = 0.0; h.stun_t[i] = 0.0; h.spd[i] = 3.0
+		var from := {}; for i: int in mine + called + [elite]: from[i] = Vector2(h.px[i], h.pz[i])
+		for k in 45: h.haste = 3.0 if loud else 1.0; h.tick()
+		for q: Array in [["mine", mine], ["called", called], ["elite", [elite]]]:
+			var d := 0.0; for i: int in q[1]: d += from[i].distance_to(Vector2(h.px[i], h.pz[i])) / q[1].size()
+			way[q[0] + str(loud)] = d
+	check(way.calledtrue > way.calledfalse * 1.8, "a loud Siren hurries its own (%.1f m to %.1f m)" % [way.calledfalse, way.calledtrue])
+	for k: String in ["mine", "elite"]: check(absf(way[k + "true"] / way[k + "false"] - 1.0) < 0.12, "but not %s (%.1f m and %.1f m)" % ["those of a boss" if k == "mine" else "an elite", way[k + "false"], way[k + "true"]])
+	# A friend's game has to know as well.
+	h._net_ex.resize(HordeManager.MAX); h._net_ez.resize(HordeManager.MAX)
+	var pack := PackedByteArray(); pack.resize(8); var i0 := h.spawn(1, 5, -90); h.bossed[i0] = 1; h.net_encode_birth(pack, 0, i0); h.net_apply_birth(pack, 0); check(h.bossed[i0] == 1 and h.live[i0] == 1, "friends are told")
+	var s: Dictionary = bytes_to_var(var_to_bytes(h.save_state())); h.clear(); h.save_apply(s); check(h.bossed[i0] == 1, "and so is a saved game")
+
 ## Who comes when: another order for every run, the same one on every machine.
 func _order() -> void:
 	check(range(1, 400).all(func(n: int) -> bool: var o := BossManager.order(n); return not "dreadnought" in o[1] and not "dreadnought" in o[2] and o[0] != o[2]), "second in no game is a Dreadnought, nor whoever came first")
@@ -198,7 +259,7 @@ func _order() -> void:
 				if g == 0 and not who[0] in BossManager.EASY: bad.append("first gate")
 				for i in who.size(): came[who[i]] = true; var f := BossManager.fit(g, i) * BossManager.base_hp(who[i]) / BossManager.base_hp(BossManager.CALLS[BossManager._call_no(g)][i]); worst = Vector2(minf(worst.x, f), maxf(worst.y, f))
 				before = who
-			if goal > 50_000 and came.size() < 5: short += 1
+			if goal > 50_000 and came.size() < BossManager.KINDS.size(): short += 1
 			if goal == 50_000 and came.size() < 3: short += 1
 			if goal == 1_000_000: seen[text] = true; first[BossManager.who_at(0)[0]] = first.get(BossManager.who_at(0)[0], 0) + 1
 			var again := BossManager.who_at(1); BossManager._order_of = 0; if again != BossManager.who_at(1): bad.append("not the same")
@@ -321,7 +382,7 @@ func _moves() -> void:
 			check(out > 0 and (gold < 2 or apart > 1.1), "there is a way out on foot (%d spots%s)" % [out, ", rings %.1f s apart" % apart if gold > 1 else ""]); Game.players.erase(77)
 	check(seen.size() >= 5, "%d different attacks" % seen.size())
 	# And those of the small ones.
-	for q: Array in [["hulk", &"smash", 8.0, 0], ["hulk", &"bash", 4.0, 0], ["broodmother", &"spit", 24.0, 80000], ["broodmother", &"spray", 12.0, 0], ["dreadnought", &"swat", 7.0, 0], ["dreadnought", &"slam", 6.5, 0], ["dreadnought", &"smash", 12.0, 0], ["burrower", &"swat", 6.0, 0], ["burrower", &"bash", 4.0, 0], ["burrower", &"emerge", 1.0, 0], ["juggler", &"smash", 8.0, 0]]:
+	for q: Array in [["hulk", &"smash", 8.0, 0], ["hulk", &"bash", 4.0, 0], ["broodmother", &"spit", 24.0, 80000], ["broodmother", &"spray", 12.0, 0], ["dreadnought", &"swat", 7.0, 0], ["dreadnought", &"slam", 6.5, 0], ["dreadnought", &"smash", 12.0, 0], ["burrower", &"swat", 6.0, 0], ["burrower", &"bash", 4.0, 0], ["burrower", &"emerge", 1.0, 0], ["juggler", &"smash", 8.0, 0], ["poker", &"smash", 8.0, 0], ["poker", &"deal", 20.0, 80000]]:
 		world(); var x := call_in(q[0], Vector3(0, 0, -100), maxi(5000, q[3])); x.set_physics_process(false); x.act = &"walk"; var p := dummy(Vector3(0, 0, -100 + q[2])); x.rotation.y = PI; x.do_act(q[1], p.global_position); var n: int = x._later.size(); var out := ways_out(x, p.global_position)
 		var soonest: float = x._later[0].marks[0].fuse; step(4.0); check(n > 0 and p.hurt > 15.0 and out > 0 and soonest >= 1.0, "%s %s: painted %.1f s ahead, takes %.0f of 100, %d ways out" % [q[0], q[1], soonest, p.hurt, out]); Game.players.erase(77)
 

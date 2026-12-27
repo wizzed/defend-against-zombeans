@@ -441,44 +441,49 @@ def mound():
     m.finish(); export("boss/mound")
 
 # ---------------------------------------------------------------- Bomb Juggler, 9 m: the circus left without him
+def diamond(w, h): return [(w * q[0] * (1 - t) + w * n[0] * t, h * q[1] * (1 - t) + h * n[1] * t) for q, n in zip([(0, 1), (1, 0), (0, -1), (-1, 0)], [(1, 0), (0, -1), (-1, 0), (0, 1)]) for t in (0, .33, .67)]
 def juggler():
-    reset(); HIP = 2.75; A, B, INKY = "#8e2f6b", "#e9dcc6", "#3a1230"
+    reset(); HIP = 2.75; A, B, INKY, GOLD = "#c9343c", "#2d56a8", "#1d2547", "#e0a73c"   # a court jester: red, blue and gold
     bp = [(0, -.55), (.95, -.48), (1.5, -.05), (1.72, .7), (1.68, 1.5), (1.48, 2.4), (1.2, 3.2), (.8, 3.75), (0, 3.95)]
     m = CMesh("Body"); fs = m.lathe(densify(bp, 12), seg=24, smooth=False)
-    m.tint(fs, lambda p: dim(A if (int(math.floor(math.degrees(math.atan2(p.y, p.x)) / 45 + 8)) + (p.z > 1.35)) % 2 else B, .78 + .22 * step01(-.4, 2.4, p.z)), True)
+    m.tint(fs, lambda p: dim(A if p.x < 0 else B, .78 + .22 * step01(-.4, 2.4, p.z)), True)
+    for back in (0, 1):  # half red, half blue, with diamonds the other way round
+        fb = Ink(m, bp, out=.03, m=Matrix.Rotation(math.pi * back, 4, "Z"))
+        for x, z in ((.44, .85), (.44, 1.95), (.44, 2.95), (.95, 1.4), (.92, 2.45)):
+            for q in (-1, 1): fb.fan(q * x, z, diamond(.27 if x < .9 else .24, .46), B if (q < 0) != bool(back) else A if z != 1.95 else GOLD, 0 if HI else .035, .012)
     if HI:
-        for a in range(0, 360, 45):  # one stitched seam per stripe
-            stitches(m, [surf(bp, a, .55 + .28 * i, 1, .02) for i in range(10)], .055, .015, INKY, 16)
+        for a in (90, 270): stitches(m, [surf(bp, a, .3 + .3 * i, 1, .02) for i in range(10)], .055, .015, GOLD, 16)
         for i in range(20): a = 18 * i; p = surf([(1.86, 0), (1.86, 1)], a, .26, 1, .02); m.ball(.045, Matrix.Translation(p), seg=7, rings=5, color="brass")
-        for i in range(20): a = math.radians(18 * i + 9); m.lathe([(0, -.08), (.3, 0), (.24, .12), (0, .08)], T(1.02 * math.cos(a), 1.02 * math.sin(a), 3.42, rz=math.degrees(a), ry=12), seg=8, color="#f4e9ee" if i % 2 else A)
         m.box(.44, .12, .36, T(0, 1.86, .06), color="brass", bevel=.04)
-    for z in (.55, 1.25, 1.95): m.ball(.2, T(0, prof_r(bp, z) + .05, z), seg=9, rings=6, color="red")
-    for i in range(14):  # ruff
-        a = 2 * math.pi * i / 14; m.lathe([(0, -.1), (.42, 0), (.34, .16), (0, .1)], T(1.32 * math.cos(a), 1.32 * math.sin(a), 3.22, rz=math.degrees(a), ry=22), seg=6, color="white" if i % 2 else "#d8b8d0", smooth=False)
+    for z in (.55, 1.25, 1.95): m.ball(.17, T(0, prof_r(bp, z) + .06, z), seg=9, rings=6, color="brass")
+    for i in range(10):  # a collar with points and bells
+        a = 2 * math.pi * (i + .5) / 10; c = lambda q, z: (q * math.cos(a), q * math.sin(a), z); m.horn([c(.8, 3.2), c(1.32, 3.16), c(1.74, 2.92), c(1.96, 2.52)], .36, .06, sides=6, color=(A, GOLD)[i % 2] if math.cos(a) > 0 else (B, GOLD)[i % 2]); m.ball(.13, T(*c(1.98, 2.42)), seg=7, rings=5, color="brass")
     m.lathe([(1.66, .05), (1.86, .1), (1.86, .42), (1.7, .46)], seg=20, color="leather", smooth=False)
-    for a in (20, 160, 215, 270, 325):  # spare ones, just in case
+    M = T(1.2, 1.4, -.08, ry=16, rx=-10); m.cyl(.07, 1.5, M @ T(0, 0, .45), seg=7, color="wood"); m.ball(.27, M @ T(0, 0, 1.35), seg=10, rings=7, color="#cfe0a0")   # his little friend on a stick
+    for q in (-1, 1): m.horn([M @ Vector((q * .06, 0, 1.5)), M @ Vector((q * .3, 0, 1.78)), M @ Vector((q * .5, 0, 1.6))], .19, .05, sides=6, color=A if q > 0 else B); m.ball(.08, M @ T(q * .52, 0, 1.52), seg=6, rings=5, color="brass"); m.ball(.045, M @ T(q * .1, .25, 1.4), seg=6, rings=5, color="black")
+    for a in (160, 215, 270, 325):  # spare ones, just in case
         p = surf(bp, a, .1, 1, .36); m.ball(.4, Matrix.Translation(p), seg=10, rings=7, color="#23212b"); m.cyl(.14, .18, Matrix.Translation(p + Vector((0, 0, .34))), seg=6, color="brass")
     body = m.finish(loc=(0, 0, HIP))
     hp = [(0, -.75), (1.02, -.66), (1.4, -.1), (1.42, .55), (1.18, 1.2), (.68, 1.62), (0, 1.76)]; h = CMesh("Head")
     h.tint(h.lathe(densify(hp, 9), seg=20), lambda p: mix("#8fae6a", "#cfe0a0", step01(-.8, 1.2, p.z))); f = Ink(h, hp, out=.02)
-    # A small open smile with a tongue in it.
-    sm = lambda x: -.2 + .5 * x * x; lo = lambda x: -.5 + 1.44 * x * x
-    f.band(-.56, .56, sm, lo, 10, "#6a2338", lift=.02 if HI else .05); f.blob(.0, -.4, .2, .085, "#ff8f9f", seg=10, lift=.045 if HI else .075, dome=.02)
-    f.stroke([(x, sm(x)) for x in (-.6, -.4, -.2, 0, .2, .4, .6)], .035, "#4a1a28", lift=.03 if HI else .05)
-    for s in (-1, 1): f.blob(s * .95, .0, .2, .15, "#ff9db0", seg=12, dome=.01); f.blob(s * .5, .55, .37, .42, "#fff6ea", seg=16)  # cheeks, white paint around the eyes
-    h.ball(.3, T(0, 1.52, .22), seg=12, rings=8, color="red")
+    # The make-up of a jester, and a grin that knows something: open, crooked, no teeth.
+    for q, c in ((-1, B), (1, A)): f.fan(q * .5, .5, diamond(.4, .78), c, .0 if HI else .03, .012)
+    sm = lambda x: -.24 + .52 * x * x + .14 * x; lo = lambda x: -.5 + 1.17 * x * x + .14 * x
+    f.band(-.62, .62, sm, lo, 12, "#6a2338", lift=.02 if HI else .05); f.blob(.02, -.42, .2, .075, "#ff8f9f", seg=10, lift=.045 if HI else .075, dome=.02)
+    f.stroke([(-.76, .04), (-.68, -.03)] + [(x, sm(x)) for x in (-.6, -.4, -.2, 0, .2, .4, .6)] + [(.7, .1), (.76, .2)], .04, "#4a1a28", lift=.03 if HI else .05)
+    for q in (-1, 1): f.blob(q * .98, -.12, .17, .12, "#ff9db0", seg=12, dome=.01); f.blob(q * .5, .55, .35, .4, "#fff6ea", seg=16, lift=.03 if HI else .055)
     if HI:
-        rh = random.Random(5)
-        for _ in range(70):  # fluff on the brim
-            a = rh.uniform(0, 6.283); z = rh.uniform(.86, 1.18); h.ball(rh.uniform(.09, .16), T(1.46 * math.cos(a), 1.46 * math.sin(a), z), seg=8, rings=5, color=dim("white", rh.uniform(.88, 1.05)))
-        for s in (-1, 1): f.stroke([(s * .3, 1.02), (s * .52, 1.1), (s * .74, 1.0)], .035, "#5c7a3e")
-        for s, c in ((-1, A), (1, "#d2452f")): stitches(h, [(s * 1.05, -.05, 3.02), (s * 1.6, -.02, 3.1), (s * 2.1, 0, 2.95)], .09, .018, "cloth", 7)
+        for s in (-1, 1): h.torus(1.5, .05, T(0, 0, .86 if s < 0 else 1.2), seg=20, color="brass")
+        for s, c in ((-1, A), (1, B)): stitches(h, [(s * 1.05, -.05, 3.02), (s * 1.6, -.02, 3.1), (s * 2.1, 0, 2.95)], .09, .018, GOLD, 7)
         for x, y in ((-2.72, .1), (2.72, .1), (0, -2.38)): h.torus(.27, .025, T(x, y, 1.4), seg=10, color="#8a6420"); h.ball(.05, T(x, y + .2, 1.24), seg=7, color="black")
     # Cap and bells.
-    h.lathe([(1.36, .82), (1.52, .86), (1.5, 1.16), (1.3, 1.24)], seg=18, color="white", smooth=False)
-    h.lathe([(1.34, 1.05), (1.18, 1.5), (.7, 1.9), (0, 2.0)], seg=16, color=A, smooth=False)
-    for s, c in ((-1, A), (1, "#d2452f")): h.horn([(s * .35, -.05, 1.45), (s * 1.05, -.05, 2.35), (s * 1.9, 0, 2.6), (s * 2.5, .05, 2.2), (s * 2.7, .1, 1.6)], .78, .16, sides=9, color=c); h.ball(.27, T(s * 2.72, .1, 1.4), seg=9, rings=6, color="brass")
-    h.horn([(0, -.3, 1.5), (0, -1.2, 2.3), (0, -2.0, 2.2), (0, -2.35, 1.6)], .74, .15, sides=9, color=INKY); h.ball(.27, T(0, -2.38, 1.4), seg=9, rings=6, color="brass")
+    h.lathe([(1.36, .82), (1.52, .86), (1.52, 1.2), (1.3, 1.26)], seg=18, color="#fbf3e2", smooth=False)
+    for back in (0, 1):
+        fh = Ink(h, [(1.52, 0), (1.52, 2)], out=.02, m=Matrix.Rotation(math.pi * back, 4, "Z"))
+        for q, k in ((-1.2, GOLD), (-.72, A), (-.24, B), (.24, A), (.72, B), (1.2, GOLD)): fh.fan(q, 1.03, diamond(.13, .15), k, 0 if HI else .03, .01)
+    h.lathe([(1.34, 1.05), (1.18, 1.5), (.7, 1.9), (0, 2.0)], seg=16, color=INKY, smooth=False)
+    for s, c in ((-1, B), (1, A)): h.horn([(s * .35, -.05, 1.45), (s * 1.05, -.05, 2.35), (s * 1.9, 0, 2.6), (s * 2.5, .05, 2.2), (s * 2.7, .1, 1.6)], .78, .16, sides=9, color=c); h.ball(.27, T(s * 2.72, .1, 1.4), seg=9, rings=6, color="brass")
+    h.horn([(0, -.3, 1.5), (0, -1.2, 2.3), (0, -2.0, 2.2), (0, -2.35, 1.6)], .74, .15, sides=9, color=GOLD); h.ball(.27, T(0, -2.38, 1.4), seg=9, rings=6, color="brass")
     head = h.finish(body, (0, .25, 3.95)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.06)
     for s in (-1, 1): fe.blob(s * .5, .55, .27, .32, "#ffe9b8", seg=16, dome=.06, mat="M_glow"); fe.blob(s * .47, .53, .17, .22, "ink", seg=14, lift=.075, dome=.02); fe.blob(s * .47 + .06, .62, .055, .065, "white", seg=9, lift=.11, dome=.01); fe.blob(s * .47 - .05, .45, .028, .034, "white", seg=7, lift=.11, dome=.005)
     e.finish(head)
@@ -499,6 +504,89 @@ def bomb():
     if HI: studs(m, [(.72, -1), (.72, 1)], .0, 12, .05, 1, .06, "brass"); m.torus(.27, .035, T(0, 0, .84), seg=10, color="#8a6420")
     m.finish(); export("boss/bomb")
 
+def heart(r, up=1): return [(r * math.sin(t) ** 3, up * r * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 15) for t in (2 * math.pi * i / 18 for i in range(18))]
+def suit(m, M, k, r, d=.04, c=None):
+    """One of the four of a pack of cards, standing out toward +Y."""
+    c = c or ("#d2303a" if k in "hd" else "#1f1a28"); f = M @ T(0, d, 0, rz=180)
+    if k == "d": m.poly(diamond(r * .75, r * 1.1), d, f, color=c)
+    if k in "hs": m.poly(heart(r, 1 if k == "h" else -1), d, f @ T(0, 0, r * .1), color=c)
+    if k == "c": [m.cyl(r * .48, d, f @ T(a * r, d * .5, b * r, rx=90), seg=9, color=c) for a, b in ((0, .5), (-.5, -.15), (.5, -.15))]
+    if k in "sc": m.poly([(0, r * .3), (r * .4, -r * 1.0), (-r * .4, -r * 1.0)], d, f, color=c)
+DECK = "AKQJTH"  # ace of spades, king and queen of hearts, jack of spades, ten of diamonds, ace of hearts; then the back. As in tools/cards/atlas.py.
+def card(m, M, k="A", s=1.0):
+    """A real playing card on its lower edge, its face toward +Y."""
+    m.box(.82 * s, .05 * s, 1.23 * s, M, color="#fbf6ea", bevel=.02 * s)
+    for cell, y in ((DECK.index(k), .031), (6, -.031)):
+        q = 1 if y > 0 else -1
+        def make():
+            v = [m.bm.verts.new((x * .4 * s, y * s, z * s)) for x, z in ((q, .015), (q, 1.215), (-q, 1.215), (-q, .015))]; m.bm.faces.new(v if q > 0 else v)
+        fs = m._add(make, M, **m._kw({"mat": "M_card"}, False)); out = M.to_3x3() @ Vector((0, q, 0))
+        for f in fs:
+            f.normal_update()
+            if f.normal.dot(out) < 0: bmesh.ops.reverse_faces(m.bm, faces=[f])
+            back = M.inverted()
+            for l in f.loops: p = back @ l.vert.co; u = .5 - q * p.x / (.8 * s); t = (p.z / s - .015) / 1.2; l[m.uv].uv = ((cell % 4 + u) / 4, 1 - (cell // 4 + 1 - t) / 2)
+def chip(m, M, r=.4, c="#d2303a", h=.13):
+    m.cyl(r, h, M, seg=16, color=c); m.cyl(r * .62, h * 1.12, M, seg=14, color="#fbf3e2")
+    for i in range(6): m.box(r * .3, r * .16, h * 1.06, M @ T(r * .93 * math.cos(i * math.pi / 3), r * .93 * math.sin(i * math.pi / 3), 0, rz=60 * i + 90), color="#fbf3e2")
+def visor(m, z, r, s=1.0, band="#fbf3e2", felt="#1f9a5b"):
+    m.lathe([(r * .98, z - .12 * s), (r * 1.06, z - .1 * s), (r * 1.05, z + .16 * s), (r * .96, z + .18 * s)], seg=20, color=band, smooth=False)
+    pts = [(r * 1.04 * math.sin(a), r * 1.04 * math.cos(a)) for a in (math.radians(q) for q in range(-78, 79, 12))]; out = [(r * 1.12 * math.sin(a), r * 1.04 * math.cos(a) + r * .82 * math.cos(a * 1.05) ** .7) for a in (math.radians(q) for q in range(78, -79, -12))]
+    m.poly(pts + out, .1 * s, T(0, 0, z + .02 * s, rx=-100), color=felt)
+def poker():
+    reset(); HIP = 2.45; SHIRT, VEST, GOLD, FELT, RED = "#f6efe2", "#22303d", "#e0a73c", "#1f9a5b", "#d2303a"
+    bp = [(0, -.6), (1.05, -.52), (1.62, -.05), (1.86, .7), (1.82, 1.5), (1.6, 2.35), (1.25, 3.1), (.82, 3.6), (0, 3.8)]
+    m = CMesh("Body"); fs = m.lathe(densify(bp, 12), seg=28, smooth=False)
+    # A waistcoat that leaves a wedge of the shirt.
+    m.tint(fs, lambda p: dim(SHIRT if p.z > 2.95 else VEST, .8 + .2 * step01(-.4, 2.4, p.z)), True)
+    f = Ink(m, bp, out=.03); cuts = [(.05, .16), (.7, .16), (1.3, .16), (1.7, .33), (2.1, .5), (2.5, .69), (2.8, .84), (3.0, .92)]
+    for (z0, w0), (z1, w1) in zip(cuts, cuts[1:]): f.fan(0, 0, [(-w0, z0), (w0, z0), (w1, z1), (-w1, z1)], SHIRT, .0 if HI else .02, .0)
+    for q in (-1, 1):
+        f.stroke([(q * .16, .2), (q * .16, 1.3), (q * .5, 2.1), (q * .86, 2.85)], .05, GOLD)
+        for z, k in ((.75, "h" if q < 0 else "s"), (1.75, "c" if q < 0 else "d")): p = Vector((q * 1.0, math.sqrt(prof_r(bp, z) ** 2 - 1.0), z)); suit(m, T(p.x, p.y, p.z, rz=-q * 33), k, .3, .05, None if k in "hd" else GOLD)
+    for z in (.35, .85, 1.35): m.ball(.13, T(0, prof_r(bp, z) + .04, z), seg=9, rings=6, color="brass")
+    for q in (-1, 1): m.lathe([(0, 0), (.36, .1), (.44, .62), (0, .7)], T(q * .06, 1.2, 2.98, ry=q * 90), seg=8, sy=.55, color=RED) if False else m.horn([(q * .08, 1.24, 2.98), (q * .4, 1.24, 3.02), (q * .74, 1.14, 3.04)], .13, .34, sides=8, color=RED)
+    m.ball(.2, T(0, 1.3, 2.98), seg=9, rings=6, color="#a81f2a")
+    m.tube([(-.95, 1.52, .95), (-.6, 1.86, .62), (-.15, 1.95, .55), (.0, 1.92, .85)], .045, sides=5, color="brass")   # the watch chain
+    m.lathe([(1.76, .0), (1.98, .05), (1.98, .34), (1.82, .38)], seg=22, color="leather", smooth=False)
+    for i, a in enumerate((25, 150, 205, 250, 290, 335)):   # his winnings, in stacks around the belt
+        p = surf(bp, a, .12, 1, .42)
+        for j in range(2 + (i * 5) % 3): chip(m, T(p.x, p.y, p.z + .15 * j, rz=17 * j), .38, (RED, "#2d56a8", FELT, "#1f1a28")[(i + j) % 4])
+    chip(m, T(0, -1.86, 1.55, rx=90), .95, RED, .16); suit(m, T(0, -1.93, 1.55, rz=180), "s", .36, .06)
+    body = m.finish(loc=(0, 0, HIP))
+    hp = [(0, -.72), (1.0, -.64), (1.4, -.1), (1.44, .55), (1.22, 1.25), (.72, 1.72), (0, 1.88)]; h = CMesh("Head")
+    h.tint(h.lathe(densify(hp, 9), seg=20), lambda p: mix("#7fa35c", "#c6d994", step01(-.8, 1.3, p.z))); f = Ink(h, hp, out=.02)
+    # The poker face: a flat line that gives nothing away, but for one corner.
+    f.stroke([(-.42, -.3), (-.15, -.32), (.15, -.31), (.4, -.24), (.54, -.1)], .055, "#3a4a24", lift=.02)
+    for q in (-1, 1): f.blob(q * .98, -.05, .16, .11, "#ff9db0", seg=12, dome=.01)
+    visor(h, 1.2, 1.24)
+    pin = T(0, 0, 0, rz=40) @ T(0, 1.4, 1.36, rx=7)   # outside the band, on top of the brim, all in one plane
+    for q, k in enumerate("HA"): card(h, pin @ T(.16 - .3 * q, .08 * q, .07, ry=11 - 19 * q), k, .92)
+    h.box(.5, .07, .2, pin @ T(0, .16, .02), color=GOLD, bevel=.03)
+    head = h.finish(body, (0, .22, 3.8)); e = CMesh("Eyes"); fe = Ink(e, hp, out=.1)
+    # Dark glasses. What glows on them is what he would rather not show.
+    for q in (-1, 1):
+        fe.blob(q * .48, .56, .42, .34, "#17131f", seg=16, dome=.07, cut=.16); fe.blob(q * .48, .52, .26, .17, "#ffd65a", seg=14, lift=.08, dome=.03, mat="M_glow"); fe.blob(q * .48 - .13, .66, .07, .05, "white", seg=9, lift=.1, dome=.01)
+        e.tube([(q * .86, 1.2, .6), (q * 1.22, .86, .62), (q * 1.45, .3, .64), (q * 1.47, -.1, .6)], .05, sides=5, color="#17131f")
+    fe.stroke([(-.14, .66), (0, .7), (.14, .66)], .05, "#17131f", lift=.05); e.finish(head)
+    for n, s in (("L", -1), ("R", 1)):
+        a = CMesh("Arm" + n); a.lathe([(0, -1.9), (.4, -1.85), (.52, -1.2), (.64, -.4), (.55, .2), (0, .44)], seg=11, color=SHIRT, smooth=False); a.lathe([(.55, -1.0), (.64, -.98), (.66, -.74), (.58, -.72)], seg=11, color=RED, smooth=False); a.finish(body, (s * 1.4, .1, 2.65), (14, -s * 27, 0))
+        g = CMesh("Fore" + n); g.lathe([(0, -1.6), (.38, -1.55), (.45, -.9), (.4, 0), (0, .3)], seg=11, color=SHIRT, smooth=False); g.lathe([(.4, -1.38), (.52, -1.42), (.5, -1.12), (.4, -1.08)], seg=11, color=VEST, smooth=False); g.ball(.09, T(s * .5, .1, -1.26), seg=7, rings=5, color="brass")
+        g.ball(.54, T(0, .05, -1.95), seg=11, rings=8, color="#a9c178")
+        if s < 0:   # the hand he holds, close to his chest
+            for i, k in enumerate("TJQKA"): card(g, T(0, .68, -2.0, rx=-12) @ T((i - 2) * .3, .08 * i, -.06 * (i - 2) ** 2, ry=(i - 2) * 15) @ T(rz=180), k, 1.05)   # his own to look at: we get the backs. One plane, a gap between any two
+        else: chip(g, T(0, .61, -1.95, rx=-90), .46, "#2d56a8", .13)
+        fo = g.finish(bpy.data.objects["Arm" + n], (0, 0, -1.75), (34, 0, 0)); empty("Fist" + n, fo, (0, .3, -2.4))
+        l = CMesh("Leg" + n); l.lathe(densify([(0, -2.2), (.52, -2.15), (.55, -1.0), (.72, 0), (0, .5)], 7), seg=11, color="#1d2833", smooth=False); l.ball(1, T(0, .34, -2.18, s=(.62, 1.0, .3)), seg=12, rings=6, color="#1f1a28"); l.ball(1, T(0, .72, -2.12, s=(.46, .5, .26)), seg=10, rings=6, color="#fbf3e2")
+        l.finish(None, (s * .88, 0, HIP))
+    empty("Top", body, (0, 0, 6.6)); export("boss/poker")
+def pokerkit():
+    """What makes an ordinary little one his: a visor and a card to hide behind. Feet at 0, 1.7 m tall, drawn over the body."""
+    reset(); m = CMesh("Kit"); visor(m, 1.42, .42, .32); card(m, T(0, .56, .1), "K", .84); card(m, T(0, -.54, .1), "A", .84)
+    for q in (-1, 1): m.tube([(q * .26, .5, 1.04), (q * .42, .2, 1.2), (q * .42, -.2, 1.2), (q * .26, -.48, 1.04)], .035, sides=5, color="leather")
+    m.finish(); export("boss/pokerkit")
+def pokercard():
+    reset(); m = CMesh("Card"); card(m, T(0, 0, -.98), "A", 1.6); m.finish(); export("boss/pokercard")
 def counts(): print("NOTE", {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH"})
 def sheet_boss(items, out, cell, size=(1600, 900), pitch=6, tall=.42, open_ribs=0):
     reset(); n = len(items)
@@ -510,8 +598,8 @@ def sheet_boss(items, out, cell, size=(1600, 900), pitch=6, tall=.42, open_ribs=
         piv.rotation_euler = (0, 0, math.radians(180 + yaw))
     fix_mats(); studio(size, max(n * cell, cell * size[0] / size[1]) * 1.0, (0, 0, cell * tall), pitch, dist=200); bpy.context.scene.render.filepath = out; bpy.ops.render.render(write_still=True)
 
-ALL = dict(hulk=hulk, broodmother=broodmother, burrower=burrower, juggler=juggler, dreadnought=dreadnought, colossus=colossus, mound=mound, bomb=bomb)
-CELL = dict(hulk=9.5, broodmother=8.5, burrower=9, juggler=11, mound=7, bomb=2.2, dreadnought=14, colossus=37)
+ALL = dict(hulk=hulk, broodmother=broodmother, burrower=burrower, juggler=juggler, dreadnought=dreadnought, colossus=colossus, mound=mound, bomb=bomb, poker=poker, pokerkit=pokerkit, pokercard=pokercard)
+CELL = dict(hulk=9.5, broodmother=8.5, burrower=9, juggler=11, mound=7, bomb=2.2, poker=10, pokerkit=2.6, pokercard=3, dreadnought=14, colossus=37)
 def main(names=None):
-    for k in (names or ALL): ALL[k](); n = 3; sheet_boss([("boss/" + k, y) for y in (28, -20, 150)], os.path.join(ROOT, "shots", "char_%s.png" % k), CELL[k], (1800, 900 if k in ("hulk", "broodmother", "burrower", "juggler") else 760), open_ribs=95 if k == "colossus" else 0)
+    for k in (names or ALL): ALL[k](); n = 3; sheet_boss([("boss/" + k, y) for y in (28, -20, 150)], os.path.join(ROOT, "shots", "char_%s.png" % k), CELL[k], (1800, 900 if k in ("hulk", "broodmother", "burrower", "juggler", "poker") else 760), open_ribs=95 if k == "colossus" else 0)
 if __name__ == "__main__": main([a for a in argv() if a in ALL])

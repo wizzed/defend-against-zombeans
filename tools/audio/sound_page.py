@@ -88,7 +88,8 @@ miniboss_roar_hulk|Siege Hulk roars
 miniboss_roar_broodmother|Broodmother shrieks
 miniboss_roar_dreadnought|Dreadnought roars
 miniboss_roar_burrower|Tunnel Digger growls
-miniboss_roar_juggler|Bomb Juggler laughs
+miniboss_roar_juggler|Bomb Jester laughs
+miniboss_roar_poker|Poker Bean chuckles
 miniboss_die|Mini boss dies
 colossus_roar|The Colossus roars
 colossus_step|The Colossus takes a step

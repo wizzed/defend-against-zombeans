@@ -45,13 +45,14 @@ func mesh(path: String) -> Mesh:
 			if src and src.resource_name.begins_with("M_"): m.surface_set_material(s, material(src.resource_name))
 	return m
 
-## Shared material by Blender material name: M_vcol, M_glow, M_metal, M_glass.
+## Shared material by Blender material name: M_vcol, M_glow, M_metal, M_glass, M_card.
 func material(mat_name: String) -> Material:
 	var key := mat_name.get_slice(".", 0)
 	if _mats.has(key): return _mats[key]
 	var m := ShaderMaterial.new(); m.shader = VCOL
 	match key:
 		"M_glow": m.set_shader_parameter("emission_strength", 2.2)
+		"M_card": m.shader = preload("res://assets/shaders/card.gdshader"); m.set_shader_parameter("print", preload("res://assets/textures/cards.png"))
 		"M_metal":
 			m.set_shader_parameter("roughness", 0.38); m.set_shader_parameter("metallic", 0.65)
 		"M_glass":

@@ -426,7 +426,7 @@ func pick_site(_want := 0.0) -> Vector3:
 	var x := 0.0; var z := Terrain.DREAD - 12.0
 	return Vector3(x, Game.terrain.height_at(x, z) if Game.terrain else 0.0, z)
 
-## Escorts and crawlers. Returns the ids. Not limited to legal wave sites, but never in cliffs or walls.
+## Escorts and crawlers: a boss's own, so the Siren does not hurry them (HordeManager.bossed). Returns the ids. Not limited to legal wave sites, but never in cliffs or walls.
 func spawn_group(center: Vector3, r: float, n: int, t: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	if Game.horde == null or not Net.is_host(): return out
@@ -435,7 +435,7 @@ func spawn_group(center: Vector3, r: float, n: int, t: int) -> PackedInt32Array:
 		var a := rng.randf() * TAU; var d := r * sqrt(rng.randf_range(0.25, 1.0))
 		var x := center.x + cos(a) * d; var z := center.z + sin(a) * d
 		if not Terrain.inside(x, z, 2.0) or Game.horde.nav.block[FlowField.cell_of(x, z)] != 0: continue
-		out.append(Game.horde.spawn(t, x, z))
+		Game.horde.owned = true; out.append(Game.horde.spawn(t, x, z)); Game.horde.owned = false
 	return out
 
 func _read_lures() -> void:

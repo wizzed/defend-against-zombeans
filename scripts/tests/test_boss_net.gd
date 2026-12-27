@@ -10,7 +10,7 @@ func play() -> void:
 	if host: hall().hp = 1e9; cmd(&"siren", &"cmd_set_volume", [10])
 	check(await soon(func() -> bool: return not h.relaxed), "the horn is on"); Game.director.process_mode = PROCESS_MODE_DISABLED
 	var mine := str(range(6).map(func(k: int) -> Array: return BossManager.who_at(k))); _tell.rpc("order", mine); check(await hear("order") == mine, "the same bosses on both machines: %s" % mine)
-	await _mole(); await _bombs(); await meet("bye"); await wait(0.5)
+	await _mole(); await _bombs(); await _cards(); await meet("bye"); await wait(0.5)
 
 func _mole() -> void:
 	p.teleport(ground(4 if host else -4, -36)); await meet("mole")
@@ -34,10 +34,36 @@ func _mole() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ask() -> void: if big() and mate(): _tell.rpc("low", big().buried)
 
+## Several of him: the same ones in the same places on both, nothing gives him away, and the guest can find him by the numbers alone.
+func _cards() -> void:
+	await wait(5.0); p.teleport(ground(6 if host else 0, -40)); await meet("cards")
+	if host: h.clear(); Game.bosses.spawn_miniboss("poker", ground(0, -72))
+	check(await soon(func() -> bool: return big() != null), "the Poker Bean is here"); var x := big() as PokerBean; if host: x.struck = true; x._trick_t = 0.0; x._crew_t = 99.0
+	check(await soon(func() -> bool: return Game.bosses.active.size() == PokerBean.FAKES + 1, 40.0) and PokerBean.trick(), "three of him"); await wait(0.6)
+	var all := {}; for y: BigEnemy in Game.bosses.active: all[y.uid] = [Vector2(y.global_position.x, y.global_position.z), y.display_name, y.act]
+	_tell.rpc("cards", all); var other: Dictionary = await hear("cards")
+	check(other.size() == all.size() and all.keys().all(func(u: int) -> bool: return other.has(u) and other[u][0].distance_to(all[u][0]) < 1.5 and other[u][1] == all[u][1]), "in the same places here and there"); await meet("cards seen")
+	if not host:
+		# One shot each, and only the numbers that come back.
+		var lost := {}
+		for y: PokerBean in Game.bosses.active.duplicate(): var was := y.hp; cmd(&"horde", &"cmd_hits", [PackedInt32Array([y.horde_id]), PackedFloat32Array([100.0]), 0, 0.0, PackedStringArray(["Body"])]); await wait(0.8); lost[y] = was - y.hp
+		var guess: PokerBean = lost.keys()[0]; for y: PokerBean in lost: if lost[y] < lost[guess]: guess = y
+		check(not guess.fake and lost.values().all(func(v: float) -> bool: return v > 0.0), "the smallest number is the real one: %s" % str(lost.values()))
+		for k in 60:
+			if not PokerBean.trick(): break
+			cmd(&"horde", &"cmd_hits", [PackedInt32Array([guess.horde_id]), PackedFloat32Array([guess.max_hp * 0.02]), 0, 0.0, PackedStringArray(["Body"])]); await wait(0.1)
+	check(await soon(func() -> bool: return not PokerBean.trick() and x.act == &"dazed", 20.0), "called: the others are gone, he sees stars"); await meet("called")
+	if host: x._crew(6)
+	check(await soon(func() -> bool: return PokerCrew.count() >= 4, 6.0), "little ones, dressed on this machine"); await wait(0.3)
+	var small := 0; for i in HordeManager.MAX: if h.live[i] == 1 and h.bossed[i] == 1 and h.scl[i] < 0.85: small += 1
+	check(small >= 4, "and small here too (%d)" % small)
+	await meet("crew"); if host: Game.bosses.host_event(&"ev_die", [x.uid])
+	check(await soon(func() -> bool: return Game.bosses.active.is_empty(), 6.0), "it falls on both")
+
 func _bombs() -> void:
 	await wait(5.0); p.teleport(ground(6 if host else 0, -44)); await meet("bombs")
 	if host: h.clear(); Game.bosses.spawn_miniboss("juggler", ground(0, -72))
-	check(await soon(func() -> bool: return big() != null), "the Bomb Juggler is here"); var x := big() as BombJuggler; if host: x.struck = true
+	check(await soon(func() -> bool: return big() != null), "the Bomb Jester is here"); var x := big() as BombJuggler; if host: x.struck = true
 	check(await soon(func() -> bool: return x.act == &"juggle" and x._bombs[0].on, 40.0), "bombs over its head"); await wait(0.5); var hp := x.max_hp  # Nobody but the guest shoots, and maybe already has.
 	if not host:
 		# One bullet at a time, straight at the nearest bomb, the way a gun would find it.

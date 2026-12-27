@@ -83,7 +83,7 @@ func _march(dt: float) -> void:
 		var lead := (Vector3(h.px[id], 0, h.pz[id]) - global_position).dot(into)
 		if lead < -4.0 or lead > 32.0: h.spd[id] = _escort[id][0]; _escort.erase(id); continue
 		# Rows of four, five paces ahead. The hill makes everybody faster, so take that back out.
-		var hill := h.pace_at(h.px[id], h.pz[id])
+		var hill := h.pace_at(h.px[id], h.pz[id]) if h.bossed[id] == 0 else 1.0
 		h.spd[id] = clampf(base_speed * (1.0 + (radius + 5.0 + (id % 4) * 2.4 - lead) * 0.3), 0.15, 4.5) / hill
 		_escort[id][1] = h.spd[id]
 	if _escort.size() >= ESCORT: return

@@ -1,7 +1,7 @@
 class_name BombJuggler extends BigEnemy
 ## Keeps its distance and throws bombs: up over its head they go round first, then one after the other they fly, bounce once and lie
 ## there with a short fuse. Where each goes off is painted from the moment it leaves the hand. Every bomb can be shot, by any gun of a
-## player, wherever it is, and goes off there and then. Beside the Juggler that costs it a good part of its health and it sees stars.
+## player, wherever it is, and goes off there and then. Beside the Jester that costs it a good part of its health and it sees stars.
 ## So: shoot them while it still juggles. Whoever comes close is stamped at (a ring to jump), and it backs away.
 ##
 ## The bombs are hit spheres of its own ("Bomb0"...), so every machine aims at them like at any weak spot. Their way follows from where
@@ -37,7 +37,7 @@ var _burnt := false
 var _spark := 0.0
 
 func _init() -> void:
-	kind = "juggler"; display_name = "Bomb Juggler"
+	kind = "juggler"; display_name = "Bomb Jester"
 	max_hp = 12000.0; height = 8.6; radius = 1.9; base_speed = 2.8; grit = 52.0
 	loot = {"pay": 1.15}
 

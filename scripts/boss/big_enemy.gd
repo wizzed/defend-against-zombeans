@@ -15,7 +15,7 @@ const ACTS := {
 	&"shock": [3.4, 1.7, 13.0], &"kneel": [7.0, 0.55, 7.0], &"rip": [3.8, 1.7, 8.0], &"rage": [3.6, 1.6, 7.0],
 	&"horn": [4.2, 1.7, 6.0], &"enter": [4.4, 3.0, 9.0], &"windup": [1.4, -1.0, 7.0], &"charge": [4.0, -1.0, 12.0], &"dazed": [2.8, 0.05, 7.0],
 	&"hurl": [2.8, 1.3, 13.0], &"bash": [2.2, 1.2, 14.0], &"smash": [3.0, 1.5, 11.0], &"sweep": [3.4, 1.9, 11.0], &"barrage": [3.4, 1.5, 11.0], &"crack": [3.2, 1.7, 11.0], &"spray": [3.1, 1.7, 9.0], &"spit": [1.9, 0.95, 9.0], &"intro": [3.6, 0.9, 6.0],
-	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
+	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"shuffle": [2.3, 1.9, 13.0], &"flourish": [1.5, 0.6, 12.0], &"deal": [2.3, 1.35, 13.0], &"pocket": [2.6, 1.4, 12.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
 const PART_NAMES: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "ShinL", "ShinR", "KneeL", "KneeR", "ForeL", "ForeR", "Chest", "Heart", "RibL", "RibR", "Eyes", "Crown", "Horn", "Sacs", "Lamp"]
 ## Who carries whom. Art may ship flat; this makes the limbs follow.
 const PARENT := {"Head": "Body", "ArmL": "Body", "ArmR": "Body", "Chest": "Body", "Heart": "Chest", "RibL": "Chest", "RibR": "Chest", "Eyes": "Head", "Crown": "Head", "KneeL": "LegL", "KneeR": "LegR", "ShinL": "LegL", "ShinR": "LegR", "ForeL": "ArmL", "ForeR": "ArmR", "Horn": "Body", "Sacs": "Body", "Lamp": "Head"}
@@ -267,7 +267,7 @@ func _build_rig() -> void:
 ## Boxy stand-in with the right names and joints until the art exists.
 func _box_rig() -> Node3D:
 	var root := Node3D.new(); var h := height; var w := radius
-	var skin := {"hulk": Color("#5b8fd6"), "broodmother": Color("#a94fe0"), "dreadnought": Color("#5a1220"), "burrower": Color("#7b5a4a"), "juggler": Color("#8e2f6b")}.get(kind, Color("#6b2b3a")) as Color
+	var skin := {"hulk": Color("#5b8fd6"), "broodmother": Color("#a94fe0"), "dreadnought": Color("#5a1220"), "burrower": Color("#7b5a4a"), "juggler": Color("#c9343c"), "poker": Color("#1f9a5b")}.get(kind, Color("#6b2b3a")) as Color
 	var add := func(n: String, up: Node3D, at: Vector3, size: Vector3, off: Vector3, c: Color) -> Node3D:
 		var j := Node3D.new(); j.name = n; j.position = at; up.add_child(j)
 		var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; mi.mesh = b; mi.position = off
@@ -437,11 +437,18 @@ func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer :=
 				if q.weak and q.on and q.hp > 0.0: _wear(q, amount * (0.2 if String(q.name).ends_with("L") else 0.14))
 		_hurt_check()
 		return false
-	hp = 0.0
+	hp = 0.0; _felled(peer)
+	return true
+
+## Its health is gone. Host only.
+func _felled(peer: int) -> void:
 	if final_boss == false: GameState.add_kills(1, peer)
 	if Game.bosses: Game.bosses.host_event(&"ev_die", [uid])
 	else: die()
-	return true
+## Not a boss, only the picture of one: no scene, no purse, no kill.
+func decoy() -> bool: return false
+## What BossManager._make has to be told to get another one like this.
+func role() -> String: return kind
 
 ## Daylight takes this share of its full health, whatever its hide. Host only.
 func scorch(share: float, peer := 0) -> void:

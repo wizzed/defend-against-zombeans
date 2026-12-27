@@ -13,6 +13,7 @@ const LOOK := {
 	"broodmother": {"col": Color("#9dff2e"), "eye": Color("#b6ff3a"), "rise": 23.0, "roar": &"miniboss_roar_broodmother", "pitch": 0.9},
 	"burrower": {"col": Color("#ffe48a"), "eye": Color("#fff3b8"), "rise": 23.0, "roar": &"miniboss_roar_burrower", "pitch": 0.85},
 	"juggler": {"col": Color("#ff5fc8"), "eye": Color("#ffd0ee"), "rise": 26.0, "roar": &"miniboss_roar_juggler", "pitch": 0.85},
+	"poker": {"col": Color("#2fe08a"), "eye": Color("#ffd65a"), "rise": 25.0, "roar": &"miniboss_roar_poker", "pitch": 0.85},
 	"dreadnought": {"col": Color("#ff9a2b"), "eye": Color("#ffb62e"), "rise": 25.0, "roar": &"miniboss_roar_dreadnought", "pitch": 0.9},
 	"colossus": {"col": Color("#ff2f4d"), "eye": Color("#ffd23f"), "rise": 28.0, "roar": &"colossus_roar", "pitch": 0.9}}
 ## What glows on them besides the eyes: where the real one is soft, in the colour of its moon. Horn and crown make the outline and stay dark.
@@ -50,7 +51,7 @@ static func waiting_for() -> Array:
 	if GameState.gates() >= GameState.boss_count(): return ["colossus"]
 	var out := BossManager.who_at(GameState.gates()); out.sort_custom(func(a: String, b: String) -> bool: return _rank(a) > _rank(b))
 	return out
-static func _rank(k: String) -> int: return ["hulk", "burrower", "broodmother", "juggler", "dreadnought", "colossus"].find(k)
+static func _rank(k: String) -> int: return ["hulk", "burrower", "broodmother", "juggler", "poker", "dreadnought", "colossus"].find(k)
 ## The colour of whoever holds the count, while it is held.
 static func color_now() -> Color: return color_of(waiting_for()[0])
 

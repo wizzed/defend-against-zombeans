@@ -209,7 +209,10 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 	var f := clampf(b.hp / b.max_hp, 0, 1); var id := b.get_instance_id(); var g: float = maxf(f, move_toward(_boss_ghost.get(id, f), f, 0.004)); _boss_ghost = {id: g}
 	UI.plate(ci, Rect2(cx - w * 0.5 - 34, y - 10, w + (68 if list.size() < 2 else 100), 104 if main else 88), UI.PLUM, {"r": 28, "inset": UI.RED, "wonk": 3.0, "seed": 60, "shine": false, "screws": main})
 	var bar := Rect2(cx - w * 0.5 + 20, y + (48 if main else 42), w - 26, 26 if main else 20)
-	UI.bar(ci, bar, f, UI.RED, g, UI.CREAM)
+	# His cards lie on it: nobody sees how he is doing, or which of them he is.
+	var hid := b is PokerBean and PokerBean.trick()
+	if hid: _draw_cards(ci, bar)
+	else: UI.bar(ci, bar, f, UI.RED, g, UI.CREAM)
 	# Phase pips
 	var phases: Array = [Colossus.RAGE_AT] if main else []
 	if b.get("phase_at") is Array: phases = b.get("phase_at")
@@ -220,14 +223,21 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 	var nm := _boss_name(b)
 	if main: UI.title(ci, Vector2(bar.position.x + 34, y + 22), nm, 40, UI.CREAM)
 	var dist := b.hall_distance(); var way := "%dm to Town Hall" % int(dist) if main else "%dm" % int(dist)
+	if hid: way = "Which one is real?"; dist = 999.0
 	if not main:
 		# The name has what the distance leaves.
 		var fs := 28; var room := bar.size.x - 36.0 - UI.width(way, 25, UI.black) - 44.0
 		while fs > 18 and UI.width(nm, fs, UI.black) > room: fs -= 1
-		UI.text(ci, Vector2(bar.position.x + 28, y + 20), nm, fs, UI.CREAM, 0, UI.black); Glyphs.draw(ci, "house", Vector2(bar.end.x - 24.0 - UI.width(way, 25, UI.black), y + 18), 30, UI.RED, 3)
+		UI.text(ci, Vector2(bar.position.x + 28, y + 20), nm, fs, UI.CREAM, 0, UI.black); if not hid: Glyphs.draw(ci, "house", Vector2(bar.end.x - 24.0 - UI.width(way, 25, UI.black), y + 18), 30, UI.RED, 3)
 	UI.text(ci, Vector2(bar.end.x - 4, y + 21), way, 25, UI.GOLD if dist > 60 else UI.RED.lightened(0.2), 2, UI.black)
-	if list.size() > 1: UI.text(ci, Vector2(bar.end.x + 34, bar.get_center().y), "+%d" % (list.size() - 1), 24, UI.CREAM, 1, UI.black, 5)
+	if list.size() > 1 and not hid: UI.text(ci, Vector2(bar.end.x + 34, bar.get_center().y), "+%d" % (list.size() - 1), 24, UI.CREAM, 1, UI.black, 5)
 	return y + (112.0 if main else 96.0)
+
+func _draw_cards(ci: RID, bar: Rect2) -> void:
+	UI.rr(ci, bar.grow(4), 12, UI.INK); var n := 11; var w := bar.size.x / n
+	for k in n:
+		var up := maxf(0.0, sin(clock * 5.0 - k * 0.7)) * 3.0; var r := Rect2(bar.position + Vector2(k * w + 1.5, -up), Vector2(w - 3.0, bar.size.y)); var red := k % 2 == 0
+		UI.rr(ci, r, 5, UI.CREAM); UI.rr(ci, r.grow(-3), 3, UI.RED if red else UI.PLUM_3); UI.text(ci, r.get_center() + Vector2(0, 1), "?", 19, UI.CREAM, 1, UI.black, 3)
 
 ## The emergency stop works while you lie there too (PlayerController._stop_key). "" while there is nothing to stop.
 ## With a boss about it only turns the Siren down, see SirenController.lowest().

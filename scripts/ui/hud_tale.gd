@@ -42,7 +42,7 @@ func _look() -> Dictionary:
 	var at := h.global_position
 	if Game.bosses:
 		for b: BigEnemy in Game.bosses.active:
-			if is_instance_valid(b) and not b.dead and b.global_position.distance_to(at) < 30.0:
+			if is_instance_valid(b) and not b.dead and not b.decoy() and b.global_position.distance_to(at) < 30.0:
 				return {"what": b.display_name if b.display_name.begins_with("The ") else "A " + b.display_name if not b.display_name[0] in "AEIOU" else "An " + b.display_name, "tip": "boss", "pos": b.global_position}
 	if Game.horde == null: return {}
 	var n := [0, 0, 0, 0, 0]; var sum := Vector3.ZERO; var all := Game.horde.in_radius(at, 11.0, 400)
