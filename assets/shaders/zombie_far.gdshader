@@ -29,21 +29,21 @@ void vertex() {
 	int part = int(UV.x * 16.0);
 	vec3 base = MODEL_MATRIX[3].xyz; float size = length(vec2(MODEL_MATRIX[2].x, MODEL_MATRIX[0].x)); float tall = MODEL_MATRIX[1].y;
 	vec4 inst = INSTANCE_CUSTOM + vec4(MODEL_MATRIX[0].y, MODEL_MATRIX[2].y, MODEL_MATRIX[1].x, MODEL_MATRIX[1].z);
-	int bits = int(inst.w); float calm = (bits & 256) != 0 ? 0.0 : asleep; float woke = asleep - calm;
+	int bits = int(inst.w); bool lava = (bits & 96) == 96; float calm = (bits & 256) != 0 ? 0.0 : asleep; float woke = asleep - calm;
 	float flash = fract(inst.w); float ph = fract(inst.z) * 6.2831; float left = floor(inst.z) / 1000.0;
 	float dying = (bits & 128) != 0 ? flash : 0.0;
 	float k = left > 0.0 ? clamp(1.0 - left - (1.0 - alpha) * rise_step, 0.0, 1.0) : 1.0;
 	float step_len = length(inst.xy) / ticks; float moving = clamp(step_len * 14.0, 0.0, 1.0) * (1.0 - 0.5 * calm); float rush = smoothstep(1.12, 1.42, step_len / pace) * (1.0 - calm);
 	float w = mix(TIME * stride + ph, TIME * stride * 1.7 + ph * 3.0, step(0.5, rush)); float sw = sin(w);
 	vec3 v = VERTEX; float gear = (part == 8 || part == 9) ? 1.0 : 0.0;
-	if (part == 8 && (bits & 32) == 0 || part == 9 && (bits & 64) == 0) v = vec3(0.0, height * 0.5, 0.0);
+	if (part == 8 && ((bits & 32) == 0 || lava) || part == 9 && ((bits & 64) == 0 || lava)) v = vec3(0.0, height * 0.5, 0.0);
 	// Arms: up in a stampede, half up on a march, hanging while asleep.
 	if (part == 1 || part == 2) v.y += height * mix(0.1, 0.32, k < 1.0 ? 1.0 : rush) * (1.0 - calm);
 	v *= 1.0 + 0.45 * gear;
 	vec3 n = normalize(vec3(v.x / wide * 0.8, v.y / height * 1.3 - 0.5, 0.75));
 	v.x += v.y * sw * mix(0.11, 0.17, rush) * moving; v.y *= 1.0 - 0.13 * calm;
 	v.y += abs(sw) * mix(0.07, 0.20, rush) * moving;
-	if ((bits & 32) != 0) v.y += leaps * (1.0 - calm) * moving * abs(sin(w * 0.5)) * 0.95;
+	if ((bits & 32) != 0 && !lava) v.y += leaps * (1.0 - calm) * moving * abs(sin(w * 0.5)) * 0.95;
 	v *= (1.0 - smoothstep(0.55, 1.0, dying)) * vec3(1.0, 1.0 - 0.7 * dying, 1.0);
 	vec3 shift = vec3(0.0); float fresh = 0.0;
 	if (k < 1.0 && dying <= 0.0) {
@@ -64,17 +64,18 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = normalize(mat3(VIEW_MATRIX) * (side * n.x + vec3(0.0, n.y + steep * 0.6, 0.0) + face * n.z));
 
-	vec3 c = COLOR.rgb; float emit = UV.y; vec3 em = c * emit * 4.2; vec3 flat_c = (bits & 32) != 0 ? var_a : tier_color;
+	vec3 c = COLOR.rgb; float emit = UV.y; vec3 em = c * emit * 4.2; vec3 flat_c = lava ? vec3(1.0, 0.13, 0.006) : (bits & 32) != 0 ? var_a : tier_color;
 	float skin = (1.0 - gear) * (1.0 - step(0.05, emit)); float lum = smoothstep(0.0, 0.35, dot(c, vec3(0.333)));
 	c = mix(c, flat_c * (0.12 + 0.88 * lum), skin * ((bits & 32) != 0 ? 0.80 : max(0.42, 0.85 * repaint)));
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * calm) * (1.0 - 0.52 * calm); em *= 1.0 - 0.9 * calm;
-	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.65); em += vec3(1.0, 0.22, 0.02) * p * 1.5; }
+	if (lava) { c = vec3(0.45, 0.06, 0.01); em = vec3(0.55, 0.07, 0.003); }
+	else if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.65); em += vec3(1.0, 0.22, 0.02) * p * 1.5; }
 	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + ph)); }
 	if ((bits & 2) != 0) { c = mix(c, vec3(0.93, 0.95, 0.96), chill * 0.35); }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	// The outline's light, spread over the whole body: on a ball it covers an eighth.
 	vec3 rim = flat_c * (0.72 + 0.45 * gloom) * (1.0 - calm) + vec3(2.2, 0.264, 1.21) * fresh;
-	if ((bits & 16) != 0) rim += flat_c * 1.5;
+	if ((bits & 16) != 0 && !lava) rim += flat_c * 1.5;
 	// Elites have both bits: gold all round, and a pulse.
 	if ((bits & 1536) == 1536) { float beat = 0.5 + 0.5 * sin(TIME * 4.0); c = mix(c, c * vec3(1.25, 0.95, 0.55) + vec3(0.10, 0.05, 0.0), 0.7); rim += vec3(1.5, 0.75, 0.08) * (0.75 + 0.55 * beat); }
 	else if ((bits & 512) != 0) { c *= 0.78; rim += vec3(0.7, 0.294, 0.056) * (1.0 - calm); }

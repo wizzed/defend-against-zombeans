@@ -23,7 +23,7 @@ func play() -> void:
 	if host: h.hp[i] *= 0.4
 	check(await soon(func() -> bool: return h.hp[i] / e.living[i] < 0.45, 5.0), "its wounds show here: %.0f%%" % (h.hp[i] / e.living[i] * 100.0))
 	await meet("hurt"); var many := e.left()
-	if host: h.rise[i] = 0.0; h.pz[i] = maxf(h.pz[i], h.veil_z + 1.0); h.damage(i, 1e9, 0, HordeManager.Src.PLAYER, 1, 1.0)
+	if host: h.rise[i] = 0.0; h.pz[i] = maxf(h.pz[i], h.veil_z + 1.0); for q in 6: h.damage(i, 1e9, 0, HordeManager.Src.PLAYER, 1, 1.0)
 	check(await soon(func() -> bool: return e.left() == many - 1, 5.0), "one less: %d left" % e.left())
 	if host: _tell.rpc("t", e.t)
 	else: var t: float = await hear("t"); check(absf(t - e.t) < 1.5, "both clocks agree: %.1f and %.1f" % [t, e.t])

@@ -116,7 +116,7 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 1. **Hard Stop on Siren:** The Master Siren pegs past redline, sparks violently, and **blows out its megaphone array** with a massive thunderclap.
 2. **Two Seconds of Dead Silence:** All background noise cuts cleanly. Sky dims into deep crimson storm clouds.
 3. **Earthshaking Roar:** The Colossus stands up in front of the middle gate, or 125 m from the Town Hall on the round map, **`32m` tall**.
-4. **Final March:** Nobody comes but what it calls. It roars every 28 s, and about 200 answer (300 and a tier higher once it is enraged; fewer in shorter games). Those kills come on top of the count. **Relax Mode is permanently locked out.**
+4. **Final March:** Nobody comes but what it calls. It roars every 17 to 42 s, at random, and about 200 answer (300 and a tier higher once it is enraged; fewer in shorter games). Those kills come on top of the count. **Relax Mode is permanently locked out.**
 
 ### Looks
 - **Skin:** on Medium and High he wears `boss_fine.gdshader` (rock from `assets/textures/rock.png`, moss, crawling heat, wet eyes), put on by `ModelLib.dress()` for the kinds in `BigEnemy.FINE`. Below Medium he keeps plain colors: on a weak built-in chip the skin costs about 6.5 ms a picture at 1080p.
@@ -130,12 +130,14 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 - **Openings:** while it kneels or reels everything hurts it x2.5. That happens when a knee breaks (5.5 s, and 4% of its health at once), when its heart stops (4.5 s and 4%, again and again), and when a burst hits the Crown during any windup (3.5 s, not more often than every 20 s). Ordinary hits never make it flinch.
 - **It never looks at the village.** There is no readiness check and no hidden number of towers to reach.
 - **Whom it notices** (owner's rule): players inside a cone in front of it, 50 m long. 70 degrees wide far out, opening over the last 80 m before the Town Hall's own area, and 360 degrees inside that area. Areas opened by relays do not count. A still, pale light on the ground shows the cone (`BossSight`), neither red nor gold, because those mean "move".
-- **What it does about them:** it goes for the nearest one it notices, around the Town Hall if need be. With nobody in the cone it walks on to the Town Hall and throws at guns on the way; shots from outside the cone hurt it but do not turn it. At the hall with nobody in sight it goes looking for the nearest player. Its blows do nothing to the hall while somebody stands. Only when every player is down or dead does it turn to the Town Hall: a boulder every 8 s on the way, then its fists. A player who has not touched anything for a while counts as nobody.
+- **What it does about them:** it goes for the nearest one it notices, around the Town Hall if need be. With nobody in the cone it walks on to the Town Hall and throws at guns on the way; **shots from outside the cone do nothing** (owner's rule), 2 s of grace after stepping out (`GRACE`), and a hint says so. Towers still scratch it from anywhere. At the hall with nobody in sight it goes looking for the nearest player. Its blows do nothing to the hall while somebody stands. Only when every player is down or dead does it turn to the Town Hall: a boulder every 8 s on the way, then its fists. A player who has not touched anything for a while counts as nobody.
 
-| Health | Phase | Weak points |
+| When | Phase | Weak points |
 | --- | --- | --- |
-| 100 - 50% | The Approach | Both knees x2, -20% speed for each broken one. Both gone: the ribs break open, Heart x2.5 |
-| 50 - 0% | Enraged | Eyes and Crown x3; +20% speed, shorter breaks (1.7 s instead of 3), most attacks come twice |
+| First | The Approach | Both knees x2, -20% speed for each broken one. Both gone: the ribs break open, Heart x2.5 |
+| Then | Enraged | Eyes and Crown x3; +20% speed, shorter breaks (1.7 s instead of 3), most attacks come twice |
+
+**Nothing but the Lava Beans goes by its health** (owner's rule). Rage comes at a random moment 45 to 90 s into the fight. The breaks between attacks and roars are random too (x0.6 to x1.5).
 
 Its attacks on players, one at a time, never one of the last two again if another fits. Shares are of a player's full health, before the vest.
 
@@ -147,7 +149,11 @@ Its attacks on players, one at a time, never one of the last two again if anothe
 | Cracks | five lanes, 1.7 s | between them, 50% | four more in the gaps, painted as the first fall, 1.3 s later |
 | Barrage | seven discs of 4 m, 3.1 s | between them, 50% | six more in the gaps, painted as the first fall, 1.3 s later |
 | Boulder | disc 5.5 m, 2.8 s | walk out, 55% | the same |
+| Volley | six discs of 3.6 m, one every 0.5 s, each where a player stands, 1.6 s | keep moving, or shoot the boulder out of the air (any hit), 35% each | ten |
+| Lava rain | a boulder crushed over its head: five gushes, one every 0.6 s, each 16 discs of 1.7 m, 1.3 s. It reads the way of every player: three side by side where they will be if they go straight on, the rest around that | dash or turn, never straight on, 16% a gush; a burst on the Crown while it lifts stops it | eight gushes |
 | Shock ring | gold, 1.7 s | jump, 45% | two, 1.3 s apart |
+
+**Lava Beans** (owner's wish: "massive in numbers"): each time its health falls below 90, 75, 60, 45, 30 and 15% (marks on its bar; several skipped in one go are one burst) it holds its belly, leans back and spits out about 260 of them, 420 enraged, 35% more per friend, fewer in shorter games, never more than 900 at once. They land 13 to 60 m around it, not within 7 m of a player, and every one runs, never hops, at whatever is nearest: a player from any distance, or a soldier or building close by (15 m). Runners with half the health (`HordeManager.LAVA`, last kind in `zombies.json`), 7 m/s, so a sprint outruns them. The Siren does not hurry them. Standing still among them is death in about 4 s. A burst on the Crown while it holds its belly stops it. Code: `Colossus._spill`, `lava_spout.gd`; test: `test_lava`.
 
 ### Victory & Defeat Conditions
 - **Victory:** Colossus HP reaches `0` → dramatic slow-mo collapse explosion → **Run Complete Summary Card** (time, Relax time, peak KPS, Siren stats, co-op MVP badges).

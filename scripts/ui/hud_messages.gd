@@ -214,7 +214,7 @@ func _draw_boss(ci: RID, cx: float, list: Array) -> float:
 	if hid: _draw_cards(ci, bar)
 	else: UI.bar(ci, bar, f, UI.RED, g, UI.CREAM)
 	# Phase pips
-	var phases: Array = [Colossus.RAGE_AT] if main else []
+	var phases: Array = Colossus.BEANS_AT if main else []
 	if b.get("phase_at") is Array: phases = b.get("phase_at")
 	for p in phases:
 		var x := bar.position.x + bar.size.x * float(p)

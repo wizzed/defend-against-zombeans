@@ -43,7 +43,7 @@ void vertex() {
 	int part = int(UV.x * 16.0);
 	vec3 base = MODEL_MATRIX[3].xyz; vec2 turned = vec2(MODEL_MATRIX[2].x, MODEL_MATRIX[0].x); float tall = MODEL_MATRIX[1].y;
 	vec4 inst = INSTANCE_CUSTOM + vec4(MODEL_MATRIX[0].y, MODEL_MATRIX[2].y, MODEL_MATRIX[1].x, MODEL_MATRIX[1].z);
-	int bits = int(inst.w);
+	int bits = int(inst.w); bool lava = (bits & 96) == 96; vec3 raw = VERTEX;  // Both variants at once: a Lava Bean, without gear.
 	float calm = (bits & 256) != 0 ? 0.0 : asleep;  // One that noticed somebody outside is wide awake.
 	float sleepy = calm; float woke = asleep - calm;  // Fast asleep; wide awake while the others sleep.
 	float flash = fract(inst.w);
@@ -54,6 +54,7 @@ void vertex() {
 	float step_len = length(inst.xy) / ticks;
 	float moving = clamp(step_len * 14.0, 0.0, 1.0) * (1.0 - 0.5 * calm);
 	float rush = smoothstep(1.12, 1.42, step_len / pace) * (1.0 - calm);
+	if (lava) rush = (1.0 - calm) * smoothstep(0.2, 0.5, moving);  // Always flat out.
 	float far = smoothstep(16.0, 60.0, distance(CAMERA_POSITION_WORLD, base));  // 0 close, 1 from 60 m: tiers must read as flat colour there
 	float gear = (part == 8 || part == 9) ? 1.0 : 0.0; float fresh = 0.0;  // fresh: 1 as it leaves the portal, 0 once it has landed
 	bool attack = (bits & 8) != 0;
@@ -91,8 +92,8 @@ void vertex() {
 	} else {
 		if (part == 5 && calm > 0.5) v = vec3(0.0, height * 0.5, 0.0);
 		if (part == 6 && calm <= 0.5) v = vec3(0.0, height * 0.5, 0.0);
-		if (part == 8 && (bits & 32) == 0) v = vec3(0.0, height * 0.5, 0.0);
-		if (part == 9 && (bits & 64) == 0) v = vec3(0.0, height * 0.5, 0.0);
+		if (part == 8 && ((bits & 32) == 0 || lava)) v = vec3(0.0, height * 0.5, 0.0);
+		if (part == 9 && ((bits & 64) == 0 || lava)) v = vec3(0.0, height * 0.5, 0.0);
 	}
 	// Waddle, lean and squash.
 	float roll = mix(sin(w) * 0.11, sin(w2) * 0.17, rush) * moving;
@@ -104,13 +105,13 @@ void vertex() {
 	// Asleep on its feet: sagging, chin down, breathing slowly.
 	v.y *= 1.0 - calm * (0.13 - 0.025 * sin(t * 1.3 + ph)); v.xz *= 1.0 + 0.05 * calm;
 	v = rot_x(rot_z(v, roll), -lean); n = rot_x(rot_z(n, roll), -lean);
-	v.y += mix(abs(sin(w)) * 0.07, abs(sin(w2)) * 0.20, rush) * moving + sin(t * 2.0 + ph) * 0.015;
+	v.y += mix(abs(sin(w)) * 0.07, abs(sin(w2)) * (lava ? 0.05 : 0.20), rush) * moving + sin(t * 2.0 + ph) * 0.015;
 	// Wall-Leapers never walk. The bounce gives them away long before the boots do.
-	if ((bits & 32) != 0 && !attack) v.y += leaps * (1.0 - calm) * moving * abs(sin(w * 0.5)) * 0.95;
+	if ((bits & 32) != 0 && !lava && !attack) v.y += leaps * (1.0 - calm) * moving * abs(sin(w * 0.5)) * 0.95;
 	// Special gear grows with distance, so a keg or a banner is still a keg or a banner at 60 m.
 	v *= 1.0 + 0.45 * far * gear;
 	vec3 mid = vec3(0.0, height * 0.5, 0.0);
-	if (rush > 0.5 && k >= 1.0 && fract(ph * 2.3) < tumble.x) {
+	if (rush > 0.5 && !lava && k >= 1.0 && fract(ph * 2.3) < tumble.x) {
 		float u = clamp(fract(TIME * 0.42 + ph) / max(tumble.y, 0.01), 0.0, 1.0);
 		float turn = -6.2831 * tumble.z * u * u * (3.0 - 2.0 * u);
 		v = rot_x(v - mid, turn) + mid; n = rot_x(n, turn); v.y += sin(u * 3.1416) * 0.45;
@@ -158,20 +159,25 @@ void vertex() {
 	vec3 c = COLOR.rgb;
 	vec3 em = c * emit * (2.6 + far * 1.6);
 	// Detail turns to noise with distance; the tier's own colour does not.
-	vec3 flat_c = (bits & 32) != 0 ? var_a : tier_color;
+	vec3 flat_c = lava ? vec3(1.0, 0.26, 0.02) : (bits & 32) != 0 ? var_a : tier_color;
 	float skin = (1.0 - gear) * (1.0 - step(0.05, emit));
 	// Repainted by brightness, not blended: cyan over amber would only make grey.
 	float lum = smoothstep(0.0, 0.35, dot(c, vec3(0.333)));
 	c = mix(c, flat_c * (0.12 + 0.88 * lum), skin * ((bits & 32) != 0 ? 0.80 : max(0.42 * far, 0.85 * repaint)));
 	// The sleeping field is a dim, greyish carpet. Whatever is awake on it stands out in full colour.
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.80, 0.92, 1.15), 0.62 * sleepy) * (1.0 - 0.52 * sleepy); em *= 1.0 - 0.9 * sleepy;
-	if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.45 + 0.2 * far); em += vec3(1.0, 0.22, 0.02) * p * (0.7 + 0.8 * far); }
+	if (lava) {
+		// Black crust, and through the cracks the inside.
+		float q = smoothstep(0.25, 0.85, sin(raw.x * 8.0 + ph) * sin(raw.y * 7.0 + raw.x * 3.0) + 0.6 * sin(raw.z * 8.0 + raw.y * 4.0 + ph * 2.0)); q = mix(q, 0.55, far); float on = part < 5 ? 1.0 : 0.0;
+		c = mix(c, mix(vec3(0.045, 0.02, 0.018), vec3(0.9, 0.12, 0.008), q), on); em = mix(em * 0.6, vec3(1.0, 0.13, 0.006) * q * (0.85 + 0.25 * sin(TIME * 6.0 + ph)), on);
+	} else if ((bits & 64) != 0) { float p = step(0.0, sin(TIME * 11.0)); c = mix(c, vec3(1.0, 0.25, 0.03), 0.45 + 0.2 * far); em += vec3(1.0, 0.22, 0.02) * p * (0.7 + 0.8 * far); }
 	if ((bits & 1) != 0) { c = mix(c, vec3(0.15, 0.06, 0.03), 0.45); em += vec3(1.0, 0.35, 0.05) * (0.35 + 0.25 * sin(TIME * 15.0 + VERTEX.y * 9.0)); }
 	if ((bits & 2) != 0) { c = mix(c, vec3(0.93, 0.95, 0.96), chill * 0.35); }
 	if ((bits & 4) != 0) { c = mix(c, vec3(0.6, 1.0, 0.1), 0.35); em += vec3(0.15, 0.3, 0.0); }
 	// Everything that hugs the outline is gathered in edge; the pixel only has to know how close to the outline it is.
 	vec3 rim = flat_c * (0.22 + 0.5 * far + 0.45 * gloom) * (1.0 - sleepy) + vec3(2.2, 0.264, 1.21) * fresh;
-	if ((bits & 16) != 0) rim += flat_c * 1.5;
+	if (lava) rim = vec3(0.85, 0.09, 0.004);
+	else if ((bits & 16) != 0) rim += flat_c * 1.5;
 	// Giants are darker with an ember edge, titans nearly black with a cold one: told apart by more than their size.
 	// Elites have both bits: gold all round, and a pulse.
 	if ((bits & 1536) == 1536) { float throb = 0.5 + 0.5 * sin(TIME * 4.0); c = mix(c, c * vec3(1.25, 0.95, 0.55) + vec3(0.10, 0.05, 0.0), 0.7); rim += vec3(1.5, 0.75, 0.08) * (0.75 + 0.55 * throb); }

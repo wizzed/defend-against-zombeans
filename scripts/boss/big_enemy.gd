@@ -15,7 +15,7 @@ const ACTS := {
 	&"shock": [3.4, 1.7, 13.0], &"kneel": [7.0, 0.55, 7.0], &"rip": [3.8, 1.7, 8.0], &"rage": [3.6, 1.6, 7.0],
 	&"horn": [4.2, 1.7, 6.0], &"enter": [4.4, 3.0, 9.0], &"windup": [1.4, -1.0, 7.0], &"charge": [4.0, -1.0, 12.0], &"dazed": [2.8, 0.05, 7.0],
 	&"hurl": [2.8, 1.3, 13.0], &"bash": [2.2, 1.2, 14.0], &"smash": [3.0, 1.5, 11.0], &"sweep": [3.4, 1.9, 11.0], &"barrage": [3.4, 1.5, 11.0], &"crack": [3.2, 1.7, 11.0], &"spray": [3.1, 1.7, 9.0], &"spit": [1.9, 0.95, 9.0], &"intro": [3.6, 0.9, 6.0],
-	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"shuffle": [2.3, 1.9, 13.0], &"flourish": [1.5, 0.6, 12.0], &"deal": [2.3, 1.35, 13.0], &"pocket": [2.6, 1.4, 12.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
+	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"shuffle": [2.3, 1.9, 13.0], &"flourish": [1.5, 0.6, 12.0], &"deal": [2.3, 1.35, 13.0], &"pocket": [2.6, 1.4, 12.0], &"erupt": [3.4, 1.5, 11.0], &"pelt": [5.2, 1.2, 14.0], &"crush": [5.0, 1.7, 13.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
 const PART_NAMES: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "ShinL", "ShinR", "KneeL", "KneeR", "ForeL", "ForeR", "Chest", "Heart", "RibL", "RibR", "Eyes", "Crown", "Horn", "Sacs", "Lamp"]
 ## Who carries whom. Art may ship flat; this makes the limbs follow.
 const PARENT := {"Head": "Body", "ArmL": "Body", "ArmR": "Body", "Chest": "Body", "Heart": "Chest", "RibL": "Chest", "RibR": "Chest", "Eyes": "Head", "Crown": "Head", "KneeL": "LegL", "KneeR": "LegR", "ShinL": "LegL", "ShinR": "LegR", "ForeL": "ArmL", "ForeR": "ArmR", "Horn": "Body", "Sacs": "Body", "Lamp": "Head"}
@@ -977,6 +977,27 @@ func _pose(a: StringName, u: float) -> void:
 				want("ForeL" if s < 0.0 else "ForeR", Vector3(0.7 * (up - hit) - 0.2 * hit, 0, 0) * (1.0 - back))
 			want("Body", Vector3(0.24 * up - 0.95 * hit, 0, 0) * (1.0 - back)); want("Head", Vector3(0.2 * up + 0.3 * hit, 0, 0) * (1.0 - back))
 			want("Root", Vector3.ZERO, Vector3(0, (0.02 if _thigh > 0.0 else 0.1) * _leg * up - _leg * 0.3 * hit, 0) * (1.0 - back))
+		&"crush":
+			# Both hands lift a boulder over its head and close on it.
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.45) * (1.0 - ramp(t, act_len - 0.9, act_len)); var shut := ramp(t, at - 0.2, at)
+			var tremble := 0.05 * sin(t * 42.0) * up * (1.0 - shut)
+			for s: float in [-1.0, 1.0]:
+				var e := "L" if s < 0.0 else "R"; want("Arm" + e, Vector3(2.75 * up, 0, s * (0.3 - 0.45 * shut) * up + tremble)); want("Fore" + e, Vector3((0.35 + 0.3 * shut) * up, 0, 0))
+			want("Body", Vector3(-0.16 * up + 0.1 * shut * up, 0, 0)); want("Head", Vector3(-0.3 * up, 0, 0))
+		&"pelt":
+			# One hand after the other, up and over, as fast as it can.
+			var at: float = ACTS[a][1]; var k := ramp(t, 0.0, 0.5) * (1.0 - ramp(t, act_len - 0.6, act_len)); var gap := Colossus.PELT_GAP
+			for s: float in [-1.0, 1.0]:
+				var turn := fposmod((t - at) / (gap * 2.0) + (0.0 if s < 0.0 else 0.5), 1.0); var up := smoothstep(0.3, 0.92, turn)
+				want("ArmL" if s < 0.0 else "ArmR", Vector3((0.7 + 2.1 * up) * k, 0, s * 0.3 * k)); want("ForeL" if s < 0.0 else "ForeR", Vector3((0.2 + 0.8 * up) * k, 0, 0))
+			want("Body", Vector3(-0.12 * k, 0.22 * sin((t - at) / gap * PI) * k, 0)); want("Head", Vector3(0.1 * k, 0, 0))
+		&"erupt":
+			# It holds its belly, leans far back, and out it comes.
+			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.25); var hit := ramp(t, at - 0.12, at + 0.12); var back := ramp(t, act_len - 0.8, act_len)
+			for s: float in [-1.0, 1.0]:
+				want("ArmL" if s < 0.0 else "ArmR", Vector3(0.7 * up - 0.5 * hit, 0, s * (-0.1 * up + 1.35 * hit)) * (1.0 - back))
+				want("ForeL" if s < 0.0 else "ForeR", Vector3(1.2 * up * (1.0 - hit), s * 0.7 * up * (1.0 - hit), 0) * (1.0 - back))
+			want("Body", Vector3(-0.32 * up + 0.66 * hit, 0, 0) * (1.0 - back) + shake * (0.03 * up * (1.0 - hit) + 0.015 * hit * (1.0 - back))); want("Head", Vector3(-0.3 * up + 0.7 * hit, 0, 0) * (1.0 - back))
 		&"kneel":
 			var k := ramp(t, 0.0, 0.55) * (1.0 - ramp(t, act_len - 1.2, act_len)); var s := -1.0 if to_local(act_to).x < 0.0 else 1.0
 			var bad := "LegL" if s < 0.0 else "LegR"; var good := "LegR" if s < 0.0 else "LegL"

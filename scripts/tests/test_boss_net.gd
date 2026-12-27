@@ -10,7 +10,7 @@ func play() -> void:
 	if host: hall().hp = 1e9; cmd(&"siren", &"cmd_set_volume", [10])
 	check(await soon(func() -> bool: return not h.relaxed), "the horn is on"); Game.director.process_mode = PROCESS_MODE_DISABLED
 	var mine := str(range(6).map(func(k: int) -> Array: return BossManager.who_at(k))); _tell.rpc("order", mine); check(await hear("order") == mine, "the same bosses on both machines: %s" % mine)
-	await _mole(); await _bombs(); await _cards(); await meet("bye"); await wait(0.5)
+	await _mole(); await _bombs(); await _cards(); await _lava(); await meet("bye"); await wait(0.5)
 
 func _mole() -> void:
 	p.teleport(ground(4 if host else -4, -36)); await meet("mole")
@@ -59,6 +59,17 @@ func _cards() -> void:
 	check(small >= 4, "and small here too (%d)" % small)
 	await meet("crew"); if host: Game.bosses.host_event(&"ev_die", [x.uid])
 	check(await soon(func() -> bool: return Game.bosses.active.is_empty(), 6.0), "it falls on both")
+
+## Lava Beans: the same crowd on both, in the same colours, and they come for the players.
+func _lava() -> void:
+	await wait(5.0); p.teleport(ground(6 if host else 0, -40)); await meet("lava")
+	if host: h.clear(); Game.bosses.host_event(&"ev_spawn", ["colossus", 900, Game.bosses._free_slot(), ground(0, -80), 1e9, 1.0, 0.0, PI])
+	check(await soon(func() -> bool: return big() is Colossus), "the Colossus is here"); var x := big() as Colossus; if host: x.hold(60.0); await wait(0.5); x._spill()
+	check(await soon(func() -> bool: return LavaSpout.count() > 150, 12.0), "%d Lava Beans on this machine" % LavaSpout.count()); await wait(1.0)
+	var all := 0; for i in HordeManager.MAX: if h.live[i] == 1 and h.variant[i] == HordeManager.LAVA and h.bits[i] & 96 == 96: all += 1
+	_tell.rpc("lava", all); var his: int = await hear("lava"); check(absi(his - all) < 25, "as many here as there: %d and %d" % [all, his])
+	await meet("lava seen"); if host: h.clear(); Game.bosses.host_event(&"ev_die", [x.uid])
+	await wait(1.0)
 
 func _bombs() -> void:
 	await wait(5.0); p.teleport(ground(6 if host else 0, -44)); await meet("bombs")

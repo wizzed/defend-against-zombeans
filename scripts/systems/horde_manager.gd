@@ -26,6 +26,8 @@ const S_BURN := 1; const S_SLOW := 2; const S_ACID := 4; const S_ATTACK := 8
 const S_MARK := 16; const S_VAR_A := 32; const S_VAR_B := 64; const S_DYING := 128
 ## The Siren is off, but this one has noticed a player outside the base and is up again.
 const S_AWAKE := 256
+## The Colossus spits them out: always after the nearest player, however far. They wear both bits of the variants.
+const LAVA := 5
 ## Gold for a sleeper, whoever shoots it and from wherever.
 const SLEEPER_PAY := 0.2
 ## Once up they stay up this long, and as long as they are in or near the base. One who gets up wakes those around it.
@@ -74,7 +76,7 @@ var wake_t := PackedFloat32Array(); var bark_t := PackedFloat32Array(); var doze
 var stun_ok := PackedFloat32Array(); var flinch_ok := PackedFloat32Array()
 ## Everyone out with a trick: slot -> variant, and how many of each.
 var special := {}
-var var_counts := PackedInt32Array([0, 0, 0, 0, 0])
+var var_counts := PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Players they can go for right now (host: all of them), and how many are after each: peer -> number. For the HUD.
 var hunted: Array[Node3D] = []
 var hunting := {}
@@ -129,7 +131,7 @@ var _ax := PackedFloat32Array(); var _az := PackedFloat32Array(); var _ar := Pac
 var _al := PackedFloat32Array()
 var _next_att: Array[Dictionary] = []
 ## Per attractor: is a player, squared reach of its pack, squared range at which sleepers notice.
-var _att_pl := PackedByteArray(); var _att_ch := PackedFloat32Array(); var _att_wr := PackedFloat32Array()
+var _prey := PackedInt32Array(); var _att_pl := PackedByteArray(); var _att_ch := PackedFloat32Array(); var _att_wr := PackedFloat32Array()
 var _out_wake: Array = []; var _out_bark: Array = []; var _out_hunt: Array = []
 var _barks := PackedInt32Array(); var _pack_r := {}; var _out_time := {}
 var _wave := 0.0; var _was_off := true; var _host := true; var _tell_t := 0.0; var _awake_t := 0.0
@@ -233,17 +235,18 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	var c := FlowField.cell_of(x, z)
 	cell[i] = c; hcell[i] = _hc(x, z); py[i] = nav.height[c]
 	tier[i] = t; variant[i] = var_kind
-	hp[i] = birth_hp(t, g)
 	var v: Dictionary = DB.variants[var_kind]
+	hp[i] = birth_hp(t, g) * float(v.get("hp", 1.0))
 	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * (GRADE_SPEED[g] if g != ELITE else float(Elites.of_tier(t).speed)) * randf_range(0.86, 1.14)
 	phase[i] = randf(); flash[i] = 0.0; hop[i] = 0.0; last_hit[i] = 0
-	scl[i] = d.scale * (GRADE_SIZE[g] if g != ELITE else float(Elites.of_tier(t).size)) * randf_range(0.92, 1.08)
+	scl[i] = d.scale * (GRADE_SIZE[g] if g != ELITE else float(Elites.of_tier(t).size)) * randf_range(0.92, 1.08) * float(v.get("size", 1.0))
 	slow_t[i] = 0; slow_v[i] = 0; stun_t[i] = 0; burn_t[i] = 0; burn_v[i] = 0; caught[i] = 0; acid_t[i] = 0; acid_v[i] = 0; die_t[i] = 0
-	bits[i] = (S_VAR_A if var_kind in [1, 2, 4] else 0) | (S_VAR_B if var_kind == 3 else 0) | g << S_GRADE
+	bits[i] = (S_VAR_A if var_kind in [1, 2, 4, LAVA] else 0) | (S_VAR_B if var_kind in [3, LAVA] else 0) | g << S_GRADE
 	var fl := sqrt(x * x + z * z) + 0.01
 	fsin[i] = x / fl; fcos[i] = z / fl
 	# Only at the enemy's end: hatchlings and escorts near the village are simply there.
 	rise[i] = RISE if z < veil_z or (veil_z == -INF and x * x + z * z > 3600.0) or (Game.director and z <= Game.director.land_z + 0.5) else 0.0
+	if var_kind == LAVA: rise[i] = 0.0  # It has just come down from above.
 	if rise[i] > 0.0:
 		stun_t[i] = RISE
 		if risers.size() < 256: risers.append(i)
@@ -527,6 +530,8 @@ func damage(id: int, amount: float, flags := 0, src := Src.TURRET, peer := 0, ar
 	if Boons.shocking: amount *= Boons.shock(self, id)
 	amount *= hand_fury() if src == Src.PLAYER else fury
 	if rage > 0.0 and src != Src.CHEAT: amount /= 1.0 + rage
+	# An elite takes a punch: no single blow, however big the gun, is worth more than a share of its health.
+	if src != Src.CHEAT and elite(id) and Game.elites: amount = minf(amount, Game.elites.bite(id))
 	hp[id] -= amount
 	if tell: Game.fx.turret_hit(id, _number_at(id), amount)
 	# A blink, sized by how much the hit hurt. Never refreshed mid-blink, or steady fire turns a crowd solid white.
@@ -709,7 +714,7 @@ func _build_attractors() -> void:
 	_att_cell.fill(0)
 	var n := _att.size()
 	for arr in [_ax, _az, _ar, _am, _al, _att_ch, _att_wr]: arr.resize(n)
-	_ab.resize(n); _aw.resize(n); _att_pl.resize(n); hunted.clear()
+	_ab.resize(n); _aw.resize(n); _att_pl.resize(n); hunted.clear(); _prey.clear()
 	var at := PackedInt32Array(); var level := Game.siren.level if Game.siren else 1
 	for k in n:
 		var a := _att[k]; var p: Vector3 = a.p; var r: float = a.r
@@ -717,6 +722,7 @@ func _build_attractors() -> void:
 		_al[k] = p.y - (Game.terrain.height_at(p.x, p.z) if Game.terrain else 0.0) if a.n else 0.0
 		# Up on a building is no hiding place: they come and take the building down.
 		# Sleepers only mind a player who has left the base. Only players register with this flag, and only while they count (see exposed).
+		if a.w: _prey.append(k)
 		_att_pl[k] = 1 if a.w else 0; _att_ch[k] = r * r
 		_aw[k] = 1 if a.w and relaxed and Game.build and outside(p) else 0
 		if a.w:
@@ -822,7 +828,7 @@ func tick() -> void:
 	nav.poll(); _host = Net.is_host(); _tell(DT)
 	if relaxed != _was_off: _new_day()
 	_wave = maxf(0.0, _wave - DT)
-	_lay_pace(); _build_attractors(); _lay_firm()
+	_lay_pace(); _build_attractors(); _lay_firm(); if var_counts[LAVA] > 0: _lay_near()
 	_haste.fill(1.0)
 	if Game.objectives:
 		for h: int in Game.objectives.driven: _haste[h] = 1.15  # A Dread Banner stands over them.
@@ -946,7 +952,7 @@ func _apply_results(jobs: int) -> void:
 			if variant[i] == 3 and who > 0:
 				if Net.is_host(): _detonate(i)
 				continue
-			var dm := DB.tiers[tier[i]].damage * fist(i) * DT
+			var dm := DB.tiers[tier[i]].damage * fist(i) * DT * (float(DB.variants[LAVA].fist) if variant[i] == LAVA else 1.0)
 			if who < 0 and _att_pl[-who - 1] == 1:
 				# The big ones do not rub off on players, they strike (see HordeBrawl). Out of reach is half out of danger.
 				if tier[i] >= 2:
@@ -974,6 +980,25 @@ func _apply_results(jobs: int) -> void:
 				# Burnt to death by somebody's gun is that somebody's kill; on a trap it is the trap's.
 				if Net.is_host(): _kill(i, Src.PLAYER if burn_t[i] > 0.0 and last_hit[i] > 0 and nav.haz_dps[cell[i]] <= 0.0 else Src.HAZARD)
 			elif die_t[i] <= 0.0: _release(i)
+
+## Lava Beans go for whatever is nearest. The players and soldiers are attractors; this is the nearest building of every horde
+## cell that has one within NEAR metres (INF: none). Not the Town Hall: like everybody who is after a player they leave it alone. Laid again when something was built or fell, twice a second at most.
+const NEAR := 15.0
+var _near_x := PackedFloat32Array(); var _near_z := PackedFloat32Array(); var _claw := PackedInt32Array(); var _near_v := -1; var _near_at := -1.0
+func _lay_near() -> void:
+	if (_near_v == nav.version and not _near_x.is_empty()) or (_t - _near_at < 0.5 and _t >= _near_at): return
+	_near_v = nav.version; _near_at = _t; _near_x.resize(HN * HN); _near_z.resize(HN * HN); _claw.resize(FlowField.N * FlowField.N); _claw.fill(0); _near_x.fill(INF); _near_z.fill(INF)
+	if Game.build == null: return
+	for b: Building in Game.build.buildings.values():
+		if b.dead or b.data.walkable or b.data.kind in ["siren", "core"]: continue
+		# Cells from which their claws reach it, walls too. The jobs run on threads and may not ask a node.
+		if b.blocks():
+			for c: int in b.cells: for dz in range(-1, 2): for dx in range(-1, 2): var o: int = c + dz * FlowField.N + dx; if o >= 0 and o < _claw.size(): _claw[o] = b.uid
+		var q := b.global_position; var cx := int((q.x + HALF) * 0.125); var cz := int((q.z + HALF) * 0.125)
+		for z in range(maxi(cz - 2, 0), mini(cz + 3, HN)):
+			for x in range(maxi(cx - 2, 0), mini(cx + 3, HN)):
+				var k := z * HN + x; var mx := x * HCELL - HALF + 4.0; var mz := z * HCELL - HALF + 4.0; var d := (q.x - mx) * (q.x - mx) + (q.z - mz) * (q.z - mz)
+				if d < NEAR * NEAR and (_near_x[k] == INF or d < (_near_x[k] - mx) * (_near_x[k] - mx) + (_near_z[k] - mz) * (_near_z[k] - mz)): _near_x[k] = q.x; _near_z[k] = q.z
 
 ## Where bodies are solid, by 2 m cell: in the base, four metres around it, and around every player. Out in the open a big horde
 ## would only jam, and nobody is there to see it.
@@ -1034,6 +1059,7 @@ func _sim(j: int) -> void:
 	# The picture: see HordeView. Twelve floats a body; from LOW on they come every other tick and carry two ticks of way.
 	var vw := view; var pic := vw.pics[j]; var lod := _lod; var lit := _lit; var due := _far_due >> t & 1 == 1; var lo := vw.lo[t]; var hi := vw.hi[t]; var cut := vw.cut[t]
 	var eye_x := vw.eye.x; var eye_y := vw.eye.y; var eye_z := vw.eye.z; var look_x := vw.look.x; var look_y := vw.look.y; var look_z := vw.look.z
+	var prey := _prey; var near_x := _near_x; var near_z := _near_z; var claw := _claw; var lavas := var_counts[LAVA] > 0 and not near_x.is_empty()
 	const FAR := HordeView.FAR; const LOW := HordeView.LOW; const SPAN := HordeView.SPAN; const BACK2 := HordeView.BACK * HordeView.BACK; var cone := vw.cone
 	var at := PackedInt32Array([0, SPAN, SPAN * 2, SPAN * 3])
 	for k in range(from, to):
@@ -1085,6 +1111,15 @@ func _sim(j: int) -> void:
 				elif host and a >= 0 and _aw[a] == 1 and d2 < _att_wr[a]: woken.append(i)
 			elif waving and doze_t[i] > 0.0: doze_t[i] -= DT; nohaz = doze_t[i] > 0.0; dozes = true
 			if not nohaz: b |= S_AWAKE
+			var molten := lavas and variant[i] == LAVA and not nohaz
+			var raze := false
+			if molten:
+				# A soldier close by counts as well as a player, and so does a building.
+				if a < 0 or d2 > _att_ch[a]: d2 = INF
+				for q in prey:
+					var qx := _ax[q] - x; var qz := _az[q] - z; var qd := qx * qx + qz * qz
+					if qd < d2: d2 = qd; a = q; dx = qx; dz = qz
+				if near_x[hc] != INF: var bx := near_x[hc] - x; var bz := near_z[hc] - z; raze = bx * bx + bz * bz < d2; if raze: dx = bx; dz = bz
 			var free := mine[i] == 1; var s := spd[i] * (even if free else _haste[hc] * minf(TOP_HASTE, haste * called[i]))
 			if slow_t[i] > 0.0: slow_t[i] -= DT; s *= 1.0 - slow_v[i]; b |= S_SLOW
 			if acid_t[i] > 0.0: acid_t[i] -= DT; b |= S_ACID
@@ -1120,7 +1155,10 @@ func _sim(j: int) -> void:
 					if canyon:
 						if z < Terrain.DREAD: fx = 0.0; fz = 1.0; s = spd[i] * 0.6
 					elif x * x + z * z > 50000.0: fx = -x; fz = -z; var ml := sqrt(fx * fx + fz * fz); fx /= ml; fz /= ml
-			elif a >= 0 and d2 < _att_ch[a]:
+			elif raze:
+				var d := sqrt(dx * dx + dz * dz) + 0.001; fx = dx / d; fz = dz / d; by_path = true
+				if claw[c] > 0: target = claw[c]; s = 0.0
+			elif a >= 0 and (molten or d2 < _att_ch[a]):
 				var reach: bool = _al[a] < tall
 				chase = _att_pl[a] == 1
 				if chase or reach or _ab[a] == 1:
@@ -1128,7 +1166,7 @@ func _sim(j: int) -> void:
 					if chase: tally[a] += 1
 					if chase and d > CLOSE and (wdx[c] != 0.0 or wdz[c] != 0.0): fx = wdx[c]; fz = wdz[c]; by_path = true
 					# No way there at all: march on the village, that opens one.
-					elif not chase or d <= CLOSE or lost: fx = dx / d; fz = dz / d
+					elif not chase or d <= CLOSE or lost or molten: fx = dx / d; fz = dz / d
 					if reach:
 						if d < _am[a] + (grab if chase else 1.1): target = -(a + 1); s = 0.0
 					# Up on a ledge with no building under it: a pile of them claws at your feet.

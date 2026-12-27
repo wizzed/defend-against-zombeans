@@ -183,7 +183,7 @@ func win() -> void:
 	check(RunSave.blocked().contains("Colossus"), "no saving now: %s" % RunSave.blocked()); check(not RunSave.save_now(), "refused"); await secs(6.0)
 	for k in 80:
 		if c.dead: break
-		hall().hp = hall().max_hp()
+		hall().hp = hall().max_hp(); p.teleport(ground(c.global_position.x + c.forward().x * 32.0, c.global_position.z + c.forward().z * 32.0)); await steps(2)
 		for q in c.parts: if q.weak and q.hp > 0.0: h.damage(c.horde_id, 1e6, 0, HordeManager.Src.PLAYER, 1, 0.0, q.name)
 		h.damage(c.horde_id, 2e5, 0, HordeManager.Src.PLAYER, 1); await secs(0.5)
 	check(await until(func() -> bool: return GameState.phase == GameState.Phase.VICTORY, 20.0), "victory"); await until(func() -> bool: return Game.hud.screen_name == "summary", 40.0); await secs(0.5)

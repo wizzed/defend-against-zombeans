@@ -62,8 +62,23 @@ static func hp_of(k: int, tier := -1, level := -1) -> float:
 static func of_tier(tier: int) -> Dictionary:
 	for q: Dictionary in data.squads: if int(q.tier) == tier: return q
 	return data.squads[0]
+## What the best gun on the field does to one body in a second, reloads included, as the host sees it.
+static func firepower() -> float:
+	var out := 0.0
+	if Game.gadgets == null or Game.horde == null: return out
+	for peer: int in Game.players:
+		for g: String in Game.gadgets.loadout(peer).weapons:
+			var w: WeaponData = Game.gadgets.gun_of(peer, g)
+			if w == null: continue
+			var hit := w.volley() * Boons.gun_of(peer, g) * Boons.might(); var rate := w.rate * Boons.mult(&"gun_rate")
+			out = maxf(out, hit * (w.mag / (w.mag / rate + w.reload) if w.mag > 0 else rate))
+	return out * Game.horde.hand_fury()
+## Set by the host when a squad comes, the same on every machine: they stand this much, however well armed the village is.
+var tough := 0.0
+## The most one blow can take from this one.
+func bite(id: int) -> float: return float(living.get(id, Game.horde.hp[id])) * float(data.bite)
 ## The squad that walks now is the one before the next.
-func birth_hp(tier: int) -> float: return hp_of(maxi(1, n - 1), tier) * float(DB.coop_hp[clampi(Net.player_count() - 1, 0, 3)])
+func birth_hp(tier: int) -> float: return maxf(hp_of(maxi(1, n - 1), tier), tough * float(of_tier(tier).hp)) * float(DB.coop_hp[clampi(Net.player_count() - 1, 0, 3)])
 func fist(tier: int) -> float:
 	return float(of_tier(tier).fist) * minf(1.0 + float(data.fist_grow) * maxi(0, n - 2), float(data.fist_most)) * (float(data.easy_fist) if GameState.easy() else 1.0)
 
@@ -107,8 +122,8 @@ func ev_clock(running: bool, k: int, left_t: float) -> void:
 func ev_warn(k: int) -> void:
 	_said = true; warned.emit(k); Audio.play(&"herald_horn", 2.0, 1.15)
 	if Game.hud: Game.hud.banner("ELITES IN %d" % roundi(t), "%s are on their way" % title(k), RED, "crown", 4)
-func ev_squad(k: int, count_: int, bearing: float) -> void:
-	n = k + 1; t = every(); _said = false; arrived.emit(k)
+func ev_squad(k: int, count_: int, bearing: float, stand: float) -> void:
+	n = k + 1; tough = stand; t = every(); _said = false; arrived.emit(k)
 	Audio.play(&"horde_howl", 3.0, 0.75); Audio.play(&"herald_horn", 3.0, 0.9)
 	if Game.hud: Game.hud.banner(title(k).to_upper(), "%d elites. Good gold on every head" % count_, GOLD, "crown", 5)
 	if Game.director: Game.director.front_opened.emit(bearing, false)
@@ -126,7 +141,7 @@ func _send() -> void:
 	var b := Game.bosses; var purse := maxf(float(data.pay_least) * sqrt(maxf(50.0, GameState.kills)) * (Game.siren.usd_mult() if Game.siren else 1.0), b.income() if b else 0.0) * float(data.pay)
 	_each = purse / maxi(1, many)
 	# Friends hear of the squad before its first head is born, so everyone gives it the same health.
-	Net.broadcast(&"elites", &"ev_squad", [k, maxi(0, many), atan2(doors[0].x, doors[0].y)])
+	Net.broadcast(&"elites", &"ev_squad", [k, maxi(0, many), atan2(doors[0].x, doors[0].y), firepower() * float(data.stand) * (float(data.easy_hp) if GameState.easy() else 1.0)])
 	for i in many:
 		var s: Vector3 = doors[i % doors.size()]; var a := i * 2.4; var r := s.z * sqrt((i + 0.5) / many)
 		var at: Vector2 = d._settle(Vector2(s.x + cos(a) * r, s.y + sin(a) * r))
@@ -219,9 +234,9 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------- saving and joining late
 
-func save_state() -> Dictionary: return {"on": on, "t": t, "n": n, "said": _said, "each": _each, "full": living.duplicate()}
+func save_state() -> Dictionary: return {"on": on, "t": t, "n": n, "said": _said, "each": _each, "tough": tough, "full": living.duplicate()}
 func save_apply(s: Dictionary) -> void:
-	on = s.on; t = s.t; n = s.n; _said = s.said; _each = s.each; _full(s.full)
+	on = s.on; t = s.t; n = s.n; _said = s.said; _each = s.each; tough = float(s.get("tough", 0.0)); _full(s.full)
 func net_state() -> Dictionary: return save_state()
 func net_apply(s: Dictionary) -> void: save_apply(s)
 ## A friend may get the list before the bodies: born() fills in the rest.

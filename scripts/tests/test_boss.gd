@@ -325,8 +325,8 @@ func _finale() -> void:
 	check(not x.exposed("Heart"), "the ribs hold while one knee does"); hit(x, x.part("KneeL").hp / 2.0 + 1.0, "KneeL"); step(0.1); check(x.act == &"kneel" and x.broken == 2, "the other knee"); step(9.6)
 	check(x.phase == 1 and x.exposed("Heart") and not x.exposed("KneeL"), "both knees gone: the ribs break open"); calm(x); x.act = &"walk"; hp = x.hp; hit(x, 1000.0, "Heart"); check(absf(hp - x.hp - 2500.0) < 0.1, "Heart takes x2.5")
 	hit(x, x.part("Heart").hp / 2.5 + 1.0, "Heart"); check(x.act == &"kneel" and x.exposed("Heart") and x.phase == 1, "a stopped heart brings it to its knees, and beats again"); step(5.5)
-	calm(x); x.act = &"walk"; h.clear(); var stood := x.global_position; x.part("Heart").hp = 1e9; hit(x, (x.hp - 0.495 * x.max_hp) / 0.5); step(1.8)
-	check(x.phase == 2 and x.act == &"rage" and x.exposed("Eyes") and x.exposed("Crown") and not x.exposed("Heart"), "half: enraged, Eyes and Crown"); check(h.tier_counts[1] > 40 and h.tier_counts[2] > 15, "its roar brings the bigger ones %s" % h.tier_counts)
+	calm(x); x.act = &"walk"; h.clear(); var stood := x.global_position; x.part("Heart").hp = 1e9; hit(x, (x.hp - 0.495 * x.max_hp) / 0.5); step(1.5); check(x.phase == 1, "half its health changes nothing"); h.clear(); x._rage_t = 0.0; step(8.0, func() -> bool: return x.phase == 2); stood = x.global_position; step(1.8)
+	check(x.phase == 2 and x.act == &"rage" and x.exposed("Eyes") and x.exposed("Crown") and not x.exposed("Heart"), "its clock has run out: enraged, Eyes and Crown"); check(h.tier_counts[1] > 40 and h.tier_counts[2] > 15, "its roar brings the bigger ones %s" % h.tier_counts)
 	calm(x); check(x.global_position.distance_to(stood) < 0.1, "and nothing pushes it back"); x.act = &"walk"; hp = x.hp; hit(x, 1000.0, "Crown"); check(absf(hp - x.hp - 3000.0) < 0.1, "Crown takes x3")
 	# Walls: wood dies at a touch, titan stalls it.
 	for y: Building in b.buildings.values(): if not y.data.preplaced: b.ev_removed(y.uid, false)
@@ -344,7 +344,7 @@ func _finale() -> void:
 	check(var_to_bytes(m.net_state()).size() > 0, "state serializes")
 
 ## Nothing planned for a while.
-func calm(x: Colossus) -> void: x._swat_t = 999; x._slam_t = 999; x._shock_t = 999; x._smash_t = 999; x._hurl_t = 999; x._roar_t = 999; x._move_t = 999; x._heat = 0.0
+func calm(x: Colossus) -> void: x._spat = 99; x._rage_t = 1e9; x._swat_t = 999; x._slam_t = 999; x._shock_t = 999; x._smash_t = 999; x._hurl_t = 999; x._roar_t = 999; x._move_t = 999; x._heat = 0.0
 
 class Dummy extends Node3D:
 	var max_hp := 100.0; var hurt := 0.0; var peer := 77; var downed := false; var dead := false
@@ -370,6 +370,7 @@ func _moves() -> void:
 	var seen := {}
 	for ph: int in [1, 2]:
 		for a: StringName in Colossus.MOVES:
+			if a in [&"pelt", &"crush"]: continue  # Painted one by one as they come: test_lava.
 			world(); GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -100), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; var x := m.colossus as Colossus; x.set_physics_process(false); calm(x)
 			if ph == 2: x.enter_phase(2); x._drop()
 			x.act = &"walk"; x._queue.clear(); x._rings.clear(); var d := clampf(Colossus.MOVES[a].x + 9.0, 13.0, 60.0); var p := dummy(Vector3(1.5, 0, -100 + d)); h.clear()
@@ -406,13 +407,13 @@ func _hunt() -> void:
 	check(not x.notices(Vector3(40, 0, -100)) and not x.notices(Vector3(0, 0, -130)) and not x.notices(Vector3(0, 0, -45)) and x.notices(Vector3(4, 0, -60)), "beside it, behind it and too far off are not noticed, in front is")
 	x._smash_t = 99.0; x._hurl_t = 99.0; var d := x.hall_distance()
 	step(8.0, func(): h.clear(); return false); check(x.seen() == null and x.hall_distance() < d - 4.0 and p.hurt <= 0.0, "unnoticed: it walks on, %.0f m to %.0f m, and lets them be" % [d, x.hall_distance()]); check(hall.hp >= hp, "and does nothing to the hall")
-	p.global_position = x.global_position + x.forward() * 38.0; d = x._far(p.global_position); check(x.seen() == p, "stepping before it: noticed")
-	step(22.0, func(): h.clear(); return false); check(x._far(p.global_position) < d - 10.0, "it walks at the player, %.0f m to %.0f m" % [d, x._far(p.global_position)]); check(p.hurt > 30.0, "and hits them (%.0f)" % p.hurt); check(hall.hp >= hp, "not the hall")
+	p.global_position = x.global_position + x.forward() * 38.0; d = x._far(p.global_position); check(x.seen() == p, "stepping before it: noticed"); Game.players[1] = p; step(0.1); var full := x.hp; hit(x, 1000.0); check(x.hp < full, "from in there shots hurt it (%.0f)" % (full - x.hp)); p.global_position = x.global_position - x.forward() * 30.0; full = x.hp; step(0.5); hit(x, 1000.0); check(x.hp < full, "just stepped out: still"); step(2.5); p.global_position = x.global_position - x.forward() * 30.0; full = x.hp; hit(x, 1000.0); check(x.hp == full and x.took == 0.0, "from behind they do nothing"); h.damage(x.horde_id, 1000.0); check(x.hp < full, "towers scratch it from anywhere"); Game.players.erase(1); p.global_position = x.global_position + x.forward() * 38.0; d = x._far(p.global_position)
+	x._spat = 99; step(22.0, func(): h.clear(); return false); check(x._far(p.global_position) < d - 10.0, "it walks at the player, %.0f m to %.0f m" % [d, x._far(p.global_position)]); check(p.hurt > 30.0, "and hits them (%.0f)" % p.hurt); check(hall.hp >= hp, "not the hall")
 	# At the hall with everybody out of its sight: it leaves the hall alone and goes looking for them.
 	x.global_position = Vector3(0, 0, -14); x._queue.clear(); x.act = &"walk"; p.global_position = TestMap.ground(0, -75); d = x._far(p.global_position)
 	step(20.0, func(): h.clear(); return false); check(x._far(p.global_position) < d - 6.0 and hall.hp >= hp, "nobody near the hall: it comes looking, %.0f m to %.0f m" % [d, x._far(p.global_position)])
 	# Behind the Town Hall: it goes around, and nothing it does there costs the hall anything.
-	x.global_position = Vector3(0, 0, -30); p.global_position = TestMap.ground(0, 26); var near := 99.0; var seen := 99.0
+	x._rage_t = 1e9; x.global_position = Vector3(0, 0, -30); p.global_position = TestMap.ground(0, 26); var near := 99.0; var seen := 99.0
 	for k in 1300:
 		step(DT); near = minf(near, x.hall_distance()); seen = minf(seen, x._far(p.global_position))
 		if x.act == &"walk": x._move_t = 9.0; x._smash_t = 9.0; x._swat_t = 9.0

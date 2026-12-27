@@ -13,6 +13,7 @@ func play() -> void:
 	if want("clock"): await _clock()
 	if want("march"): await _march()
 	if want("pay"): await _pay()
+	if want("tough"): await _tough()
 	if want("save"): await _save()
 	if want("hold"): await _hold()
 	if want("hud"): await _hud()
@@ -60,12 +61,23 @@ func _march() -> void:
 func _pay() -> void:
 	await _new(); cmd(&"siren", &"cmd_set_volume", [10]); await secs(1.0); GameState.kills = 4000; h.clear(); e.t = 0.05; await secs(0.3); var n0 := e.left(); check(n0 >= 3, "%d came" % n0)
 	var i: int = ids()[0]; var full := h.hp[i]; h.rise[i] = 0.0; h.px[i] = p.global_position.x + 1.5; h.pz[i] = p.global_position.z - 2.0
-	h.damage(i, full * 0.5, 0, HordeManager.Src.PLAYER, 1, 1.0); check(h.live[i] == 1 and h.hp[i] < full * 0.75, "half its health is not enough: %.0f of %.0f" % [h.hp[i], full])
+	for q in 3: h.damage(i, full * 0.5, 0, HordeManager.Src.PLAYER, 1, 1.0)
+	check(h.live[i] == 1 and h.hp[i] < full * 0.75, "half its health is not enough: %.0f of %.0f" % [h.hp[i], full])
 	h.stun_t[i] = 0.0; h.stun_for(i, 1.0); check(h.stun_t[i] < 0.5, "stunned for %.2f s, not 1 s" % h.stun_t[i])
-	var k0 := GameState.kills; var usd := float(Economy.total_earned.usd); h.damage(i, full * 4.0, 0, HordeManager.Src.PLAYER, 1, 1.0)
+	var k0 := GameState.kills; var usd := float(Economy.total_earned.usd); var blows := 1
+	h.hp[i] = full; h.damage(i, 1e9, 0, HordeManager.Src.BLAST, 1, 1.0); check(h.live[i] == 1 and is_equal_approx(h.hp[i], full * 0.8), "the biggest gun there is takes a fifth: %.0f of %.0f" % [h.hp[i], full])
+	while h.live[i] == 1 and blows < 20: h.damage(i, 1e9, 0, HordeManager.Src.PLAYER, 1, 1.0); blows += 1
+	check(blows == 5, "%d blows fell it" % blows)
 	check(GameState.kills == k0 + 1, "one elite is one kill"); check(e.left() == n0 - 1, "%d left" % e.left())
 	await secs(6.0); var got := float(Economy.total_earned.usd) - usd; check(got >= e._each * 0.9 and e._each > 100.0, "it paid %.0f gold, bounty %.0f" % [got, e._each])
 	check(h.kills_kind.size() == 30, "the score table keeps its shape")
+
+## The better armed the village, the more they stand.
+func _tough() -> void:
+	await _new(); cmd(&"siren", &"cmd_set_volume", [10]); await secs(1.0); h.clear(); var poor := Elites.firepower(); check(poor > 5.0, "a pistol: %.0f a second" % poor)
+	Game.gadgets.loadout(1).weapons.append("railgun"); for q in 4: Game.gadgets.ev_upgraded(1, "railgun", q + 2)
+	await secs(0.2); var rich := Elites.firepower(); check(rich > poor * 50.0, "the railgun: %.0f a second" % rich)
+	e.t = 0.05; await secs(0.5); var i: int = ids()[0]; check(is_equal_approx(h.hp[i], rich * 5.0) or h.hp[i] > rich * 4.0, "they come with %.0f health, %.1f seconds of it" % [h.hp[i], h.hp[i] / rich])
 
 func _save() -> void:
 	await _new(); cmd(&"siren", &"cmd_set_volume", [10]); await secs(1.0); e.n = 4; e.t = 0.05; await secs(1.0); var i: int = ids()[0]; h.hp[i] *= 0.5

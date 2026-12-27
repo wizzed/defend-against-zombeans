@@ -1,6 +1,7 @@
 class_name Colossus extends BigEnemy
 ## The last thing between the village and one million. 32 m tall, slower than any zombie at every moment, and it takes a punch.
-## First half: glowing knees, and once both are gone its ribs break open over the Heart. Second half: enraged, Eyes and Crown.
+## First: glowing knees, and once both are gone its ribs break open over the Heart. Then, at a moment nobody knows: enraged, Eyes and Crown.
+## Nothing it does goes by its health, only by clocks with luck in them. The one exception are the Lava Beans (owner's rule).
 ##
 ## What it does to people is painted on the ground before it falls. Red: get out. Gold: jump over what comes. One attack at a
 ## time, but enraged most of them come twice, the second where the first sent you, and always with time to get there.
@@ -16,12 +17,13 @@ const REACH := 14.5
 const SIGHT := 50.0
 const CONE := deg_to_rad(70.0)
 const CONE_FROM := 80.0
-## From half of its health on it is enraged.
-const RAGE_AT := 0.5
-## Seconds to breathe between two attacks on somebody, by phase.
+## Seconds into the fight until it is enraged: somewhere in here, whatever its health.
+const RAGE := Vector2(45.0, 90.0)
+## Seconds to breathe between two attacks on somebody, by phase, give or take LUCK. The same goes for its roars.
+const LUCK := Vector2(0.6, 1.5)
 const GAP: Array[float] = [0.0, 3.0, 1.7]
 ## How near and how far away from it you meet which of them. One already seen in the last two comes only if nothing else fits.
-const MOVES := {&"swat": Vector2(0, 17), &"sweep": Vector2(0, 18), &"slam": Vector2(5, 20), &"shock": Vector2(0, 42), &"crack": Vector2(8, 52), &"barrage": Vector2(18, 120), &"hurl": Vector2(45, 120)}
+const MOVES := {&"swat": Vector2(0, 17), &"sweep": Vector2(0, 18), &"slam": Vector2(5, 20), &"shock": Vector2(0, 42), &"crack": Vector2(8, 52), &"barrage": Vector2(18, 120), &"hurl": Vector2(45, 120), &"pelt": Vector2(12, 120), &"crush": Vector2(6, 120)}
 const SWAT_R := 5.0
 const SLAM_R := 7.0
 const SWEEP_R := 19.0
@@ -44,13 +46,34 @@ const HURL_EVERY: Array[float] = [0.0, 11.0, 7.5]
 const HURL_REACH := 120.0
 const HURL_AIR := 1.5
 const HURL_R := 5.5
+## A volley at the players, one boulder after another, each at where one of them stands as it leaves the hand. Any shot of a player
+## breaks one in the air. They are hit spheres of their own ("Rock0"...), like the bombs of the Jester.
+const PELT: Array[int] = [0, 6, 10]
+const PELT_GAP := 0.5
+const PELT_AIR := 1.6
+## A boulder crushed over its head rains down as lava, gush after gush: how many by phase, seconds between them, how many streaks for
+## each player, how far around them. Never two discs of one gush so close that nobody fits between them.
+const GUSHES: Array[int] = [0, 5, 8]
+const GUSH_GAP := 0.6
+const STREAKS := 16
+const GUSH_FAR := 13.0
+const STREAKS_MOST := 48
+## Faster than a sprint it does not lead them: a dash is meant to get them out.
+const LEAD := 9.5
+const PELT_R := 3.6
 ## Between the roars that call the next wave.
 const ROAR_EVERY := 28.0
+## Lava Beans out of its belly: a burst each time its health falls below one of these, how many come, by phase, and the most
+## that are about at once. Whoever shoots through several of them in one go gets one
+## ordinary burst: what was skipped does not pile up.
+const BEANS_AT: Array[float] = [0.9, 0.75, 0.6, 0.45, 0.3, 0.15]
+const BEANS: Array[int] = [0, 220, 350]
+const BEANS_MOST := 900
 ## From this near to the first building on it wades.
 const WADE := 25.0
 const WADING := 0.65
 ## The windups that bare its Crown.
-const TELLS: Array[StringName] = [&"swat", &"slam", &"shock", &"hurl", &"sweep", &"crack", &"barrage"]
+const TELLS: Array[StringName] = [&"swat", &"slam", &"shock", &"hurl", &"sweep", &"crack", &"barrage", &"erupt", &"pelt", &"crush"]
 ## A knee is worth this share of its health, on top of the seconds on the ground. So is a heart that stops.
 const LUMP := 0.04
 const KNEE := 0.06
@@ -87,10 +110,15 @@ var _slam_t := 0.0
 var _shock_t := 9.0
 var _hurl_t := 7.0
 var _roar_t := ROAR_EVERY
+var _spat := -1
+var _rage_t := INF
 var _move_t := 3.0
 var _lately: Array[StringName] = []
 ## Boulders in the air: {a, b, t, air, r, dmg, share, n}. t below 0: still in its fist. Every machine draws them, the host counts the bruises.
 var _rocks: Array[Dictionary] = []
+## The volley: {node, on, t, a, b, mark} for every boulder of it.
+var _pelts: Array[Dictionary] = []; var _pelted := 0
+var _gushed := 0; var _held: Node3D; var _rain_told := false
 var _lump := 0.0
 var _near := INF; var _near_t := 0.0
 var _rings_told := 0
@@ -111,6 +139,9 @@ func _setup() -> void:
 	weak_point("Crown", 3.0, Color("#ff7a2a"), false, 0.0, 2.0, false, 4.2)
 	_light = OmniLight3D.new(); _light.omni_range = 34.0; _light.light_color = Color(1.0, 0.25, 0.2); _light.light_energy = 0.0
 	(rig.get("Chest", self) as Node3D).add_child(_light); _light.position = Vector3(0, 0, -4)
+	for k in PELT[2]:
+		var n := Node3D.new(); n.name = "Pelt%d" % k; n.top_level = true; n.visible = false; add_child(n); n.add_child(ModelLib.make("props/rock_b", Vector3.ONE * 3.0)); n.get_child(0).scale *= 1.1
+		var q := _sphere("Rock%d" % k, n, Vector3.ZERO, 2.1, 1.0, true, false); q.color = Color("#ff8a2e"); q.skin = [] as Array[MeshInstance3D]; _shine(q, q.color, false); _pelts.append({"node": n, "on": false, "t": 0.0, "a": Vector3.ZERO, "b": Vector3.ZERO, "mark": null})
 	add_child(Slabs.of(self))
 	if DisplayServer.get_name() != "headless": add_child(BossSight.of(self))
 
@@ -123,6 +154,16 @@ func sight_half() -> float: return lerpf(PI, CONE * 0.5, clampf(home_distance() 
 func notices(q: Vector3) -> bool:
 	var f := forward()
 	return GroundWarn.in_cone(Vector2(q.x, q.z), Vector2(global_position.x, global_position.z), atan2(f.z, f.x), SIGHT, sight_half())
+## Seconds somebody still counts after leaving the cone: getting out of the way of a blow must not cost the next shots.
+const GRACE := 2.0
+var _saw := {}
+## Host: do this player's shots hurt it?
+func feels(peer: int) -> bool:
+	var p: Node3D = Game.players.get(peer) if is_instance_valid(Game.players.get(peer)) else null
+	if p == null or notices(p.global_position): return true
+	return _t - float(_saw.get(peer, -99.0)) < GRACE
+func _look_about() -> void:
+	for id: int in Game.players: if is_instance_valid(Game.players[id]) and notices(Game.players[id].global_position): _saw[id] = _t
 ## The nearest player it notices.
 func seen() -> Node3D:
 	var best: Node3D = null; var bd := INF
@@ -141,6 +182,12 @@ func speed() -> float: return super() * pow(0.8, broken) * (1.2 if phase == 2 el
 func take_damage(amount: float, part_name := "", flags := 0, src := 0, peer := 0) -> bool:
 	took = 0.0
 	if held() and src != HordeManager.Src.CHEAT: return false
+	if part_name.begins_with("Rock"):
+		var k := part_name.trim_prefix("Rock").to_int()
+		if not dead and k < _pelts.size() and _pelts[k].on: _tell(&"smash", [k, (_pelts[k].node as Node3D).global_position])
+		return false
+	# Shots from where it cannot see you do nothing: whoever wants to hurt it has to stand in its light.
+	if peer > 0 and src != HordeManager.Src.CHEAT and not _sunlit and not feels(peer): return false
 	return super(amount, part_name, flags, src, peer)
 
 ## One good burst on the Crown. The bigger the crew, the less each of them has to bring.
@@ -171,8 +218,8 @@ func sunstruck(by_hand: bool) -> void:
 	_sun_t = _t; _sun_n += 1
 	if _sun_n >= SUN_HOLD and _t > _push_t and not busy(): _push_t = _t + SUN_GAP; do_act(&"dazed", global_position)
 
-func _hurt_check() -> void:
-	if phase > 1 or hp > max_hp * RAGE_AT: return
+static func luck() -> float: return randf_range(LUCK.x, LUCK.y)
+func _enrage() -> void:
 	if Game.bosses: Game.bosses.host_event(&"ev_phase", [uid, 2])
 	else: enter_phase(2)
 
@@ -194,10 +241,15 @@ func bare_heart() -> void: if phase == 1 and not dead: set_weak("Heart", true)
 
 func _think(dt: float) -> void:
 	_swat_t -= dt; _slam_t -= dt; _shock_t -= dt; _smash_t -= dt; _hurl_t -= dt; _roar_t -= dt; _move_t -= dt
-	if _roar_t <= 0.0: _roar_t = ROAR_EVERY; do_act(&"roar", global_position); return
+	if _rage_t == INF: _rage_t = _t + randf_range(RAGE.x, RAGE.y)
+	if phase == 1 and _t >= _rage_t: _enrage(); return
+	if _roar_t <= 0.0: _roar_t = ROAR_EVERY * luck(); do_act(&"roar", global_position); return
 	var who := seen(); var stands := prey(INF); var to := Vector3.ZERO
 	if who or stands == null: _seeks = false
 	elif hall_distance() < REACH + 2.0: _seeks = true
+	var low := BEANS_AT.filter(func(m: float) -> bool: return hp < max_hp * m).size()
+	if _spat < 0: _spat = low  # Just up, or out of a saved game.
+	if low > _spat and stands: _spat = low; do_act(&"erupt", (who if who else stands).global_position); return
 	if who:
 		_siege_t = 1.5; to = who.global_position; var d := _far(to)
 		if _move_t <= 0.0 and d < HURL_REACH:
@@ -249,7 +301,9 @@ func _go_for(p: Node3D) -> void:
 	var a: StringName = (fresh if not fresh.is_empty() else can).pick_random()
 	_lately.append(a)
 	if _lately.size() > 2: _lately.pop_front()
-	_move_t = GAP[phase]; do_act(a, p.global_position, LONG.get(a, 0.0) if phase == 2 else 0.0)
+	_move_t = GAP[phase] * luck(); do_act(a, p.global_position, _long(a) if a in [&"pelt", &"crush"] else LONG.get(a, 0.0) if phase == 2 else 0.0)
+
+func _long(a: StringName) -> float: return float(ACTS[a][1]) + (PELT_GAP * PELT[phase] + 0.7 if a == &"pelt" else GUSH_GAP * GUSHES[phase] + 1.0)
 
 ## The spots of a barrage around this one, and of its second wave. Every machine works them out the same.
 static func rain(at: Vector3, second: bool) -> Array[Vector3]:
@@ -278,6 +332,103 @@ func _cracks() -> void:
 			if Game.fx == null: return
 			Game.fx.shake(1.0, from)
 			for l in lanes: for s in 5: Game.fx.explosion(from + l * (9.0 + 10.0 * s), 2.6, &"shell"))
+
+func belly() -> Vector3: return global_position + forward() * radius * 0.95 + Vector3.UP * height * 0.36
+var _bean_told := false
+## Host: where they come down. All around it, on open ground and never on somebody's head.
+func _spill() -> void:
+	var h := Game.horde; var n := roundi(BEANS[phase] * clampf(Game.bosses.might_scale() if Game.bosses else 1.0, 0.5, 1.5) * (1.0 + 0.35 * (maxi(1, Net.player_count()) - 1)))
+	n = mini(n, mini(BEANS_MOST - LavaSpout.count(), h.capacity_left() - 64)); var out := PackedVector2Array()
+	for k in n:
+		for tries in 8:
+			var a := randf() * TAU; var r := sqrt(randf_range(13.0 * 13.0, 60.0 * 60.0)); var x := global_position.x + cos(a) * r; var z := global_position.z + sin(a) * r; var c := FlowField.cell_of(x, z)
+			if not Terrain.inside(x, z, 3.0) or h.nav.block[c] != 0 or (tries < 6 and h.nav.border[c] == 1): continue
+			if Game.players.values().any(func(q: Node3D) -> bool: return is_instance_valid(q) and Vector2(q.global_position.x - x, q.global_position.z - z).length() < 7.0): continue
+			out.append(Vector2(x, z)); break
+	if out.is_empty(): return
+	_tell(&"beans", [belly(), out])
+func told(what: StringName, args: Array) -> void:
+	match what:
+		&"beans": LavaSpout.spray(args[0], args[1])
+		&"pelt":
+			var o := _pelts[args[0]]; _put_down(args[0]); o.on = true; o.t = 0.0; o.b = args[1]; o.a = _fist(args[0] % 2 == 1); (o.node as Node3D).global_position = o.a
+			o.mark = GroundWarn.disc(get_parent(), o.b, PELT_R, PELT_AIR); Audio.play_at(&"throw", o.a, 7.0, 0.55)
+		&"rain":
+			LavaRain.pour(self, args[0], args[1]); Audio.play_at(&"throw", args[0], 4.0, 0.8)
+		&"smash":
+			_put_down(args[0]); Audio.play_at(&"wall_break", args[1], 6.0, 0.9)
+			if Game.fx: Game.fx.build_puff(args[1], Vector2.ONE * 3.0); Game.fx.explosion(args[1], 2.6, &"shell")
+func _tell(what: StringName, args: Array) -> void:
+	if Game.bosses and uid > 0: Game.bosses.host_event(&"ev_do", [uid, what, args])
+	else: told(what, args)
+func _fist(right: bool) -> Vector3:
+	var n: String = "ForeR" if right else "ForeL"
+	if not rig.has(n): return aim_point() + forward() * radius
+	# The joint is the elbow; the hand is the far end of what hangs from it.
+	if not _hands.has(n): var b := _own_box(rig[n]); _hands[n] = Vector3(b.get_center().x, b.position.y + b.size.y * 0.15, b.get_center().z)
+	return (rig[n] as Node3D).global_transform * (_hands[n] as Vector3)
+var _hands := {}
+func _over_head() -> Vector3: return (_fist(false) + _fist(true)) * 0.5
+## The boulder in its hands, until they close. Then the host lets it rain where the players are at that moment, again and again.
+func _tick_crush() -> void:
+	var at: float = ACTS[&"crush"][1]; var on := act == &"crush" and not dead
+	var shows := on and act_t > 0.35 and act_t < at
+	if shows and _held == null: _held = Node3D.new(); add_child(_held); _held.top_level = true; _held.name = "Held"; _held.add_child(ModelLib.make("props/rock_b", Vector3.ONE * 5.0))
+	if _held: _held.visible = shows
+	if shows: _held.global_position = _over_head() + Vector3.UP * 1.5 + forward() * 2.0; _held.scale = Vector3.ONE * 2.7 * smoothstep(0.35, 0.8, act_t)
+	if not on: _gushed = 0; return
+	if act_t < at or _gushed >= GUSHES[phase] or act_t < at + GUSH_GAP * _gushed: return
+	if _gushed == 0:
+		Audio.play_at(&"wall_break", _over_head(), 9.0, 0.6)
+		if Game.fx: Game.fx.explosion(_over_head(), 7.0, &"fire"); Game.fx.shake(0.8, global_position)
+		if not _rain_told and Game.hud: _rain_told = true; Game.hud.toast("Lava rain! Look down and stay out of the red", Color("#ff7a2e"))
+	_gushed += 1
+	if not Net.is_host(): return
+	var out := PackedVector2Array()
+	for id: int in Game.players:
+		var q := DreadGate._target(id)
+		if q == null: continue
+		# It reads their way: the first one comes down where they will be if they simply go on, two more close the road to its left
+		# and right, the rest falls around that. Whoever stands gets it on the head. The way out is a dash or a turn.
+		var here := Vector2(q.global_position.x, q.global_position.z); var v: Vector3 = q.get(&"velocity") if q.get(&"velocity") != null else Vector3.ZERO
+		var go := Vector2(v.x, v.z).limit_length(LEAD) * LavaRain.AIR; var c := here + go; var spot := Terrain.hold(Vector3(c.x, 0, c.y), 1.0); c = Vector2(spot.x, spot.z)
+		var row: Array[Vector2] = [c]
+		if go.length() > 2.0: var side := go.normalized().orthogonal() * (LavaRain.R * 2.0 + 0.4); row.append(c + side); row.append(c - side)
+		for r in row: if out.size() < STREAKS_MOST and Terrain.inside(r.x, r.y, 1.0) and not Array(out).any(func(o: Vector2) -> bool: return o.distance_to(r) < LavaRain.R * 2.0): out.append(r)
+		for k in STREAKS - row.size():
+			for tries in 5:
+				var p := c + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * GUSH_FAR
+				if out.size() >= STREAKS_MOST or not Terrain.inside(p.x, p.y, 1.0) or Array(out).any(func(o: Vector2) -> bool: return o.distance_to(p) < LavaRain.R * 2.0 + 1.4): continue
+				out.append(p); break
+	if not out.is_empty(): _tell(&"rain", [_over_head(), out])
+func _put_down(k: int) -> void:
+	var o := _pelts[k]; o.on = false; (o.node as Node3D).visible = false; set_weak("Rock%d" % k, false)
+	if is_instance_valid(o.mark): o.mark.queue_free()
+	o.mark = null
+## Every machine flies them; the host picks for each, as it leaves the hand, one of those it notices, or whoever is nearest.
+func _tick_pelts(dt: float) -> void:
+	if act != &"pelt" or dead: _pelted = 0
+	elif Net.is_host() and _pelted < PELT[phase] and act_t >= float(ACTS[&"pelt"][1]) + PELT_GAP * _pelted:
+		var all: Array[Node3D] = []
+		for id: int in Game.players: var q := DreadGate._target(id); if q and notices(q.global_position): all.append(q)
+		var one: Node3D = all[_pelted % all.size()] if not all.is_empty() else prey(INF)
+		if one:
+			# Every other one a little ahead of somebody who runs.
+			var v: Vector3 = one.get(&"velocity") if one.get(&"velocity") != null else Vector3.ZERO; var to := Terrain.hold(one.global_position + (v * Vector3(1, 0, 1)).limit_length(7.0) * (0.7 if _pelted % 2 else 0.0), 1.0)
+			to.y = Game.terrain.height_at(to.x, to.z) if Game.terrain else 0.0; _tell(&"pelt", [_pelted, to])
+		_pelted += 1
+	for k in _pelts.size():
+		var o := _pelts[k]; var n: Node3D = o.node
+		if n.visible != o.on: n.visible = o.on
+		if bool(part("Rock%d" % k).on) != bool(o.on): set_weak("Rock%d" % k, o.on)
+		if not o.on: continue
+		if dead: _put_down(k); continue
+		o.t += dt; var u: float = o.t / PELT_AIR
+		if u < 1.0: n.global_position = (o.a as Vector3).lerp(o.b, u) + Vector3.UP * sin(u * PI) * 7.0; n.rotation = Vector3(o.t * 5.0, o.t * 2.0, 0); continue
+		_put_down(k)
+		# A small bang: ten of them right before somebody's nose must not blind them.
+		if Game.fx: Game.fx.explosion(o.b, 1.6, &"shell"); Game.fx.build_puff(o.b, Vector2.ONE * 2.5); Game.fx.shake(0.45, o.b)
+		Audio.play_at(&"wall_break", o.b, 7.0, 0.8); wreck_area(o.b, PELT_R, 700.0 * might); maul((o.b as Vector3) + Vector3.UP, PELT_R, 0.35)
 
 ## A gun in reach, for a boulder on the way.
 func _throw_at() -> Vector3:
@@ -312,7 +463,7 @@ func _throw(to: Vector3, air: float, r: float, dmg: float, share: float, late :=
 	rock.global_position = from; rock.visible = late <= 0.0; _rocks.append({"a": from, "b": to, "t": -late, "air": air, "r": r, "dmg": dmg, "share": share, "n": rock})
 func _exit_tree() -> void:
 	for o in _rocks: if is_instance_valid(o.n): o.n.queue_free()
-	_rocks.clear()
+	_rocks.clear(); for k in _pelts.size(): _put_down(k)
 
 ## Something of ours stands within its arms: both fists come down on the line.
 func _wall_ahead() -> bool:
@@ -324,15 +475,16 @@ func _wall_ahead() -> bool:
 func _physics_process(dt: float) -> void:
 	super(dt)
 	if standing(): return
-	_fly_rocks(dt); _look_ahead(dt)
+	_fly_rocks(dt); _tick_pelts(dt); _tick_crush(); _look_ahead(dt)
 	# Every windup bares the Crown, on every machine. Enraged it never covers it again.
 	var bare := not dead and (phase == 2 or _open_guard())
 	if bool(part("Crown").get("on", bare)) != bare: set_weak("Crown", bare)
 	if not dead and not held() and Net.is_host():
+		_look_about()
 		if _lump > 0.0: var share := _lump; _lump = 0.0; scorch(share)
 	if dead: _party(dt)
 	_open_ribs = move_toward(_open_ribs, 1.0 if phase == 2 or bool(part("Heart").get("on", false)) or (act == &"rip" and act_t > 1.45) else 0.0, dt * 4.0)
-	_light.light_energy = _open_ribs * (2.0 + 1.5 * maxf(0.0, sin(_t * 5.5)))
+	_light.light_energy = maxf(_open_ribs * (2.0 + 1.5 * maxf(0.0, sin(_t * 5.5))), 7.0 * (smoothstep(0.0, 1.5, act_t) - smoothstep(1.8, 3.2, act_t)) if act == &"erupt" else 0.0)
 
 ## It is down. The Evil Towers go with it, light bursts out of the body, and the whole field celebrates.
 func _party(dt: float) -> void:
@@ -363,6 +515,7 @@ func _begin(a: StringName) -> void:
 			if a == &"roar" and _t < 1.0: Moment.play.call_deferred("giant")  # The first one: it has just stood up.
 		&"kneel": Audio.play_at(&"colossus_hurt", aim_point(), 6.0)
 		&"die": Audio.play_at(&"boss_die", aim_point(), 8.0)
+		&"erupt": Audio.play_at(&"colossus_hurt", aim_point(), 7.0, 0.7)
 		&"swat":
 			blow_disc(act_to, SWAT_R, float(ACTS[a][1]), 1500.0, 0.55)
 		&"slam":
@@ -396,6 +549,11 @@ func _land(a: StringName) -> void:
 				Game.fx.shake(1.3)
 				for k in 3: Game.fx.shockwave(global_position + Vector3.UP * (2.0 + 9.0 * k), 60.0 + 25.0 * k, Color("#e8423a"), 1.6 + 0.3 * k)
 			if Game.bosses and not _on_mark: Game.bosses.surge_up()
+		&"erupt":
+			var at := belly(); Audio.play_at(&"rib_open", at, 7.0, 0.8); Audio.play_at(&"explosion_big", at, 5.0, 0.75)
+			if Game.fx: Game.fx.explosion(at, 8.0, &"fire"); Game.fx.shake(1.0, at)
+			if not _bean_told and Game.hud: _bean_told = true; Game.hud.toast("Lava beans! All of them run at you", Color("#ff7a2e"))
+			if Net.is_host(): _spill()
 		&"rage":
 			if Game.bosses: Game.bosses.surge_up()
 		&"rip":

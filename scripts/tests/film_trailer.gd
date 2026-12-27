@@ -197,16 +197,24 @@ func _orbit() -> void:
 	Settings.values["detail"] = int(Game.arg("detail", "3")); _ready_up(false); Game.hud.visible = false; Settings.values["damage_numbers"] = false; var spot := float(Game.arg("at", "-86")); home = ground(0, spot + 22.0); p.teleport(home); begin(); near_ok = 9.0; reach = 26.0; _arm(Game.arg("guns", "minigun"), 5); _clear_set(ground(0, spot), 7.0, 44.0)
 	GameState.kills = 1_000_000; Game.bosses.start_finale(); await until(func() -> bool: return not Game.bosses.active.is_empty(), 25.0); var g: BigEnemy = Game.bosses.active[0]; g.global_position = ground(0, spot); h.clear(); _mood(Game.arg("mood", "high")); s.volume = 0
 	var hero := FilmHero.new(); hero.loud = 0.2; Game.world.add_child(hero); cam.make_current(); cam.fov = 69.0; var c := g.global_position; var secs := float(Game.arg("secs", "16")); var from := deg_to_rad(float(Game.arg("from", "20"))); var turn := deg_to_rad(float(Game.arg("turn", "360"))); var n := 0; var next := 1.2; var kinds: Array[StringName] = [&"slam", &"shock", &"barrage", &"slam"]
+	var lava := Game.flag("lava"); var spill := 0.4; var acts := int(Game.arg("first", "0"))
 	await pause(1.0); say("go"); var t0 := film_t; c = g.global_position; var eye := Vector3.ZERO
 	while film_t < t0 + secs:
 		var t := film_t - t0; var u := t / secs
-		h.clear(); g.hp = g.max_hp * lerpf(0.97, float(Game.arg("left", "0.55")), u); g.global_position.x = 0.0; g.global_position.z = spot
+		var col := g as Colossus
+		if Game.flag("rocks"): col._spat = 99; col._rage_t = 1e9; col._roar_t = 99.0; col._move_t = 99.0; col._swat_t = 99.0; col._smash_t = 99.0; col._hurl_t = 99.0; next = INF
+		if not lava: h.clear()
+		elif t < 2.0: for i in HordeManager.MAX: if h.live[i] == 1 and h.variant[i] != HordeManager.LAVA: h.net_drop(i)
+		g.hp = g.max_hp * lerpf(0.97, float(Game.arg("left", "0.55")), u); g.global_position.x = 0.0; g.global_position.z = spot
+		if lava and t > spill: var deed: StringName = [&"erupt", &"pelt", &"crush"][acts % 3] if Game.flag("rocks") else &"erupt"; acts += 1; spill += 7.0; g._queue.clear(); g.act = &"walk"; g.do_act(deed, p.global_position, col._long(deed) if deed != &"erupt" else 0.0); say(String(deed)); next = t + 6.4
 		if t > next: g.do_act(kinds[n % 4], p.global_position); say(kinds[n % 4]); n += 1; next += 3.4; _dash_at = t + 1.3
 		if t > _dash_at: _dash_at = INF; _dash(Vector2(1 if n % 2 else -1, 0.2)); say("dash")
 		# He keeps his place on the far side of the boss from nobody: the bean runs round him with the camera.
-		var a := from + turn * u; home = c + Vector3(sin(a - 0.07), 0, cos(a - 0.07)) * 29.0; _play_step(Vector2.ZERO, g); c = c.lerp(g.global_position, 0.08)
+		var a := from + turn * u; home = c + Vector3(sin(a - 0.07), 0, cos(a - 0.07)) * 29.0; _play_step(Vector2.ZERO, null if lava and h.var_counts[5] > 60 else g); c = c.lerp(g.global_position, 0.08)
 		var r := 35.0; var at := Terrain.hold(c + Vector3(sin(a), 0, cos(a)) * r, 1.5); at.y = maxf(Game.terrain.height_at(at.x, at.z) + 2.2, c.y + lerpf(3.2, 6.5, 0.5 - 0.5 * cos(u * TAU)))
-		eye = at if eye == Vector3.ZERO else eye.lerp(at, 0.12); cam.look_at_from_position(eye, c.lerp(p.global_position, 0.15) + Vector3.UP * 14.0); await get_tree().physics_frame
+		# From above and behind the bean: the red on the ground is what this is about.
+		if Game.flag("rocks"): at = Terrain.hold(c + Vector3(sin(a), 0, cos(a)) * 47.0, 1.5); at.y = c.y + 15.0
+		eye = at if eye == Vector3.ZERO else eye.lerp(at, 0.12); cam.look_at_from_position(eye, c.lerp(p.global_position, 0.15) + Vector3.UP * (11.0 if Game.flag("rocks") else 14.0)); await get_tree().physics_frame
 var _dash_at := INF
 ## Trees and rocks a camera would run into are taken off the set.
 func _clear_set(c: Vector3, near: float, far: float) -> void:
