@@ -884,8 +884,11 @@ func _warn(what: StringName, at: Vector3) -> void:
 	Game.hud.alarm.ping(what, at)
 
 func _gate_pos() -> Vector3: return Vector3(clampf(_ear.x, Terrain.GATES[0], Terrain.GATES[-1]), 10.0, Terrain.GATE_Z)
-func _groan() -> void: _gate_cd = 6.0; play_at(&"dread_groan", _gate_pos(), 2.0, lerpf(1.08, 0.84, clampf(_gate_e / 700.0, 0.0, 1.0)))
+func _groan() -> void: _gate_cd = 6.0; play_at(&"dread_groan", _gate_pos(), 0.0, lerpf(1.08, 0.94, clampf(_gate_e / 700.0, 0.0, 1.0)))
 
+## Popping in and out of the village turns the Siren up and down again. The portal says something the first time, then not for a while.
+const GATE_REST := 90.0
+var _gate_said := -1000000
 ## Canyon only: the gate answers the Siren, and the towers notice whoever walks up the hill.
 func _tick_gate() -> void:
 	var g := Game.dread; var s := Game.siren
@@ -894,11 +897,13 @@ func _tick_gate() -> void:
 	if _gate < 0: _gate = open; _gate_e = e   # joined or loaded mid-night: it already stands open
 	elif open != _gate:
 		_gate = open; _gate_e = e
-		if open: _after(0.9, func() -> void: play_at(&"dread_open", _gate_pos(), 3.0))   # the Siren calls, then something answers
-		else: play_at(&"dread_close", _gate_pos(), 3.0)
+		var now := Time.get_ticks_msec(); var fresh := now - _gate_said >= GATE_REST * 1000.0
+		if open:
+			if fresh: _gate_said = now; _after(0.9, func() -> void: play_at(&"dread_open", _gate_pos()))   # the Siren calls, then something answers
+		elif fresh: play_at(&"dread_close", _gate_pos())
 	elif e >= _gate_e + 40.0 and _gate_cd <= 0.0: _gate_e = e; _groan()
 	else: _gate_e = minf(_gate_e, e)
-	if open: loop_start("~gate", &"dread_loop", _gate_pos(), lerpf(-12.0, 3.0, sqrt(clampf(e / 700.0, 0.0, 1.0))))
+	if open: loop_start("~gate", &"dread_loop", _gate_pos(), lerpf(-6.0, 2.0, sqrt(clampf(e / 700.0, 0.0, 1.0))))
 	else: loop_stop("~gate")
 	var p := Game.player
 	if p and p.global_position.z < Terrain.FRONT_MAX - 2.0:
