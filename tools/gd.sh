@@ -37,7 +37,9 @@ while [ -z "$MINE" ] && [ -z "${NOSLOT:-}" ]; do
   [ -n "$MINE" ] || { sleep 1; WAITED=$((WAITED + 1)); }
 done
 [ $WAITED -gt 5 ] && echo "gd.sh: waited ${WAITED}s for a free slot" >&2
-mirror() { MSYS2_ARG_CONV_EXCL='*' robocopy "$(cygpath -w "$ROOT")" "$(cygpath -w "$BOX/p")" /MIR /XD .git .godot build shots art /XF '*.import' '*.uid' '*.tmp' /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >/dev/null; }
+# The mirror leaves *.import files alone, so those of deleted assets would stay, and the game lists sounds by them: a removed sound lived on.
+orphans() { find "$BOX/p/assets" -name '*.import' -type f 2>/dev/null | while IFS= read -r f; do [ -e "${f%.import}" ] || rm -f -- "$f"; done; }
+mirror() { MSYS2_ARG_CONV_EXCL='*' robocopy "$(cygpath -w "$ROOT")" "$(cygpath -w "$BOX/p")" /MIR /XD .git .godot build shots art /XF '*.import' '*.uid' '*.tmp' /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >/dev/null; orphans; }
 # A new sandbox starts from one shared copy that is imported already. Without it every run would import all assets again.
 TPL="${OMZ_TEMPLATE:-${TEMP:-/tmp}/omz_template}"
 copy_tree() { MSYS2_ARG_CONV_EXCL='*' robocopy "$(cygpath -w "$1")" "$(cygpath -w "$2")" /MIR /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >/dev/null; }

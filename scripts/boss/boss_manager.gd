@@ -193,9 +193,7 @@ func ring_gate() -> void:
 	# A silent Siren calls nobody, and what it calls would lie down again.
 	if Game.siren and Game.siren.volume <= 0: Net.broadcast(&"siren", &"ev_volume", [SirenController.STEP])
 	host_event(&"ev_called", [true]); milestone(GameState._next_ms)
-func ev_called(on: bool) -> void:
-	called = on
-	if on and Game.hud and not Game.automated(): Audio.play(&"miniboss_warn")
+func ev_called(on: bool) -> void: called = on   # the Siren itself answers the bell
 func ev_gate_open() -> void:
 	called = false; GameState.pass_gate()
 	if GameState.grit() > 1.0 and Game.hud: Game.hud.toast("The horde learned from that: %d%% tougher now" % roundi((GameState.grit() - 1.0) * 100.0), UI.RED)
@@ -274,7 +272,7 @@ func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might:
 		if Game.fx: Game.fx.shockwave(pos + Vector3.UP, 30.0, Color("#e8423a"), 1.4)
 		if not RunSave.loading:
 			if Game.hud and not scene: Game.hud.toast("%s incoming" % b.display_name, Color("#ffb62e"))
-			Audio.play(&"miniboss_warn")
+			if not scene: Audio.play(&"boss_appear")   # with a scene it waits for the camera, see BigEnemy.intro_roar()
 		miniboss_started.emit(b)
 	if scene: BossIntro.play(b)
 
@@ -326,7 +324,7 @@ func ev_die(uid: int) -> void:
 	else:
 		if Net.is_host(): _pay(b)
 		_corpses.append(b)
-		Audio.play_at(&"miniboss_die", b.aim_point(), 6.0)
+		Audio.play(&"boss_die")
 		miniboss_defeated.emit(b)
 		# Its fire goes into the lens.
 		if Game.dawn and Game.dawn.running() and not Game.dawn.sweeping and b.loot.get("pay", 0.0) >= 0.3: Game.dawn.charge = 1.0

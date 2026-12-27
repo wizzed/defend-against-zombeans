@@ -83,25 +83,19 @@ horde_howl|Horde howls together
 horde_roar|Horde roars
 stampede_loop|Stampede of feet, keeps playing"""),
 ("Bosses", "The mini bosses and The Colossus", """
-miniboss_warn|Warning: a mini boss is coming
+boss_appear|Any boss appears
 miniboss_roar_hulk|Siege Hulk roars
 miniboss_roar_broodmother|Broodmother shrieks
 miniboss_roar_dreadnought|Dreadnought roars
 miniboss_roar_burrower|Tunnel Digger growls
 miniboss_roar_juggler|Bomb Jester laughs
 miniboss_roar_poker|Poker Bean chuckles
-miniboss_die|Mini boss dies
 colossus_roar|The Colossus roars
 colossus_step|The Colossus takes a step
 colossus_hurt|The Colossus is hurt
 rib_open|The Colossus opens its chest
-boss_die|The Colossus dies"""),
+boss_die|Any boss falls"""),
 ("Portals and Dread Towers", "The enemy's end of the map", """
-dread_wake|Dread Towers wake up
-dread_groan|Portals groan
-dread_loop|Portals hum, keeps playing
-dread_open|Portals open
-dread_close|Portals close
 dread_charge|Dread Tower charges, or a raid flag appears
 dread_shot|Dread Tower shoots
 dread_hit|Dread Tower shot lands"""),

@@ -20,8 +20,8 @@ const FRAME_BUDGET := 20
 
 ## prefix: [max voices, min ms between starts, priority, reach in meters, pitch jitter]. First match wins.
 const RULES := [
-	["dread_shot", 4, 70, 8, 230.0, 0.03], ["dread_hit", 4, 60, 7, 230.0, 0.05], ["dread_charge", 3, 90, 5, 170.0, 0.03], ["dread_wake", 1, 3000, 10, 420.0, 0.0],
-	["dread_loop", 1, 0, 3, 260.0, 0.0], ["dread_", 1, 700, 9, 900.0, 0.02], ["stampede", 4, 0, 9, 300.0, 0.0], ["horde_far", 1, 0, 9, 420.0, 0.0],
+	["dread_shot", 4, 70, 8, 230.0, 0.03], ["dread_hit", 4, 60, 7, 230.0, 0.05], ["dread_charge", 3, 90, 5, 170.0, 0.03],
+	["stampede", 4, 0, 9, 300.0, 0.0], ["horde_far", 1, 0, 9, 420.0, 0.0],
 	["horde_howl", 2, 900, 4, 330.0, 0.06], ["horde_close", 1, 3000, 10, 260.0, 0.02], ["front_", 1, 900, 10, 100.0, 0.0], ["act_rise", 1, 3000, 10, 100.0, 0.0], ["dawn_", 1, 500, 10, 900.0, 0.0],
 	["gun_sub", 2, 90, 7, 90.0, 0.02], ["minigun_spinup", 1, 250, 8, 60.0, 0.0], ["minigun_spindown", 1, 250, 8, 60.0, 0.0], ["gun_", 4, 34, 7, 90.0, 0.03], ["kill_confirm", 3, 45, 8, 60.0, 0.0], ["kill_crowd", 2, 110, 8, 60.0, 0.04], ["kill_streak", 2, 200, 8, 60.0, 0.0], ["heartbeat", 1, 300, 9, 60.0, 0.0], ["critical", 1, 2000, 10, 60.0, 0.0], ["upgrade", 1, 100, 9, 60.0, 0.0],
 	["fire_", 5, 28, 8, 150.0, 0.02], ["reload", 2, 80, 6, 25.0, 0.02], ["hit_head", 4, 32, 6, 60.0, 0.0],
@@ -40,7 +40,7 @@ const RULES := [
 ]
 const LOOPED: Array[StringName] = [&"fire_flamethrower", &"fire_cryo", &"fire_acidhose", &"minigun_spin", &"turret_laser_loop",
 	&"turret_flame_loop", &"grinder_loop", &"coin_shimmer", &"decoy_music", &"sapper_fuse", &"horde_loop",
-	&"horde_far", &"stampede_loop", &"dread_loop"]
+	&"horde_far", &"stampede_loop"]
 ## Your own trigger has a bus to itself, and the battle steps back from it. Only 2D calls count: a friend's gun is part of the battle.
 const OWN: Array[String] = ["fire_", "gun_", "minigun", "hit_", "kill_confirm", "kill_crowd", "kill_streak", "reload", "dry_fire", "weapon_swap", "overheat"]
 ## The Siren's own noises follow its slider like the song does. When it blows up, that is an explosion like any other.
@@ -50,7 +50,7 @@ const HORN_UP := 3.0
 ## Seconds before the same warning is written on screen again.
 const WARN_GAP := 30.0
 ## Warnings push the battle, the music and the siren down for as long as they sound.
-const ALERTS: Array[String] = ["alarm", "miniboss_warn", "horde_close", "dread_wake", "sapper_fuse", "critical", "heartbeat"]
+const ALERTS: Array[String] = ["alarm", "boss_appear", "horde_close", "sapper_fuse", "critical", "heartbeat"]
 ## The anthem of the last act: bass and drums, their hot layer (follows _heat), thin, drive, anthem. Before that the band grows with the Siren.
 const ANTHEM := [0.45, 0.35, 0.00, 0.55, 1.00]
 ## The second fight song, "Hold the Fence": bones, band, everybody. It takes turns with the battle, one round each.
@@ -72,13 +72,13 @@ const ALIAS := {
 	&"shield_down": [&"shield_break", 0.0, 1.0], &"orbital": [&"orbital_beam", 0.0, 1.0], &"spit": [&"spitter", 0.0, 1.0],
 	&"overdrive": [&"overdrive_on", 0.0, 1.0], &"boss_step": [&"colossus_step", 0.0, 1.0], &"boss_slam": [&"explosion_big", 2.0, 0.75],
 	&"boss_break": [&"wall_break", 5.0, 0.7], &"hulk_roar": [&"miniboss_roar_hulk", 0.0, 1.0], &"war_horn": [&"herald_horn", 5.0, 0.62],
-	&"miniboss_alarm": [&"miniboss_warn", 0.0, 1.0], &"colossus_pain": [&"colossus_hurt", 0.0, 1.0], &"colossus_death": [&"boss_die", 0.0, 1.0],
+	&"miniboss_alarm": [&"boss_appear", 0.0, 1.0], &"colossus_pain": [&"colossus_hurt", 0.0, 1.0], &"colossus_death": [&"boss_die", 0.0, 1.0],
 	&"hover": [&"ui_hover", 0.0, 1.0], &"click": [&"ui_click", 0.0, 1.0], &"tick": [&"ui_slider", 0.0, 1.0], &"open": [&"ui_open", 0.0, 1.0],
 	&"close": [&"ui_close", 0.0, 1.0], &"task": [&"shop_ping", 3.0, 1.0], &"dial": [&"ui_slider", 4.0, 0.85], &"unlock": [&"ui_unlock", 0.0, 1.0],
 }
 ## Big moments push the music and siren down: [dB, hold seconds].
 const DUCKS := {&"explosion_big": [5.0, 0.15], &"orbital_beam": [7.0, 6.0], &"siren_explode": [14.0, 4.0], &"colossus_roar": [7.0, 3.4],
-	&"boss_die": [12.0, 6.5], &"miniboss_warn": [6.0, 2.2], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 3.0], &"dread_open": [4.0, 2.5],
+	&"boss_die": [9.0, 2.6], &"boss_appear": [8.0, 2.4], &"horde_roar": [4.0, 1.2], &"alarm_breach": [5.0, 1.2], &"milestone": [6.0, 1.6], &"dawn_horn": [15.0, 4.5], &"dawn_beam": [8.0, 5.0], &"front_push": [10.0, 2.4], &"front_lost": [9.0, 2.4], &"act_rise": [6.0, 3.0],
 	&"victory": [30.0, 7.0], &"defeat": [30.0, 5.5]}
 ## Sound rolls its own dice. With the dice of the game, one sound more or less would change how a seed plays out.
 var dice := RandomNumberGenerator.new()
@@ -152,7 +152,6 @@ var _later: Array[Array] = []                # [seconds left, Callable]
 # The crowd by bearing (north, east, south, west of the listener), so the hill and an all-round siege both sound right.
 var _run := PackedFloat32Array([0, 0, 0, 0]); var _near_was := PackedFloat32Array([0, 0, 0, 0])
 var _rumble := 0.0; var _far_pos := Vector3.ZERO; var _howl_t := 6.0; var _close_cd := 0.0; var _surge_cd := 0.0
-var _gate := -1; var _gate_e := 0.0; var _gate_cd := 0.0; var _wake_cd := 0.0
 var _base: Object; var _base_t := 0.0; var _area := -1; var _area_new := -1; var _area_t := 0.0
 
 # ---------------------------------------------------------------- public
@@ -251,7 +250,7 @@ func _ready() -> void: GameState.phase_changed.connect(_on_phase)
 ## A restart passes through MENU inside one frame, so polling would miss it.
 func _on_phase(p: GameState.Phase) -> void:
 	if p != GameState.Phase.MENU: return
-	dawn = false; _stomping = false; _act = 0; _verse = 0; _later.clear(); _layer.fill(0.0); _base = null; _gate = -1; _rumble = 0.0
+	dawn = false; _stomping = false; _act = 0; _verse = 0; _later.clear(); _layer.fill(0.0); _base = null; _rumble = 0.0
 
 func _enter_tree() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -775,13 +774,13 @@ func _tick_music(dt: float) -> void:
 ## and single groans from beans that are really there.
 func _tick_world(dt: float) -> void:
 	var h := Game.horde
-	_close_cd -= dt; _surge_cd -= dt; _gate_cd -= dt; _wake_cd -= dt; _howl_t -= dt; _base_t += dt
-	if h == null or not _has_ear or not GameState.active(): loop_stop("~horde"); _hush_crowd(); loop_stop("~gate"); _kills = GameState.kills; return
+	_close_cd -= dt; _surge_cd -= dt; _howl_t -= dt; _base_t += dt
+	if h == null or not _has_ear or not GameState.active(): loop_stop("~horde"); _hush_crowd(); _kills = GameState.kills; return
 	_auto_pops(h)
 	_groan_t -= dt; _world_t -= dt
 	if _world_t > 0.0: return
 	_world_t = 0.3
-	_find_machines(); _tick_crowd(h); _tick_gate(); _tick_border(h)
+	_find_machines(); _tick_crowd(h); _tick_border(h)
 	var ids := h.in_radius(_ear, 42.0, 160); var n := ids.size()
 	if n < 5: loop_stop("~horde")
 	else:
@@ -873,7 +872,6 @@ func base_alarm(at: Vector3) -> void:
 func _on_surge() -> void:
 	if _surge_cd > 0.0 or not GameState.active() or _far_pos == Vector3.ZERO: return
 	_surge_cd = 28.0; play_at(&"horde_roar", _far_pos, -1.0); _warn(&"surge", _far_pos)
-	if Game.dread: _groan()
 
 ## The visible half of a warning, an arrow around the crosshair. Off in the finale, where the boss bar owns the top of the screen and everything is close.
 func _warn(what: StringName, at: Vector3) -> void:
@@ -882,33 +880,6 @@ func _warn(what: StringName, at: Vector3) -> void:
 	_warned_at[what] = now; warned.emit(what, at)
 	if Game.hud == null or GameState.phase != GameState.Phase.PLAYING: return
 	Game.hud.alarm.ping(what, at)
-
-func _gate_pos() -> Vector3: return Vector3(clampf(_ear.x, Terrain.GATES[0], Terrain.GATES[-1]), 10.0, Terrain.GATE_Z)
-func _groan() -> void: _gate_cd = 6.0; play_at(&"dread_groan", _gate_pos(), 0.0, lerpf(1.08, 0.94, clampf(_gate_e / 700.0, 0.0, 1.0)))
-
-## Popping in and out of the village turns the Siren up and down again. The portal says something the first time, then not for a while.
-const GATE_REST := 90.0
-var _gate_said := -1000000
-## Canyon only: the gate answers the Siren, and the towers notice whoever walks up the hill.
-func _tick_gate() -> void:
-	var g := Game.dread; var s := Game.siren
-	if g == null or s == null or g.get("fallen") == true: loop_stop("~gate"); _gate = -1; return
-	var e := s.effective() if not s.relaxed and not s.dead else 0.0; var open := int(e > 0.0)
-	if _gate < 0: _gate = open; _gate_e = e   # joined or loaded mid-night: it already stands open
-	elif open != _gate:
-		_gate = open; _gate_e = e
-		var now := Time.get_ticks_msec(); var fresh := now - _gate_said >= GATE_REST * 1000.0
-		if open:
-			if fresh: _gate_said = now; _after(0.9, func() -> void: play_at(&"dread_open", _gate_pos()))   # the Siren calls, then something answers
-		elif fresh: play_at(&"dread_close", _gate_pos())
-	elif e >= _gate_e + 40.0 and _gate_cd <= 0.0: _gate_e = e; _groan()
-	else: _gate_e = minf(_gate_e, e)
-	if open: loop_start("~gate", &"dread_loop", _gate_pos(), lerpf(-6.0, 2.0, sqrt(clampf(e / 700.0, 0.0, 1.0))))
-	else: loop_stop("~gate")
-	var p := Game.player
-	if p and p.global_position.z < Terrain.FRONT_MAX - 2.0:
-		if _wake_cd <= 0.0: play_at(&"dread_wake", Vector3(clampf(p.global_position.x, -38.0, 38.0), 14.0, -160.0), 3.0)
-		_wake_cd = 12.0   # and not again until you have been gone a while
 
 ## Ground won or lost is read off the border map, which both maps have. One relay chain falling is one sound, not five.
 func _tick_border(h: HordeManager) -> void:

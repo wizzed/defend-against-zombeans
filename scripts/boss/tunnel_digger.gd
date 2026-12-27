@@ -105,7 +105,6 @@ func _begin(a: StringName) -> void:
 	match a:
 		&"swat": blow_disc(act_to, 4.5, float(ACTS[a][1]), 600.0, 0.4)
 		&"bash": blow_disc(global_position + forward() * (radius + 1.0), 4.0, float(ACTS[a][1]), 900.0, 0.4)
-		&"dive": Audio.play_at(voice(), aim_point(), -4.0, 1.15)
 		&"emerge":
 			# Where the host says, or the paint and the mole would be a step apart.
 			global_position.x = act_to.x; global_position.z = act_to.z; _net_pos = Vector3.INF; buried = true

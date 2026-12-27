@@ -349,8 +349,8 @@ def warn_new(g, k):
 
 # ================================================================ desk
 JOBS = {"colossus_roar": (colossus_roar, 3), "miniboss_roar_hulk": (lambda g, k: miniboss_roar(g, k * 3), 2), "miniboss_roar_broodmother": (lambda g, k: miniboss_roar(g, k * 3 + 1), 2), "miniboss_roar_dreadnought": (lambda g, k: miniboss_roar(g, k * 3 + 2), 2), "miniboss_roar_burrower": (roar_digger, 2), "miniboss_roar_poker": (roar_poker, 2), "miniboss_roar_juggler": (roar_juggler, 2), "colossus_hurt": (colossus_hurt, 5), "boss_die": (boss_die, 1), "miniboss_die": (miniboss_die, 3), "colossus_step": (colossus_step, 5), "horde_howl": (horde_howl, 6), "horde_roar": (horde_roar, 3), "horde_close": (horde_close, 3), "rib_open": (rib_open, 1),
-    "dread_open": (lambda g, k: dread("dread_open", g, k), 1), "dread_close": (lambda g, k: dread("dread_close", g, k), 1), "dread_wake": (lambda g, k: dread("dread_wake", g, k), 1), "dread_groan": (lambda g, k: dread("dread_groan", g, k), 4)}
-LOOPS = {"horde_far": lambda: loops("horde_far"), "horde_loop": lambda: loops("horde_loop"), "stampede_loop": lambda: loops("stampede_loop"), "dread_loop": dread_loop}
+   }
+LOOPS = {"horde_far": lambda: loops("horde_far"), "horde_loop": lambda: loops("horde_loop"), "stampede_loop": lambda: loops("stampede_loop")}
 JOBS.update({"miniboss_roar_" + q: (roar_new(q), 2) for q in ("hulk", "burrower", "broodmother", "dreadnought", "juggler", "poker")}); JOBS.update({"colossus_roar": (colossus_new, 3), "miniboss_warn": (warn_new, 1)})
 def main(want=""):
     for n, (f, k) in JOBS.items():

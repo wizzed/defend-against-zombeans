@@ -86,7 +86,7 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 
 | # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 21 | **Arc Tesla Cannon** | T4 | `775` | `6/s` | heat bar | `70m` | Jumps between twenty-four targets. Overheats, needs no ammo. | `$27,800` |
+| 21 | **Arc Tesla Cannon** | T4 | `775` | `6/s` | heat bar | `70m` | Jumps between twenty-four targets. Overheats, but never near an Ammo Crate, a relay or the Town Hall. | `$27,800` |
 | 22 | **Laser Chain Gun** | T4 | `330` | `20/s` | `1680` | `120m` | Twenty beams a second, each through twenty-four zombeans. | `$52,000` |
 | 23 | **Singularity Railgun** | T5 | `5000` | `1.45/s` | `56` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$118,000` |
 

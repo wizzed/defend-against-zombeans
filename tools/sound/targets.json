@@ -269,24 +269,6 @@
 "loop": false,
 "fast": false
 },
-"dread_close": {
-"dir": "sfx",
-"n": 1,
-"sec": 2.52,
-"lufs": -11.7,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"dread_groan": {
-"dir": "sfx",
-"n": 3,
-"sec": 3.28,
-"lufs": -14.7,
-"channels": 1,
-"loop": false,
-"fast": false
-},
 "dread_hit": {
 "dir": "sfx",
 "n": 4,
@@ -296,38 +278,11 @@
 "loop": false,
 "fast": false
 },
-"dread_loop": {
-"dir": "sfx",
-"n": 1,
-"sec": 6.0,
-"lufs": -21.0,
-"channels": 1,
-"loop": true,
-"fast": false
-},
-"dread_open": {
-"dir": "sfx",
-"n": 1,
-"sec": 4.99,
-"lufs": -11.9,
-"channels": 1,
-"loop": false,
-"fast": false
-},
 "dread_shot": {
 "dir": "sfx",
 "n": 4,
 "sec": 0.48,
 "lufs": -12.0,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"dread_wake": {
-"dir": "sfx",
-"n": 1,
-"sec": 3.02,
-"lufs": -12.5,
 "channels": 1,
 "loop": false,
 "fast": false
@@ -980,16 +935,7 @@
 "loop": false,
 "fast": false
 },
-"miniboss_die": {
-"dir": "sfx",
-"n": 2,
-"sec": 2.21,
-"lufs": -9.4,
-"channels": 1,
-"loop": false,
-"fast": false
-},
-"miniboss_warn": {
+"boss_appear": {
 "dir": "sfx",
 "n": 1,
 "sec": 3.25,

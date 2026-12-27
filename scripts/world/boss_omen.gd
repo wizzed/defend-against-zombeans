@@ -9,13 +9,13 @@ const SHADE := preload("res://assets/shaders/boss_shade.gdshader")
 const GLARE := preload("res://assets/shaders/boss_glare.gdshader")
 ## col: the moon, the cracks and the tally. rise: degrees over the ground at which its head stands, seen from the hall.
 const LOOK := {
-	"hulk": {"col": Color("#3fb4ff"), "eye": Color("#ffd23f"), "rise": 24.0, "roar": &"miniboss_roar_hulk", "pitch": 0.85},
-	"broodmother": {"col": Color("#9dff2e"), "eye": Color("#b6ff3a"), "rise": 23.0, "roar": &"miniboss_roar_broodmother", "pitch": 0.9},
-	"burrower": {"col": Color("#ffe48a"), "eye": Color("#fff3b8"), "rise": 23.0, "roar": &"miniboss_roar_burrower", "pitch": 0.85},
-	"juggler": {"col": Color("#ff5fc8"), "eye": Color("#ffd0ee"), "rise": 26.0, "roar": &"miniboss_roar_juggler", "pitch": 0.85},
-	"poker": {"col": Color("#2fe08a"), "eye": Color("#ffd65a"), "rise": 25.0, "roar": &"miniboss_roar_poker", "pitch": 0.85},
-	"dreadnought": {"col": Color("#ff9a2b"), "eye": Color("#ffb62e"), "rise": 25.0, "roar": &"miniboss_roar_dreadnought", "pitch": 0.9},
-	"colossus": {"col": Color("#ff2f4d"), "eye": Color("#ffd23f"), "rise": 28.0, "roar": &"colossus_roar", "pitch": 0.9}}
+	"hulk": {"col": Color("#3fb4ff"), "eye": Color("#ffd23f"), "rise": 24.0},
+	"broodmother": {"col": Color("#9dff2e"), "eye": Color("#b6ff3a"), "rise": 23.0},
+	"burrower": {"col": Color("#ffe48a"), "eye": Color("#fff3b8"), "rise": 23.0},
+	"juggler": {"col": Color("#ff5fc8"), "eye": Color("#ffd0ee"), "rise": 26.0},
+	"poker": {"col": Color("#2fe08a"), "eye": Color("#ffd65a"), "rise": 25.0},
+	"dreadnought": {"col": Color("#ff9a2b"), "eye": Color("#ffb62e"), "rise": 25.0},
+	"colossus": {"col": Color("#ff2f4d"), "eye": Color("#ffd23f"), "rise": 28.0}}
 ## What glows on them besides the eyes: where the real one is soft, in the colour of its moon. Horn and crown make the outline and stay dark.
 const SOFT: Array[String] = ["Sacs", "Heart", "Lamp"]
 ## Its legs are below the edge of the land: this share of it.
@@ -87,13 +87,12 @@ func _come(quiet: bool) -> void:
 	if quiet: rise = 1.0; night = 1.0; return
 	rise = 0.0; _flare = 1.0; var l: Dictionary = LOOK[who[0]]
 	if Game.hud: Game.hud.messages.boss_time(BossManager.next_names(), l.col)
-	Audio.play(&"act_rise"); Audio.play(l.roar, -3.0, l.pitch)
+	Audio.play(&"act_rise")
 	if Game.fx: Game.fx.shake(0.5)
 	if Game.env: Game.env.flash(0.6, l.col)
 
 func _remind() -> void:
 	_flare = 1.0; var l: Dictionary = LOOK[who[0]]
-	Audio.play(l.roar, -15.0, float(l.pitch) * 0.9)
 	if Game.env: Game.env.flash(0.3, l.col)
 
 ## The real one is here. Never two of it, and the world may stand still for its entrance from this very frame on.

@@ -81,8 +81,8 @@ func _draw() -> void:
 	UI.text(ci, Vector2(x0 + 2, y), nm, 23, Color(UI.CREAM, clampf(_name_t * 2.0, 0.0, 1.0)), 0, UI.black, 5, Color(UI.INK, clampf(_name_t * 2.0, 0.0, 1.0)))
 	if d == null: return
 	var rail := Rect2(x0 + 4, y0 - 20, x1 - x0 - 8, 5)
-	if d.endless:
-		# Pistols never run dry: say so where the others count.
+	if d.endless or (d.mag == 0 and w.refilling):
+		# Pistols never run dry, and nothing overheats beside a crate: say so where the others count.
 		UI.thin(ci, rail, 1.0, UI.GOLD); endless(ci, Vector2(x1 - 24, y - 1), 20.0, UI.CREAM)
 		return
 	if d.mag == 0:

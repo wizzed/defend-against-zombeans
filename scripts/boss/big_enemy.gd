@@ -190,8 +190,9 @@ func _released() -> void: pass
 func intro_roar() -> void:
 	if dead: return
 	_out(); _queue.clear(); begin_act(&"intro", global_position, 5.5 if final_boss else 0.0)
-	Audio.play_at(voice(), aim_point(), 8.0)
-## Every boss has a throat of its own.
+	Audio.play(&"boss_appear")
+## One sound for every boss that comes and one for every boss that falls (owner's rule, December 2026): boss_appear and boss_die, each heard
+## once. This is only what it shouts during the fight.
 func voice() -> StringName: return &"colossus_roar" if final_boss else StringName("miniboss_roar_" + (kind if kind != "" else "hulk"))
 ## Skips the climb out of the ground or the walk out of the gate.
 func _out() -> void:
@@ -216,7 +217,6 @@ func _entering(dt: float) -> void:
 
 ## The moment it stands in the open. Every machine.
 func _arrive() -> void:
-	Audio.play_at(voice(), aim_point(), 5.0)
 	if Game.fx:
 		Game.fx.shake(0.9, global_position); Game.fx.build_puff(global_position, Vector2.ONE * radius * 1.6)
 		for k in 2: Game.fx.shockwave(global_position + Vector3.UP * (0.5 + height * 0.4 * k), 16.0 + 10.0 * k, Color("#ff3b5c"), 0.9)

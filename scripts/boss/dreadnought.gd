@@ -68,7 +68,6 @@ func _begin(a: StringName) -> void:
 		&"slam": blow_disc(global_position + forward() * (radius + 2.5), 5.5, float(ACTS[a][1]), 900.0, 0.45)
 		&"smash": blow_ring(global_position, SMASH_R, 1.3, float(ACTS[a][1]), 260.0, 0.4)
 		&"die":
-			Audio.play_at(&"herald_horn", aim_point(), 6.0, 0.5)
 			_lose_horn(); _dismiss(true)
 
 ## Keep a few ranks of Heavies walking in front, on every machine by the same rule: whoever is there gets the job.

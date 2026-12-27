@@ -89,7 +89,6 @@ func _begin(a: StringName) -> void:
 				Audio.play_at(&"spitter", aim_point(), 5.0, 0.5)
 				for s: float in [-0.35, 0.35]: _puddle(at + dir.rotated(Vector3.UP, s) * 11.0)
 				if Game.fx: for k in 6: Game.fx.explosion(at + dir.rotated(Vector3.UP, (k % 3 - 1) * 0.4) * (7.0 + 3.0 * (k / 3) * 2.0), 3.0, &"acid"))
-		&"die": Audio.play_at(&"spitter", aim_point(), 6.0, 0.45)
 
 func _physics_process(dt: float) -> void:
 	super(dt)

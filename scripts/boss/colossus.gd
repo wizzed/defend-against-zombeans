@@ -510,10 +510,11 @@ func _begin(a: StringName) -> void:
 	match a:
 		&"roar", &"rage", &"rip":
 			if a == &"rage" and phase == 2: blow_ring(global_position, 34.0, 1.3, float(ACTS[a][1]), 160.0, 0.35)
-			Audio.play_at(&"colossus_roar", aim_point(), 8.0, 1.0 if a != &"rage" else 1.2)
+			if a == &"roar" and _t < 1.0: Audio.play(&"boss_appear")
+			else: Audio.play_at(&"colossus_roar", aim_point(), 8.0, 1.0 if a != &"rage" else 1.2)
 			if a == &"roar" and _t < 1.0: Moment.play.call_deferred("giant")  # The first one: it has just stood up.
 		&"kneel": Audio.play_at(&"colossus_hurt", aim_point(), 6.0)
-		&"die": Audio.play_at(&"boss_die", aim_point(), 8.0)
+		&"die": Audio.play(&"boss_die")
 		&"erupt": Audio.play_at(&"colossus_hurt", aim_point(), 7.0, 0.7)
 		&"swat":
 			blow_disc(act_to, SWAT_R, float(ACTS[a][1]), 1500.0, 0.55)
