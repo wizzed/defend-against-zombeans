@@ -219,7 +219,7 @@ func sunstruck(by_hand: bool) -> void:
 	_sun_t = _t; _sun_n += 1
 	if _sun_n >= SUN_HOLD and _t > _push_t and not busy(): _push_t = _t + SUN_GAP; do_act(&"dazed", global_position)
 
-static func luck() -> float: return randf_range(LUCK.x, LUCK.y)
+func luck() -> float: return roll.randf_range(LUCK.x, LUCK.y)
 func _enrage() -> void:
 	if Game.bosses: Game.bosses.host_event(&"ev_phase", [uid, 2])
 	else: enter_phase(2)
@@ -242,7 +242,7 @@ func bare_heart() -> void: if phase == 1 and not dead: set_weak("Heart", true)
 
 func _think(dt: float) -> void:
 	_swat_t -= dt; _slam_t -= dt; _shock_t -= dt; _smash_t -= dt; _hurl_t -= dt; _roar_t -= dt; _move_t -= dt
-	if _rage_t == INF: _rage_t = _t + randf_range(RAGE.x, RAGE.y)
+	if _rage_t == INF: _rage_t = _t + roll.randf_range(RAGE.x, RAGE.y)
 	if phase == 1 and _t >= _rage_t: _enrage(); return
 	if _roar_t <= 0.0: _roar_t = ROAR_EVERY * luck(); do_act(&"roar", global_position); return
 	var who := seen(); var stands := prey(INF); var to := Vector3.ZERO
@@ -299,7 +299,7 @@ func _go_for(p: Node3D) -> void:
 		can.append(m)
 		if not m in _lately: fresh.append(m)
 	if can.is_empty(): return
-	var a: StringName = (fresh if not fresh.is_empty() else can).pick_random()
+	var from := fresh if not fresh.is_empty() else can; var a: StringName = from[roll.randi() % from.size()]
 	_lately.append(a)
 	if _lately.size() > 2: _lately.pop_front()
 	_move_t = GAP[phase] * luck(); do_act(a, p.global_position, _long(a) if a in [&"pelt", &"crush"] else LONG.get(a, 0.0) if phase == 2 else 0.0)
@@ -342,7 +342,7 @@ func _spill() -> void:
 	n = mini(n, mini(BEANS_MOST - LavaSpout.count(), h.capacity_left() - 64)); var out := PackedVector2Array()
 	for k in n:
 		for tries in 8:
-			var a := randf() * TAU; var r := sqrt(randf_range(13.0 * 13.0, 60.0 * 60.0)); var x := global_position.x + cos(a) * r; var z := global_position.z + sin(a) * r; var c := FlowField.cell_of(x, z)
+			var a := roll.randf() * TAU; var r := sqrt(roll.randf_range(13.0 * 13.0, 60.0 * 60.0)); var x := global_position.x + cos(a) * r; var z := global_position.z + sin(a) * r; var c := FlowField.cell_of(x, z)
 			if not Terrain.inside(x, z, 3.0) or h.nav.block[c] != 0 or (tries < 6 and h.nav.border[c] == 1): continue
 			if Game.players.values().any(func(q: Node3D) -> bool: return is_instance_valid(q) and Vector2(q.global_position.x - x, q.global_position.z - z).length() < 7.0): continue
 			out.append(Vector2(x, z)); break
@@ -396,7 +396,7 @@ func _tick_crush() -> void:
 		if _dropped % 3 == 1 and out.size() < STREAKS_MOST: out.append(c); _wet.append(Vector3(c.x, c.y, _t + LavaRain.AIR))
 		for k in STREAKS:
 			for tries in 12:
-				var p := c.lerp(Vector2(q.global_position.x, q.global_position.z), 0.4) + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * RAIN_FAR
+				var p := c.lerp(Vector2(q.global_position.x, q.global_position.z), 0.4) + Vector2.from_angle(roll.randf() * TAU) * sqrt(roll.randf()) * RAIN_FAR
 				if out.size() >= STREAKS_MOST or not Terrain.inside(p.x, p.y, 1.0) or _wet.any(func(o: Vector3) -> bool: return Vector2(o.x, o.y).distance_to(p) < LavaRain.R * 2.0 + 1.05): continue
 				out.append(p); _wet.append(Vector3(p.x, p.y, _t + LavaRain.AIR)); break
 	if not out.is_empty(): _tell(&"rain", [_over_head(), out])

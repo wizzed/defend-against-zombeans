@@ -8,7 +8,8 @@ static var shared := {}
 
 var id := ""; var name := ""; var cat := ""; var desc := ""
 var slot := 1; var tier := 0
-var dmg := 10.0; var pellets := 1; var rate := 4.0; var mag := 10; var reload := 1.0
+## mag is all the ammo a player carries for this gun. Nothing is ever reloaded (owner's rule, December 2026).
+var dmg := 10.0; var pellets := 1; var rate := 4.0; var mag := 10
 var range := 50.0; var head := 2.0; var spread := 0.0
 ## semi | auto | burst | spray | lob | rocket | arc | rail
 var mode := "semi"
@@ -22,12 +23,12 @@ var plus := 0
 var fx := {}
 ## The gun's own color from Mk III on: trim, muzzle flash and tracers.
 var glow := Color.WHITE
-## Pistols: no magazine, no spare rounds, no reload.
+## Pistols: no ammo to run out of.
 var endless := false
 var _marks: Array[WeaponData] = []
 
 func p(key: String, fallback = 0.0): return raw.get(key, fallback)
-## Has a heat bar in place of a magazine.
+## Has a heat bar in place of ammo.
 func heats() -> bool: return mag == 0 and not endless
 ## Damage of one trigger pull, all pellets. Blasts from perks are fractions of it.
 func volley() -> float: return dmg * pellets
@@ -36,7 +37,7 @@ static func from_dict(d: Dictionary) -> WeaponData:
 	var w := WeaponData.new(); w.raw = d
 	for k in d:
 		if k in w: w.set(k, d[k])
-	if w.endless: w.mag = 0; w.reload = 0.0
+	if w.endless: w.mag = 0
 	if d.has("frenzy"): w.fx = {"frenzy": d.frenzy}  # A trait of its own, from Mk I on.
 	w.glow = Color(String(d.get("up", {}).get("glow", "#ffc93c")))
 	return w
@@ -104,11 +105,10 @@ const COOL_REST := 0.55
 const COOL_BACK := 0.35  ## A vented gun fires again at this heat.
 ## Trigger pulls a second while firing, with the gaps between bursts.
 func pulls() -> float: return rate * p("burst", 3) / (p("burst", 3) + 1.0) if mode == "burst" else rate
-## Damage a second to one body over a whole magazine and its reload, or a whole heat cycle. Everything in the cone for a spray.
+## Damage a second to one body with the trigger held, or over a whole heat cycle. Everything in the cone for a spray.
 func sustained() -> float:
 	var r := pulls(); var share := 1.0
-	if mag > 0: share = (mag / r) / (mag / r + reload)
-	elif heats(): var n := 1.0 / maxf(0.001, float(p("heat", 0.07))); share = (n / r) / (n / r + (1.0 - COOL_BACK) / COOL_VENT)
+	if heats(): var n := 1.0 / maxf(0.001, float(p("heat", 0.07))); share = (n / r) / (n / r + (1.0 - COOL_BACK) / COOL_VENT)
 	return (volley() * r + float(p("burn"))) * share
 ## A jet soaks this many, the nearest first. The ones behind them stay dry.
 func soaks() -> int: return 12 + 4 * (0 if mk < 3 else 1 if mk < 5 else 2) + 4 * maxi(0, tier - 2)

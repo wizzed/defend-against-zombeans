@@ -166,7 +166,7 @@ Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village ba
 | `Space` | Jump (can hop over own Tier 1 walls!) |
 | `Left Click` | Shoot / Primary fire / Place building |
 | `Right Click` | Aim-down / Alt-fire (e.g., Grenade / Artillery Flare) / Cancel build |
-| `R` | Reload (or Repair-tap when holding Wrench) |
+| `R` | Hold after losing: restart. No gun is ever reloaded |
 | `E` | Interact (Master Siren, Armory, Relay Fast-Travel, Revive teammate) |
 | `F` | Open **Tactical Siren Console** (remote view inside Build Border) |
 | `1 – 4` | Weapon slots (Primary, Secondary, Heavy, Tactical/Flare) |
@@ -269,6 +269,8 @@ Seed 0, or nothing typed, is the normal game on random land. Any other number or
 
 **The menu says what a world does** as soon as it is typed or rolled with the dice: the good thing in green, the mean thing in gold, then what is on sale, who comes more often and the sky. The co-op lobby and the pause screen say it too. (It was a secret until December 2026; the owner changed that.)
 
+**Every world but 0 is a predictable run** (owner's rule, December 2026). Each decision rolls dice of its own, made from the seed and a count (`GameState.rolls`), so nothing else that is rolled meanwhile can change it: the land, the cards and the new cards after a reroll, who waits at each gate and what a boss does next, the order of the elite squads and their doors, the outside jobs and where they lie, ambushes, giants and lucky coins. What the player does still matters: where the next job lies depends on how far the village has grown. World 0 gets a new number every time. Test: `test_seed`.
+
 Typed seeds count for your own records, which show the seed, and for badges. They are not sent to the online boards, because some are kinder than others. Data: `data/twists.json`. Code: `scripts/systems/seed_twist.gd`. Tests: `test_twist`, pictures: `view_twist`.
 
 ## Beans, the weekly challenge and the pace
@@ -283,11 +285,11 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 **Pace.** The louder the Siren, the faster they run: normal up to 100%, x1.5 at 200%, x1.8 at 400%, x2 at 900% and never more, war horns and banners included. It goes by the percentage on the screen, whatever the size of the dial. The console shows it. Bosses keep their slow walk. With boss rage and the war horn on top it never passes x4.5.
 
-**Cards.** Cards that only moved a number a little are retired (`"old": true` in `data/boons.json`; saved runs keep them). New ones change how you play: standing still, jumping, holding your fire, emptying the magazine, a loud Siren, long kill streaks.
+**Cards.** Cards that only moved a number a little are retired (`"old": true` in `data/boons.json`; saved runs keep them). New ones change how you play: standing still, jumping, holding your fire, running low on ammo, a loud Siren, long kill streaks.
 
 ## Talents and seeds (progression)
 
-**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 2% health and 2.5% damage to every bean. Every turret hits 5% harder per level (2.45 times at level 30, `Boons.towers()`), so the village keeps up, and guns with their picks stay ahead. **Picks** (owner's rule, December 2026): at every level that deals no cards each bean also picks two different ones of six stats for itself, always the same six: health, move speed, gun damage, attack speed, reload speed, healing (`Boons.STATS`, `StatScreen`). Nobody votes, and what is not picked waits.
+**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 2% health and 2.5% damage to every bean. Every turret hits 5% harder per level (2.45 times at level 30, `Boons.towers()`), so the village keeps up, and guns with their picks stay ahead. **Picks** (owner's rule, December 2026): at every level that deals no cards each bean also picks two different ones of six stats for itself, always the same six: health, move speed, gun damage, attack speed, max ammo, healing (`Boons.STATS`, `StatScreen`). Nobody votes, and what is not picked waits.
 - Each kind gives its own: 10, 16, 28, 45, 80. Giants give twice as much, titans four times, elites thirty times. A boss gives half a level.
 - Tougher ones give more: twice the health is 1.41 times the experience.
 - What the village kills gives 35%.

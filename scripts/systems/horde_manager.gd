@@ -205,7 +205,9 @@ var kills_by := PackedInt64Array([0, 0, 0, 0, 0, 0])
 var kills_kind := _no_kills()
 static func _no_kills() -> PackedInt64Array: var a := PackedInt64Array(); a.resize(30); a.fill(0); return a
 
-func _enter_tree() -> void: Game.horde = self
+func _enter_tree() -> void: Game.horde = self; _own = GameState.rolls(["horde", GameState.kills])
+## For who turns out a giant, how fast and how big.
+var _own := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	for a in [px, py, pz, vx, vz, hp, spd, phase, flash, scl, hop, slow_t, slow_v, stun_t, burn_t, burn_v, acid_t, acid_v, die_t, fsin, fcos, rise, pose, ready_t, wake_t, bark_t, doze_t, stun_ok, flinch_ok, born]: a.resize(MAX)
@@ -245,9 +247,9 @@ func spawn(t: int, x: float, z: float, var_kind := 0, g := -1) -> int:
 	tier[i] = t; variant[i] = var_kind
 	var v: Dictionary = DB.variants[var_kind]
 	hp[i] = birth_hp(t, g) * float(v.get("hp", 1.0))
-	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * (GRADE_SPEED[g] if g != ELITE else float(Elites.of_tier(t).speed)) * randf_range(0.86, 1.14)
+	spd[i] = float(v.get("speed", d.speed)) * Boons.tier_speed(t) * (GRADE_SPEED[g] if g != ELITE else float(Elites.of_tier(t).speed)) * _own.randf_range(0.86, 1.14)
 	phase[i] = randf(); flash[i] = 0.0; hop[i] = 0.0; last_hit[i] = 0
-	scl[i] = d.scale * (GRADE_SIZE[g] if g != ELITE else float(Elites.of_tier(t).size)) * randf_range(0.92, 1.08) * float(v.get("size", 1.0))
+	scl[i] = d.scale * (GRADE_SIZE[g] if g != ELITE else float(Elites.of_tier(t).size)) * _own.randf_range(0.92, 1.08) * float(v.get("size", 1.0))
 	slow_t[i] = 0; slow_v[i] = 0; stun_t[i] = 0; burn_t[i] = 0; burn_v[i] = 0; caught[i] = 0; acid_t[i] = 0; acid_v[i] = 0; die_t[i] = 0
 	bits[i] = (S_VAR_A if var_kind in [1, 2, 4, LAVA] else 0) | (S_VAR_B if var_kind in [3, LAVA] else 0) | g << S_GRADE
 	var fl := sqrt(x * x + z * z) + 0.01
@@ -341,7 +343,7 @@ func elite(id: int) -> bool: return bits[id] >> S_GRADE & 3 == ELITE
 func fist(id: int) -> float: return Game.elites.fist(tier[id]) if elite(id) and Game.elites else GRADE_FIST[grade(id)]
 func _roll_grade() -> int:
 	if not GameState.giants(): return 0
-	var l := clampi((Game.siren.level if Game.siren else 1) - 1, 0, 5); var r := randf()
+	var l := clampi((Game.siren.level if Game.siren else 1) - 1, 0, 5); var r := _own.randf()
 	return 2 if r < TITANS[l] else 1 if r < GIANTS[l] else 0
 
 ## What a living mini-boss adds to all of them, 0 to 0.5: speed, blows and staying power. See BossManager.rage().

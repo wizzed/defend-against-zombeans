@@ -103,7 +103,7 @@ var _own0 := 0; var _fire0 := 0; var _s0 := 0.0
 
 func _open() -> void:
 	var id: String = _guns[_gun].get_slice("@", 0); Game.gadgets.marks.get_or_add(1, {})[id] = int(_guns[_gun].get_slice("@", 1))
-	p.weapons.on_upgraded(id, p.weapons.level(id)); p.weapons.equip(DB.weapon(id).slot, id); p.weapons.refill_all(); p.weapons.heat = 0.0
+	p.weapons.on_upgraded(id, p.weapons.level(id)); p.weapons.equip(DB.weapon(id).slot, id); p.weapons.refill(); p.weapons.heat = 0.0
 	_k0 = GameState.kills; _h0 = _mine(); _own0 = _strict(); _fire0 = h.kills_by[HordeManager.Src.HAZARD]; _d0 = float(GameState.stats.get(1, {}).get("damage", 0.0)); _live = 0.0; _n = 0; _s0 = float(GameState.stats.get(1, {}).get("shots", 0.0))
 	# A short gun belongs in front of the wall.
 	_go = _post + Vector3.FORWARD * (float(Game.arg("step", "12")) if DB.weapon(id).range < 40.0 and not _film else 0.0); _go.y = Game.terrain.height_at(_go.x, _go.z)

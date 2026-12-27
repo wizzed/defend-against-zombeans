@@ -359,7 +359,7 @@ func _each() -> void:
 	await more("popcorn", func() -> float: await clean(); var i := still(0, 0, -40); var j := still(1, 1.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], DB.tiers[0].hp * 0.4, 0.05)
 	await more("bad_lunch", func() -> float: await clean(); var i := still(2, 0, -40); var j := still(3, 2.5, -40); await steps(3); h.damage(i, 1e9); await steps(3); return 1e6 - h.hp[j], 30.0, 0.05)
 	var ar := DB.tiers[3].armor; await ratio("rusty_armor", func() -> float: await clean(); var i := still(3, 0, -40); h.damage(i, 100.0); return 1e6 - h.hp[i], (1.0 - ar * 0.5) / (1.0 - ar), 0.05)
-	await ratio("wet_socks", func() -> float: await clean(); seed(9); return h.spd[h.spawn(1, 0, -40)], 0.8); await ratio("wet_socks", func() -> float: await clean(); seed(9); return h.spd[h.spawn(0, 0, -40)], 1.0)
+	await ratio("wet_socks", func() -> float: await clean(); seed(9); h._own.seed = 9; return h.spd[h.spawn(1, 0, -40)], 0.8); await ratio("wet_socks", func() -> float: await clean(); seed(9); h._own.seed = 9; return h.spd[h.spawn(0, 0, -40)], 1.0)
 	var around := func(set_up: Callable, count: Callable) -> int:
 		await clean(); var i := still(0, 0, -40); var j: Array[int] = []
 		for k in 8: j.append(still(1, cos(k * 0.785) * 1.8, -40 + sin(k * 0.785) * 1.8))

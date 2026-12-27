@@ -28,12 +28,9 @@ func run() -> void:
 	ok(p._as_id == tall, "between a Shambler and a Heavy it helps with the Heavy")
 	h.clear(); var t := h.spawn(0, 0.55, -42.0); await frames(2); p.yaw = 0.0; p.pitch = -0.05; await frames(20); ok(is_zero_approx(p.yaw), "never aims by itself")
 	stick(false, Vector2(-0.4, 0)); await frames(12); stick(false, Vector2.ZERO); ok(not h.alive(t) or p.yaw < -0.002, "leans after it while you move (%.4f)" % p.yaw); h.clear()
-	# X: tap or hold
-	p.teleport(Vector3(0, 0.3, -30)); p.weapons.give("carbine"); await wait(0.5); p.weapons.ammo["carbine"] = 3; button(JOY_BUTTON_X, true); await frames(3); ok(p.weapons.reloading > 0.0, "nothing near: X reloads on the press"); button(JOY_BUTTON_X, false); await wait(1.6)
-	p.teleport(Game.build.of_kind("siren")[0].global_position + Vector3(0, 0.3, 5.5)); await wait(0.4); p.weapons.ammo["carbine"] = 3
-	button(JOY_BUTTON_X, true); await frames(5); ok(p.weapons.reloading <= 0.0 and p.hold_progress > 0.0, "near the Siren the press waits, with a ring"); button(JOY_BUTTON_X, false); await frames(4); ok(p.weapons.reloading > 0.0 and not hud.any_open(), "let go early: reload"); await wait(1.6)
-	button(JOY_BUTTON_X, true); await wait(0.55); ok(hud.screen_name == "siren", "held: console"); button(JOY_BUTTON_X, false); await wait(0.4); await tap(JOY_BUTTON_B); await wait(0.1); ok(not hud.any_open(), "closed again")
-	p.weapons.equip(2, "pistol"); await wait(0.3); button(JOY_BUTTON_X, true); await frames(4); ok(hud.screen_name == "siren", "a gun that never reloads: the console opens on the press"); button(JOY_BUTTON_X, false); await wait(0.3); await tap(JOY_BUTTON_B); await wait(0.2); ok(not hud.any_open(), "and closes")
+	# X interacts at once: no gun is ever reloaded, so nothing has to wait for a hold.
+	p.weapons.give("carbine"); p.teleport(Game.build.of_kind("siren")[0].global_position + Vector3(0, 0.3, 5.5)); await wait(0.5); p.weapons.ammo["carbine"] = 3
+	button(JOY_BUTTON_X, true); await frames(4); ok(hud.screen_name == "siren", "X: the console opens on the press"); button(JOY_BUTTON_X, false); await wait(0.3); await tap(JOY_BUTTON_B); await wait(0.2); ok(not hud.any_open(), "and closes")
 	# Weapons
 	p.weapons.equip(2, "pistol"); p.weapons.give_gadget("frag"); await wait(0.3); var w0 := p.weapons.current; await tap(JOY_BUTTON_Y); ok(p.weapons.current != w0, "Y next weapon"); await tap(JOY_BUTTON_DPAD_LEFT); ok(p.weapons.current == w0, "D-pad left goes back")
 	await tap(JOY_BUTTON_DPAD_RIGHT); ok(p.weapons.current == 4, "D-pad right takes the gadget"); var g0 := p.weapons.current_id(); await tap(JOY_BUTTON_DPAD_RIGHT); ok(p.weapons.current_id() != g0, "and again walks through them"); await tap(JOY_BUTTON_Y); await wait(0.3)

@@ -2,13 +2,11 @@ class_name WeaponController extends Node
 ## Owned guns, ammo, firing and gadget use. Reads input through PlayerController so the bot
 ## and the tests drive exactly the same code as a person.
 signal fired(id: String)
-signal reload_started(id: String, time: float)
 signal swapped(id: String)
 ## A gun you own went up a level.
 signal upgraded(id: String, mk: int)
 
 const SWAP := 0.22
-const RESERVE_MAGS := 6
 const HALL_REFILL := 12.0
 ## Per-gun feel: back (m), rot (deg), cam (deg up, deg side), shake, flash size, flash color.
 const FEEL := {
@@ -39,8 +37,6 @@ const FEEL := {
 ## How heavy a gun is, 0..1: camera punch, thump under the shot, how hard zombies are thrown.
 const HEFT := {"pistol": 0.30, "revolvers": 0.42, "magnum": 0.80, "autopistol": 0.28, "pump": 0.85, "doublebarrel": 1.0, "autoflak": 0.80, "scrapsmg": 0.24, "vector": 0.22, "plasmasmgs": 0.28,
 	"carbine": 0.40, "marksman": 0.62, "sniper": 1.0, "pulsedmr": 0.55, "flamethrower": 0.05, "cryo": 0.05, "acidhose": 0.05, "grenadelauncher": 0.80, "minigun": 0.50, "laserchain": 0.45, "rocketpod": 1.0, "arccannon": 0.60, "railgun": 1.0}
-## Seconds of each reload sound: it is stretched so it ends with the reload.
-const RELOAD_LEN := {"shotgun": 1.2, "smg": 1.05, "rifle": 1.3, "spray": 1.75, "heavy": 1.8, "energy": 1.5}
 ## Kills without a pause of 0.7 s at which the tick turns into a rising note.
 const STREAKS: Array[int] = [10, 25, 50, 100, 250, 500]
 ## Zombies one shot has to fell for the low crunch, and for the floor to drop.
@@ -56,15 +52,11 @@ var owned: Array[String] = ["pistol"]
 var slots := {1: "", 2: "pistol", 3: "", 4: "wrench"}
 var gadgets: Array[String] = ["wrench"]
 var current := 2
-## Rounds in the magazine, by gun.
+## Shots left, by gun. No gun is ever reloaded: this is all there is, and near an ammo crate it never goes down.
 var ammo := {}
-var reserve := {}
 var heat := 0.0
 ## Vented: the Arc Cannon refuses to fire until it cools to 35%.
 var overheated := false
-## Seconds left of the reload, 0 when idle.
-var reloading := 0.0
-var reload_total := 1.0
 ## 0 hip .. 1 sights.
 var aim := 0.0
 var spin := 0.0
@@ -86,7 +78,7 @@ var _gave := -1
 var _tags := 0; var _tag_t := 0.0
 
 func _ready() -> void:
-	ammo["pistol"] = mag_size("pistol"); reserve["pistol"] = max_reserve("pistol")
+	ammo["pistol"] = mag_size("pistol")
 	(func() -> void: if player and player.rig: player.rig.show_item(current_id())).call_deferred()
 
 # ---------------------------------------------------------------- facts
@@ -105,24 +97,16 @@ func next_cost(id: String) -> Dictionary: return DB.weapon(id).upgrade_cost(leve
 ## Ask the host for the next level. Same rules as buy(): near an Armory, and paid from the shared bank.
 func upgrade(id: String) -> void: GadgetSystem.cmd(&"cmd_upgrade_weapon", [id])
 func _gloves(key: String) -> float: return float(DB.gear_item("gloves", player.gear.gloves).get(key, 0.0)) if player else 0.0
+## The most shots this player carries for a gun.
 func mag_size(id: String) -> int:
 	var w := data(id)
-	if w and w.p("barrels", false): return w.mag  # Two barrels are two barrels.
 	return ceili(w.mag * (1.0 + _gloves("mag")) * Boons.mult(&"mag")) if w else 0
-func max_reserve(id: String) -> int: return mag_size(id) * RESERVE_MAGS
-## Spare rounds, or -1 when unlimited because you stand in a refill zone.
-func reserve_of(id: String) -> int: return -1 if refilling or data(id) and data(id).endless else int(reserve.get(id, 0))
-## The gun in hand has room and rounds for it.
-func can_reload() -> bool:
-	var w := current_data()
-	return w != null and w.mag > 0 and int(ammo.get(w.id, 0)) < mag_size(w.id) and (refilling or int(reserve.get(w.id, 0)) > 0)
-func reload_time(id: String) -> float: return data(id).reload / (1.0 + _gloves("reload")) * Boons.mult(&"reload") * (1.25 if Boons.tip("let_it_rain", id) else 1.0)
+## Shots left, or -1 when nothing counts: in a refill zone, or with a pistol.
+func shots_left(id: String) -> int: return -1 if refilling or data(id) == null or data(id).mag == 0 else int(ammo.get(id, 0))
 func fire_rate(w: WeaponData) -> float:
 	var hot := 1.0
 	if w.fx.has("ramp"): hot += float(w.fx.ramp.max) * _ramp
 	if _frenzy > 0.0 and w.fx.has("frenzy"): hot += float(w.fx.frenzy.rate)
-	# Gloves about reloading and magazines do something for a gun that has neither.
-	if w.endless: hot *= 1.0 + 0.4 * _gloves("reload") + 0.2 * _gloves("mag")
 	if _held > 0.0 and Boons.tip("let_it_rain", w.id): hot *= 1.0 + 0.5 * minf(1.0, _held / 2.0)
 	if _stand > 1.0: hot *= 1.0 + Boons.plus(&"still_rate")
 	return w.rate * (1.0 + _gloves("rate")) * hot * Boons.mult(&"gun_rate") * Boons.gun_rate(w.id)
@@ -161,13 +145,13 @@ func give(id: String) -> void:
 	var w := DB.weapon(id)
 	if w == null: return
 	if not id in owned: owned.append(id)
-	ammo[id] = mag_size(id); reserve[id] = max_reserve(id)
+	ammo[id] = mag_size(id)
 	equip(w.slot, id)
 
 ## The host agreed: the new level is already in GadgetSystem.marks.
 func on_upgraded(id: String, mk: int) -> void:
 	if not id in owned: return
-	ammo[id] = mag_size(id); reserve[id] = max_reserve(id); overheated = false; heat = 0.0
+	ammo[id] = mag_size(id); overheated = false; heat = 0.0
 	if current_id() == id: cancel(); player.rig.show_item(id)
 	Audio.play(&"upgrade", 0.0, 0.94 + 0.03 * mini(mk, 6)); Audio.play(&"gun_thump", -2.0, 0.8)
 	if mk == 3 or mk == WeaponData.MAX_MK: Audio.play(&"unlock")
@@ -192,11 +176,12 @@ func equip(slot: int, id: String) -> void:
 	if changed: _draw(slot)
 	player.loadout_changed.emit()
 
-const SAVED: Array[String] = ["owned", "slots", "gadgets", "current", "ammo", "reserve", "heat", "overheated", "_cds", "_last_slot", "_last_throw"]
+const SAVED: Array[String] = ["owned", "slots", "gadgets", "current", "ammo", "heat", "overheated", "_cds", "_last_slot", "_last_throw"]
 ## For saves (see run_save.gd). Gun levels are GadgetSystem.marks, which every late joiner gets anyway.
 func save_state() -> Dictionary: return RunSave.pick(self, SAVED)
 func save_apply(s: Dictionary) -> void:
 	RunSave.put(self, s)
+	if s.has("reserve"): refill()  # Saved when guns still had magazines.
 	cancel(); player.rig.show_item(current_id())
 	player.loadout_changed.emit()
 
@@ -211,7 +196,9 @@ func select(slot: int) -> void:
 	_draw(slot)
 
 func _draw(slot: int) -> void:
-	if slot != current: _last_slot = current
+	if slot != current:
+		_last_slot = current
+		if Boons.plus(&"reload_blast") > 0.0: Net.send_cmd(&"boons", &"cmd_thump", ["reload_blast"])
 	current = slot
 	cancel(); swap_t = SWAP; _cool = 0.0; _nth = 0; _salvo = 0; _bloom = 0.0; spin = 0.0; _ramp = 0.0; _frenzy = 0.0
 	if slot == 4 and slots[4] != "wrench": _last_throw = slots[4]
@@ -219,19 +206,13 @@ func _draw(slot: int) -> void:
 	Audio.play(&"swap", -4.0)
 	swapped.emit(current_id())
 
-## Drop whatever is in progress: reloads, aim, held trigger.
+## Drop whatever is in progress: aim, held trigger.
 func cancel() -> void:
-	reloading = 0.0; _burst = 0; _trigger = 0.0; _aim_on = false
-	if player.rig: player.rig.reload_cancel()
+	_burst = 0; _trigger = 0.0; _aim_on = false
 
+## Every gun full again.
 func refill() -> void:
-	for id in owned:
-		reserve[id] = max_reserve(id)
-	if current_id() in owned and current_data() and current_data().mag > 0 and ammo.get(current_id(), 0) == 0: _reload()
-
-## Fill magazines too: used on respawn and by gloves that change the magazine size.
-func refill_all() -> void:
-	for id in owned: ammo[id] = mag_size(id); reserve[id] = max_reserve(id)
+	for id in owned: ammo[id] = mag_size(id)
 
 # ---------------------------------------------------------------- frame
 
@@ -262,14 +243,10 @@ func tick(dt: float) -> void:
 	if player.just("next_item"): _cycle(1)
 	if player.just("prev_item"): _cycle(-1)
 	if player.just("gadget"): _quick_throw()
-	if reloading > 0.0:
-		reloading -= dt
-		if reloading <= 0.0: _finish_reload()
 	if current == 4: _gadget_hand(dt); aim = move_toward(aim, 0.0, dt * 8.0); return
 	var w := current_data()
 	if w == null: return
 	_aim(dt, w)
-	if player.just("reload"): _reload()
 	_shoot(dt, w)
 	# Damage ticks ten times a second, but the jet itself has to be fed every frame.
 	if w.mode == "spray" and _since < 1.6 / fire_rate(w) and Game.fx: Game.fx.spray(player.rig.muzzle_pos(), player.aim_dir(), _jet, SPRAY_KIND.get(w.id, &"fire"))
@@ -281,7 +258,7 @@ func _aim(dt: float, w: WeaponData) -> void:
 			if player.just("alt_fire"): _aim_on = not _aim_on
 			want = _aim_on
 		else: want = player.pressed("alt_fire")
-	want = want and swap_t <= 0.0 and reloading <= 0.0 and not player.sprinting
+	want = want and swap_t <= 0.0 and not player.sprinting
 	aim = move_toward(aim, 1.0 if want else 0.0, dt / 0.16)
 
 func _cycle(d: int) -> void:
@@ -294,7 +271,7 @@ func _shoot(dt: float, w: WeaponData) -> void:
 	if player.just("fire"): _trigger = 0.16
 	var id := w.id
 	if w.p("spinup") > 0.0:
-		var warm := (held or player.pressed("alt_fire")) and reloading <= 0.0 and swap_t <= 0.0
+		var warm := (held or player.pressed("alt_fire")) and swap_t <= 0.0
 		if warm and spin <= 0.0: Audio.play(&"minigun_spinup", -4.0)
 		elif not warm and spin >= 1.0: Audio.play(&"minigun_spindown", -5.0)
 		elif warm and spin >= 1.0: Audio.play(&"minigun_spin", -4.0)
@@ -302,7 +279,7 @@ func _shoot(dt: float, w: WeaponData) -> void:
 	if Beans.now == "foreman":
 		if player.just("fire"): Audio.play(&"dry_fire"); Game.hud.toast("The Foreman fires no guns. Stand near your turrets.", Color("ffc93c"))
 		_trigger = 0.0; return
-	if swap_t > 0.0 or reloading > 0.0: return
+	if swap_t > 0.0: return
 	if w.p("alt", "") != "" and player.just("alt_fire") and _cool <= 0.0 and _has_ammo(w): _alt(w); return
 	var want := held or _trigger > 0.0 or _burst > 0
 	if not want or _cool > 0.0: return
@@ -310,7 +287,7 @@ func _shoot(dt: float, w: WeaponData) -> void:
 		_burst = 0
 		if w.mag == 0:
 			if player.just("fire"): Audio.play(&"dry_fire")
-		elif not _reload() and _trigger > 0.0: Audio.play(&"dry_fire"); _trigger = 0.0; _cool = 0.25
+		elif _trigger > 0.0: Audio.play(&"dry_fire"); _trigger = 0.0; _cool = 0.25; _tell_empty()
 		return
 	if w.p("spinup") > 0.0 and spin < 1.0: return
 	# Holding the trigger is as good as tapping it: nobody should have to hammer a button for an hour.
@@ -334,40 +311,19 @@ func _has_ammo(w: WeaponData) -> bool: return w.endless or (not overheated if w.
 func _alt(w: WeaponData) -> void:
 	var n := mini(int(ammo[w.id]), 2 if w.p("alt") == "both_barrels" else 4)
 	for k in n: _fire(w, k, n)
-	_cool = 1.0 / fire_rate(w) * (1.6 if n > 1 else 1.0)
+	# All at once is a little quicker than one by one, no more: there is no reload to pay for it with.
+	_cool = maxf(1.0, 0.85 * n) / fire_rate(w)
 
-# ---------------------------------------------------------------- reload and refill
+# ---------------------------------------------------------------- refill
 
-func _reload() -> bool:
-	var w := current_data()
-	if w == null or w.mag == 0 or reloading > 0.0 or swap_t > 0.0: return false
-	var id := w.id
-	if ammo.get(id, 0) >= mag_size(id): return false
-	if not refilling and reserve.get(id, 0) <= 0:
-		if player.just("reload") or _trigger > 0.0:
-			if Game.hud: Game.hud.toast("Out of ammo. Refill at the Town Hall, a relay or an ammo crate.", Color("ffc93c"))
-		return false
-	reload_total = reload_time(id); reloading = reload_total
-	player.rig.reload(id, reload_total)
-	Audio.play(StringName("reload_" + w.cat), 0.0, clampf(float(RELOAD_LEN.get(w.cat, 1.3)) / reload_total, 0.7, 1.6))
-	reload_started.emit(id, reload_total)
-	if Boons.plus(&"reload_blast") > 0.0: Net.send_cmd(&"boons", &"cmd_thump", ["reload_blast"])
-	return true
-
-func _finish_reload() -> void:
-	reloading = 0.0
-	var id := current_id(); var need: int = mag_size(id) - int(ammo.get(id, 0))
-	if not refilling:
-		need = mini(need, int(reserve.get(id, 0)))
-		reserve[id] = int(reserve.get(id, 0)) - need
-	ammo[id] = int(ammo.get(id, 0)) + need
-	Audio.play(&"reload_done", -5.0)
+func _tell_empty() -> void:
+	if Game.hud: Game.hud.toast("Out of ammo. Refill at the Town Hall, a relay or an ammo crate.", Color("ffc93c"))
 
 func _check_refill() -> void:
 	var was := refilling
 	refilling = _in_refill()
 	if refilling:
-		for id in owned: reserve[id] = max_reserve(id)
+		refill()
 		if not was and _since > 1.0: Audio.play(&"ammo", -6.0)
 	# Calldowns come with their building: no purchase needed.
 	if Game.turrets:
@@ -399,7 +355,9 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	var id := w.id; var f: Array = FEEL.get(id, FEEL.pistol); var heft: float = HEFT.get(id, 0.3)
 	if k == 0: _rested = _since > 1.0; _fresh = _since > 2.0; _last = w.mag > 0 and not w.endless and int(ammo[id]) <= ceili(mag_size(id) * 0.25)
 	_since = 0.0
-	if w.mag > 0: ammo[id] = maxi(0, int(ammo[id]) - (2 if Boons.tip("flood_gates", id) else 1))
+	if w.mag > 0 and not refilling:
+		ammo[id] = maxi(0, int(ammo[id]) - (2 if Boons.tip("flood_gates", id) else 1))
+		if ammo[id] == 0: _tell_empty()
 	elif w.heats():
 		heat += float(w.p("heat", 0.07))
 		if heat >= 1.0: heat = 1.0; overheated = true; Audio.play(&"overheat"); player.rig.vent()
@@ -878,7 +836,7 @@ func throw(id: String) -> bool:
 
 func _wrench(dt: float) -> void:
 	_wrench_t -= dt
-	if not (player.pressed("fire") or player.pressed("reload")) or swap_t > 0.0 or _wrench_t > 0.0: return
+	if not player.pressed("fire") or swap_t > 0.0 or _wrench_t > 0.0: return
 	_wrench_t = BuildSystem.WRENCH_EVERY; _since = 0.0
 	player.rig.wrench_swing()
 	var b := player.aimed_building(5.5)

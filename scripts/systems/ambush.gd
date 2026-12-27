@@ -22,10 +22,10 @@ static func size_of(what: String) -> int:
 static func spring(what: String, at: Vector3) -> int:
 	var h := Game.horde
 	if h == null or Game.director == null or not Net.is_host() or not PACK.has(what) or not GameState.active(): return 0
-	var n := size_of(what); var up := h.in_radius(at, WAKES, 200); var came := 0
+	var n := size_of(what); var up := h.in_radius(at, WAKES, 200); var came := 0; var dice := GameState.rolls(["ambush", what, roundi(at.x), roundi(at.z)])
 	for k in n * 4:
 		if came >= n or h.capacity_left() < 200: break
-		var a := (k + randf()) * TAU / maxi(n, 1); var r := randf_range(RING.x, RING.y); var x := at.x + cos(a) * r; var z := at.z + sin(a) * r
+		var a := (k + dice.randf()) * TAU / maxi(n, 1); var r := dice.randf_range(RING.x, RING.y); var x := at.x + cos(a) * r; var z := at.z + sin(a) * r
 		var c := FlowField.cell_of(x, z)
 		if not Terrain.inside(x, z, 2.0) or h.nav.block[c] != 0 or (h.nav.version > 0 and h.nav.dist[c] >= FlowField.FAR): continue
 		if Game.players.values().any(func(p) -> bool: return is_instance_valid(p) and Vector2(p.global_position.x - x, p.global_position.z - z).length() < 4.0): continue

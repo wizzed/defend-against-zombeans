@@ -128,7 +128,7 @@ func _dash(dir: Vector2) -> void: p.dash_cd = 0.0; _keys = dir; _keys_t = 0.5; p
 func _arm(id: String, mk: int) -> void:
 	p.weapons.give(id)
 	for q in range(1, mk): Game.gadgets.ev_upgraded(Net.my_id(), id, q + 1)
-	p.weapons.equip(DB.weapon(id).slot, id); p.weapons.refill_all()
+	p.weapons.equip(DB.weapon(id).slot, id); p.weapons.refill()
 func _ready_up(early: bool) -> void:
 	_mood(Game.arg("mood", "low" if early else "high")); wake(); p.set_gear("boots", 2 if early else 3); Economy.bank = {"usd": 640 if early else 412_000}; GameState.kills = 212 if early else 388_000; s.level = 1 if early else 5; s.volume = 40 if early else 420
 	for n: Node in Game.world.find_children("*", "ObjectivesView", true, false): n.set("visible", false)

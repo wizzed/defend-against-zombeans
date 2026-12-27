@@ -72,7 +72,7 @@ func ev_restored(guns: Array, kit: Array, gear: Dictionary, stats := []) -> void
 	for s: String in gear: if int(gear[s]) > 0: p.set_gear(s, int(gear[s]))
 	for id: String in guns: if id != "pistol": p.weapons.give(id)
 	for id: String in kit: p.weapons.give_gadget(id)
-	p.weapons.refill_all()
+	p.weapons.refill()
 
 ## Send a request to the host. Works before the system is in the tree too.
 static func cmd(method: StringName, args: Array) -> void: Net.send_cmd(&"gadgets", method, args)

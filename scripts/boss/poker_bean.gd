@@ -89,7 +89,7 @@ func _think(dt: float) -> void:
 		if _trick_t <= 0.0: _trick_t = TRICK_EVERY; do_act(&"shuffle", global_position); return
 		if _crew_t <= 0.0 and p: _crew_t = CREW_EVERY; do_act(&"pocket", p.global_position); return
 	if _deal_t <= 0.0:
-		var every := DEAL_EVERY * (DEAL_MANY if fake or hiding() else 1.0) * randf_range(0.85, 1.15)
+		var every := DEAL_EVERY * (DEAL_MANY if fake or hiding() else 1.0) * roll.randf_range(0.85, 1.15)
 		if p and (_turn or b == null or gap > REACH * 0.8):
 			_turn = false; _deal_t = every; var v: Vector3 = p.get(&"velocity") if p.get(&"velocity") != null else Vector3.ZERO
 			do_act(&"deal", p.global_position + (v * Vector3(1, 0, 1)).limit_length(5.0)); return
@@ -133,15 +133,15 @@ func _split() -> void:
 	if Game.bosses == null: return
 	var at := _places(FAKES + 1)
 	if at.size() < 2: return
-	at.shuffle(); _up_t = 0.01; _caught = 0.0
+	GameState.mix(at, roll); _up_t = 0.01; _caught = 0.0
 	Game.bosses.host_event(&"ev_do", [uid, &"place", [at[0], rotation.y]])
 	for k in range(1, at.size()):
 		var x := Game.bosses.spawn_decoy(self, at[k], FAKE_HP, FAKE_FISTS) as PokerBean
-		x.of = uid; x._deal_t = randf_range(1.5, 6.0); x._smash_t = randf_range(2.0, 5.0); x._turn = randf() < 0.5; x._slow_v = _slow_v; x._slow_t = _slow_t; x.do_act(&"flourish", at[k])
-	_deal_t = randf_range(1.5, 6.0); _smash_t = maxf(_smash_t, randf_range(2.0, 5.0)); do_act(&"flourish", at[0])
+		x.of = uid; x._deal_t = roll.randf_range(1.5, 6.0); x._smash_t = roll.randf_range(2.0, 5.0); x._turn = roll.randf() < 0.5; x._slow_v = _slow_v; x._slow_t = _slow_t; x.do_act(&"flourish", at[k])
+	_deal_t = roll.randf_range(1.5, 6.0); _smash_t = maxf(_smash_t, roll.randf_range(2.0, 5.0)); do_act(&"flourish", at[0])
 
 func _places(n: int) -> Array[Vector3]:
-	var all: Array[Vector3] = []; var turn := randf() * TAU; var out: Array[Vector3] = []
+	var all: Array[Vector3] = []; var turn := roll.randf() * TAU; var out: Array[Vector3] = []
 	for r: float in [0.0, 9.0, 16.0, 23.0]:
 		var many := maxi(1, int(r * 0.9))
 		for k in many:

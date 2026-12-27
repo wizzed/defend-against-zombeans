@@ -323,7 +323,7 @@ func _has(n: Node, caption: String) -> bool: return n != null and n.find_childre
 
 # ---------------------------------------------------------------- no free lunch
 
-func purse() -> Dictionary: return {"bank": Economy.bank.duplicate(), "total": Economy.total_earned.duplicate(), "frac": Economy._frac.duplicate(), "kills": GameState.kills, "time": GameState.run_time, "buildings": b.buildings.size(), "hall": hall().hp, "hp": p.hp, "ammo": p.weapons.ammo.duplicate(), "reserve": p.weapons.reserve.duplicate(), "alive": h.alive_count, "drops": Game.loot.save_state()}
+func purse() -> Dictionary: return {"bank": Economy.bank.duplicate(), "total": Economy.total_earned.duplicate(), "frac": Economy._frac.duplicate(), "kills": GameState.kills, "time": GameState.run_time, "buildings": b.buildings.size(), "hall": hall().hp, "hp": p.hp, "ammo": p.weapons.ammo.duplicate(), "reserve": p.weapons.ammo.duplicate(), "alive": h.alive_count, "drops": Game.loot.save_state()}
 func _cheat() -> void:
 	RunSave.erase(); await fresh(1_000_000, 21); var life := Platform.stat("kills"); await village(); await shop({"minigun": 2, "pump": 1}, ["frag", "cryomine"]); p.teleport(ground(2, -14)); cmd(&"siren", &"cmd_set_volume", [60]); await hunt(15.0); hurt_some(); Economy.bank.usd = 5000; await secs(1.0); await pause(); var was := purse(); var full := print_of(); var worst := 0
 	for k in 6:

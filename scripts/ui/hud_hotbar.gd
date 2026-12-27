@@ -18,7 +18,7 @@ func _process(dt: float) -> void:
 	if id != _cur: _cur = id; _name_t = 2.6; _last_ammo = a
 	if a < _last_ammo: _kick = 1.0
 	_last_ammo = a; _kick = maxf(0, _kick - dt * 9.0); _name_t = maxf(0, _name_t - dt)
-	paint(dt, 60.0 if _kick > 0.0 or absf(_fold.y) > 0.02 or p.weapons.reloading > 0.0 or _lift.any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 10.0)
+	paint(dt, 60.0 if _kick > 0.0 or absf(_fold.y) > 0.02 or _lift.any(func(l: Vector2) -> bool: return absf(l.y) > 0.05) else 10.0)
 
 ## The endless sign, r being half its width.
 static func endless(ci: RID, c: Vector2, r: float, col: Color) -> void:
@@ -91,20 +91,10 @@ func _draw() -> void:
 		UI.text(ci, Vector2(x1, y - 2), "OVERHEATED" if w.overheated else "HEAT %d%%" % int(w.heat * 100), 25, hc, 2, UI.black, 6)
 		return
 	var mag := w.mag_size(d.id); var a := int(w.ammo.get(d.id, 0)); var low := a <= mag * 0.25
-	var res := w.reserve_of(d.id); var rt := "\u221e" if res < 0 else UI.commas(res)
-	var rw := UI.text(ci, Vector2(x1, y + 3), "/ " + rt, 22, UI.CREAM, 2, UI.black, 5)
-	if w.reloading > 0.0:
-		var f := 1.0 - w.reloading / maxf(0.01, w.reload_total)
-		UI.thin(ci, rail, f, UI.CREAM)
-		UI.text(ci, Vector2(x1 - rw - 10, y - 2), "RELOADING", 25, UI.CREAM, 2, UI.black, 6)
+	if w.shots_left(d.id) < 0:
+		# At a crate, a relay or the hall: nothing counts down.
+		UI.thin(ci, rail, 1.0, UI.GOLD); endless(ci, Vector2(x1 - 24, y - 1), 20.0, UI.GOLD)
 		return
-	UI.text(ci, Vector2(x1 - rw - 10, y - 4), str(a), int(34 + _kick * 6), UI.RED.lightened(0.15) if low else UI.CREAM, 2, UI.black, 7)
-	# Time for a new magazine, and there is one.
-	if low and w.can_reload(): UI.keycap(ci, Vector2(x1 - rw - 74, y - 3), Settings.key_text("reload"), 32, 2)
-	if mag <= 40:
-		# One pip per round: you can count them.
-		var pw := rail.size.x / mag
-		UI.rr(ci, rail.grow(2.5), 6, Color(UI.INK, 0.6))
-		for k in mag:
-			UI.rr(ci, Rect2(rail.position.x + k * pw + 1.5, rail.position.y, pw - 3.0, rail.size.y), 3, (UI.RED if low else UI.GOLD) if k < a else UI.PLUM_3)
-	else: UI.thin(ci, rail, a / float(mag), UI.RED if low else UI.GOLD)
+	var rw := UI.text(ci, Vector2(x1, y + 3), "/ " + UI.commas(mag), 22, UI.CREAM, 2, UI.black, 5)
+	UI.text(ci, Vector2(x1 - rw - 10, y - 4), UI.commas(a), int(34 + _kick * 6), UI.RED.lightened(0.15) if low else UI.CREAM, 2, UI.black, 7)
+	UI.thin(ci, rail, a / float(maxi(1, mag)), UI.RED if low else UI.GOLD)

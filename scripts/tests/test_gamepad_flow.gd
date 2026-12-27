@@ -27,13 +27,12 @@ func run() -> void:
 	ok(con._set_key() == ("A" if cur() == con._set else "LB"), "the button shows the key that works from here (%s)" % con._set_key()); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(s.volume == spun, "LB sets it from anywhere on the desk (%d)" % s.volume)
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); await wait(0.2); ok(not h.any_open() and not p.ui_open, "RB closes it, and does not open it again (%s)" % (h.screen_name + str(h.screen == con)))
 	# Shoot
-	p.weapons.give("carbine"); await wait(0.4); var before: int = p.weapons.ammo["carbine"]; await trigger(JOY_AXIS_TRIGGER_RIGHT, 0.2); ok(p.weapons.ammo["carbine"] < before, "RT fires")
-	await tap(JOY_BUTTON_X); await wait(0.1); ok(p.weapons.reloading > 0.0, "tapping X reloads"); await wait(1.5)
+	p.weapons.give("carbine"); await wait(0.4); var before := p.weapons._nth; await trigger(JOY_AXIS_TRIGGER_RIGHT, 0.2); ok(p.weapons._nth > before, "RT fires")
 	# Armory
 	Economy.bank.usd = 20000; p.teleport(Game.build.of_kind("armory")[0].global_position + Vector3(0, 0.3, 4.2)); await wait(0.5)
-	ok(h.reticle.prompt_text.contains("Hold [interact]") == p.weapons.can_reload() and h.reticle.prompt_text.contains("[interact]"), "prompt asks for a hold only while the gun could reload (%s)" % h.reticle.prompt_text)
-	button(JOY_BUTTON_X, true); await wait(0.4); button(JOY_BUTTON_X, false); await wait(0.5)
-	ok(h.screen_name == "armory" and cur() is ArmoryCard, "holding X opens the Armory"); var ar := h.screen as ArmoryScreen
+	ok(not h.reticle.prompt_text.contains("Hold [interact]") and h.reticle.prompt_text.contains("[interact]"), "one press is enough (%s)" % h.reticle.prompt_text)
+	await tap(JOY_BUTTON_X); await wait(0.5)
+	ok(h.screen_name == "armory" and cur() is ArmoryCard, "X opens the Armory"); var ar := h.screen as ArmoryScreen
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); ok(ar.tab == 1, "RB turns the shelf"); await tap(JOY_BUTTON_LEFT_SHOULDER); ok(ar.tab == 0 and cur() == ar._sel, "LB turns it back")
 	ok(ar._sel.id == "carbine", "it opens on the gun in hand (%s)" % ar._sel.id); await tap(JOY_BUTTON_DPAD_RIGHT); ok(ar._sel.id != "carbine" and not ar._sel.owned(), "right goes to the next one (%s)" % ar._sel.id)
 	var had := p.weapons.owned.size(); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had, "the first A after opening buys nothing"); await tap(JOY_BUTTON_A); await wait(0.3); ok(p.weapons.owned.size() == had + 1, "A buys the picked gun (%s)" % ar._sel.id)

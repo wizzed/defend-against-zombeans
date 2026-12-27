@@ -239,9 +239,9 @@ func _mind_paint(here: Vector2, want: Vector2) -> Vector2:
 ## Spare rounds nearly gone: time to visit a crate, a relay or the hall.
 var _need_ammo := false
 func _dry() -> bool:
-	var w := Game.player.weapons; var id := w.current_id(); var left := w.reserve_of(id)
+	var w := Game.player.weapons; var id := w.current_id(); var left := w.shots_left(id)
 	if left < 0: _need_ammo = false
-	elif id in w.owned and w.mag_size(id) > 0 and left <= w.mag_size(id): _need_ammo = true
+	elif id in w.owned and w.mag_size(id) > 0 and left <= w.mag_size(id) * 0.2: _need_ammo = true
 	return _need_ammo
 func _ammo_near(at: Vector2) -> Vector2:
 	var best := Vector2(0, -8); var bd := at.distance_to(best)

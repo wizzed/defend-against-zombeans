@@ -20,6 +20,12 @@ var relax_time := 0.0
 var run_seed := 0
 ## The number behind the land and the cards.
 func dice() -> int: return maxi(1, absi(run_seed))
+## Dice of their own for one decision of a run: the same world throws the same, whatever else is rolled meanwhile (owner's rule, December
+## 2026: every seed is a predictable run, only seed 0 is not). `what` names the decision and counts it: ["elites", 3].
+func rolls(what: Array) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new(); r.seed = hash([dice()] + what); return r
+static func mix(list: Array, r: RandomNumberGenerator) -> void:
+	for i in range(list.size() - 1, 0, -1): var k := r.randi() % (i + 1); var x: Variant = list[i]; list[i] = list[k]; list[k] = x
 ## What players see and share.
 func seed_text(n := run_seed) -> String: return str(maxi(0, n))
 ## Kill target for this run. The demo and tests lower it.

@@ -65,7 +65,8 @@ var _t := 0.0; var _t_scan := 0.0; var _t_bank := 0.0; var _t_net := 0.0; var _t
 var _streak := 0; var _t_streak := 0.0
 var _net_new := PackedInt32Array(); var _net_gone := PackedInt32Array()
 
-func _enter_tree() -> void: Game.loot = self
+func _enter_tree() -> void: Game.loot = self; _luck = GameState.rolls(["luck", GameState.kills])
+var _luck := RandomNumberGenerator.new()
 func _exit_tree() -> void:
 	if Game.loot == self: Game.loot = null
 
@@ -109,7 +110,7 @@ func on_kill(tier: int, at: Vector3, _variant: int, _src: int, _peer: int, share
 	if GameState.full(): usd *= HELD_PAY
 	if b: usd *= 1.0 + b.usd_bonus(at) + b.pay_bonus(at)
 	# Now and then a lucky one. Sleepers shot from inside keep their small share of the luck too.
-	if randf() < d.lucky * Boons.mult(&"lucky") * minf(share, 1.0) * HordeManager.GRADE_LUCK[grade]:
+	if _luck.randf() < d.lucky * Boons.mult(&"lucky") * minf(share, 1.0) * HordeManager.GRADE_LUCK[grade]:
 		usd *= lucky_pays()
 		if Game.fx: Game.fx.glint(at + Vector3.UP, "usd")
 	_spawn(at, 0, usd)

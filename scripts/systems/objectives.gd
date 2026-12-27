@@ -59,6 +59,8 @@ var plugs: Array[Dictionary] = []
 var _next := 1
 var _next_at := 0.0
 var _last_kind := ""
+## Jobs opened so far: each has dice of its own.
+var _opened := 0
 var _last_pos := Vector3.INF
 var _fresh := true
 var _t := 0.0
@@ -188,7 +190,7 @@ func cmd_take(uid: int) -> void:
 	carry(peer, o.loot)
 	if o.kind == "bag": return
 	Ambush.spring(o.kind, o.pos)
-	done += 1; _next_at = maxf(_next_at, clock + randf_range(cfg().gap[0], cfg().gap[1])); _last_pos = o.pos
+	done += 1; _next_at = maxf(_next_at, clock + GameState.rolls(["rest", done]).randf_range(cfg().gap[0], cfg().gap[1])); _last_pos = o.pos
 	match o.kind:
 		"raid": Net.broadcast(&"objectives", &"ev_rally", [float(cfg().rally_time)])
 		"crater": Net.broadcast(&"objectives", &"ev_plug", [o.pos, float(cfg().plug_time)])
@@ -385,36 +387,36 @@ static func prize(kind: String, risk: float, level: int) -> Dictionary:
 func _open_one() -> void:
 	var kinds := ROVING.filter(func(k: String) -> bool: return k != _last_kind and not items.values().any(func(o: Dictionary) -> bool: return o.kind == k))
 	if done == 0 and items.values().all(func(o: Dictionary) -> bool: return o.zone >= 0): kinds = ["wreck"]
-	kinds.shuffle()
+	_opened += 1; var dice := GameState.rolls(["job", _opened]); GameState.mix(kinds, dice)
 	for k: String in kinds:
-		var at := find_spot(k)
+		var at := find_spot(k, dice)
 		if at == Vector3.INF: continue
 		open(k, at); return
 	_next_at = clock + 5.0
 ## Opens one now, at this place. Also for tests and set pieces.
 func open(kind: String, at: Vector3) -> int:
-	_last_kind = kind; _next_at = maxf(_next_at, clock + randf_range(cfg().gap[0], cfg().gap[1]))
+	_last_kind = kind; _next_at = maxf(_next_at, clock + GameState.rolls(["gap", _opened]).randf_range(cfg().gap[0], cfg().gap[1]))
 	return _add(kind, at, -1, float(cfg().lasts), prize(kind, SirenController.danger_at(at), Game.siren.level if Game.siren else 1))
 
 ## How far out the next one may lie, 0 at the edge of the base, 1 as far as it goes. Every one taken pushes it on.
 func depth() -> float: return clampf(0.05 + 0.07 * done + 0.06 * ((Game.siren.level if Game.siren else 1) - 1), 0.0, 0.65)
-func find_spot(kind: String) -> Vector3:
+func find_spot(kind: String, dice := RandomNumberGenerator.new()) -> Vector3:
 	var b := Game.build; var t := Game.terrain
 	if b == null or t == null: return Vector3.INF
 	var pools := t.sources().duplicate() if kind == "crater" and not Terrain.canyon() else []
-	pools.shuffle()
+	GameState.mix(pools, dice)
 	for k in 80:
-		var d := clampf(depth() + randf() * 0.35, 0.0, 1.0); var p := Vector3.ZERO
+		var d := clampf(depth() + dice.randf() * 0.35, 0.0, 1.0); var p := Vector3.ZERO
 		if not pools.is_empty():
 			var s: Vector4 = pools[k % pools.size()]; p = Vector3(s.x, 0, s.y)
 			var gap := b.border_distance(p)
 			if gap < 30.0 or gap > 60.0 + 110.0 * d: continue
 		elif Terrain.canyon():
 			var near := minf(b.front(), ZONES[0]) - 14.0
-			var pz := lerpf(near, Terrain.DREAD + 5.0, d); p = Vector3(randf_range(Land.at(Land.west, pz) + 7.0, Land.at(Land.east, pz) - 7.0), 0, pz)
+			var pz := lerpf(near, Terrain.DREAD + 5.0, d); p = Vector3(dice.randf_range(Land.at(Land.west, pz) + 7.0, Land.at(Land.east, pz) - 7.0), 0, pz)
 			if absf(p.x) < 6.0 and kind != "crater": continue
 		else:
-			var a := randf() * TAU; var r := 40.0; var want_gap := lerpf(24.0, 110.0, d)
+			var a := dice.randf() * TAU; var r := 40.0; var want_gap := lerpf(24.0, 110.0, d)
 			while r < Land.valley - 24.0 and b.border_distance(Vector3(sin(a), 0, cos(a)) * r) < want_gap: r += 4.0
 			p = Vector3(sin(a), 0, cos(a)) * minf(r, Land.valley - 24.0)
 		if not Terrain.inside(p.x, p.z, 6.0) or b.border_distance(p) < 10.0 or Terrain.on_spur(p.x, p.z, 4.0): continue
@@ -484,6 +486,6 @@ func net_apply(s: Dictionary) -> void:
 		for f: Array in s.fail: Game.build.failing.append({"uid": f[0], "z": f[1], "center": f[2], "border": f[3], "until": Game.build.clock + f[4]})
 	view.zones(true); _refresh(); changed.emit()
 
-func save_state() -> Dictionary: return {"done": done, "next": _next, "wait": _next_at - clock, "last": _last_kind, "refill": _refill_t}
+func save_state() -> Dictionary: return {"done": done, "next": _next, "wait": _next_at - clock, "last": _last_kind, "opened": _opened, "refill": _refill_t}
 func save_apply(s: Dictionary) -> void:
-	done = s.done; _next = s.next; _next_at = clock + s.wait; _last_kind = s.last; _refill_t = s.refill
+	done = s.done; _next = s.next; _next_at = clock + s.wait; _last_kind = s.last; _opened = s.get("opened", done); _refill_t = s.refill

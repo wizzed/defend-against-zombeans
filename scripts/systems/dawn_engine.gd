@@ -122,9 +122,9 @@ static func why_not_raise(x: Building) -> String:
 
 func near(p: Vector3) -> bool: return is_instance_valid(b) and Vector2(p.x - b.position.x, p.z - b.position.z).length() < USE_RANGE
 ## What the interact button does here, {} for nothing. Called by PlayerController.
-func use_target(p: Vector3, key: String, held: bool) -> Dictionary:
+func use_target(p: Vector3, key: String) -> Dictionary:
 	if not near(p): return {}
-	if ready_to_fire(): return {"kind": "dawn", "text": ("Hold %s to fire the sun" if held else "%s  Fire the sun") % key}
+	if ready_to_fire(): return {"kind": "dawn", "text": "%s  Fire the sun" % key}
 	if b.level >= LIT: return {}
 	return {"kind": "upgrade", "uid": b.uid, "hold": 0.6, "text": "Hold %s to %s   %s" % [key, "light the Dawn Engine" if b.level == LIT - 1 else "raise stage %d" % (b.level + 1), Economy.cost_text(b.data.upgrade_cost(b.level))]}
 

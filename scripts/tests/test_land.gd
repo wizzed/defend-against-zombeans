@@ -42,7 +42,7 @@ func _land() -> void:
 		was = line
 	# Elites and what the last boss calls keep to the same ground. A boss itself starts at the back.
 	await fresh(); rich(); p.teleport(ground(0, 20)); await steps(3); var d := Game.director; var away := 0
-	for q: Vector3 in Game.elites._doors(9): away += int(absf(q.y - (d.land_z - 8.0)) > 0.1)
+	for q: Vector3 in Game.elites._doors(9, 1): away += int(absf(q.y - (d.land_z - 8.0)) > 0.1)
 	check(away == 0 and d.on_land(), "elites come off the same land"); var z1 := d.pick_site().z; check(z1 < Objectives.ZONES[1] - 5.0 and z1 > Objectives.ZONES[2], "a boss from the middle of the next area (%.0f, they come up at %.0f)" % [z1, d.land_z])
 	s.level = 5; s.unlocked = 5; s.cmd_set_volume(s.cap()); d.heard = float(s.volume); var loud := await births(8.0)
 	check(loud.size() > 200 and loud.all(func(q: Vector2) -> bool: return q.y > WaveDirector.SPAWN_NEAR + 1.0), "the dial at its end, land left: all %d off it" % loud.size())

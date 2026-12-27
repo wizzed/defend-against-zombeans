@@ -204,12 +204,12 @@ func boss_down() -> void:
 ## At every level that deals no cards each bean picks two different ones of these for itself, always the same six (owner's rule,
 ## December 2026). Nobody votes and nothing runs out: what is not picked waits. [id, name, icon, colour, what one is worth, most, words]
 const STATS: Array = [["hp", "Health", "heart", Color("#e8423a"), 0.04, 999, "%s%%"], ["speed", "Move speed", "boots", Color("#6cc3ff"), 0.015, 20, "%s%%"], ["dmg", "Gun damage", "target", Color("#ff8f4a"), 0.03, 999, "%s%%"],
-	["rate", "Attack speed", "rifle", Color("#ffc93c"), 0.02, 25, "%s%%"], ["reload", "Reload speed", "clock", Color("#c9b0ff"), 0.05, 20, "%s%%"], ["regen", "Healing", "leaf", Color("#8fd46a"), 0.002, 25, "%s%%/s"]]
+	["rate", "Attack speed", "rifle", Color("#ffc93c"), 0.02, 25, "%s%%"], ["ammo", "Max ammo", "bag", Color("#c9b0ff"), 0.1, 20, "%s%%"], ["regen", "Healing", "leaf", Color("#8fd46a"), 0.002, 25, "%s%%/s"]]
 const PER_LEVEL := 2
 ## With more levels than 30 there are more picks, so each is worth a little less.
 static func stat_step(k: int) -> float: return snappedf(float(STATS[k][4]) * minf(1.0, sqrt((LEVELS.size() - 1.0) / (top() - 1.0))), 0.0001)
 static func stat_at(id: String) -> int: return STATS.find_custom(func(q: Array) -> bool: return q[0] == id)
-static func stat_sum(list: Array, id: String) -> float: return list.count(id) * stat_step(stat_at(id))
+static func stat_sum(list: Array, id: String) -> float: return (list.count(id) + (list.count("reload") if id == "ammo" else 0)) * stat_step(stat_at(id))  # "reload" is what older saves call it.
 static func stat_words(k: int, v: float) -> String: return "+" + STATS[k][6] % str(snappedf(v * 100.0, 0.1)).trim_suffix(".0")
 ## Picks that the crew's level has brought so far.
 func stat_all() -> int:
@@ -492,8 +492,9 @@ func _others(n: int) -> Array[String]:
 		if not id in taken and not id in now and int(by_id[id].get("from", 0)) <= n: pool.append(id)
 	for k in n:
 		for id: String in _deal[k]: if not id in taken and not id in pool: pool.append(id)
-	var rng := RandomNumberGenerator.new(); rng.seed = hash([GameState.dice(), "again", n])
-	while out.size() < CARDS and not pool.is_empty(): out.append(pool.pop_at(rng.randi() % pool.size()))
+	# One fixed row per hand, and the first three of it that can still come: what was picked before changes as little as it can.
+	var row := by_id.keys(); row.sort(); GameState.mix(row, GameState.rolls(["again", n]))
+	for id: String in row: if out.size() < CARDS and id in pool: out.append(id)
 	return out
 
 ## The people who vote.
@@ -600,7 +601,7 @@ func _sum() -> void:
 	var own_stats := _mine()
 	if not own_stats.is_empty():
 		for q: Array in [["hp", &"player_hp"], ["speed", &"walk"], ["dmg", &"gun_damage"], ["rate", &"gun_rate"]]: _mul[q[1]] = mult(q[1]) * (1.0 + stat_sum(own_stats, q[0]))
-		_mul[&"reload"] = mult(&"reload") / (1.0 + stat_sum(own_stats, "reload")); _add[&"regen"] = plus(&"regen") + stat_sum(own_stats, "regen")
+		_mul[&"mag"] = mult(&"mag") * (1.0 + stat_sum(own_stats, "ammo")); _add[&"regen"] = plus(&"regen") + stat_sum(own_stats, "regen")
 	for i in taken.size():
 		var e := effect(taken[i], grade(i))
 		for k: String in e.mul:
@@ -654,13 +655,13 @@ func on_kill(h: HordeManager, i: int, src: int) -> void:
 			if Game.loot: Game.loot.drop(p, "usd", int(DB.tiers[t].usd * plus(&"jackpot") * pay(src) * (Game.siren.usd_mult() if Game.siren else 1.0)))
 
 var _boom: Dictionary[int, int] = {}
-## The cards Heavy Landing and Blowback, asked for by whoever lands or reloads. Not more often than this.
-const THUMP_EVERY := 1.5
+## The cards Heavy Landing and Blowback, asked for by whoever lands or swaps guns. Not more often than this.
+const THUMP_EVERY := {"stomp": 1.5, "reload_blast": 4.0}
 var _thumped := {}
 func cmd_thump(what: String) -> void:
 	var peer := Net.cmd_sender; var h := Game.horde; var who: Node3D = Game.players.get(peer); var key := "%d %s" % [peer, what]
 	if h == null or who == null or not what in ["stomp", "reload_blast"] or plus(StringName(what)) <= 0.0 or GameState.run_time < float(_thumped.get(key, -99.0)): return
-	_thumped[key] = GameState.run_time + THUMP_EVERY; var p := who.global_position; var r := plus(StringName(what))
+	_thumped[key] = GameState.run_time + float(THUMP_EVERY[what]); var p := who.global_position; var r := plus(StringName(what))
 	for i in h.in_radius(p, r, 90):
 		var x := h.px[i] - p.x; var z := h.pz[i] - p.z; var d := sqrt(x * x + z * z) + 0.1
 		if what == "stomp": h.jolt(i, x / d * 3.0, z / d * 3.0, 0.5, 1.2)

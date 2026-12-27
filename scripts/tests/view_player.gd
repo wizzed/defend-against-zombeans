@@ -42,15 +42,12 @@ func _pose(id: String, pose: String) -> void:
 	Game.horde.clear()
 	for k in 60: Game.horde.spawn([0, 0, 0, 1, 2, 3][randi() % 6], randf_range(-14, 14), randf_range(36, 60))
 	if DB.gadgets.has(id): p.weapons._cds.clear(); p.weapons.equip(4, id)
-	else: p.weapons.refill_all(); p.weapons.equip(DB.weapon(id).slot, id)
+	else: p.weapons.refill(); p.weapons.equip(DB.weapon(id).slot, id)
 	p.weapons.heat = 0.45 if id == "arccannon" else 0.0
 	var calm := pose == "relax"
 	await _wait(0.6, calm)
 	if pose == "ads": p.bot_hold("alt_fire", true); await _wait(0.5)
-	elif pose == "fire": p.bot_hold("fire", true); await _wait(0.45); while p.weapons._since > 0.03 and p.weapons.reloading <= 0.0: await _wait(0.001)
-	elif pose.begins_with("reload"):
-		p.weapons.ammo[id] = 0; p.bot_press("reload")
-		await _wait(0.05 + p.weapons.reload_time(id) * float(pose.trim_prefix("reload")))
+	elif pose == "fire": p.bot_hold("fire", true); await _wait(0.45); while p.weapons._since > 0.03: await _wait(0.001)
 	elif pose == "sprint": p.bot_move(Vector2(0, -1)); p.bot_hold("sprint", true); await _wait(0.7)
 	elif pose == "relax": await _wait(2.6, true)
 	elif pose.begins_with("build"): p.select_building(pose.trim_prefix("build")); p.bot_look(PI - 0.15, -0.2); await _wait(0.8)

@@ -56,7 +56,8 @@ func _march() -> void:
 	# A tower sees them.
 	var at := ground(0, -14) if Terrain.canyon() else ground(0, -20); var tw := b.place_free("watchtower", at); await secs(1.0)
 	h.px[one] = at.x + 1.0; h.pz[one] = at.z - 11.0; h.cell[one] = FlowField.cell_of(h.px[one], h.pz[one]); h.hcell[one] = HordeManager._hc(h.px[one], h.pz[one]); h._cruise[one] = 0
-	var hp := h.hp[one]; await secs(4.0); check(tw != null and (h.live[one] == 0 or h.hp[one] < hp), "a tower shoots it with the Siren off: %.0f, then %.0f" % [hp, h.hp[one]])
+	var all := func() -> float: return ids().reduce(func(q: float, i: int) -> float: return q + h.hp[i], 0.0)
+	var hp: float = all.call(); await secs(4.0); check(tw != null and all.call() < hp, "a tower shoots them with the Siren off: %.0f, then %.0f" % [hp, all.call()])
 
 func _pay() -> void:
 	await _new(); cmd(&"siren", &"cmd_set_volume", [10]); await secs(1.0); GameState.kills = 4000; h.clear(); e.t = 0.05; await secs(0.3); var n0 := e.left(); check(n0 >= 3, "%d came" % n0)

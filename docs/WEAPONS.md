@@ -9,8 +9,8 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 
 | Slot | Default Use | Rules |
 | --- | --- | --- |
-| **Slot 1 — Primary** | Workhorse damage (Rifles, Shotguns, SMGs, Energy) | Free infinite reserve ammo? **No — fast cheap auto-refill near Town Hall / Relays / Ammo Crates!** Mag reload keeps FPS rhythm punchy without tedious ammo poverty. |
-| **Slot 2 — Secondary** | Sidearms, Precision rifles, backup shredders | Always fast swap (`0.22s`) for emergencies. **Pistols have no ammo:** no magazine, no reload, they just fire |
+| **Slot 1 — Primary** | Workhorse damage (Rifles, Shotguns, SMGs, Energy) | One supply per gun with a set maximum, nothing is ever reloaded (owner's rule, December 2026). **Unlimited near an Ammo Crate, a relay or the Town Hall**, where it also fills up at once. |
+| **Slot 2 — Secondary** | Sidearms, Precision rifles, backup shredders | Always fast swap (`0.22s`) for emergencies. **Pistols have no ammo:** they just fire |
 | **Slot 3 — Heavy / Explosive** | Miniguns, Launchers, Flamers, Railguns, Beams | Unlocked mid–late game (`SCR` / `COR` / `HRT`) |
 | **Slot 4 — Tactical / Calldown** | Grenades, **Artillery Flare**, **Orbital Marker**, Build Wrench | Regenerates or restocks cheaply from Ammo Depots |
 
@@ -18,7 +18,7 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 
 ## 2. Weapon Categories Overview
 
-1. **Sidearms / Pistols** — Starter reliability, endless fire without reloading, high crit multiplier on weak heads.
+1. **Sidearms / Pistols** — Starter reliability, endless fire, high crit multiplier on weak heads.
 2. **Shotguns** — Close-range crowd knockback, devastating for defending wall breaches.
 3. **SMGs** — Ultra-high mobility run-and-gun for Ring scouting & kite loops.
 4. **Rifles & Precision** — Versatile mid–long range, piercing armor against `T3–T4` targets.
@@ -34,7 +34,7 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 
 ### Category A — Sidearms / Pistols
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | **Rusty Pistol** | T0 | `10` | `4.5/s` | `endless` | `50m` | Free, and it never runs dry. Two hits for a Shambler. | **Starter (Free)** |
 | 2 | **Twin Revolvers** | T1 | `16` | `4.2/s` | `endless` | `48m` | One shot in the head, one Shambler. Every kill speeds up both guns. | `$115` |
@@ -43,52 +43,52 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 
 ### Category B — Shotguns
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 5 | **Pump Shotgun** | T1 | `11 × 8` (`88`) | `1.5/s` | `6 / 1.5s` | `24m` | Shoves the crowd back off your gate. Pellets go through one. | `$145` |
-| 6 | **Double-Barrel Coach** | T2 | `19 × 10` (`190`) | `2.4/s` | `2 / 0.9s` | `26m` | Alt fire: both barrels at once. Goes through one. | `$480` |
-| 7 | **Auto-Flak Shotgun** | T3 | `35 × 8` (`280`) | `3.2/s` | `16 / 2s` | `34m` | Every pellet bursts into shrapnel. | `$2,060` |
+| 5 | **Pump Shotgun** | T1 | `11 × 8` (`88`) | `1.5/s` | `45` | `24m` | Shoves the crowd back off your gate. Pellets go through one. | `$145` |
+| 6 | **Double-Barrel Coach** | T2 | `19 × 10` (`190`) | `1.7/s` | `50` | `26m` | Alt fire: both barrels at once. Goes through one. | `$480` |
+| 7 | **Auto-Flak Shotgun** | T3 | `35 × 8` (`280`) | `3.2/s` | `112` | `34m` | Every pellet bursts into shrapnel. | `$2,060` |
 
 ### Category C — SMGs
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | **Scrap SMG** | T1 | `13` | `11/s` | `32 / 1.3s` | `34m` | +10% move speed while held. | `$165` |
-| 9 | **Vector Shredder** | T2 | `22` | `16/s` | `40 / 1.4s` | `36m` | Melts Runners. Goes through one zombean. | `$600` |
-| 10 | **Akimbo Plasma SMGs** | T4 | `156` | `18/s` | `80 / 1.5s` | `65m` | One in each hand. Shots arc to six neighbors. | `$17,600` |
+| 8 | **Scrap SMG** | T1 | `13` | `11/s` | `330` | `34m` | +10% move speed while held. | `$165` |
+| 9 | **Vector Shredder** | T2 | `22` | `16/s` | `480` | `36m` | Melts Runners. Goes through one zombean. | `$600` |
+| 10 | **Akimbo Plasma SMGs** | T4 | `156` | `18/s` | `560` | `65m` | One in each hand. Shots arc to six neighbors. | `$17,600` |
 
 ### Category D — Rifles & Precision
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 11 | **Assault Carbine** | T2 | `34` | `8.5/s` | `30 / 1.6s` | `72m` | Reliable at any distance. Goes through one zombean. | `$430` |
-| 12 | **Marksman Rifle** | T2 | `100` | `3/s` | `12 / 1.6s` | `120m` | Pops Bloaters from a safe distance. | `$520` |
-| 13 | **Anti-Materiel Sniper** | T3 | `775` | `1.1/s` | `6 / 2s` | `180m` | Goes through seven zombeans. One shot fells a Heavy. | `$2,780` |
-| 14 | **Hyper-Pulse DMR** | T4 | `640` | `5.2/s` | `20 / 1.5s` | `140m` | Goes through five. Every third shot is an EMP burst. | `$24,000` |
+| 11 | **Assault Carbine** | T2 | `34` | `8.5/s` | `260` | `72m` | Reliable at any distance. Goes through one zombean. | `$430` |
+| 12 | **Marksman Rifle** | T2 | `100` | `3/s` | `90` | `120m` | Pops Bloaters from a safe distance. | `$520` |
+| 13 | **Anti-Materiel Sniper** | T3 | `775` | `1.1/s` | `42` | `180m` | Goes through seven zombeans. One shot fells a Heavy. | `$2,780` |
+| 14 | **Hyper-Pulse DMR** | T4 | `640` | `5.2/s` | `150` | `140m` | Goes through five. Every third shot is an EMP burst. | `$24,000` |
 
 ### Category E — Elemental & Crowd Control
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 15 | **Flamethrower** | T2 | `18` | `10/s` | `100 / 2.2s` | `15m` | Sets everything in the cone alight. Half as hot at the far end. | `$1,340` |
-| 16 | **Cryo Sprayer** | T3 | `55` | `10/s` | `80 / 1.9s` | `19m` | 55% slow. Frozen zombeans take 35% more damage. | `$2,250` |
-| 17 | **Corrosive Acid Hose** | T3 | `125` | `8/s` | `75 / 2s` | `24m` | Strips 60% of armor for six seconds. | `$3,600` |
+| 15 | **Flamethrower** | T2 | `18` | `10/s` | `700` | `15m` | Sets everything in the cone alight. Half as hot at the far end. | `$1,340` |
+| 16 | **Cryo Sprayer** | T3 | `55` | `10/s` | `560` | `19m` | 55% slow. Frozen zombeans take 35% more damage. | `$2,250` |
+| 17 | **Corrosive Acid Hose** | T3 | `125` | `8/s` | `525` | `24m` | Strips 60% of armor for six seconds. | `$3,600` |
 
 ### Category F — Heavy & Explosive
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 18 | **Grenade Launcher** | T2 | `115` | `1.8/s` | `6 / 2s` | `58m` | Lobs shells over your own walls. | `$1,820` |
-| 19 | **Rotary Minigun** | T3 | `78` | `18/s` | `200 / 3s` | `80m` | Goes through six zombeans, eighteen times a second. | `$5,200` |
-| 20 | **Quad Rocket Pod** | T4 | `2400` | `2.2/s` | `8 / 2.4s` | `110m` | Alt fire sends all four. | `$32,000` |
+| 18 | **Grenade Launcher** | T2 | `115` | `1.6/s` | `48` | `58m` | Lobs shells over your own walls. | `$1,820` |
+| 19 | **Rotary Minigun** | T3 | `78` | `18/s` | `1400` | `80m` | Goes through six zombeans, eighteen times a second. | `$5,200` |
+| 20 | **Quad Rocket Pod** | T4 | `2400` | `1.9/s` | `56` | `110m` | Alt fire sends all four. | `$32,000` |
 
 ### Category G — Energy & Endgame Super-Weapons
 
-| # | Weapon | Tier | Dmg | Fire Rate | Mag / Reload | Range | Special Trait | Recipe / Cost |
+| # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 21 | **Arc Tesla Cannon** | T4 | `775` | `6/s` | heat bar | `70m` | Jumps between twenty-four targets. Overheats, never reloads. | `$27,800` |
-| 22 | **Laser Chain Gun** | T4 | `330` | `20/s` | `240 / 2.6s` | `120m` | Twenty beams a second, each through twenty-four zombeans. | `$52,000` |
-| 23 | **Singularity Railgun** | T5 | `5000` | `1.45/s` | `8 / 1.7s` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$118,000` |
+| 21 | **Arc Tesla Cannon** | T4 | `775` | `6/s` | heat bar | `70m` | Jumps between twenty-four targets. Overheats, needs no ammo. | `$27,800` |
+| 22 | **Laser Chain Gun** | T4 | `330` | `20/s` | `1680` | `120m` | Twenty beams a second, each through twenty-four zombeans. | `$52,000` |
+| 23 | **Singularity Railgun** | T5 | `5000` | `1.45/s` | `56` | `220m` | Deletes the whole lane. One shot fells an Apex. | `$118,000` |
 
 *(Plus **Special Slot 4 Calldown Weapons** below!)*
 
@@ -102,8 +102,7 @@ Bought at the Armory for the gun you own, per player, lost at the end of the run
 | --- | --- | --- | --- | --- | --- |
 | Damage | x1 | x1.3 | x1.7 | x2.3 | x3.2 |
 | Fire rate | x1 | x1 | x1.1 | x1.15 | x1.25 |
-| Magazine | x1 | x1.25 | x1.5 | x1.75 | x2 |
-| Reload time | x1 | x0.9 | x0.8 | x0.7 | x0.6 |
+| Max ammo | x1 | x1.25 | x1.5 | x1.75 | x2 |
 | Price, times the gun's own | - | x0.6 | x1.7 | x5 | x14 |
 
 A gun may bend this curve (`up.mult`). The free pistol is priced as if it cost $120. Everything is paid in gold. A few guns name their own price for Mk V (`up.cost`).
@@ -203,7 +202,7 @@ Players can craft **one upgrade per slot** (resets every run, zero meta-progress
 | **Armor Vest** | **Work Vest** (`+50 HP`) — `$200` | **Riot Plate** (`+120 HP, 20% acid resist`) — `$990` | **Exo-Carapace** (`+260 HP, 35% resist, auto-regen`) — `$6,250` |
 | **Boots / Mobility** | **Runner Boots** (`+18% speed`) — `$250` | **Dash Boots** (own key: `Left Ctrl` or `Mouse 4`, pad `B`; `4s` CD, bites slip off for 0.35 s and the crowd is shoved aside) — `$1,050` | **Jump-Pack Rig** (Short hover boost over walls & hordes) — `$5,600` |
 | **Loot Magnet** | **Pocket Magnet** (`6m → 11m`) — `$150` | **Turbo Vacuum** (`18m` pull) — `$760` | **Relay Uplink** (`Remote Siren/Buy anywhere`) — `$2,520` |
-| **Hand Gloves (DPS)** | **Grip Tape** (`+20% reload speed`) — `$220` | **Loader Rig** (`+35% mag size`) — `$1,100` | **Cyber Hands** (`+25% fire rate, +25% dmg`) — `$9,300` |
+| **Hand Gloves (DPS)** | **Grip Tape** (`+8% fire rate`) — `$220` | **Loader Rig** (`+35% max ammo, +15% fire rate`) — `$1,100` | **Cyber Hands** (`+35% max ammo, +35% fire rate, +25% dmg`) — `$9,300` |
 | **Wrench** | **Big Wrench** (`8%` a hit) — `$300` | **Power Wrench** (`12%` a hit) — `$1,500` | **Golden Wrench** (`20%` a hit) — `$15,000` |
 
 ---

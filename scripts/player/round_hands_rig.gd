@@ -57,53 +57,6 @@ const GADGET_POSE := {
 	"cryomine": [Vector3(0.02, -0.21, -0.70), Vector3(24, 0, 0)],
 }
 
-## Reload tracks. Each key: [time 0..1, gun offset, gun degrees, left hand in gun space or null
-## for its rest spot, prop shown]. Extra list: [time, kick back, kick degrees].
-const R := null
-const TRACKS := {
-	"mag": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.14, Vector3(-0.05, 0.05, 0.03), Vector3(16, 14, -26), Vector3(-0.02, -0.17, -0.10), 1],
-		[0.24, Vector3(-0.05, 0.06, 0.03), Vector3(18, 14, -28), Vector3(-0.05, -0.24, -0.09), 1], [0.38, Vector3(-0.05, 0.05, 0.03), Vector3(15, 12, -24), Vector3(-0.16, -0.62, 0.10), 0],
-		[0.40, Vector3(-0.05, 0.05, 0.03), Vector3(15, 12, -24), Vector3(-0.16, -0.62, 0.10), 1], [0.56, Vector3(-0.05, 0.05, 0.03), Vector3(17, 13, -27), Vector3(-0.04, -0.27, -0.09), 1],
-		[0.63, Vector3(-0.05, 0.075, 0.03), Vector3(20, 13, -26), Vector3(-0.01, -0.14, -0.10), 0], [0.76, Vector3(-0.02, 0.01, 0.0), Vector3(2, 10, 14), Vector3(-0.09, 0.15, -0.02), 0],
-		[0.84, Vector3(-0.02, 0.0, 0.03), Vector3(4, 10, 12), Vector3(-0.10, 0.15, 0.10), 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.63, -0.02, 7.0], [0.85, 0.05, -5.0]]],
-	"twirl": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.16, Vector3(0.0, -0.05, 0.05), Vector3(38, 0, -14), R, 0], [0.30, Vector3(0.0, -0.09, 0.05), Vector3(46, 0, -18), R, 0],
-		[0.72, Vector3(0.0, 0.05, 0.0), Vector3(-374, 0, 4), R, 0], [0.82, Vector3(0.0, 0.03, 0.0), Vector3(-352, 0, 0), R, 0], [1.0, Vector3.ZERO, Vector3(-360, 0, 0), R, 0]],
-		[[0.16, 0.03, 6.0], [0.82, 0.03, 5.0]]],
-	"dual": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.18, Vector3(-0.03, 0.05, 0.02), Vector3(28, 12, 26), R, 0], [0.38, Vector3(-0.02, -0.42, 0.12), Vector3(-10, 10, 10), R, 0],
-		[0.52, Vector3(-0.02, -0.42, 0.12), Vector3(-10, 10, 10), R, 0], [0.72, Vector3(-0.05, 0.07, 0.0), Vector3(20, 14, 22), R, 0], [0.80, Vector3(-0.09, 0.05, 0.0), Vector3(10, 16, 14), R, 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.79, 0.04, 9.0]]],
-	"shells": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.12, Vector3(-0.05, 0.06, 0.04), Vector3(14, 16, -34), Vector3(-0.18, -0.30, 0.0), 1],
-		[0.21, Vector3(-0.05, 0.07, 0.04), Vector3(16, 16, -36), Vector3(-0.02, -0.02, -0.16), 1], [0.25, Vector3(-0.05, 0.07, 0.04), Vector3(15, 16, -36), Vector3(-0.02, 0.0, -0.22), 0],
-		[0.35, Vector3(-0.05, 0.06, 0.04), Vector3(14, 16, -34), Vector3(-0.18, -0.30, 0.0), 1], [0.44, Vector3(-0.05, 0.07, 0.04), Vector3(16, 16, -36), Vector3(-0.02, -0.02, -0.16), 1],
-		[0.48, Vector3(-0.05, 0.07, 0.04), Vector3(15, 16, -36), Vector3(-0.02, 0.0, -0.22), 0], [0.58, Vector3(-0.05, 0.06, 0.04), Vector3(14, 16, -34), Vector3(-0.18, -0.30, 0.0), 1],
-		[0.67, Vector3(-0.05, 0.07, 0.04), Vector3(16, 16, -36), Vector3(-0.02, -0.02, -0.16), 1], [0.71, Vector3(-0.05, 0.07, 0.04), Vector3(15, 16, -36), Vector3(-0.02, 0.0, -0.22), 0],
-		[0.82, Vector3(-0.02, 0.03, 0.0), Vector3(6, 6, 0), R, 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.24, -0.012, 3.0], [0.47, -0.012, 3.0], [0.70, -0.012, 3.0], [0.88, 0.05, 8.0]]],
-	"break": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.16, Vector3(-0.06, 0.03, 0.05), Vector3(-34, 12, -10), Vector3(-0.05, -0.02, -0.34), 0], [0.26, Vector3(-0.06, 0.05, 0.05), Vector3(-38, 12, -12), Vector3(-0.16, -0.34, 0.12), 1],
-		[0.50, Vector3(-0.06, 0.05, 0.05), Vector3(-38, 12, -12), Vector3(-0.03, 0.26, 0.04), 1], [0.60, Vector3(-0.06, 0.04, 0.05), Vector3(-36, 12, -12), Vector3(-0.02, 0.18, -0.06), 0],
-		[0.76, Vector3(-0.04, 0.05, 0.04), Vector3(-34, 10, -10), Vector3(-0.03, -0.05, -0.34), 0], [0.86, Vector3(-0.02, 0.06, 0.0), Vector3(14, 6, 4), R, 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.15, 0.03, -8.0], [0.59, -0.01, -4.0], [0.85, 0.04, 12.0]]],
-	"tank": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.15, Vector3(-0.07, 0.04, 0.02), Vector3(10, 26, -16), Vector3(-0.08, 0.22, -0.06), 0], [0.24, Vector3(-0.07, 0.05, 0.02), Vector3(12, 26, -20), Vector3(-0.13, 0.24, 0.02), 1],
-		[0.40, Vector3(-0.07, 0.02, 0.02), Vector3(8, 24, -14), Vector3(-0.40, -0.40, 0.14), 1], [0.58, Vector3(-0.07, 0.03, 0.02), Vector3(8, 24, -16), Vector3(-0.13, 0.25, 0.02), 1],
-		[0.68, Vector3(-0.07, 0.01, 0.02), Vector3(6, 26, -18), Vector3(-0.07, 0.20, -0.06), 0], [0.78, Vector3(-0.07, 0.02, 0.02), Vector3(6, 26, -12), Vector3(-0.10, 0.21, 0.0), 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.23, -0.01, 6.0], [0.67, 0.0, -9.0], [0.78, 0.01, 4.0]]],
-	"drum": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.13, Vector3(-0.08, 0.04, 0.05), Vector3(12, 24, -20), Vector3(-0.13, -0.10, -0.24), 0], [0.24, Vector3(-0.08, 0.05, 0.05), Vector3(14, 24, -24), Vector3(-0.20, -0.18, -0.22), 1],
-		[0.38, Vector3(-0.08, 0.02, 0.05), Vector3(10, 22, -18), Vector3(-0.34, -0.55, 0.05), 1], [0.58, Vector3(-0.08, 0.03, 0.05), Vector3(12, 24, -22), Vector3(-0.22, -0.18, -0.22), 1],
-		[0.66, Vector3(-0.07, 0.05, 0.05), Vector3(15, 22, -18), Vector3(-0.12, -0.10, -0.24), 0], [0.76, Vector3(-0.05, 0.02, 0.03), Vector3(4, 16, 4), Vector3(-0.12, 0.20, -0.10), 0], [0.84, Vector3(-0.04, 0.0, 0.05), Vector3(6, 14, 2), Vector3(-0.12, 0.20, 0.06), 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.66, -0.02, 8.0], [0.85, 0.05, -6.0]]],
-	"rockets": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.12, Vector3(-0.10, -0.02, 0.10), Vector3(20, 22, -10), Vector3(-0.30, -0.25, -0.40), 1], [0.22, Vector3(-0.10, -0.02, 0.10), Vector3(20, 22, -10), Vector3(-0.09, 0.24, -0.80), 1], [0.27, Vector3(-0.10, -0.02, 0.12), Vector3(18, 22, -10), Vector3(-0.09, 0.24, -0.70), 0],
-		[0.36, Vector3(-0.10, -0.02, 0.10), Vector3(20, 22, -10), Vector3(-0.30, -0.25, -0.40), 1], [0.46, Vector3(-0.10, -0.02, 0.10), Vector3(20, 22, -10), Vector3(0.0, 0.24, -0.80), 1], [0.51, Vector3(-0.10, -0.02, 0.12), Vector3(18, 22, -10), Vector3(0.0, 0.24, -0.70), 0],
-		[0.60, Vector3(-0.10, -0.02, 0.10), Vector3(20, 22, -10), Vector3(-0.30, -0.25, -0.40), 1], [0.70, Vector3(-0.10, -0.02, 0.10), Vector3(20, 22, -10), Vector3(-0.06, 0.12, -0.80), 1], [0.76, Vector3(-0.10, -0.02, 0.13), Vector3(17, 22, -10), Vector3(-0.06, 0.12, -0.68), 0],
-		[1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.27, 0.03, 4.0], [0.51, 0.03, 4.0], [0.76, 0.05, 6.0]]],
-	"cell": [[[0.0, Vector3.ZERO, Vector3.ZERO, R, 0], [0.16, Vector3(-0.07, 0.02, 0.05), Vector3(4, 20, 22), Vector3(-0.10, 0.24, -0.30), 0], [0.26, Vector3(-0.07, 0.02, 0.05), Vector3(2, 20, 24), Vector3(-0.16, 0.36, -0.26), 1], [0.40, Vector3(-0.07, 0.0, 0.05), Vector3(4, 20, 20), Vector3(-0.42, -0.36, 0.0), 1],
-		[0.60, Vector3(-0.07, 0.02, 0.05), Vector3(2, 20, 24), Vector3(-0.12, 0.38, -0.28), 1], [0.70, Vector3(-0.07, -0.01, 0.05), Vector3(-3, 20, 22), Vector3(-0.06, 0.24, -0.30), 0], [0.80, Vector3(-0.05, 0.01, 0.03), Vector3(2, 12, 10), Vector3(-0.08, 0.27, -0.30), 0], [1.0, Vector3.ZERO, Vector3.ZERO, R, 0]],
-		[[0.69, 0.0, -9.0]]],
-}
-const TRACK_OF := {"revolvers": "twirl", "plasmasmgs": "dual", "pump": "shells", "doublebarrel": "break", "autoflak": "drum", "flamethrower": "tank", "cryo": "tank", "acidhose": "tank",
-	"grenadelauncher": "drum", "minigun": "drum", "rocketpod": "rockets", "railgun": "cell", "pulsedmr": "cell", "laserchain": "cell"}
-const PROP_OF := {"shells": ["tube", "e8423a"], "break": ["tube", "e8423a"], "tank": ["tank", "e8423a"], "drum": ["drum", "5b5560"], "rockets": ["rocket", "e8423a"], "cell": ["cell", "7fe8ff"], "mag": ["mag", "4a4550"]}
 
 var player: PlayerController
 var gun := Held.new()
@@ -120,10 +73,9 @@ var _pose := Vector3(0.22, -0.6, -0.6); var _rot := Vector3.ZERO; var _blend_spr
 var _sway := Spring.new(120.0, 15.0); var _bump := Spring.new(150.0, 14.0)
 var _hl := Spring.new(900.0, 52.0); var _hr := Spring.new(1600.0, 70.0)
 var _t := 0.0; var _idle := 0.0
-var _track: Array = []; var _events: Array = []; var _rt := 0.0; var _rdur := 0.0; var _ev := 0; var _lift := 0.0
+var _lift := 0.0
 var _pump_t := 9.0; var _cyl := 0.0; var _cyl_to := 0.0; var _bar := 0.0
 var _flash_t := 0.0; var _light: OmniLight3D
-var _prop: Node3D; var _prop_kind := ""
 var _swing := 9.0; var _toss := 9.0; var _grab := 9.0; var _clap := 9.0; var _toss_body: Node3D; var _hide_item := 0.0
 var _holo_id := ""; var _holo_h := 0.1
 var _scope: ColorRect
@@ -226,7 +178,6 @@ static func _star_mesh() -> ArrayMesh:
 ## Dip, swap models out of sight, rise.
 func show_item(id: String) -> void:
 	_next = id; _swap = 0.0; _swapped = false
-	reload_cancel()
 	if item == "": _mount()
 
 func _mount() -> void:
@@ -282,7 +233,7 @@ func muzzle_pos(left := false) -> Vector3:
 	var h := off if left and dual else gun
 	var at := h.muzzle
 	# The pod fires from whichever tube just emptied.
-	if not h.tubes.is_empty(): at = h.tubes[clampi(int(player.weapons.ammo.get(item, 0)), 0, h.tubes.size() - 1)]
+	if not h.tubes.is_empty(): at = h.tubes[h.tubes.size() - 1 - posmod(player.weapons._nth - 1, h.tubes.size())]
 	var p := h.root.transform * at
 	var cam := player.camera
 	if player.weapons.scoped(): p = Vector3(0.0, -0.12, -0.9)
@@ -332,49 +283,7 @@ func fire(id: String, f: Array, left: bool) -> void:
 		_light.light_color = col; _light.light_energy = minf((1.7 + 0.8 * heft) * float(f[5]) * big, 4.0) * FXManager.soft()
 	else: _light.light_color = col; _light.light_energy = (1.7 + 0.25 * sin(Time.get_ticks_msec() * 0.015)) * FXManager.soft()
 
-# ---------------------------------------------------------------- reload
-
-func reload(id: String, time: float) -> void:
-	var name_ := String(TRACK_OF.get(id, "mag"))
-	_track = TRACKS[name_][0]; _events = TRACKS[name_][1]; _rt = 0.0; _rdur = time; _ev = 0
-	if _prop: _prop.queue_free(); _prop = null
-	if PROP_OF.has(name_):
-		_prop_kind = PROP_OF[name_][0]
-		var c := Color(PROP_OF[name_][1])
-		if id == "cryo": c = Color("8fdcff")
-		elif id == "acidhose": c = Color("a8f04a")
-		_prop = _make_prop(_prop_kind, c); hand_l.add_child(_prop); _prop.visible = false
-
-func reload_cancel() -> void:
-	_track = []; _rdur = 0.0
-	if _prop: _prop.visible = false
-
-func _make_prop(kind: String, c: Color) -> Node3D:
-	var n := Node3D.new(); var brass := Color("d9a53a"); var dark := Color("3a333c")
-	match kind:
-		"mag": GadgetSystem._part(n, GadgetSystem._box(0.05, 0.17, 0.08), c, Vector3(0.0, 0.13, 0)); GadgetSystem._part(n, GadgetSystem._box(0.058, 0.03, 0.09), Color("ffc93c"), Vector3(0, 0.06, 0))
-		"tube":
-			for x: float in [-0.03, 0.03]: GadgetSystem._part(n, GadgetSystem._tin(0.026, 0.10), c, Vector3(x, 0.13, -0.02)); GadgetSystem._part(n, GadgetSystem._tin(0.028, 0.03), brass, Vector3(x, 0.08, -0.02))
-		"tank":
-			GadgetSystem._part(n, GadgetSystem._tin(0.062, 0.17), c, Vector3(0, 0.16, 0)); GadgetSystem._part(n, GadgetSystem._tin(0.066, 0.03), Color("ffc93c"), Vector3(0, 0.19, 0))
-			GadgetSystem._part(n, GadgetSystem._tin(0.045, 0.03), dark, Vector3(0, 0.255, 0)); GadgetSystem._part(n, GadgetSystem._tin(0.022, 0.05), Color("d9a53a"), Vector3(0, 0.285, 0))
-		"drum":
-			GadgetSystem._part(n, GadgetSystem._tin(0.11, 0.11), c, Vector3(0, 0.14, 0)); GadgetSystem._part(n, GadgetSystem._tin(0.115, 0.03), Color("ffc93c"), Vector3(0, 0.14, 0))
-		"rocket": var b := GadgetSystem.make_body("rocketpod"); b.scale = Vector3.ONE * 0.42; b.position = Vector3(0, 0.05, -0.14); n.add_child(b)
-		"cell":
-			GadgetSystem._part(n, GadgetSystem._box(0.08, 0.13, 0.08), c, Vector3(0, 0.15, 0)); GadgetSystem._part(n, GadgetSystem._box(0.09, 0.03, 0.09), dark, Vector3(0, 0.09, 0)); GadgetSystem._part(n, GadgetSystem._box(0.09, 0.03, 0.09), dark, Vector3(0, 0.215, 0))
-			var m: StandardMaterial3D = n.get_child(0).material_override; m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = 1.6
-	_dress(n)
-	return n
-
-## Sample the reload track: [gun offset, gun degrees, hand spot or null, blend from rest 0..1, prop].
-func _sample(t: float) -> Array:
-	var i := 0
-	while i < _track.size() - 2 and _track[i + 1][0] <= t: i += 1
-	var a: Array = _track[i]; var b: Array = _track[i + 1]
-	var u := smoothstep(0.0, 1.0, clampf((t - a[0]) / maxf(0.001, b[0] - a[0]), 0.0, 1.0))
-	var ha: Vector3 = a[3] if a[3] != null else _rest_l(); var hb: Vector3 = b[3] if b[3] != null else _rest_l()
-	return [a[1].lerp(b[1], u), a[2].lerp(b[2], u), ha.lerp(hb, u), a[4] == 1]
+# ---------------------------------------------------------------- hands
 
 func _rest_l() -> Vector3: return gun.hand_l + (Vector3(0, 0, gun.pump.position.z - gun.pump_z) if gun.pump else Vector3.ZERO)
 
@@ -392,9 +301,9 @@ func update(dt: float) -> void:
 	_swap += dt
 	if not _swapped and _swap > 0.09: _mount(); w = DB.weapon(item)
 	var dip := smoothstep(0.0, 0.09, _swap) if not _swapped else 1.0 - smoothstep(0.09, 0.27, _swap)
-	var relax := Game.siren != null and Game.siren.relaxed and _idle > 2.5 and wc.aim < 0.1 and wc.reloading <= 0.0
+	var relax := Game.siren != null and Game.siren.relaxed and _idle > 2.5 and wc.aim < 0.1
 	_blend_relax = lerpf(_blend_relax, 1.0 if relax and not player.build_mode else 0.0, ease.call(3.5))
-	_blend_sprint = lerpf(_blend_sprint, 1.0 if player.sprinting and wc.reloading <= 0.0 else 0.0, ease.call(10.0))
+	_blend_sprint = lerpf(_blend_sprint, 1.0 if player.sprinting else 0.0, ease.call(10.0))
 	_blend_build = lerpf(_blend_build, 1.0 if player.build_mode else 0.0, ease.call(13.0))
 	var aim := smoothstep(0.0, 1.0, wc.aim)
 	var steady := 1.0 - aim * 0.85
@@ -427,27 +336,8 @@ func update(dt: float) -> void:
 	# Minigun rattle.
 	if wc.spin > 0.0: pos += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.0028 * wc.spin; rot.z += randf_range(-0.5, 0.5) * wc.spin
 
-	# Reload track and its little impacts.
-	var hand_at := _rest_l(); var show_prop := false; var track_off := Vector3.ZERO; var track_rot := Vector3.ZERO; var busy := false
-	if not _track.is_empty() and _rdur > 0.0:
-		_rt += dt / _rdur
-		# The gun's clock is the truth: long frames must not leave the hands behind.
-		var due := 1.0 - wc.reloading / _rdur
-		if absf(due - _rt) > 0.03: _rt = due
-		if _rt >= 1.0: reload_cancel()
-		else:
-			busy = true
-			while _ev < _events.size() and _rt >= _events[_ev][0]:
-				gun.kick.v += Vector3(0, 0, _events[_ev][1] * 26.0); gun.twist.v += Vector3(_events[_ev][2] * 16.0, 0, 0)
-				if dual: off.twist.v += Vector3(_events[_ev][2] * 16.0, 0, 0)
-				if gun.pump and _events[_ev][0] > 0.8: _pump_t = 0.0
-				_ev += 1
-			var s := _sample(_rt)
-			track_off = s[0]; track_rot = s[1]; hand_at = s[2]; show_prop = s[3]
-	if _prop: _prop.visible = show_prop and busy
-
 	# Gun transforms.
-	var g_pos := pos + track_off; var g_rot := rot + track_rot
+	var g_pos := pos; var g_rot := rot
 	if is_gadget and item == "wrench":
 		var k := _arc(_swing, 0.24)
 		g_pos += Vector3(-0.10, 0.03, -0.16) * k; g_rot += Vector3(-58, 14, 10) * k
@@ -469,7 +359,7 @@ func update(dt: float) -> void:
 		want_l = Vector3(-0.30, -0.34, -0.56) + Vector3(-cos(ph) * 0.03 * amt, br * 0.006, sin(ph) * 0.05 * amt) + bp * 0.8 + Vector3(0, -0.10, 0) * _blend_relax - Vector3(0, 0.3, 0) * drop
 		rot_l = _deg(Vector3(10, -20, 12))
 	elif is_gadget: want_l = gun.root.transform * gun.hand_l; rot_l = _deg(Vector3(0, -30, 20))
-	else: want_l = gun.root.transform * hand_at
+	else: want_l = gun.root.transform * _rest_l()
 	if is_gadget and item in ["decoy", "cryomine"]:
 		# These face the player, so left and right trade places.
 		if want_r.x < want_l.x: var q := want_r; want_r = want_l; want_l = q
@@ -499,7 +389,7 @@ func update(dt: float) -> void:
 	_hr.step(dt, want_r); _hl.step(dt, want_l)
 	# Springs may lag, but a hand on a grip must not visibly let go.
 	_hr.x = want_r + (_hr.x - want_r).limit_length(0.02)
-	_hl.x = want_l + (_hl.x - want_l).limit_length(0.05 if busy or _toss < 0.5 or _clap < 0.4 else 0.022)
+	_hl.x = want_l + (_hl.x - want_l).limit_length(0.05 if _toss < 0.5 or _clap < 0.4 else 0.022)
 	hand_r.transform = Transform3D(rot_r.orthonormalized(), _hr.x)
 	hand_l.transform = Transform3D(rot_l.orthonormalized(), _hl.x)
 
@@ -549,9 +439,8 @@ func _parts(dt: float, wc: WeaponController, w: WeaponData) -> void:
 			h.pump.position.z = h.pump_z + 0.13 * p
 			gun.twist.v.x += p * dt * 260.0
 		for k in h.rockets.size():
-			var full: bool = int(wc.ammo.get(item, 0)) > k
-			if not _track.is_empty(): full = full or _rt > 0.27 + 0.16 * k
-			h.rockets[k].visible = full
+			# They empty one by one, and the pod is full again after the last.
+			h.rockets[k].visible = k < mini(int(wc.ammo.get(item, 0)), h.rockets.size() - wc._nth % h.rockets.size())
 
 func _hologram(dt: float, palm: Vector3, clap: float) -> void:
 	if _holo_id != player.build_id:

@@ -283,7 +283,7 @@ static func _wide(r: TurretRig) -> float:
 		TurretRig.Fx.ARC: return maxf(1.0, r.jumps * 0.7)
 		TurretRig.Fx.LASER: return (1.0 + (r.pierce - 1) * 0.5) * lerpf(1.0, r.ramp, 0.5)
 	return 1.0 + (r.pierce - 1) * 0.5
-## The best gun a player owns, magazines and reloading included.
+## The best gun a player owns.
 static func _hand(peer: int, crowd: float) -> float:
 	var who: Node = Game.players[peer] if is_instance_valid(Game.players[peer]) else null
 	if who == null or who.get(&"downed") or Game.gadgets == null: return 0.0
@@ -292,8 +292,7 @@ static func _hand(peer: int, crowd: float) -> float:
 		var w: WeaponData = Game.gadgets.gun_of(peer, id)
 		if w == null: continue
 		var many := 6.0 if w.mode == "spray" or float(w.p("aoe")) > 0.0 else 1.0 + float(w.p("pierce")) * 0.5 + float(w.p("chain")) * 0.5
-		var busy := (w.mag / w.rate) / (w.mag / w.rate + w.reload) if w.mag > 0 and w.rate > 0.0 else 1.0
-		best = maxf(best, w.volley() * w.rate * busy * minf(many, crowd))
+		best = maxf(best, w.volley() * w.rate * minf(many, crowd))
 	return best
 
 # ---------------------------------------------------------------- commands (host)

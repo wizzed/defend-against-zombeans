@@ -12,9 +12,9 @@
   {"id":"magnet2","name":"Turbo Vacuum","cost":{"usd":760},"radius":18,"desc":"Loot pull 18m"},
   {"id":"magnet3","name":"Relay Uplink","cost":{"usd":9700},"radius":18,"remote":true,"desc":"Use the Siren and Armory anywhere"}],
  "gloves":[
-  {"id":"gloves1","name":"Grip Tape","cost":{"usd":220},"reload":0.2,"desc":"+20% reload speed, +8% fire rate for pistols"},
-  {"id":"gloves2","name":"Loader Rig","cost":{"usd":1100},"reload":0.2,"mag":0.35,"desc":"+35% magazine size, +15% fire rate for pistols"},
-  {"id":"gloves3","name":"Cyber Hands","cost":{"usd":65500},"reload":0.2,"mag":0.35,"rate":0.25,"dmg":0.25,"desc":"+25% fire rate, +25% damage"}],
+  {"id":"gloves1","name":"Grip Tape","cost":{"usd":220},"rate":0.08,"desc":"+8% fire rate"},
+  {"id":"gloves2","name":"Loader Rig","cost":{"usd":1100},"mag":0.35,"rate":0.15,"desc":"+35% max ammo, +15% fire rate"},
+  {"id":"gloves3","name":"Cyber Hands","cost":{"usd":65500},"mag":0.35,"rate":0.35,"dmg":0.25,"desc":"+35% max ammo, +35% fire rate, +25% damage"}],
  "wrench":[
   {"id":"wrench1","name":"Big Wrench","cost":{"usd":300},"fix":0.08,"desc":"Every hit repairs 8% instead of 5%"},
   {"id":"wrench2","name":"Power Wrench","cost":{"usd":1500},"fix":0.12,"desc":"Every hit repairs 12%"},

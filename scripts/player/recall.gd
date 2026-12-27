@@ -7,15 +7,15 @@ var _said := 0.0
 var _hp := 0.0
 
 func progress() -> float: return clampf(held / float(Objectives.cfg().recall.hold), 0.0, 1.0)
-## A tap of the shared button on a pad is a reload: the ring only shows once it is clearly held.
-func showing() -> bool: return held > (0.5 if Pad.active else 0.05)
+## On a pad the ring only shows once the button is clearly held.
+func showing() -> bool: return held > (0.2 if Pad.active else 0.05)
 
 func _physics_process(dt: float) -> void:
 	cooldown = maxf(0.0, cooldown - dt); _said -= dt
 	var p := Game.player; var b := Game.build
 	if p == null or b == null or not GameState.active(): held = 0.0; return
 	var hurt := p.hp < _hp - 0.01; _hp = p.hp
-	var want := p.pressed("recall") or (Pad.active and p.pressed("interact") and p._target.is_empty() and p.weapons.reloading <= 0.0)
+	var want := p.pressed("recall") or (Pad.active and p.pressed("interact") and p._target.is_empty())
 	if not want or not p.can_act() or p.build_mode: held = 0.0; return
 	if b.border_distance(p.global_position) <= 0.0:
 		if p.pressed("recall"): _tell("You are in the base")

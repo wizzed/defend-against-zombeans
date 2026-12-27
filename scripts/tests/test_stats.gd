@@ -11,9 +11,9 @@ func _ready() -> void:
 	GameState.xp = Boons.need(3); await steps(3); check(o.level == 3 and StatScreen.left() == 2 and not StatScreen.waiting() or not o.offer.is_empty() or o._busy(), "level 3: two picks, after the cards"); o.next = Boons.CARDS_AT.size(); o.offer.clear(); await steps(2); check(StatScreen.waiting(), "with the cards gone they are there")
 	var dmg := p.weapons.damage_mult(); check(await pick("dmg") and is_equal_approx(p.weapons.damage_mult(), dmg * 1.03), "Gun damage: x%.3f" % (p.weapons.damage_mult() / dmg)); check(not await pick("dmg"), "not the same one twice in a level")
 	var hp := p.max_hp; p.hp = p.max_hp; check(await pick("hp") and is_equal_approx(p.max_hp, hp * 1.04) and is_equal_approx(p.hp, p.max_hp), "Health: %.0f to %.0f, and filled" % [hp, p.max_hp]); check(StatScreen.left() == 0 and not await pick("rate"), "two and no more")
-	GameState.xp = Boons.need(12); await steps(3); var was := [p.move_mult(), Boons.mult(&"gun_rate"), p.weapons.reload_time("pistol"), Boons.plus(&"regen")]
-	for id: String in ["speed", "rate", "reload", "regen"]: check(await pick(id), "picked %s" % id)
-	check(p.move_mult() > was[0] and Boons.mult(&"gun_rate") > was[1] and Boons.plus(&"regen") > was[3] and Boons.mult(&"reload") < 1.0, "faster, quicker, healing: %.3f %.3f %.3f" % [p.move_mult(), Boons.mult(&"gun_rate"), Boons.plus(&"regen")])
+	GameState.xp = Boons.need(12); await steps(3); var was := [p.move_mult(), Boons.mult(&"gun_rate"), p.weapons.mag_size("carbine"), Boons.plus(&"regen")]
+	for id: String in ["speed", "rate", "ammo", "regen"]: check(await pick(id), "picked %s" % id)
+	check(p.move_mult() > was[0] and Boons.mult(&"gun_rate") > was[1] and Boons.plus(&"regen") > was[3] and p.weapons.mag_size("carbine") > was[2], "faster, quicker, healing: %.3f %.3f %.3f" % [p.move_mult(), Boons.mult(&"gun_rate"), Boons.plus(&"regen")])
 	GameState.xp = Boons.need(30); await steps(3); check(o.stat_all() == 36, "level 30 has brought %d" % o.stat_all()); while StatScreen.left() > 0: await pick("dmg" if p.stats.size() % 2 == 0 else "speed" if p.stats.count("speed") < 20 else "hp")
 	check(p.stats.size() == 36 and p.stats.count("speed") <= 20, "all taken: x%.2f damage, x%.2f speed" % [p.weapons.damage_mult(), p.move_mult()])
 	var kept := p.save_state(); var full := p.max_hp; p.stats = []; o._sum(); p.save_apply(kept); check(p.stats.size() == 36 and is_equal_approx(p.max_hp, full), "a saved game has them all")

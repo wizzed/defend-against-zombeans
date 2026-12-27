@@ -22,7 +22,7 @@ const TIPS := [
 	{"id": "bounty", "t": "Keep the bounty going", "d": "Every kill within 1.5 seconds of the last one is worth more experience. Levels make you and your turrets hit harder.", "g": "star"},
 	{"id": "mark", "t": "Make your gun stronger", "d": "At the Armory. Every mark (Mk) hits harder.", "g": "up"},
 	{"id": "walls", "t": "Walls hold them back", "d": "[build_mode], then Walls. Put a few in front of your turrets.", "g": "cat4"},
-	{"id": "ammo", "t": "Running low", "d": "Refill in the ring of an ammo crate or at the Town Hall.", "g": "bag"},
+	{"id": "ammo", "t": "Running low", "d": "At the Town Hall and in the ring of an ammo crate your guns never run out.", "g": "bag"},
 ]
 ## A tip stays this long, also when you did it at once.
 const TIP_LEAST := 5.0
@@ -226,13 +226,13 @@ func _save(price: int, d: String) -> Dictionary:
 func _time_for(id: String) -> bool:
 	var s := Game.siren; var h := Game.hud; var p := Game.player; var w := p.weapons.current_data() if p and p.weapons else null
 	if s == null or p == null or Game.build == null: return false
-	var ammo := int(p.weapons.ammo.get(w.id, 0)) if w else 0; var left := int(p.weapons.reserve.get(w.id, 0)) if w else 0; var counts := w != null and not w.endless and w.mag > 0 and not p.weapons.refilling
+	var left := p.weapons.shots_left(w.id) if w else -1
 	match id:
 		"stop": return s.volume > s.lowest() and not SirenController.is_out(Net.my_id()) and not s.dead and (h.front.state == HudFront.BREAK or s._hall_hurt < 1.0)
 		"sleep": return s.relaxed and Game.horde != null and Game.horde.alive_count > 0 and not h.status.outside and Game.build.border_distance(p.global_position) > -7.0
 		"edge": return h.status.outside and not s.relaxed and s.volume > 0
-		"pistol": return counts and ammo == 0 and left == 0
-		"ammo": return counts and left < p.weapons.mag_size(w.id)
+		"pistol": return left == 0
+		"ammo": return left >= 0 and left < p.weapons.mag_size(w.id) * 0.3
 		"bounty": return Game.boons != null and int(Game.boons.bounty()[0]) >= 10
 		"mark": return w != null and p.weapons.owned.size() > 1 and p.weapons.level(w.id) == 1 and not p.weapons.next_cost(w.id).is_empty() and Economy.can_afford(p.weapons.next_cost(w.id))
 		"walls": return Game.build.of_kind("turret").size() >= 2 and Game.build.of_kind("wall").is_empty() and Economy.bank.usd >= 150

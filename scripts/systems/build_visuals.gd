@@ -193,7 +193,7 @@ const RING_LOW := 0.3
 func _rings(dt: float) -> void:
 	var p := Game.player; var low := false
 	if p and is_instance_valid(p) and p.weapons and p.weapons.current_data():
-		var id := p.weapons.current_id(); var left := p.weapons.reserve_of(id); low = left >= 0 and left < p.weapons.max_reserve(id) * RING_LOW
+		var id := p.weapons.current_id(); var left := p.weapons.shots_left(id); low = left >= 0 and left < p.weapons.mag_size(id) * RING_LOW
 	for b in sys.of_kind("ammo"):
 		var m := b.get_node_or_null(^"Reach") as MeshInstance3D
 		if m == null: continue

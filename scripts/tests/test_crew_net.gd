@@ -226,7 +226,7 @@ func _guns() -> void:
 			var got: int = (g._bolts.get(friend(), 0) - a) if q[0] == "arccannon" else g._uid - u; var hurt := float(GameState.stats.get(friend(), {}).get("damage", 0.0)) - d0
 			check(got == c[0] and got > 0, "%s: %d sent, %d fired on the host" % [n, c[0], got]); check(hurt > 0.0, "and they hurt (%.0f)" % hurt); await meet(n + " done")
 		else:
-			var w := p.weapons; w.equip(DB.weapon(q[0]).slot, q[0]); await wait(0.8); w.refill_all(); await meet(n); await wait(0.2); var d := w.current_data(); var u := g._uid; var n0 := w._nth; var t0 := Time.get_ticks_msec()
+			var w := p.weapons; w.equip(DB.weapon(q[0]).slot, q[0]); await wait(0.8); w.refill(); await meet(n); await wait(0.2); var d := w.current_data(); var u := g._uid; var n0 := w._nth; var t0 := Time.get_ticks_msec()
 			while Time.get_ticks_msec() - t0 < 2500:
 				face(ground(-24, 14.2) + Vector3.UP * 0.8); h.relaxed = false; w.ammo[q[0]] = maxi(int(w.ammo.get(q[0], 0)), int(d.mag)); p.bot_hold(q[1], true) if d.mode == "arc" or q[1] == "alt_fire" else p.bot_hold(q[1], (Time.get_ticks_msec() / 40) % 2 == 0)
 				await get_tree().physics_frame

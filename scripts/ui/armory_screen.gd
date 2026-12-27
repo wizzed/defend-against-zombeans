@@ -141,9 +141,8 @@ func _stats() -> Array:
 	f.call("Fire rate", func(x: WeaponData) -> float: return x.rate, 20.0, func(v: float) -> String: return ("%d/s" % roundi(v)) if v >= 10.0 or is_equal_approx(v, roundf(v)) else "%.1f/s" % v)
 	f.call("Damage/s", func(x: WeaponData) -> float: return x.sustained(), 4000.0, num)
 	f.call("Range", func(x: WeaponData) -> float: return x.range, 220.0, func(v: float) -> String: return "%dm" % roundi(v))
-	f.call("Ammo", func(x: WeaponData) -> float: return float(x.mag) if x.mag > 0 else 200.0, 200.0, func(v: float) -> String: return UI.commas(roundi(v)) if v < 200.0 or w.mag > 0 else "Heat" if w.heats() else "∞")
-	if w.reload > 0.0 and w.mag > 0 and not w.endless: f.call("Reload", func(x: WeaponData) -> float: return x.reload, 4.0, func(v: float) -> String: return "%.1fs" % v)
-	else: out.append(["Reload", -1.0, "Cools down by itself" if w.heats() else "Never", -1.0, 0.0, ""])
+	if w.mag > 0 and e and e.mag > 0 or w.mag > 0 and e == null: f.call("Max ammo", func(x: WeaponData) -> float: return float(x.mag), 3500.0, num)
+	else: out.append(["Max ammo", -1.0, "No ammo, it heats up" if w.heats() else "Never runs out" if w.endless else UI.commas(w.mag), -1.0, 0.0, ""])
 	# Words, not a bar: a fill below 0 says so to whoever draws it.
 	var told := func(label: String, now: String, then: String) -> void: out.append([label, -1.0, now, -1.0, 0.0, then if e and e != w and lv > 0 and then != now else ""])
 	told.call("Type", w.type(), e.type() if e else ""); told.call("Hits", w.hits(), e.hits() if e else "")
@@ -210,8 +209,7 @@ func _draw_board() -> void:
 			var mx := bar.position.x + bar.size.x * float(r[3])
 			UI.rr(ci, Rect2(mx - 5, ry - 11, 10, 22), 4, UI.INK); UI.rr(ci, Rect2(mx - 2, ry - 8, 4, 16), 3, UI.CREAM)
 		UI.text(ci, Vector2(1744, ry), r[2], 22, UI.INK, 2, UI.black)
-		# A long reload is the one number that is better small.
-		if r[4] != 0.0: Glyphs.draw(ci, "up", Vector2(1768, ry), 17, UI.GREEN if (r[4] > 0) != (r[0] == "Reload") else UI.RED, 3, 0.0 if r[4] > 0 else PI)
+		if r[4] != 0.0: Glyphs.draw(ci, "up", Vector2(1768, ry), 17, UI.GREEN if r[4] > 0 else UI.RED, 3, 0.0 if r[4] > 0 else PI)
 	if st.size() > 0:
 		var g := DB.weapon(_sel.id); UI.text(ci, Vector2(1521, sy + st.size() * 29.0 + 2), "White mark: the gun in slot %d" % g.slot, 17, UI.CREAM_3.darkened(0.25), 1)
 	elif _sel.kind == "gadget":
@@ -246,7 +244,7 @@ func _draw_marks(ci: RID) -> void:
 	var beat := 0.5 + 0.5 * sin(clock * 5.0); _draw_perks(ci)
 	var st := _stats()
 	for i in st.size():
-		var r: Array = st[i]; var y := 630.0 + i * 30.0; var better: bool = r[4] < 0.0 if r[0] != "Reload" else r[4] > 0.0
+		var r: Array = st[i]; var y := 630.0 + i * 30.0; var better: bool = r[4] < 0.0
 		if not _bars.has(r[0]): _bars[r[0]] = 0.0
 		UI.text(ci, Vector2(1372, y), r[0], 21, UI.INK, 2)
 		if r[1] < 0.0:
@@ -254,7 +252,7 @@ func _draw_marks(ci: RID) -> void:
 			if r[5] != "": Glyphs.draw(ci, "up", Vector2(1410 + UI.width(r[2], 21, UI.black), y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1426 + UI.width(r[2], 21, UI.black), y), r[5], 21, UI.GREEN_2, 0, UI.black)
 			continue
 		var bar := Rect2(1390, y - 8, 200, 16)
-		UI.bar(ci, bar, _bars[r[0]], UI.RED, r[3] if better and r[0] != "Reload" else 0.0, UI.GREEN)
+		UI.bar(ci, bar, _bars[r[0]], UI.RED, r[3] if better else 0.0, UI.GREEN)
 		UI.text(ci, Vector2(1676, y), r[2], 21, UI.INK if r[5] != "" else UI.PLUM_3, 2, UI.black)
 		if r[5] != "" and better: Glyphs.draw(ci, "up", Vector2(1698, y), 17, UI.GREEN, 3, PI * 0.5); UI.text(ci, Vector2(1786, y), r[5], 22, UI.GREEN_2, 2, UI.black)
 	# The button breathes while the bank can pay for it.

@@ -72,7 +72,7 @@ func _think(dt: float) -> void:
 		do_act(&"spit", p.global_position + v * Vector3(0.8, 0, 0.8)); return
 	if _spit_t <= 0.0 and gap < REACH:
 		_spit_t = 2.6; _turn = true
-		do_act(&"spit", to + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)))
+		do_act(&"spit", to + Vector3(roll.randf_range(-2, 2), 0, roll.randf_range(-2, 2)))
 
 func _provoked() -> void: _spit_t = 0.0
 func _open_guard() -> bool: return act in [&"spit", &"spray"] and not _landed
@@ -113,8 +113,8 @@ func _hatch(n: int) -> void:
 	for id in Game.director.spawn_group(nest, 2.6, n, 0):
 		h.scl[id] = 0.62; h.spd[id] *= 1.35; h.hp[id] *= 0.6
 		# Out past her skirts and on down the same side.
-		var go := inward() * randf_range(2.0, 7.0)
-		h.push(id, go.x + randf_range(-5, 5), go.z + randf_range(-3, 3))
+		var go := inward() * roll.randf_range(2.0, 7.0)
+		h.push(id, go.x + roll.randf_range(-5, 5), go.z + roll.randf_range(-3, 3))
 		_brood[id] = true
 	if Game.fx: Game.fx.impact(nest, Color("#b6ff3a"), 8)
 

@@ -5,7 +5,7 @@ const STATE_EVERY := 3           ## physics frames: 20 Hz
 const RUN_EVERY := 15            ## 4 Hz
 const PS := 21                   ## bytes per player state
 const NO_WEAPON := 255
-const F_DOWN := 1; const F_DEAD := 2; const F_BUILD := 4; const F_AIR := 8; const F_SPRINT := 16; const F_RELOAD := 32
+const F_DOWN := 1; const F_DEAD := 2; const F_BUILD := 4; const F_AIR := 8; const F_SPRINT := 16
 const EMOTES: Array[String] = ["excited", "smug", "surprised", "confused", "angry", "sleepy", "dizzy"]
 const EMOTE_TIME := 5.0
 const PING_LABEL := {"look": "Look here", "danger": "Zombeans!", "defend": "Defend here", "push": "Push out here", "relay": "Hold the relay", "boss": "Boss!", "loot": "Loot here", "help": "Help!"}
@@ -129,7 +129,6 @@ func _my_state() -> PackedByteArray:
 	if p.build_mode: fl |= F_BUILD
 	if not p.is_on_floor(): fl |= F_AIR
 	if p.get("sprinting"): fl |= F_SPRINT
-	if p.weapons and p.weapons.reloading > 0.0: fl |= F_RELOAD
 	b[16] = fl
 	b[17] = clampi(ceili(p.hp / maxf(p.max_hp, 1.0) * 255.0), 0, 255)
 	b.encode_u16(18, clampi(int(p.max_hp), 0, 65535))

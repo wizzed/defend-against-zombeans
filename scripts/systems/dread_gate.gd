@@ -20,6 +20,7 @@ const AIM := 0.75
 ## Stay past the line and they stop being patient: down to these after WRATH seconds.
 const EVERY_ANGRY := 0.7
 const AIM_ANGRY := 0.35
+var _own := GameState.rolls(["dread"])
 const WRATH := 6.0
 const SPEED := 46.0
 const HURT := 42.0
@@ -150,7 +151,7 @@ func _physics_process(dt: float) -> void:
 		var hit := _pick(t.node.position, calm)
 		if hit.is_empty(): t.cd = 0.25; continue
 		var w: float = _wrath.get(hit.peer, 0.0) / WRATH; var aim := lerpf(AIM, AIM_ANGRY, w)
-		t.cd = (lerpf(EVERY, EVERY_ANGRY, w) - aim) * randf_range(0.8, 1.3)
+		t.cd = (lerpf(EVERY, EVERY_ANGRY, w) - aim) * _own.randf_range(0.8, 1.3)
 		if Game.objectives and hit.pos.z > Terrain.DREAD: t.cd = (t.cd + aim) * Game.objectives.tower_rest() - aim
 		Net.broadcast(&"dread", &"ev_aim", [i, hit.pos, hit.peer, aim])
 

@@ -216,7 +216,7 @@ func _animate(dt: float) -> void:
 	var kick := _recoil * 0.13
 	_aim.position = MOUNT + Vector3(-0.02 * s * _amt, lift + sin(_walk * 2.0) * 0.012 * _amt + breathe, kick + absf(pitch) * 0.08)
 	_aim.position.y += pitch * 0.12
-	_aim.rotation = Vector3(pitch + _recoil * 0.35 + (-0.7 if _flags & RunSync.F_RELOAD else 0.0) * (0.75 + 0.25 * sin(t * 9.0)), 0.0, roll * 0.5)
+	_aim.rotation = Vector3(pitch + _recoil * 0.35, 0.0, roll * 0.5)
 	if _spin and _fire_t > 0.0: _spin.rotate_object_local(Vector3.BACK, dt * 26.0)
 	_arms(t, build)
 	_expression(dt, t)

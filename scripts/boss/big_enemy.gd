@@ -38,6 +38,11 @@ const PACE := 3.4
 
 var horde_id := 0
 var uid := 0
+## What it does next is thrown with these: the same world has the same fight in it. Saved, so loading changes nothing.
+var roll := RandomNumberGenerator.new()
+var roll_at: int:
+	get: return roll.state
+	set(v): roll.state = v
 var kind := ""
 var display_name := "Monster"
 var hp := 1000.0

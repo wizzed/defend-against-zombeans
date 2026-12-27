@@ -89,7 +89,7 @@ func _fight() -> void:
 	for lazy: bool in [true, false]:
 		h.clear(); Game.bosses.active[0].hold(90.0); p.max_hp = 100.0; p.hp = 100.0; p.teleport(ground(0, -44)); if not "minigun" in Game.gadgets.loadout(1).weapons: Game.gadgets.loadout(1).weapons.append("minigun"); p.weapons.give("minigun")
 		for q in 3: Game.gadgets.ev_upgraded(1, "minigun", q + 2)
-		p.weapons.equip(DB.weapon("minigun").slot, "minigun"); p.weapons.refill_all(); (Game.bosses.active[0] as Colossus)._spill(); var low := 100.0; var t := 0.0
+		p.weapons.equip(DB.weapon("minigun").slot, "minigun"); p.weapons.refill(); (Game.bosses.active[0] as Colossus)._spill(); var low := 100.0; var t := 0.0
 		await secs(2.0)
 		while t < 20.0 and not p.downed:
 			if lazy: await secs(0.5)

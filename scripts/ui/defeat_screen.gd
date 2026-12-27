@@ -1,7 +1,7 @@
 class_name DefeatScreen extends UiScreen
 ## The Town Hall is gone: what did it, when, how loud it was and who asked for it, one tip, and the ways on.
 const LINES := ["The hall is gone. The beans are fine.", "They were only here for the bell.", "Quieter next time. Or louder.", "The Siren still works, for what it's worth."]
-## Restarting takes a hold: a reload pressed in the last second of a fight must not throw this card away.
+## Restarting takes a hold: a key pressed in the last second of a fight must not throw this card away.
 const HOLD := 0.8
 var _t := 0.0; var _line := ""; var _hold := 0.0; var _fresh := false
 var _first: TinButton
@@ -62,7 +62,7 @@ func _process(dt: float) -> void:
 	super(dt)
 	if _tree: _hold = 0.0; _fresh = false; return
 	_t += dt; stage.queue_redraw()
-	# Somebody who died reloading has to let go first.
+	# Somebody who still held the key when it ended has to let go first.
 	var down := Input.is_action_pressed("reload") and Net.is_host()
 	if not down: _fresh = true
 	_hold = _hold + dt if down and _fresh else 0.0

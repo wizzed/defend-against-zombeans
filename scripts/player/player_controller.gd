@@ -100,13 +100,12 @@ var _hold_what := ""; var _hold_t := 0.0; var _prompt := "\u0001"; var _scan := 
 var _target := {}
 var _zipping := false
 var _last_portal := 0
-## Controller only: the shared reload and interact button, latched sprint, aim assist.
+## Controller only: latched sprint, aim assist.
 ## One hold time for every button that means two things.
 const HOLD := 0.4
-const TAP := HOLD
 const TURN := Vector2(3.5, 2.3)
 const ASSIST_REACH := 70.0
-var _x_t := 0.0; var _x_used := false; var _x_tap := false; var _run_on := false; 
+var _run_on := false; 
 var _as_id := -1; var _as_side := 0.0; var _as_t := 0.0; var _rim := 0.0
 ## Damage bookkeeping: seconds nothing hurts, seconds bites slip off, seconds and wait of the brace, next heartbeat.
 var _safe_t := 0.0; var _slip_t := 0.0; var _brace_t := 0.0; var _brace_cd := 0.0; var _beat_t := 0.0; var _ache := 0.0; var _ache_t := 0.0; var _plow_t := 0.0
@@ -177,12 +176,11 @@ func bot_press(action: String) -> void: _v_queue[action] = true
 func input_blocked() -> bool: return ui_open or _zipping or (Game.hud != null and (Game.hud.any_open() or Game.hud.background.away or Game.hud.idle.watching))
 func pressed(a: String) -> bool:
 	if virtual_input: return _v_down.get(a, false)
-	if (a == "reload" and _shared()) or _eaten.has(a) or EmoteWheel.holds(a): return false
+	if _eaten.has(a) or EmoteWheel.holds(a): return false
 	return not input_blocked() and Input.is_action_pressed(a)
 func just(a: String) -> bool:
 	if virtual_input: return _v_just.has(a)
 	if Engine.get_physics_frames() <= _swallow or _eaten.has(a) or EmoteWheel.holds(a): return false
-	if a == "reload" and _shared(): return _x_tap
 	return not input_blocked() and Input.is_action_just_pressed(a)
 func _move_input() -> Vector2:
 	if virtual_input: return _v_move
@@ -204,21 +202,6 @@ func _digest() -> void:
 # ---------------------------------------------------------------- controller
 
 func _pad_on() -> bool: return Pad.active and not virtual_input
-## Reload and interact sit on one button: a tap reloads, a hold interacts. Not so if the player split them.
-func _shared() -> bool: return _pad_on() and not Settings.pad_codes("reload").is_empty() and Settings.pad_codes("reload") == Settings.pad_codes("interact")
-func _split(dt: float) -> void:
-	_x_tap = false
-	if not _shared() or input_blocked() or build_mode: _x_t = 0.0; _x_used = true; return
-	if Input.is_action_pressed("interact"):
-		if _x_t == 0.0:
-			_x_used = Engine.get_physics_frames() <= _swallow
-			# With nothing to interact with there is no reason to wait for the release.
-			if _target.is_empty() and not _x_used: _x_tap = true; _x_used = true
-		_x_t += dt
-	else:
-		_x_tap = _x_t > 0.0 and _x_t < TAP and not _x_used
-		_x_t = 0.0; _x_used = false
-
 func cursor() -> Vector2: return _cursor
 
 ## Right stick, every rendered frame: a turn at physics rate would stutter.
@@ -340,7 +323,7 @@ func _physics_process(dt: float) -> void:
 	_digest()
 	_health(dt)
 	_update_mouse()
-	_split(dt); _find_assist(dt)
+	_find_assist(dt)
 	var mv := _move_input() if can_act() and not (overhead and build_mode) else Vector2.ZERO
 	var wish := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y)
 	if downed and not dead and _solo() == false: wish = Basis(Vector3.UP, yaw) * Vector3(_move_input().x, 0, _move_input().y) * 0.15
@@ -856,27 +839,22 @@ func _interact(dt: float) -> void:
 	if kind == "": _hold_t = 0.0; hold_progress = 0.0; _say(""); return
 	_say(_target.text)
 	var need: float = _target.get("hold", 0.0)
-	# Reload and interact on one button: only a gun that could be reloaded makes the hand wait.
-	var once := need <= 0.0 and _shared() and weapons.can_reload()
-	if once: need = TAP
 	if need <= 0.0:
-		if just("interact") and not (_shared() and _x_used): _x_used = true; _use(_target)
+		if just("interact"): _use(_target)
 		return
 	if pressed("interact"):
-		if once and _x_used: return
 		if _hold_what != kind: _hold_what = kind; _hold_t = 0.0
 		_hold_t += dt
 		hold_progress = clampf(_hold_t / need, 0.0, 1.0)
 		if _hold_t >= need:
-			_hold_t = 0.0; _x_used = true; _use(_target); _scan = 0.0
-			if once: hold_progress = 0.0
+			_hold_t = 0.0; _use(_target); _scan = 0.0
 	else:
-		if _hold_t > 0.0 and _hold_t < 0.22 and _target.has("tap") and not _shared(): _use(_target.tap)
+		if _hold_t > 0.0 and _hold_t < 0.22 and _target.has("tap"): _use(_target.tap)
 		_hold_t = 0.0; hold_progress = 0.0; _hold_what = ""
 
 func _find_target() -> Dictionary:
 	_sale_b = null
-	var p := global_position; var e := Settings.key_text("interact"); var held := _shared() and weapons.can_reload()
+	var p := global_position; var e := Settings.key_text("interact")
 	for id: int in Game.players:
 		var o: Node3D = Game.players[id]
 		if o == self or not is_instance_valid(o): continue
@@ -886,13 +864,13 @@ func _find_target() -> Dictionary:
 		if weapons.current == 4 and weapons.current_id() == "wrench":
 			var a := aimed_building(6.0)
 			if can_sell(a) and not _pad_on(): _sale_b = a
-			if a and a.level < a.data.top_level(): return {"kind": "upgrade", "text": (("Hold %s to upgrade" if held else "%s  Upgrade") % e) + ("     Hold %s to sell" % Settings.key_text("sell") if _sale_b else ""), "uid": a.uid}
+			if a and a.level < a.data.top_level(): return {"kind": "upgrade", "text": ("%s  Upgrade" % e) + ("     Hold %s to sell" % Settings.key_text("sell") if _sale_b else ""), "uid": a.uid}
 			if _sale_b: return {"kind": "sell", "text": sale_text(a)}
 		for s in b.of_kind("siren"):
-			if _flat(s.global_position) < 5.0 + s.data.size.x * 0.5: return {"kind": "siren", "text": (("Hold %s: ring for the boss" if held else "%s  Siren: ring for the boss") if GameState.waiting() else "Hold %s for the Siren" if held else "%s  Siren console") % e}
+			if _flat(s.global_position) < 5.0 + s.data.size.x * 0.5: return {"kind": "siren", "text": ("%s  Siren: ring for the boss" if GameState.waiting() else "%s  Siren console") % e}
 		for s in b.working("armory"):
-			if _flat(s.global_position) < 3.0 + s.data.size.x * 0.5: return {"kind": "armory", "text": ("Hold %s for the Armory" if held else "%s  Armory") % e}
-		var sun: Dictionary = Game.dawn.use_target(p, e, held) if Game.dawn else {}
+			if _flat(s.global_position) < 3.0 + s.data.size.x * 0.5: return {"kind": "armory", "text": "%s  Armory" % e}
+		var sun: Dictionary = Game.dawn.use_target(p, e) if Game.dawn else {}
 		if not sun.is_empty(): return sun
 		var goal := Game.objectives.use_target(p, e) if Game.objectives else {}
 		if not goal.is_empty(): return goal
@@ -901,11 +879,11 @@ func _find_target() -> Dictionary:
 		var portals := b.working("portal")
 		if b.town_hall and _flat(b.town_hall.global_position) < 8.5 and (not portals.is_empty() or not b.of_kind("relay").is_empty()):
 			var d := {"kind": "travel", "text": "Hold %s to travel" % e, "hold": HOLD, "uid": b.town_hall.uid}
-			if not portals.is_empty() and not _shared(): d.tap = {"kind": "portal"}; d.text = "%s  Portal     Hold %s to travel" % [e, e]
-			elif not held and TreasuryScreen.useful(): d.tap = {"kind": "treasury"}; d.text = "%s  Treasury     Hold %s to travel" % [e, e]
+			if not portals.is_empty() and not _pad_on(): d.tap = {"kind": "portal"}; d.text = "%s  Portal     Hold %s to travel" % [e, e]
+			elif TreasuryScreen.useful(): d.tap = {"kind": "treasury"}; d.text = "%s  Treasury     Hold %s to travel" % [e, e]
 			return d
 		if (b.town_hall and _flat(b.town_hall.global_position) < 8.5 and TreasuryScreen.useful()) or b.working("keeper").any(func(k: Building) -> bool: return _flat(k.global_position) < 4.5):
-			return {"kind": "treasury", "text": ("Hold %s for the Treasury" if held else "%s  Treasury") % e}
+			return {"kind": "treasury", "text": "%s  Treasury" % e}
 	elif p.distance_to(Vector3(11, 0, -8)) < 7.0: return {"kind": "siren", "text": "%s  Siren console" % e}
 	if Game.terrain and Game.terrain.has_method("nearest_node"):
 		var n: int = Game.terrain.call("nearest_node", p, 3.2)

@@ -109,7 +109,7 @@ func _guns() -> void:
 	keep_calm(false)
 	for id in DB.weapons:
 		var w := DB.weapon(id); h.clear(); home(); keep_calm(false)
-		p.weapons.equip(w.slot, id); p.weapons.refill_all(); p.weapons.heat = 0.0
+		p.weapons.equip(w.slot, id); p.weapons.refill(); p.weapons.heat = 0.0
 		await steps(30)
 		var d := 7.0 if w.range < 30 else 14.0
 		var i := dummy(3 if w.p("armor_ignore") > 0.0 or w.p("acid") > 0.0 else 0, d); var j := dummy(0, d + 2.0)
@@ -121,36 +121,36 @@ func _guns() -> void:
 		var shots := 1.5 * w.rate; var full := shots * w.dmg * w.pellets
 		var ok := h.live[i] == 1 and dealt >= w.dmg * 0.55
 		check(ok, "%-16s dealt %7.0f in 1.5 s (book %6.0f), used %d" % [id, dealt, full, spent])
-		if w.mag > 0: check(spent > 0 or p.weapons.reloading > 0.0 or w.mag <= 2, "%s spends ammo" % id)
-		elif w.endless: check(p.weapons.reloading <= 0.0 and p.weapons.heat <= 0.0 and p.weapons.reserve_of(id) == -1, "%s has no ammo to spend" % id)
+		if w.mag > 0: check(spent == 0 if p.weapons.refilling else spent > 0, "%s: %d shots gone, %s" % [id, spent, "beside the crate" if p.weapons.refilling else "out in the field"])
+		elif w.endless: check(p.weapons.heat <= 0.0 and p.weapons.shots_left(id) == -1, "%s has no ammo to spend" % id)
 		else: check(p.weapons.heat > 0.0, "arc cannon heats up")
 		if w.p("pierce", 0) > 0: check(h.hp[j] < 1e6, "%s goes through" % id)
 		if w.p("slow") > 0.0: check(h.slow_t[i] > 0.0, "cryo slows")
 		if w.p("burn") > 0.0: check(h.burn_t[i] > 0.0, "flames burn")
 		if w.p("acid") > 0.0: check(h.acid_t[i] > 0.0, "acid strips")
-	# Headshot, reload, alt fire, chain, EMP.
-	h.clear(); home(); p.weapons.equip(2, "pistol"); p.weapons.refill_all(); p.weapons.cancel(); await steps(25)
+	# Headshot, ammo, alt fire, chain, EMP.
+	h.clear(); home(); p.weapons.equip(2, "pistol"); p.weapons.refill(); p.weapons.cancel(); await steps(25)
 	var i := dummy(0, 6.0, 0.0, 20.0); await steps(4); aim_at(i, 0.55); p.bot_press("fire"); await steps(4)
 	check(h.live[i] == 1, "one pistol headshot is not enough"); await steps(20); aim_at(i, 0.55); p.bot_press("fire"); await steps(4)
 	check(h.live[i] == 0, "two drop a Shambler")
-	p.bot_press("reload"); await steps(5); check(p.weapons.reloading <= 0.0, "a pistol never reloads"); var n0 := int(GameState.stats[p.peer].get("shots", 0)); p.bot_fire(true); await steps(600); p.bot_fire(false)
+	var n0 := int(GameState.stats[p.peer].get("shots", 0)); p.bot_fire(true); await steps(600); p.bot_fire(false)
 	check(int(GameState.stats[p.peer].shots) - n0 > 35, "and never runs dry: %d shots in ten seconds" % (int(GameState.stats[p.peer].shots) - n0))
-	var mag := p.weapons.mag_size("carbine"); p.weapons.give("carbine"); await steps(25); p.weapons.ammo.carbine = mag - 9; p.weapons.reserve.carbine = mag * 6; p.bot_press("reload"); await steps(5)
-	check(p.weapons.reloading > 0.0, "reload starts"); await steps(110)
-	check(p.weapons.ammo.carbine == mag, "reload fills the magazine")
-	var spare: int = p.weapons.reserve.carbine; check(p.weapons.refilling or spare == mag * 6 - 9, "reload uses spare rounds (%d left)" % spare)
-	p.weapons.ammo.carbine = 0; p.bot_fire(true); await steps(10); check(p.weapons.reloading > 0.0, "empty gun reloads by itself"); p.bot_fire(false); await steps(80)
-	p.weapons.equip(1, "doublebarrel"); p.weapons.refill_all(); await steps(25); h.clear(); i = dummy(0, 4.0); await steps(4); aim_at(i)
-	p.bot_press("alt_fire"); await steps(3); check(p.weapons.ammo.doublebarrel == 0 and 1e6 - h.hp[i] > 120.0, "both barrels: %.0f" % (1e6 - h.hp[i])); await steps(20)
+	var ws := p.weapons; var mag := ws.mag_size("carbine"); ws.give("carbine"); p.teleport(Vector3(0.0, Game.terrain.height_at(0.0, -45.0) + 0.3, -45.0)); await steps(40); check(not ws.refilling and ws.ammo.carbine == mag and ws.shots_left("carbine") == mag, "out in the field with all %d shots" % mag)
+	n0 = int(GameState.stats[p.peer].shots); p.bot_fire(true); await steps(600); var shot := int(GameState.stats[p.peer].shots) - n0; check(shot > DB.weapon("carbine").rate * 9.0 and ws.ammo.carbine == mag - shot, "ten seconds without a pause: %d shots, %d left" % [shot, ws.ammo.carbine])
+	ws.ammo.carbine = 5; n0 = int(GameState.stats[p.peer].shots); await steps(120); check(int(GameState.stats[p.peer].shots) - n0 == 5 and ws.ammo.carbine == 0, "empty is empty"); p.bot_fire(false)
+	ws.refilling = false; p.teleport(Vector3(-12.0, Game.terrain.height_at(-12.0, -20.0) + 0.3, -20.0)); await steps(40); check(not ws.refilling and ws.ammo.carbine == 0, "in the village, away from hall and crate, it stays empty"); var box := Game.build.place_free("ammo_crate", Game.build.snap(p.global_position + Vector3(4, 0, 0), "ammo_crate", 0)); await steps(40); check(ws.refilling and ws.ammo.carbine == mag and ws.shots_left("carbine") == -1, "beside an ammo crate: full, and nothing counts")
+	p.bot_fire(true); await steps(200); p.bot_fire(false); check(ws.ammo.carbine == mag, "and it stays full while firing"); Game.build.damage(box.uid, 1e9); await steps(40); check(not ws.refilling and ws.shots_left("carbine") == mag, "with the crate gone it counts again"); home(); await steps(20)
+	p.weapons.equip(1, "doublebarrel"); p.weapons.refill(); await steps(25); h.clear(); i = dummy(0, 4.0); await steps(4); aim_at(i)
+	p.bot_press("alt_fire"); await steps(3); check(1e6 - h.hp[i] > 120.0, "both barrels: %.0f" % (1e6 - h.hp[i])); await steps(20)
 	p.weapons.equip(3, "arccannon"); h.clear(); await steps(25)
 	var ids: Array[int] = []; for k in 6: ids.append(dummy(0, 10.0 + k * 2.0, 0.6 * (k % 2)))
 	await steps(4); aim_at(ids[0]); p.bot_press("fire"); await steps(3)
 	check(ids.filter(func(q: int) -> bool: return h.hp[q] < 1e6).size() >= 5, "arc cannon chains"); p.weapons.heat = 0.0
-	p.weapons.equip(1, "pulsedmr"); p.weapons.refill_all(); h.clear(); await steps(25); i = dummy(0, 10.0); var n := dummy(0, 11.0, 1.8); h.stun_t[n] = 0.0
+	p.weapons.equip(1, "pulsedmr"); p.weapons.refill(); h.clear(); await steps(25); i = dummy(0, 10.0); var n := dummy(0, 11.0, 1.8); h.stun_t[n] = 0.0
 	await steps(4); aim_at(i)
 	for k in 4: p.bot_press("fire"); await steps(14)
 	check(h.stun_t[n] > 0.0 or h.hp[n] < 1e6, "every fourth pulse shot is an EMP")
-	p.weapons.equip(3, "rocketpod"); p.weapons.refill_all(); h.clear(); await steps(25); i = dummy(0, 18.0); await steps(4); aim_at(i); p.bot_press("alt_fire"); await steps(60)
+	p.weapons.equip(3, "rocketpod"); p.weapons.refill(); h.clear(); await steps(25); i = dummy(0, 18.0); await steps(4); aim_at(i); p.bot_press("alt_fire"); await steps(60)
 	check(p.weapons.ammo.rocketpod == p.weapons.mag_size("rocketpod") - 4 and 1e6 - h.hp[i] > 500.0, "salvo of four: %.0f" % (1e6 - h.hp[i]))
 	p.weapons.equip(1, "sniper"); await steps(25); p.bot_hold("alt_fire", true); await steps(20); check(p.weapons.scoped() and p.weapons.zoom_amount() > 3.9, "sniper scope"); p.bot_hold("alt_fire", false); await steps(15)
 	h.clear()

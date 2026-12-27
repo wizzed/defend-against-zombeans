@@ -78,9 +78,9 @@ func _each() -> void:
 ## The elements in the hands of a player and on the towers.
 func _elements() -> void:
 	garden(0); await start(); var w := p.weapons; var g := Game.gadgets
-	wear({}); var plain := {"dmg": w.damage_mult(), "rel": w.reload_time("carbine"), "mag": w.mag_size("carbine"), "walk": p.move_mult()}
-	wear({"quick_hands": 4, "easy_trigger": 4}); check(is_equal_approx(w.reload_time("carbine") / plain.rel, 0.88), "Quick Hands reload in %d%%" % roundi(w.reload_time("carbine") / plain.rel * 100.0))
-	wear({"feather_bag": 4, "full_sails": 3}); check(w.mag_size("carbine") == ceili(plain.mag * 1.16 * 1.15), "magazines %d to %d" % [plain.mag, w.mag_size("carbine")])
+	wear({}); var plain := {"dmg": w.damage_mult(), "rate": w.fire_rate(DB.weapon("carbine")), "mag": w.mag_size("carbine"), "walk": p.move_mult()}
+	wear({"quick_hands": 4, "easy_trigger": 4}); check(absf(w.fire_rate(DB.weapon("carbine")) / plain.rate - 1.08) < 0.003, "Quick Hands and Easy Trigger: x%.3f as fast" % (w.fire_rate(DB.weapon("carbine")) / plain.rate))
+	wear({"feather_bag": 4, "full_sails": 3}); check(w.mag_size("carbine") == ceili(plain.mag * 1.16 * 1.15), "ammo %d to %d" % [plain.mag, w.mag_size("carbine")])
 	wear({"pilot_light": 3}); check(is_equal_approx(Boons.gun_mult("flamethrower"), 1.12) and Boons.gun_mult("railgun") == 1.0 and is_equal_approx(Boons.gun_of(1, "rocketpod"), 1.12), "Pilot Light: fire guns only, rockets too")
 	wear({"dry_tinder": 4, "slow_roast": 3, "ice_cubes": 4, "sticky_stuff": 4}); var e := {"burn": [10.0, 2.0], "slow": [0.3, 1.0], "acid": [0.2, 2.0]}; Boons.linger(e)
 	check(is_equal_approx(e.burn[0], 13.2) and is_equal_approx(e.burn[1], 3.5) and is_equal_approx(e.slow[1], 3.0) and is_equal_approx(e.acid[1], 4.0), "hotter and longer: %s" % e)
@@ -109,8 +109,8 @@ func _tips() -> void:
 	wear({"showdown": 1}); check(is_equal_approx(hit.call("pistol", near) / plain.pistol[0], 5.0) and is_equal_approx(hit.call("carbine", near), plain.carbine[0]), "Showdown: x5 for pistols only"); w._rested = false; check(is_equal_approx(hit.call("pistol", near), plain.pistol[0]), "not in the middle of a volley")
 	wear({"point_blank": 1}); check(is_equal_approx(hit.call("pump", near) / plain.pump[0], 1.6) and is_equal_approx(hit.call("pump", far) / plain.pump[1], 0.7), "Point Blank: close x%.1f, far x%.1f" % [hit.call("pump", near) / plain.pump[0], hit.call("pump", far) / plain.pump[1]])
 	wear({"full_power": 1}); check(is_equal_approx(hit.call("carbine", near) / plain.carbine[0], 2.0), "Full Power: the fourth shot"); w._nth = 5; check(is_equal_approx(hit.call("carbine", near), plain.carbine[0]), "not the fifth")
-	wear({}); var rate := w.fire_rate(DB.weapon("sniper")); var smg := w.fire_rate(DB.weapon("vector")); var load_t := w.reload_time("vector"); wear({"cold_blood": 1}); check(is_equal_approx(Boons.gun_mult("sniper"), 1.8) and is_equal_approx(Boons.gun_mult("pistol"), 1.0) and is_equal_approx(w.fire_rate(DB.weapon("sniper")) / rate, 0.7), "Cold Blood: harder and slower")
-	wear({"let_it_rain": 1}); w._held = 0.0; check(is_equal_approx(w.fire_rate(DB.weapon("vector")), smg), "Let It Rain starts slowly"); w._held = 2.0; check(is_equal_approx(w.fire_rate(DB.weapon("vector")) / smg, 1.5) and is_equal_approx(w.reload_time("vector") / load_t, 1.25), "and ends at x%.2f" % (w.fire_rate(DB.weapon("vector")) / smg)); w._held = 0.0
+	wear({}); var rate := w.fire_rate(DB.weapon("sniper")); var smg := w.fire_rate(DB.weapon("vector")); wear({"cold_blood": 1}); check(is_equal_approx(Boons.gun_mult("sniper"), 1.8) and is_equal_approx(Boons.gun_mult("pistol"), 1.0) and is_equal_approx(w.fire_rate(DB.weapon("sniper")) / rate, 0.7), "Cold Blood: harder and slower")
+	wear({"let_it_rain": 1}); w._held = 0.0; check(is_equal_approx(w.fire_rate(DB.weapon("vector")), smg), "Let It Rain starts slowly"); w._held = 2.0; check(is_equal_approx(w.fire_rate(DB.weapon("vector")) / smg, 1.5), "and ends at x%.2f" % (w.fire_rate(DB.weapon("vector")) / smg)); w._held = 0.0
 	wear({"flood_gates": 1}); check(is_equal_approx(w._reach(DB.weapon("flamethrower")) / DB.weapon("flamethrower").range, 1.4) and is_equal_approx(w._reach(DB.weapon("pump")), DB.weapon("pump").range), "Flood Gates reach further")
 	wear({"walking_fortress": 1}); check(is_equal_approx(Boons.gun_of(1, "rocketpod"), 1.35) and is_equal_approx(Boons.gun_mult("minigun"), 1.35), "Walking Fortress: rockets too")
 	wear({"packed_powder": 3, "greased_gears": 3}); check(is_equal_approx(Boons.gun_mult("minigun"), 1.12) and is_equal_approx(Boons.gun_rate("minigun"), 1.06) and Boons.gun_mult("sniper") == 1.0, "class talents: heavy weapons only"); wear({}); h.clear()

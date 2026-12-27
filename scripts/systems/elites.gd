@@ -41,7 +41,20 @@ func _exit_tree() -> void: if Game.elites == self: Game.elites = null
 # ---------------------------------------------------------------- how strong
 
 static func every() -> float: return float(data.every_easy if GameState.easy() else data.every)
-static func squad(k: int) -> Dictionary: return data.squads[(k - 1) % data.squads.size()]
+## Every world has its own order: all of them come once per round, never the same twice running, and the first squad of a run is never
+## one of the armoured ones. Suites and bots measure the plain order, unless they ask, see BossManager.drawn().
+static var _rounds: Array[Array] = []
+static var _rounds_of := 0
+static func squad(k: int) -> Dictionary:
+	var many: int = data.squads.size(); var r := (k - 1) / many
+	if not BossManager.drawn(): return data.squads[(k - 1) % many]
+	if _rounds_of != GameState.dice(): _rounds_of = GameState.dice(); _rounds.clear()
+	while _rounds.size() <= r:
+		var n_ := _rounds.size(); var q: Array = range(many); GameState.mix(q, GameState.rolls(["elites", n_]))
+		var bad := func(i: int) -> bool: return int(data.squads[q[i]].tier) >= 3 if n_ == 0 else q[i] == _rounds[-1][-1]
+		if bad.call(0): var i: int = range(1, many).filter(func(x: int) -> bool: return not bad.call(x))[0]; var was: int = q[0]; q[0] = q[i]; q[i] = was
+		_rounds.append(q)
+	return data.squads[_rounds[r][(k - 1) % many]]
 ## "Bruisers", and from their second visit on "Bruisers II".
 static func title(k: int) -> String:
 	var r: int = (k - 1) / data.squads.size() + 1
@@ -62,7 +75,7 @@ static func hp_of(k: int, tier := -1, level := -1) -> float:
 static func of_tier(tier: int) -> Dictionary:
 	for q: Dictionary in data.squads: if int(q.tier) == tier: return q
 	return data.squads[0]
-## What the best gun on the field does to one body in a second, reloads included, as the host sees it.
+## What the best gun on the field does to one body in a second, as the host sees it.
 static func firepower() -> float:
 	var out := 0.0
 	if Game.gadgets == null or Game.horde == null: return out
@@ -71,7 +84,7 @@ static func firepower() -> float:
 			var w: WeaponData = Game.gadgets.gun_of(peer, g)
 			if w == null: continue
 			var hit := w.volley() * Boons.gun_of(peer, g) * Boons.might(); var rate := w.rate * Boons.mult(&"gun_rate")
-			out = maxf(out, hit * (w.mag / (w.mag / rate + w.reload) if w.mag > 0 else rate))
+			out = maxf(out, hit * rate)
 	return out * Game.horde.hand_fury()
 ## Set by the host when a squad comes, the same on every machine: they stand this much, however well armed the village is.
 var tough := 0.0
@@ -136,7 +149,7 @@ func ev_health(ids: PackedInt32Array, part: PackedFloat32Array) -> void:
 func _send() -> void:
 	var h := Game.horde; var d := Game.director; var k := n; var q := squad(k)
 	var many := mini(count(k, Net.player_count()), int(data.most) - left()); many = mini(many, h.capacity_left() - 32)
-	var doors := _doors(2 if many >= 8 else 1)
+	var doors := _doors(2 if many >= 8 else 1, k)
 	n = k + 1 # hp and fists go by the squad that is walking
 	var b := Game.bosses; var purse := maxf(float(data.pay_least) * sqrt(maxf(50.0, GameState.kills)) * (Game.siren.usd_mult() if Game.siren else 1.0), b.income() if b else 0.0) * float(data.pay)
 	_each = purse / maxi(1, many)
@@ -148,7 +161,7 @@ func _send() -> void:
 		if at == Vector2.INF: var site: Vector3 = d.pick_site(); at = Vector2(site.x + cos(a) * 2.0, site.z + sin(a) * 2.0)
 		h.spawn(int(q.tier), at.x, at.y, 0, HordeManager.ELITE)
 ## Places to come from: x, z and how far around.
-func _doors(want: int) -> Array[Vector3]:
+func _doors(want: int, k: int) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if Game.director.on_land():
 		for x: float in Terrain.GATES: if not (Game.objectives and Game.objectives.shut_gate(x)): out.append(Vector3(x, Game.director.land_z - 8.0, 5.0))
@@ -157,7 +170,7 @@ func _doors(want: int) -> Array[Vector3]:
 	else:
 		for s: Vector4 in Game.terrain.sources(): if Game.director._open_source(s): out.append(Vector3(s.x, s.y, maxf(3.0, s.z * 0.6)))
 	if out.is_empty(): var p: Vector3 = Game.director.pick_site(); out.append(Vector3(p.x, p.z, 5.0))
-	out.shuffle()
+	GameState.mix(out, GameState.rolls(["doors", k]))
 	return out.slice(0, want)
 
 # ---------------------------------------------------------------- while they live (called by HordeManager)

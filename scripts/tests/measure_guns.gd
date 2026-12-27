@@ -18,7 +18,7 @@ func play() -> void:
 					if e % 6 == 0: await _fill(n, false)
 					if not h.alive(at) or e % 40 == 0: at = h.find_target(p.global_position, 60.0, 8.0)
 					if h.alive(at): face(h.pos_of(at))
-					w.ammo[id] = maxi(int(w.ammo[id]), 4); w.reloading = 0.0
+					w.ammo[id] = maxi(int(w.ammo[id]), 4)
 					p.bot_fire(mk > 0 and (d.mode == "auto" or e % 4 < 2)); await get_tree().process_frame
 					var now := Time.get_ticks_usec(); got[mk].append((now - last) / 1000.0); last = now
 				p.bot_fire(false)

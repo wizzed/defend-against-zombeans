@@ -30,7 +30,7 @@ func _ready() -> void:
 ## Budgets here are three times what a quiet machine needs: tests often run beside other builds.
 func _names() -> void:
 	var want: Array[String] = []
-	for id in DB.weapons: want.append("fire_" + id); if DB.weapons[id].mag > 0: want.append("reload_" + DB.weapons[id].cat)
+	for id in DB.weapons: want.append("fire_" + id);
 	for t in DB.tiers: want.append("groan_" + t.id)
 	for b: BuildingData in DB.buildings.values(): if b.raw.has("turret"): want.append("turret_" + b.raw.turret.fx)
 	for n in Audio.ALIAS: want.append(n)

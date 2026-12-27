@@ -255,7 +255,7 @@ func _free_slot() -> int:
 
 func ev_spawn(kind: String, uid: int, slot: int, pos: Vector3, hp: float, might: float, purse: float, yaw: float) -> void:
 	var b := _make(kind)
-	b.uid = uid; b.name = "%s_%d" % [kind, uid]; b.max_hp = hp; b.hp = hp; b.might = might;
+	b.roll = GameState.rolls(["boss", kind, GameState.boss_n, active.size()]); b.uid = uid; b.name = "%s_%d" % [kind, uid]; b.max_hp = hp; b.hp = hp; b.might = might;
 	for k in b.loot: b.loot[k] = b.loot[k] * purse
 	b.position = pos; b.rotation.y = yaw
 	_uid = maxi(_uid, uid)
@@ -500,7 +500,7 @@ func _sweep(dt: float) -> void:
 ## Plain variables of the big ones worth keeping. Add new timers here; a kind that lacks one is fine.
 const SAVED_BIG: Array[String] = ["loot", "asleep", "_heat", "_slow_v", "_slow_t", "_look_t", "_rest_t", "_brood", "_hatch_t", "_spit_t", "_horn_t", "_swat_t", "_slam_t", "_escort",
 	"struck", "_steady_t", "_angry_t", "_turn", "_hunt", "_smash_t", "_chase_t", "_spray_t", "_called", "furious", "_alive", "dealt", "_pool_t",
-	"buried", "_dive_t", "_volley_t", "of", "_deal_t", "_trick_t", "_crew_t", "_caught", "_up_t"]
+	"buried", "_dive_t", "_volley_t", "of", "_deal_t", "_trick_t", "_crew_t", "_caught", "_up_t", "roll_at"]
 func save_state() -> Dictionary:
 	var bigs := {}
 	for b in active:

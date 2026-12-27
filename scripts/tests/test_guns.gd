@@ -40,7 +40,7 @@ func hold(id: String, mk: int) -> WeaponData:
 	g.marks.get_or_add(1, {})[id] = mk; g.zones.clear()
 	for o in g.live: g._free_node(o)
 	g.live.clear()
-	w.equip(DB.weapon(id).slot, id); w.cancel(); w.refill_all()
+	w.equip(DB.weapon(id).slot, id); w.cancel(); w.refill()
 	w._clouds.clear()  # What the last gun sprayed is still on its way.
 	w.swap_t = 0.0; w._cool = 0.0; w._nth = 0; w.heat = 0.0; w.overheated = false; w._bloom = 0.0; w._ramp = 0.0; w._frenzy = -1.0; w._pop_t = 0.0; w._pool_t = 0.0; w._salvo = 0; w.aim = 0.0
 	return w.current_data()
@@ -65,7 +65,7 @@ func pulls(id: String, mk: int, n: int, place: Callable, high := 0.0, wait := 4)
 		h.clear(); ids.clear(); place.call(); await steps(4)
 		var before := PackedFloat32Array(); for i in ids: before.append(h.hp[i])
 		face(h.pos_of(ids[0]) + Vector3.UP * high)
-		w._cool = 0.0; w._bloom = 0.0; w.spin = 1.0; w._pop_t = 0.0; w.reloading = 0.0; w.ammo[id] = maxi(int(w.ammo[id]), 3)
+		w._cool = 0.0; w._bloom = 0.0; w.spin = 1.0; w._pop_t = 0.0; w.ammo[id] = maxi(int(w.ammo[id]), 3)
 		if w.current_data().p("spinup") > 0.0: p.bot_fire(true); await steps(1); p.bot_fire(false); await steps(wait - 1)
 		else: p.bot_press("fire"); await steps(wait)
 		var hurt := 0; var sum := 0.0
@@ -115,7 +115,7 @@ func _buy() -> void:
 			if Economy.bank.values().any(func(v: int) -> bool: return v != 0): bad.append("Mk %d left %s" % [mk, str(Economy.bank)])
 			if w.level(id) != mk or heard.n != n0 + 1: bad.append("Mk %d: level %d, %d signals" % [mk, w.level(id), heard.n - n0])
 			var now := w.data(id); var v2 := now.volley() * now.rate * maxf(1.0, float(now.p("chain", 1)))
-			if v2 <= volley or now.dmg <= was.dmg or now.mag < was.mag or now.reload > was.reload: bad.append("Mk %d is not better" % mk)
+			if v2 <= volley or now.dmg <= was.dmg or now.mag < was.mag: bad.append("Mk %d is not better" % mk)
 			if now.mag > 0 and int(w.ammo[id]) != w.mag_size(id): bad.append("Mk %d not loaded" % mk)
 		if w.data(id).mk != 5 or w.data(id).plus != 2 or w.data(id).fx.size() < d.at(5).fx.size(): bad.append("an endless level lost its perks")
 		var end := WeaponData.top_level(); g.marks[1][id] = end; rich(); Economy.bank.usd = 90_000_000; var top := money(); w.upgrade(id); await steps(1)
@@ -203,7 +203,7 @@ func _bad_points() -> void:
 	check(dazed == 0 and spent == 0.0 and sane and stunned(0.2) > 0, "cmd_clap ignores them too (%d stunned, %.0f budget), a good one stuns %d" % [dazed, spent, stunned(0.2)])
 
 func _lane_clear() -> void:
-	for x: float in [28.0, -28.0, 24.0, -24.0, 32.0, -32.0, 20.0, -20.0]:
+	for x: float in [28.0, -28.0, 24.0, -24.0, 32.0, -32.0, 20.0, -20.0, 16.0, -16.0, 36.0, -36.0, 12.0, -12.0, 8.0, -8.0]:
 		var ok := true
 		for dx: float in [-3.0, 0.0, 3.0]:
 			if not p.ray(ground(x + dx, lane.z) + Vector3.UP * 1.3, ground(x + dx, lane.z - 34.0) + Vector3.UP * 1.3).is_empty(): ok = false
