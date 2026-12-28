@@ -75,6 +75,8 @@ void vertex() {
 	// Never let a puff swallow the camera: a close blast must not hide the fight.
 	float eye = distance(CAMERA_POSITION_WORLD, o + pos);
 	size *= clamp((eye - 1.2) / (1.5 + size * (type == 0 ? 0.6 : 2.2)), 0.0, 1.0);
+	// And what bursts a few steps away, where shotguns do their work, is mostly bits and hardly any smoke.
+	if (type > 0) size *= mix(0.25, 1.0, smoothstep(3.0, 15.0, eye));
 	// In a big fight blasts right on the crosshair stay small, or the thing aimed at is never seen.
 	if (palette && type > 0) {
 		vec3 at = (VIEW_MATRIX * vec4(o + pos, 1.0)).xyz; float off = length(at.xy) / max(0.5, -at.z);

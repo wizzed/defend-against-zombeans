@@ -168,7 +168,8 @@ func muzzle(pos: Vector3, dir: Vector3, size := 1.0, color := Color(1, 0.8, 0.4)
 	_star.emit(now, _at(pos + dir * 0.12 * size, 0.50 * size), c, 0.095)
 	_star.emit(now, _at(pos + dir * 0.40 * size, 0.32 * size), c, 0.075)
 	if size >= 1.0 and not _far(pos, 45.0):
-		puff(pos + dir * 0.3 * size, dir * 1.6 * size + Vector3.UP * 0.5, 0.10 * size, Color(0.93, 0.88, 0.82), 0.45, 0.2, 5.0)
+		# Never at the lens: the smoke of your own gun hid what you shot at (user).
+		if _far(pos, 4.0): puff(pos + dir * 0.3 * size, dir * 1.6 * size + Vector3.UP * 0.5, 0.10 * size, Color(0.93, 0.88, 0.82), 0.45, 0.2, 5.0)
 		if not _far(pos, 25.0): _light(pos + dir * 0.4, color, 1.4 * size, 5.0 + size, 0.07)
 
 func impact(pos: Vector3, color := Color.WHITE, count := 4) -> void:

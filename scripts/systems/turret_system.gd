@@ -693,7 +693,7 @@ func _laser(r: TurretRig, p: Vector3, dt: float, h: HordeManager) -> void:
 	r.heat = minf(1.0, r.heat + dt / r.ramp_time)
 	var dx := p.x - r.eye.x; var dz := p.z - r.eye.z; var d := sqrt(dx * dx + dz * dz) + 0.01
 	if (r.cam_d < 200.0 or force_near) and not (_hidden(r.eye) and _hidden(p)):
-		r.beam_w = lerpf(0.10, 0.34, r.heat) * [0.75, 1.0, 1.35][clampi(r.level - 1, 0, 2)] * (1.0 + 0.12 * sin(_t * 40.0 + r.phase))
+		r.beam_w = lerpf(0.06, 0.14, r.heat) * [0.8, 1.0, 1.2][clampi(r.level - 1, 0, 2)] * (1.0 + 0.08 * sin(_t * 6.0 + r.phase))
 		r.beam_a = r.muzzle_pos(); r.beam_b = p + Vector3(dx / d, 0, dz / d) * r.beam_far; r.beam_c = LASER.lerp(Color(1.0, 0.75, 0.3, 0.75), r.heat)
 		beams.add(r.beam_a, r.beam_b, r.beam_w, r.beam_c)
 	if r.cd > 0.0: return

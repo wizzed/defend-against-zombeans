@@ -1,5 +1,6 @@
 class_name Colossus extends BigEnemy
-## The last thing between the village and one million. 32 m tall, slower than any zombie at every moment, and it takes a punch.
+## The last thing between the village and one million. 32 m tall, faster than you walk, slower than you run, and it takes a punch.
+## The rule of this fight (owner's): nobody ever stands still. Hardly a breath between two attacks, all of them painted, none of them deadly alone.
 ## First: glowing knees, and once both are gone its ribs break open over the Heart. Then, at a moment nobody knows: enraged, Eyes and Crown.
 ## Nothing it does goes by its health, only by clocks with luck in them. The one exception are the Lava Beans (owner's rule).
 ##
@@ -18,12 +19,23 @@ const SIGHT := 50.0
 const CONE := deg_to_rad(70.0)
 const CONE_FROM := 80.0
 ## Seconds into the fight until it is enraged: somewhere in here, whatever its health.
-const RAGE := Vector2(45.0, 90.0)
+const RAGE := Vector2(25.0, 50.0)
 ## Seconds to breathe between two attacks on somebody, by phase, give or take LUCK. The same goes for its roars.
 const LUCK := Vector2(0.6, 1.5)
-const GAP: Array[float] = [0.0, 3.0, 1.7]
+const GAP: Array[float] = [0.0, 1.0, 0.5]
 ## How near and how far away from it you meet which of them. One already seen in the last two comes only if nothing else fits.
-const MOVES := {&"swat": Vector2(0, 17), &"sweep": Vector2(0, 18), &"slam": Vector2(5, 20), &"shock": Vector2(0, 42), &"crack": Vector2(8, 52), &"barrage": Vector2(18, 120), &"hurl": Vector2(45, 120), &"pelt": Vector2(12, 120), &"crush": Vector2(6, 120)}
+const MOVES := {&"swat": Vector2(0, 17), &"sweep": Vector2(0, 18), &"slam": Vector2(5, 20), &"shock": Vector2(0, 42), &"crack": Vector2(8, 52), &"barrage": Vector2(18, 120), &"hurl": Vector2(45, 120), &"pelt": Vector2(12, 120), &"crush": Vector2(6, 120), &"leap": Vector2(24, 60)}
+## It keeps walking at you while its hands do these, this share of its speed.
+const ON_THE_GO: Array[StringName] = [&"pelt", &"crush", &"barrage", &"hurl"]
+const STRIDE := 0.75
+## Damage a second to whatever it walks into.
+const TRAMPLE := 6000.0
+## Keeping away from it does not help: it jumps. It crouches this long, then comes down where somebody stood, not more often than this.
+const CROUCH := 1.0
+const LEAP_R := 8.5
+const LEAP_EVERY := 11.0
+## What its blows take, by phase.
+const BITE: Array[float] = [1.0, 1.0, 1.25]
 const SWAT_R := 5.0
 const SLAM_R := 7.0
 const SWEEP_R := 19.0
@@ -39,7 +51,7 @@ const RAIN_AIR := 1.6
 ## Seconds from the first blow of an attack to the second, enraged.
 const AGAIN := 1.3
 ## The enraged ones that need longer for it.
-const LONG := {&"sweep": 5.0}
+const LONG := {&"sweep": 4.6}
 const SHOCK_REACH := 42.0
 ## Seconds between boulders at the village by phase, how far they fly and for how long.
 const HURL_EVERY: Array[float] = [0.0, 11.0, 7.5]
@@ -48,8 +60,8 @@ const HURL_AIR := 1.5
 const HURL_R := 5.5
 ## A volley at the players, one boulder after another, each at where one of them stands as it leaves the hand. Any shot of a player
 ## breaks one in the air. They are hit spheres of their own ("Rock0"...), like the bombs of the Jester.
-const PELT: Array[int] = [0, 6, 10]
-const PELT_GAP := 0.5
+const PELT: Array[int] = [0, 8, 14]
+const PELT_GAP := 0.35
 const PELT_AIR := 1.6
 ## A boulder crushed over its head rains down as lava, without a break: drops by phase, seconds between two of them, how many streaks
 ## for each player with every drop, how far around them. Every third drop is aimed, see _tick_crush(). The others keep so far from
@@ -72,18 +84,20 @@ const BEANS: Array[int] = [0, 220, 350]
 const BEANS_MOST := 900
 ## From this near to the first building on it wades.
 const WADE := 25.0
-const WADING := 0.65
+const WADING := 0.8
 ## The windups that bare its Crown.
-const TELLS: Array[StringName] = [&"swat", &"slam", &"shock", &"hurl", &"sweep", &"crack", &"barrage", &"erupt", &"pelt", &"crush"]
+const TELLS: Array[StringName] = [&"leap", &"swat", &"slam", &"shock", &"hurl", &"sweep", &"crack", &"barrage", &"erupt", &"pelt", &"crush"]
 ## A knee is worth this share of its health, on top of the seconds on the ground. So is a heart that stops.
 const LUMP := 0.04
 const KNEE := 0.06
 const HEART := 0.12
 ## By how many zombeans the run asks for, because that decides what guns people carry by then. A gun somebody has farmed for
 ## needs a minute or two, one bought in passing five times that.
-const HP := 45e6
+const HP := 75e6
+## Veterans get to level 100. For each level above 30 it has this much more: about what that level adds to a gun.
+const PER_LEVEL := 0.02
 const HEALTH: Array[Vector2] = [Vector2(10_000, 0.01), Vector2(50_000, 0.045), Vector2(300_000, 0.55), Vector2(1_000_000, 1.0), Vector2(5_000_000, 3.0)]
-static func health() -> float: return HP * WaveDirector.curve(HEALTH, GameState.goal)
+static func health() -> float: return HP * WaveDirector.curve(HEALTH, GameState.goal) * (1.0 + PER_LEVEL * maxi(0, (Game.boons.level if Game.boons else 1) - Boons.LEVELS.size()))
 ## What gets through of everything no player fires. Towers help, they do not win this.
 const TOWERS := 0.2
 ## It stops this far from whoever it is after, instead of standing on them, and goes around the Town Hall with this much room.
@@ -91,7 +105,9 @@ const STAND := 11.0
 const ROUND := 16.0
 ## With nobody on their feet: boulders at the Town Hall from this far away, this many seconds apart.
 const SIEGE_REACH := 155.0
-const SIEGE_EVERY := 8.0
+const SIEGE_EVERY := 5.0
+## Seconds after the last of them has fallen until it reaches for a boulder.
+const SIEGE_AFTER := 0.4
 ## Share of its health per bite of a sweep, fifty bites to a whole one, unattended and by hand.
 const SUN := 0.0006
 const SUN_BY_HAND := 0.001
@@ -100,7 +116,11 @@ const SUN_HOLD := 12
 const SUN_GAP := 25.0
 const SMASH_EVERY := 11.0
 
-var _siege_t := 1.5
+var _siege_t := SIEGE_AFTER
+## A boulder that left while nobody stood counts, even if somebody is up again when it lands.
+var _siege_until := -1.0
+func sieging() -> bool: return _t < _siege_until
+var _leap_t := 6.0; var _leap_from := Vector3.ZERO
 ## Which way it is going around the Town Hall, 0 when it is not.
 var _side := 0.0
 ## It reached the Town Hall and noticed nobody on the way: it goes looking for whoever keeps their distance.
@@ -130,7 +150,7 @@ var _party_t := 0.0; var _party_n := 0
 
 func _init() -> void:
 	kind = "colossus"; display_name = "The Colossus"; final_boss = true
-	max_hp = HP; height = 32.0; radius = 8.0; base_speed = 2.0; tread = 0.0
+	max_hp = HP; height = 32.0; radius = 8.0; base_speed = 4.4; tread = 0.0
 	hide = 0.5; slow_take = 0.5; base_take = TOWERS; grit = 0.0; smash = 0.8
 
 func _setup() -> void:
@@ -177,8 +197,11 @@ func seen() -> Node3D:
 ## Is any player on their feet, wherever they are?
 func anyone() -> bool: return prey(INF) != null
 
-## -20% per broken knee, a fifth more when enraged. See PACE: never as fast as a zombie.
-func speed() -> float: return super() * pow(0.8, broken) * (1.2 if phase == 2 else 1.0) * (WADING if _near < WADE else 1.0)
+## -10% per broken knee, a quarter more when enraged: about as fast as somebody walks, never as fast as they run.
+func pace() -> float: return 6.6
+func nimble() -> float: return 1.8
+func bite() -> float: return super() * BITE[phase]
+func speed() -> float: return super() * pow(0.9, broken) * (1.25 if phase == 2 else 1.0) * (WADING if _near < WADE else 1.0)
 
 func take_damage(amount: float, part_name := "", flags := 0, src := 0, peer := 0) -> bool:
 	took = 0.0
@@ -192,11 +215,13 @@ func take_damage(amount: float, part_name := "", flags := 0, src := 0, peer := 0
 	return super(amount, part_name, flags, src, peer)
 
 ## One good burst on the Crown. The bigger the crew, the less each of them has to bring.
-func stagger_at() -> float: return 0.0027 / (0.5 + 0.5 * maxi(1, Net.player_count()))
-func stagger_time() -> float: return 3.5
-func kneel_time() -> float: return 5.5
+func stagger_at() -> float: return 0.008 / (0.5 + 0.5 * maxi(1, Net.player_count()))
+func stagger_time() -> float: return 2.6
+## Down is a chance, not the end of him: at OPEN a strong gun took two thirds of his health while he lay there.
+func open_mult() -> float: return 1.7
+func kneel_time() -> float: return 4.2
 func _staggered() -> void:
-	_steady_t = 20.0; _hurl_t = maxf(_hurl_t, 3.0); _swat_t = maxf(_swat_t, 3.0)
+	_steady_t = 26.0; _hurl_t = maxf(_hurl_t, 3.0); _swat_t = maxf(_swat_t, 3.0)
 func sun_blow() -> float: return 0.4
 ## The introduction is over: now they come.
 func _released() -> void: if Game.bosses: Game.bosses.surge_up()
@@ -209,7 +234,7 @@ func _wear(p: Dictionary, amount: float) -> void:
 		return
 	p.hp -= amount
 	if p.hp > 0.0 or opened(): return
-	p.hp = max_hp * HEART; _lump += LUMP; do_act(&"kneel", global_position, 4.5)
+	p.hp = max_hp * HEART; _lump += LUMP; do_act(&"kneel", global_position, 3.6)
 
 ## One bite of the Dawn Engine's blade.
 func sunstruck(by_hand: bool) -> void:
@@ -241,10 +266,10 @@ func kneeless() -> bool: return part("KneeL").get("hp", 0.0) <= 0.0 and part("Kn
 func bare_heart() -> void: if phase == 1 and not dead: set_weak("Heart", true)
 
 func _think(dt: float) -> void:
-	_swat_t -= dt; _slam_t -= dt; _shock_t -= dt; _smash_t -= dt; _hurl_t -= dt; _roar_t -= dt; _move_t -= dt
+	_swat_t -= dt; _slam_t -= dt; _shock_t -= dt; _smash_t -= dt; _hurl_t -= dt; _roar_t -= dt; _move_t -= dt; _leap_t -= dt
 	if _rage_t == INF: _rage_t = _t + roll.randf_range(RAGE.x, RAGE.y)
 	if phase == 1 and _t >= _rage_t: _enrage(); return
-	if _roar_t <= 0.0: _roar_t = ROAR_EVERY * luck(); do_act(&"roar", global_position); return
+	if _roar_t <= 0.0: _roar_t = ROAR_EVERY * luck(); do_act(&"roar", global_position, 2.4); return
 	var who := seen(); var stands := prey(INF); var to := Vector3.ZERO
 	if who or stands == null: _seeks = false
 	elif hall_distance() < REACH + 2.0: _seeks = true
@@ -252,13 +277,13 @@ func _think(dt: float) -> void:
 	if _spat < 0: _spat = low  # Just up, or out of a saved game.
 	if low > _spat and stands: _spat = low; do_act(&"erupt", (who if who else stands).global_position); return
 	if who:
-		_siege_t = 1.5; to = who.global_position; var d := _far(to)
+		_siege_t = SIEGE_AFTER; to = who.global_position; var d := _far(to)
 		if _move_t <= 0.0 and d < HURL_REACH:
 			# It looks at you first.
-			if turn_to(to, dt, 1.0) > 0.4: return
+			if turn_to(to, dt, 2.2) > 0.4: return
 			_go_for(who); return
 	elif stands:
-		_siege_t = 1.5
+		_siege_t = SIEGE_AFTER
 		if _seeks: to = stands.global_position
 	else:
 		_siege_t -= dt
@@ -269,13 +294,13 @@ func _think(dt: float) -> void:
 	if _smash_t <= 0.0 and hall_distance() > REACH + 8.0 and _wall_ahead(): _smash_t = SMASH_EVERY; do_act(&"slam", global_position + forward() * 12.0); return
 	if _swat_t <= 0.0:
 		var b := swat_target(radius + 7.0)
-		if b: _swat_t = 5.5; do_act(&"swat", b.global_position); return
+		if b: _swat_t = 5.5 if who == null else 12.0; do_act(&"swat", b.global_position); return
 	# With nobody before it, it clears the guns that sting it.
 	if stands and who == null and _hurl_t <= 0.0:
 		var at := _throw_at(); _hurl_t = HURL_EVERY[phase]
 		if at != Vector3.INF: do_act(&"hurl", at); return
-	if bump(dt, INF, 1500.0 * might): turn_to(to, dt, 0.4); return
-	if who and _far(to) < STAND: turn_to(to, dt, 0.7); return
+	if bump(dt, INF, TRAMPLE * might): turn_to(to, dt, 0.4); return
+	if who and _far(to) < STAND: turn_to(to, dt, 1.6); return
 	advance(_around(to) if who or _seeks else to, speed(), dt)
 
 func _far(q: Vector3) -> float: return Vector2(q.x - global_position.x, q.z - global_position.z).length()
@@ -295,15 +320,37 @@ func _around(to: Vector3) -> Vector3:
 func _go_for(p: Node3D) -> void:
 	var d := Vector2(p.global_position.x - global_position.x, p.global_position.z - global_position.z).length(); var can: Array[StringName] = []; var fresh: Array[StringName] = []
 	for m: StringName in MOVES:
-		if d < MOVES[m].x or d > MOVES[m].y: continue
+		if d < MOVES[m].x or d > MOVES[m].y or (m == &"leap" and _leap_t > 0.0): continue
 		can.append(m)
 		if not m in _lately: fresh.append(m)
 	if can.is_empty(): return
 	var from := fresh if not fresh.is_empty() else can; var a: StringName = from[roll.randi() % from.size()]
+	if &"leap" in can and roll.randf() < 0.6: a = &"leap"
+	if a == &"leap": _leap_t = LEAP_EVERY * luck()
 	_lately.append(a)
 	if _lately.size() > 2: _lately.pop_front()
-	_move_t = GAP[phase] * luck(); do_act(a, p.global_position, _long(a) if a in [&"pelt", &"crush"] else LONG.get(a, 0.0) if phase == 2 else 0.0)
+	_move_t = GAP[phase] * luck(); do_act(a, _landing(p.global_position) if a == &"leap" else p.global_position, _takes(a))
 
+## Seconds until it can go on: its blow, and a short breath after it.
+func _takes(a: StringName) -> float:
+	if a in [&"pelt", &"crush"]: return _long(a)
+	return LONG[a] if phase == 2 and LONG.has(a) else maxf(float(ACTS[a][1]) + 0.9, float(ACTS[a][0]) - 0.6)
+## Where a jump comes down: on the spot, but never on the Town Hall.
+func _landing(q: Vector3) -> Vector3:
+	q = Terrain.hold(q, 4.0); var me := Vector2(q.x, q.z)
+	if me.length() < ROUND: me = (me.normalized() if me.length() > 0.5 else Vector2(global_position.x, global_position.z).normalized()) * ROUND
+	return Vector3(me.x, Game.terrain.height_at(me.x, me.y) if Game.terrain else 0.0, me.y)
+## Every machine flies it there.
+func _tick_leap() -> void:
+	if act != &"leap" or dead: return
+	var u := smoothstep(0.0, 1.0, clampf((act_t - CROUCH) / (float(ACTS[&"leap"][1]) - CROUCH), 0.0, 1.0)); if u <= 0.0: return
+	global_position.x = lerpf(_leap_from.x, act_to.x, u); global_position.z = lerpf(_leap_from.z, act_to.z, u); _last = global_position
+## Its legs do not wait for its hands.
+func _stride_on(dt: float) -> void:
+	if not act in ON_THE_GO or not busy() or dead or not Net.is_host(): return
+	var who := seen()
+	if who == null or _far(who.global_position) < STAND + 3.0 or bump(dt, INF, TRAMPLE * might): return
+	advance(_around(who.global_position), speed() * STRIDE, dt)
 func _long(a: StringName) -> float: return float(ACTS[a][1]) + (PELT_GAP * PELT[phase] + 0.7 if a == &"pelt" else DROP_GAP[phase] * DROPS[phase] + 1.0)
 
 ## The spots of a barrage around this one, and of its second wave. Every machine works them out the same.
@@ -474,7 +521,7 @@ func _wall_ahead() -> bool:
 func _physics_process(dt: float) -> void:
 	super(dt)
 	if standing(): return
-	_fly_rocks(dt); _tick_pelts(dt); _tick_crush(); _look_ahead(dt)
+	_tick_leap(); _stride_on(dt); _fly_rocks(dt); _tick_pelts(dt); _tick_crush(); _look_ahead(dt)
 	# Every windup bares the Crown, on every machine. Enraged it never covers it again.
 	var bare := not dead and (phase == 2 or _open_guard())
 	if bool(part("Crown").get("on", bare)) != bare: set_weak("Crown", bare)
@@ -525,12 +572,17 @@ func _begin(a: StringName) -> void:
 			if phase == 2: blow_ring(global_position, SHOCK_REACH * 0.8, 1.5, float(ACTS[a][1]) + AGAIN, 200.0, 0.4, float(ACTS[a][1]))
 		&"sweep":
 			for w in phase: blow_cone(act_to, SWEEP_R + 5.0 * w, SWEEP_HALF, float(ACTS[a][1]) + AGAIN * w, 900.0, 0.55, GroundWarn.RED, float(ACTS[a][1]) * w)
+		&"leap":
+			_leap_from = global_position; blow_disc(act_to, LEAP_R, float(ACTS[a][1]), 1500.0, 0.6)
+			# Enraged the ground passes it on. Jump.
+			if phase == 2: blow_ring(act_to, SHOCK_REACH * 0.7, 1.3, float(ACTS[a][1]) + AGAIN, 200.0, 0.4, float(ACTS[a][1]))
 		&"crack": _cracks()
 		&"barrage": _barrage()
 		&"hurl":
 			var to := act_to
 			blow(float(ACTS[a][1]), [GroundWarn.disc(get_parent(), to, HURL_R, float(ACTS[a][1]) + HURL_AIR)], func() -> void:
 				_throw(to, HURL_AIR, HURL_R, 1500.0, 0.55))
+			if to.distance_to(_hall) < 3.0: _siege_until = _t + float(ACTS[a][1]) + HURL_AIR + 0.3
 			if to.distance_to(_hall) < 3.0 and _t - _siege_told > 40.0:
 				_siege_told = _t
 				if Game.hud: Game.hud.toast("Nobody is standing: it goes for the Town Hall", Color("#e8423a"))

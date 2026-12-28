@@ -20,6 +20,19 @@ func play() -> void:
 	r.who = Game.arg("who", "bot"); rooted = r.who == "still"; ace = r.who == "ace" or rooted
 	await secs(0.5)
 	if r.who == "afk" and not Game.flag("nojobs"): _jobs_up()
+	# --level=30: the save is older than levels, so somebody who played the whole run arrives like this, stat cards included.
+	if Game.flag("level"):
+		var o := Game.boons; var to := int(Game.arg("level")); GameState.xp = float(Boons.need(to)); o.level = to
+		var deck: Array = Boons.by_id.keys(); deck.sort(); var dice := RandomNumberGenerator.new(); dice.seed = 7
+		o.taken.clear(); for k in Boons.CARDS_AT.size(): if Boons.CARDS_AT[k] <= to and not deck.is_empty(): o.taken.append(deck.pop_at(dice.randi() % deck.size()))
+		p.stats.clear(); for k in (to - 1) * Boons.PER_LEVEL: p.stats.append(["dmg", "rate", "hp", "speed"][k % 4])
+		o._sum()
+		if Game.flag("gun"):
+			# --gun=railgun --mk=9: and with this in their hands.
+			var id := Game.arg("gun"); if not id in Game.gadgets.loadout(1).weapons: Game.gadgets.loadout(1).weapons.append(id)
+			p.weapons.give(id); for k in range(2, int(Game.arg("mk", "5")) + 1): Game.gadgets.ev_upgraded(1, id, k)
+			p.weapons.equip(DB.weapon(id).slot, id); p.weapons.refill()
+		p.hp = p.max_hp; print("LEVEL ", to, " cards ", o.taken, " gun x%.2f" % p.weapons.damage_mult())
 	await secs(float(Game.arg("warm", "30")))
 	if Game.flag("thin"):
 		_leave(["half"])
@@ -54,9 +67,9 @@ func play() -> void:
 		was = p.downed
 		if b.town_hall: r.hall_low = minf(r.hall_low, snappedf(b.town_hall.ratio(), 0.01))
 		if t > _note:
-			_note += 15.0; print("BR %3d s  hp %.2f phase %d %s at %.0f m  alive %d  hall %.2f  buildings %d  hp %d  flood %.1f  %s  me %.0f,%.0f %.0f m off, %s %d+%d" % [t, c.hp / c.max_hp, c.phase, c.act, c.hall_distance(), h.alive_count, b.town_hall.ratio(), b.buildings.size(), p.hp, Game.director.flood, _share(c), p.global_position.x, p.global_position.z, Vector2(p.global_position.x - c.global_position.x, p.global_position.z - c.global_position.z).length(), p.weapons.current_id(), p.weapons.ammo.get(p.weapons.current_id(), 0), p.weapons.reserve_of(p.weapons.current_id())])
+			_note += 15.0; print("BR %3d s  hp %.2f phase %d %s at %.0f m  alive %d  hall %.2f  buildings %d  hp %d  flood %.1f  %s  me %.0f,%.0f %.0f m off, %s %d+%d" % [t, c.hp / c.max_hp, c.phase, c.act, c.hall_distance(), h.alive_count, b.town_hall.ratio(), b.buildings.size(), p.hp, Game.director.flood, _share(c), p.global_position.x, p.global_position.z, Vector2(p.global_position.x - c.global_position.x, p.global_position.z - c.global_position.z).length(), p.weapons.current_id(), p.weapons.ammo.get(p.weapons.current_id(), 0), 0])
 			r.tur_low = mini(r.get("tur_low", 999), b.of_kind("turret").size()); print("   lost list: %s  guns %d  relays %d  front %.0f" % [_undone(), b.of_kind("turret").size(), b.of_kind("relay").size(), b.front()])
-		if t > float(Game.arg("max", "600")): break
+		if t > float(Game.arg("max", "420")): break
 	r.end = GameState.Phase.keys()[GameState.phase]; r.dark_s = snappedf(r.dark_s, 0.1)
 	print("BOSSRUN ", JSON.stringify(r)); get_tree().quit()
 
@@ -126,7 +139,7 @@ func _ace(c: BigEnemy, dt: float) -> void:
 	for w in weak:
 		if float(w.mult) > top: top = w.mult; at = w.pos
 	var to := at - p.eye_pos(); p.bot_look(atan2(-to.x, -to.z) + _off.x, atan2(to.y, Vector2(to.x, to.z).length()) + _off.y); p.bot_fire(true)
-	var gun := p.weapons.current_data(); var want := clampf((gun.range if gun else 40.0) * 0.6, 16.0, 48.0) + c.radius
+	var gun := p.weapons.current_data(); var want := clampf((gun.range if gun else 40.0) * 0.6, 16.0, 26.0) + c.radius
 	var here := p.global_position; var from := here - c.global_position; from.y = 0.0; var gap := from.length()
 	var goal := from.normalized() * (want - gap) * 0.3 + from.normalized().cross(Vector3.UP) * _side * 0.8
 	var spot0 := Vector2(here.x, here.z); var reds: Array[GroundWarn] = []; var leave := 0.0

@@ -28,14 +28,14 @@ func play() -> void:
 		burnt += int(p.hp < before - 0.1 * p.max_hp); g.begin_act(&"walk"); p.set_physics_process(true); await secs(0.3)
 	check(burnt == 5, "straight on is into the rain: %d of 5 times" % burnt); check(least >= 6 and least < 33, "and a dash gets out of it: %d of 32 directions at worst" % least)
 	# The volley: one after another, at the player. Dodged, shot, or taken.
-	h.clear(); g.hold(0.0); g._rage_t = 1e9; g._spat = 99; g._roar_t = 99.0; g.begin_act(&"walk"); p.teleport(ground(0, -48)); p.hp = p.max_hp; await secs(0.3); var hp0 := p.hp; g.do_act(&"pelt", p.global_position, 5.0); var flown := {}; var shot := 0
+	h.clear(); g.hold(0.0); g._rage_t = 1e9; g._spat = 99; g._roar_t = 99.0; g.begin_act(&"walk"); p.teleport(ground(0, -48)); p.hp = p.max_hp; await secs(0.3); var hp0 := p.hp; g.do_act(&"pelt", p.global_position, g._long(&"pelt")); var flown := {}; var shot := 0
 	for k in 60 * 8:
 		await steps(1)
 		for q in g._pelts.size():
 			if g._pelts[q].on and not flown.has(q):
-				flown[q] = g._t; if q >= 3: h.damage(g.horde_id, 50.0, 0, HordeManager.Src.PLAYER, 1, 0.0, "Rock%d" % q); shot += int(not g._pelts[q].on)
-	check(flown.size() == 6 and flown[5] - flown[0] < 3.2, "six boulders in %.1f s" % (flown.get(5, 99.0) - flown.get(0, 0.0))); check(shot == 3, "%d shot out of the air" % shot)
-	check(hp0 - p.hp > 0.5 * p.max_hp and hp0 - p.hp < 1.2 * p.max_hp, "the three others hit somebody who stands still: %.0f%%" % ((hp0 - p.hp) / p.max_hp * 100.0)); check(not g.exposed("Rock0"), "all gone")
+				flown[q] = g._t; if q >= 2: h.damage(g.horde_id, 50.0, 0, HordeManager.Src.PLAYER, 1, 0.0, "Rock%d" % q); shot += int(not g._pelts[q].on)
+	check(flown.size() == 8 and flown[7] - flown[0] < 3.2, "eight boulders in %.1f s" % (flown.get(7, 99.0) - flown.get(0, 0.0))); check(shot == 6, "%d shot out of the air" % shot)
+	check(hp0 - p.hp > 0.5 * p.max_hp and hp0 - p.hp < 1.2 * p.max_hp, "the two others hit somebody who stands still: %.0f%%" % ((hp0 - p.hp) / p.max_hp * 100.0)); check(not g.exposed("Rock0"), "all gone")
 	# The rain: one drop after another, for seconds on end, painted, with room between them.
 	for ph: int in [1, 2]:
 		await until(func() -> bool: return not p.downed and not p.dead, 20.0); await secs(3.0); h.clear(); g.phase = ph; g.begin_act(&"walk"); p.teleport(ground(0, -48)); p.hp = p.max_hp; await secs(0.3); hp0 = p.hp; g.do_act(&"crush", p.global_position, g._long(&"crush")); var seen := {}; var tight := 0; var discs := 0; var first := -1.0; var last_at := 0.0; var most := 0
@@ -66,7 +66,7 @@ func play() -> void:
 		last = g.act
 	check(bursts == 1, "skipping four marks: %d burst" % bursts); check(h.var_counts[5] < 300, "of the ordinary size (%d)" % h.var_counts[5])
 	# Its rage: at some moment, never the same, however healthy it is.
-	h.clear(); g.hp = g.max_hp; g._spat = 0; g._rage_t = INF; g.begin_act(&"walk"); await secs(0.3); var at_t := g._rage_t - g._t; check(at_t > 40.0 and at_t < 91.0, "enraged in %.0f s" % at_t); var other := {}; for k in 12: g._rage_t = INF; g._think(0.0); other[roundi(g._rage_t - g._t)] = true
+	h.clear(); g.hp = g.max_hp; g._spat = 0; g._rage_t = INF; g.begin_act(&"walk"); await secs(0.3); var at_t := g._rage_t - g._t; check(at_t > 23.0 and at_t < 51.0, "enraged in %.0f s" % at_t); var other := {}; for k in 12: g._rage_t = INF; g._think(0.0); other[roundi(g._rage_t - g._t)] = true
 	check(other.size() > 4, "another moment every time %s" % str(other.keys())); g._rage_t = g._t; await secs(1.0); check(g.phase == 2 and g.hp > g.max_hp * 0.99, "enraged at full health"); 
 	# A drop that burnt a soldier used to stop every later one from ending: they burnt on for good.
 	var one := Node3D.new(); var gone := Node3D.new(); add_child(one); LavaRain._burnt[one] = Engine.get_physics_frames() / 60.0 + 1.2; LavaRain._burnt[gone] = 0.0; gone.free()

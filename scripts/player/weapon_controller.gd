@@ -378,7 +378,7 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	GameState.stat(player.peer, "shots")
 	var muzzle := player.rig.muzzle_pos(left)
 	var col := shot_color(w)
-	if Game.fx and w.mode != "spray": Game.fx.muzzle(muzzle, player.aim_dir(), f[5] * 0.36 * clampf(20.0 / fire_rate(w), 0.45, 1.0), col)  # Close to the lens: a full-size star, or thirty small ones a second, would blind you.
+	if Game.fx and w.mode != "spray": Game.fx.muzzle(muzzle, player.aim_dir(), minf(f[5] * 0.27, 0.6) * clampf(20.0 / fire_rate(w), 0.45, 1.0), col)  # Close to the lens: a full-size star, or thirty small ones a second, would blind you.
 	match w.mode:
 		"spray": _spray(w)
 		"lob", "rocket": _launch(w, muzzle, k, n)
@@ -465,7 +465,7 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 			var at := end if hits.is_empty() else (hits[0].pos as Vector3)
 			for i in hd.in_radius(at, frag, 12):
 				if hits.is_empty() or i != hits[0].id: _hit(i, w.dmg * damage_mult() * 0.5, false, "", hd.pos_of(i), true)
-			if fx and k % 3 == 0: fx.explosion(at, frag, &"fire")
+			if fx and k == 0: fx.explosion(at, frag * 0.6, &"fire", 0.3)  # One for all pellets, or the blasts hide the crowd.
 		if k == 0: emp_at = end if hits.is_empty() else hits[0].pos  # At the first body, however many the bullet goes through.
 		if k == 0 and _nth % 10 == 0 and Boons.plus(&"storm_lead") > 0.0 and not hits.is_empty() and hits[0].id >= 0 and hd: _hop(w, hits[0], int(Boons.plus(&"storm_lead")), 6.0)
 		if int(w.p("chain", 0)) > 0 and not hits.is_empty() and hits[0].id >= 0 and hd: _hop(w, hits[0])

@@ -308,12 +308,12 @@ func _first_light(dt: float) -> void:
 	if was <= 0.0:
 		Audio.play(&"dawn_horn", 3.0)
 		if Game.hud: Game.hud.banner("FIRST LIGHT", "Your turn to chase", GOLD, "crown", 8, &"")
-		if Game.env: Game.env.flash(0.5, Color(1.0, 0.85, 0.5))
+		if Game.env: Game.env.flash(0.2, Color(1.0, 0.85, 0.5))
 	if fmod(_show, 0.45) < dt and _show < 1.8 and Game.fx: Game.fx.shockwave(at, 14.0 + 30.0 * _show, GOLD, 0.7); Game.fx.shake(0.2 + 0.3 * _show)
 	if was < 1.0 and _show >= 1.0: Moment.play("sun")  # It bursts open while the camera looks.
 	if was < 1.8 and _show >= 1.8:
 		_wave = 0.0; _wave_t = 0.0; _rush = RUSH_TIME
-		if Game.env: Game.env.flash(0.9, Color(1.0, 0.86, 0.5))
+		if Game.env: Game.env.flash(0.35, Color(1.0, 0.86, 0.5))
 		if Game.units: Game.units.cheer(5.0)
 		if Game.fx:
 			Game.fx.explosion(at, 14.0, &"holy"); Game.fx.shake(1.2)
@@ -457,12 +457,12 @@ func _process(dt: float) -> void:
 	if busy:
 		var u := _s_t - WINDUP
 		if u < 0.0: power = 0.5; wide = 0.05 + 0.25 * _s_t / WINDUP
-		else: power = minf(1.0, (BURN - u) * 3.0); wide = 2.9 * (1.0 - exp(-u * 12.0)) * power * (1.0 + 0.5 * exp(-u * 5.0)) + 0.1 * sin(_t * 16.0)
+		else: power = minf(1.0, (BURN - u) * 3.0); wide = 2.0 * (1.0 - exp(-u * 12.0)) * power * (1.0 + 0.5 * exp(-u * 5.0)) + 0.1 * sin(_t * 16.0)
 	_draw_column(_beam, src, end, wide, power)
 	var glow := _warm * (1.0 if _show > 0.0 else 0.16 if calm else 0.26 + 0.2 * charge)
 	_draw_column(_pillar, b.top() + Vector3.UP * 2.0, b.top() + Vector3.UP * 240.0, 2.6 + (7.0 * maxf(0.0, 1.0 - absf(_show - 2.0) / 2.0) if _show > 0.0 else 0.0), glow)
-	_lamp.visible = _warm > 0.02; _lamp.position = src + fwd * 2.0 + Vector3.UP; _lamp.light_energy = _warm * (1.3 + 0.7 * charge)
-	_spot.visible = power > 0.6; _spot.position = end + Vector3.UP * 5.0; _spot.light_energy = 4.5 * power * FXManager.soft()
+	_lamp.visible = _warm > 0.02; _lamp.position = src + fwd * 2.0 + Vector3.UP; _lamp.light_energy = _warm * (0.7 + 0.4 * charge)
+	_spot.visible = power > 0.6; _spot.position = end + Vector3.UP * 5.0; _spot.light_energy = 1.6 * power * FXManager.soft()
 
 ## One door for the events of all the other machines.
 func ev_mega(kind: String, uid: int, at: Vector3, seed_: int) -> void: works.play(kind, uid, at, seed_)

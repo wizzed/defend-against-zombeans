@@ -301,7 +301,7 @@ func _finale() -> void:
 	check(GameState.phase == GameState.Phase.BOSS and x.act == &"roar" and absf(x.hall_distance() - TestMap.colossus_at()) < 1.0 and x.max_hp == Colossus.HP, "The Colossus roars at %.0f m, %.0f HP" % [x.hall_distance(), x.max_hp])
 	h.clear(); step(1.0); check(m.active.size() == 1 and h.alive_count > 80 and Game.siren.jam_reason() != "", "one boss, %d answer the roar, Relax locked" % h.alive_count)
 	step(3.0); var far := x.hall_distance(); step(8.0); var v := (far - x.hall_distance()) / 8.0
-	check(v > 0.4 and v < BigEnemy.PACE, "walks in at %.2f m/s, a Shambler does 3.6" % v)
+	check(v > 1.5 and v < x.pace(), "walks in at %.2f m/s, breaths and blows included" % v)
 	x.set_physics_process(false)
 	var after := GameState.after; for k in 10: h.damage(h.spawn(0, 40, 40), 1e6)
 	check(GameState.after == after + 10 and GameState.kills == GameState.GOAL, "%d more after the million" % GameState.after)
@@ -316,9 +316,9 @@ func _finale() -> void:
 	# Every windup bares the Crown, and a good shot there stops the blow.
 	calm(x); x.act = &"walk"; check(not x.exposed("Crown"), "the Crown is covered"); x.do_act(&"slam", Vector3.ZERO); step(0.1); check(x.exposed("Crown"), "a windup bares it")
 	hit(x, x.max_hp * x.stagger_at() / 3.0 + 1.0, "Crown"); check(x.act == &"dazed" and x.opened(), "hit there it reels")
-	hp = x.hp; hit(x, 100.0); check(absf(hp - x.hp - 125.0) < 0.1, "and everything hurts it x%.1f" % BigEnemy.OPEN); step(5.0); calm(x); x.act = &"walk"; x._steady_t = 9.0
+	hp = x.hp; hit(x, 100.0); check(absf(hp - x.hp - 50.0 * x.open_mult()) < 0.1, "and everything hurts it x%.1f" % x.open_mult()); step(5.0); calm(x); x.act = &"walk"; x._steady_t = 9.0
 	x.do_act(&"slam", Vector3.ZERO); step(0.1); hit(x, x.max_hp * x.stagger_at() / 3.0 + 1.0, "Crown"); check(x.act == &"slam", "not twice in a row"); step(3.0)
-	calm(x); x.act = &"walk"; hp = x.hp; var s0 := x.speed(); hit(x, x.part("KneeR").hp / 2.0 + 1.0, "KneeR"); check(x.broken == 1 and x.act == &"kneel" and absf(x.speed() / s0 - 0.8) < 0.05, "knee breaks: -20%")
+	calm(x); x.act = &"walk"; hp = x.hp; var s0 := x.speed(); hit(x, x.part("KneeR").hp / 2.0 + 1.0, "KneeR"); check(x.broken == 1 and x.act == &"kneel" and absf(x.speed() / s0 - 0.9) < 0.05, "knee breaks: -10%")
 	step(0.1); check(hp - x.hp > x.max_hp * (Colossus.KNEE + Colossus.LUMP) * 0.95, "and costs it %.0f%% of its health" % ((hp - x.hp) / x.max_hp * 100.0))
 	t = step(9.0, func(): return x.act != &"kneel"); check(absf(t - x.kneel_time() + 0.1) < 0.15, "down for %.1f s" % t)
 	calm(x); x.act = &"walk"; hp = x.hp; hit(x, 1000.0, "Heart"); check(absf(hp - x.hp - 500.0) < 0.1, "closed heart is just hide")
@@ -371,7 +371,7 @@ func _moves() -> void:
 	for ph: int in [1, 2]:
 		for a: StringName in Colossus.MOVES:
 			if a in [&"pelt", &"crush"]: continue  # Painted one by one as they come: test_lava.
-			world(); GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -100), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; var x := m.colossus as Colossus; x.set_physics_process(false); calm(x)
+			world(); GameState.phase = GameState.Phase.BOSS; m.ev_spawn("colossus", 9, 0, Vector3(0, 0, -100), Colossus.HP, 1.0, 0.0, PI); m.finale = BossManager.Finale.MARCH; var x := m.colossus as Colossus; x.set_physics_process(false); calm(x); x._leap_t = 999.0
 			if ph == 2: x.enter_phase(2); x._drop()
 			x.act = &"walk"; x._queue.clear(); x._rings.clear(); var d := clampf(Colossus.MOVES[a].x + 9.0, 13.0, 60.0); var p := dummy(Vector3(1.5, 0, -100 + d)); h.clear()
 			x.do_act(a, p.global_position, Colossus.LONG.get(a, 0.0) if ph == 2 else 0.0); var marks := 0; var gold := 0; var soonest := 99.0; var last := -9.0; var apart := 99.0
@@ -424,7 +424,7 @@ func _hunt() -> void:
 	check(threw and hall.hp < hp, "nobody stands: it throws at the hall (%.0f%% left)" % (hall.ratio() * 100.0)); check(x.hall_distance() < d - 5.0, "and walks there, %.0f m to %.0f m" % [d, x.hall_distance()])
 	p.downed = false; step(4.0, func(): h.clear(); return false); hp = hall.hp; step(12.0, func(): h.clear(); return false); check(hall.hp >= hp, "back on their feet, they are what it wants again"); Game.players.erase(77)
 
-## None of them ever walks as fast as a Shambler, shot at or not.
+## None of them but The Colossus ever walks as fast as a Shambler, shot at or not. It is faster than you walk and slower than you run.
 func _pace() -> void:
 	for kind: String in BossManager.KINDS + ["colossus"]:
 		world(); b.town_hall.hp = 1e9; h.clear(); GameState.kills = 5000; var x: BigEnemy
@@ -434,7 +434,7 @@ func _pace() -> void:
 		for k in 600:
 			h.haste = BossManager.MOST_HASTE; Game.siren._hurry = 3.8; var at := x.global_position; step(DT); var v := Vector2(x.global_position.x - at.x, x.global_position.z - at.z).length() / DT
 			if x.act == &"walk": top = maxf(top, v); way += v * DT
-		check(top > 0.5 and top <= 3.6 and way > 10.0, "%s: %.2f m/s at most, %.0f m in 20 s" % [kind, top, way])
+		check(top > (4.5 if kind == "colossus" else 0.5) and top <= (6.7 if kind == "colossus" else 3.6) and way > 10.0, "%s: %.2f m/s at most, %.0f m in 20 s" % [kind, top, way])
 
 ## It puts out the Dawn Engine, and leaves it alone once it burns again.
 func _sun() -> void:

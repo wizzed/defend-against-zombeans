@@ -124,20 +124,20 @@ Nobody's PC should choke on 10,000 skeletal rigs at once! We solve it cleanly in
 - **The arrival** has a soft background behind him from Medium on.
 
 ### Numbers (`colossus.gd`)
-- **Health (1P):** 45 million at 1M, 55% of that at 300K, 4.5% at 50K, three times it at 5M (`Colossus.health`); 2P x1.6, 3P x2.2, 4P x2.8. It follows the roster when somebody joins or leaves.
-- **Walk:** about 2 m/s, never more than 3.4, 35% slower from 25 m before the first building on. Nothing pushes it back.
+- **Health (1P):** 75 million at 1M plus 2% for each level above 30 (`PER_LEVEL`), 55% of that at 300K, 4.5% at 50K, three times it at 5M (`Colossus.health`); 2P x1.6, 3P x2.2, 4P x2.8. It follows the roster when somebody joins or leaves.
+- **Walk:** 4.4 m/s, a quarter faster when enraged, never more than 6.6: faster than you walk, slower than you run. 20% slower from 25 m before the first building on. It tramples what is in the way (`TRAMPLE`) and throws while it walks (`ON_THE_GO`). Nothing pushes it back.
 - **How it is beaten:** by the players. Nothing caps what a gun does to it: whoever farmed enough to melt it may (owner: "so be it"). Towers and everything else nobody fires by hand do a fifth of their damage (`TOWERS`), on top of the thick hide. Weak points take two to three times the damage.
-- **Openings:** while it kneels or reels everything hurts it x2.5. That happens when a knee breaks (5.5 s, and 4% of its health at once), when its heart stops (4.5 s and 4%, again and again), and when a burst hits the Crown during any windup (3.5 s, not more often than every 20 s). Ordinary hits never make it flinch.
+- **Openings:** while it kneels or reels everything hurts it x1.7 (`open_mult`). That happens when a knee breaks (4.2 s, and 4% of its health at once), when its heart stops (3.6 s and 4%, again and again), and when a burst hits the Crown during any windup (2.6 s, not more often than every 26 s). Ordinary hits never make it flinch.
 - **It never looks at the village.** There is no readiness check and no hidden number of towers to reach.
 - **Whom it notices** (owner's rule): players inside a cone in front of it, 50 m long. 70 degrees wide far out, opening over the last 80 m before the Town Hall's own area, and 360 degrees inside that area. Areas opened by relays do not count. A still, pale light on the ground shows the cone (`BossSight`), neither red nor gold, because those mean "move".
-- **What it does about them:** it goes for the nearest one it notices, around the Town Hall if need be. With nobody in the cone it walks on to the Town Hall and throws at guns on the way; **shots from outside the cone do nothing** (owner's rule), 2 s of grace after stepping out (`GRACE`), and a hint says so. Towers still scratch it from anywhere. At the hall with nobody in sight it goes looking for the nearest player. Its blows do nothing to the hall while somebody stands. Only when every player is down or dead does it turn to the Town Hall: a boulder every 8 s on the way, then its fists. A player who has not touched anything for a while counts as nobody.
+- **What it does about them:** it goes for the nearest one it notices, around the Town Hall if need be. With nobody in the cone it walks on to the Town Hall and throws at guns on the way; **shots from outside the cone do nothing** (owner's rule), 2 s of grace after stepping out (`GRACE`), and a hint says so. Towers still scratch it from anywhere. At the hall with nobody in sight it goes looking for the nearest player. Its blows do nothing to the hall while somebody stands. Only when every player is down or dead does it turn to the Town Hall: a boulder every 5 s on the way, then its fists. A player who has not touched anything for a while counts as nobody.
 
 | When | Phase | Weak points |
 | --- | --- | --- |
-| First | The Approach | Both knees x2, -20% speed for each broken one. Both gone: the ribs break open, Heart x2.5 |
-| Then | Enraged | Eyes and Crown x3; +20% speed, shorter breaks (1.7 s instead of 3), most attacks come twice |
+| First | The Approach | Both knees x2, -10% speed for each broken one. Both gone: the ribs break open, Heart x2.5 |
+| Then | Enraged | Eyes and Crown x3; +25% speed, shorter breaks (0.5 s instead of 1), most attacks come twice |
 
-**Nothing but the Lava Beans goes by its health** (owner's rule). Rage comes at a random moment 45 to 90 s into the fight. The breaks between attacks and roars are random too (x0.6 to x1.5).
+**Nothing but the Lava Beans goes by its health** (owner's rule). Rage comes at a random moment 25 to 50 s into the fight. The breaks between attacks and roars are random too (x0.6 to x1.5).
 
 Its attacks on players, one at a time, never one of the last two again if another fits. Shares are of a player's full health, before the vest.
 
@@ -149,7 +149,8 @@ Its attacks on players, one at a time, never one of the last two again if anothe
 | Cracks | five lanes, 1.7 s | between them, 50% | four more in the gaps, painted as the first fall, 1.3 s later |
 | Barrage | seven discs of 4 m, 3.1 s | between them, 50% | six more in the gaps, painted as the first fall, 1.3 s later |
 | Boulder | disc 5.5 m, 2.8 s | walk out, 55% | the same |
-| Volley | six discs of 3.6 m, one every 0.5 s, each where a player stands, 1.6 s | keep moving, or shoot the boulder out of the air (any hit), 35% each | ten |
+| Leap | disc 8.5 m where a player stands 24 to 60 m away, crouch and flight 2.2 s, about every 11 s | run out of it | a gold ring follows: jump |
+| Volley | eight discs of 3.6 m, one every 0.35 s, each where a player stands, 1.6 s | keep moving, or shoot the boulder out of the air (any hit), 35% each | fourteen |
 | Lava rain | a boulder crushed over its head: for 4 s a new drop every 0.15 s, two discs of 1.7 m around every player, 1.3 s each. Every third drop is aimed where they will be if they go straight on | keep moving, look down, dash or turn, 16% each and not twice within 0.4 s; a burst on the Crown while it lifts stops it | 6 s, one every 0.1 s |
 | Shock ring | gold, 1.7 s | jump, 45% | two, 1.3 s apart |
 

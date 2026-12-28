@@ -12,7 +12,7 @@ void vertex() { hgt = VERTEX.y + 0.5; VERTEX.xz *= 1.0 + 0.04 * sin(now * 16.0 +
 void fragment() {
 	float f = abs(dot(normalize(NORMAL), VIEW));
 	vec3 c; float a;
-	if (shell < 0.5) { c = vec3(1.0, 0.90, 0.58) * 1.35; a = smoothstep(0.05, 0.8, f); }
+	if (shell < 0.5) { c = vec3(1.0, 0.84, 0.5) * 0.8; a = smoothstep(0.05, 0.8, f); }
 	else {
 		float n = texture(noise_tex, vec2(UV.x * 2.0 + now * 0.15, hgt * 3.0 - now * 2.6 * flow)).r;
 		c = mix(vec3(1.0, 0.55, 0.12), vec3(1.0, 0.86, 0.42), n) * (shell > 1.5 ? 0.45 : 1.0);
@@ -20,6 +20,6 @@ void fragment() {
 	}
 	a *= mix(1.0, pow(clamp(1.0 - hgt, 0.0, 1.0), 1.5), fade_end);
 	// Looked along from close by, the bar must not fill the view.
-	a *= smoothstep(1.0, 9.0, length(VERTEX));
+	a *= smoothstep(2.0, 30.0, length(VERTEX)) * 0.55;
 	ALBEDO = c * power * a; ALPHA = clamp(a * power, 0.0, 1.0) * 0.6;
 }

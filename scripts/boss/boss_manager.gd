@@ -122,8 +122,8 @@ func ev_resize(uid: int, k: float) -> void:
 
 ## How much of a blow on the Town Hall lands. Host only.
 func hall_blow(amount: float, final: bool) -> float:
-	# The Colossus has eyes for nobody but the crew while one of them stands: no stray blow of its costs the village its hall.
-	if final and colossus and colossus.prey(INF): return 0.0
+	# The Colossus has eyes for nobody but the crew while one of them stands (but for a boulder already on its way): no stray blow of its costs the village its hall.
+	if final and colossus and colossus.prey(INF) and not colossus.sieging(): return 0.0
 	var got := minf(amount, _hall_room); _hall_room -= got
 	return got
 func _hall_tick(dt: float) -> void:

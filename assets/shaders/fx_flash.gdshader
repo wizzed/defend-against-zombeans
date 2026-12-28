@@ -8,6 +8,8 @@ varying vec3 world;
 varying flat vec3 info;
 void vertex() {
 	float age = (now - INSTANCE_CUSTOM.x) / INSTANCE_CUSTOM.z; float s = MODEL_MATRIX[0].x; vec3 o = MODEL_MATRIX[3].xyz;
+	// However big or near the blast, its flash covers no more of the view than this. One right before you used to paint all of it.
+	s = min(s, length(CAMERA_POSITION_WORLD - o) * 0.16);
 	float mode = INSTANCE_CUSTOM.w;
 	float env = mode > 0.5 && mode < 1.5 ? sin(clamp(age, 0.0, 1.0) * 3.1416) : smoothstep(-0.15, 0.12, age) * (1.0 - smoothstep(0.25, 1.0, age));
 	if (age < 0.0 || age >= 1.0) env = 0.0;

@@ -12,6 +12,8 @@ void vertex() {
 	float size = MODEL_MATRIX[0].x * smoothstep(-0.05, 0.22, age) * (1.0 - smoothstep(0.45, 1.0, age)) * (0.8 + age * 0.5);
 	v *= 1.0 + 0.05 * sin(v.x * 4.0 + v.y * 5.0 + INSTANCE_CUSTOM.y * 40.0 + t * 1.5);
 	if (age < 0.0 || age >= 1.0) size = 0.0;
+	// Smoke at the lens hides everything behind it.
+	size *= smoothstep(1.5, 8.0, distance(CAMERA_POSITION_WORLD, o));
 	vec3 w = o + vel * (1.0 - exp(-k * t)) / k + vec3(sin(t + h.x * 6.0), 0.0, cos(t * 0.8 + h.y * 6.0)) * 0.12 * t + v * size;
 	VERTEX = (VIEW_MATRIX * vec4(mix(o + vel * (1.0 - exp(-k * t)) / k, w, clamp((distance(CAMERA_POSITION_WORLD, w) - 0.8) / 1.5, 0.0, 1.0)), 1.0)).xyz; NORMAL = normalize(mat3(VIEW_MATRIX) * n);
 	tone = COLOR.rgb * (0.88 + 0.24 * h.z); hot = INSTANCE_CUSTOM.w * (1.0 - age);

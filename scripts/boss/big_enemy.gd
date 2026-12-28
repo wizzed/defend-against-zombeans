@@ -15,7 +15,7 @@ const ACTS := {
 	&"shock": [3.4, 1.7, 13.0], &"kneel": [7.0, 0.55, 7.0], &"rip": [3.8, 1.7, 8.0], &"rage": [3.6, 1.6, 7.0],
 	&"horn": [4.2, 1.7, 6.0], &"enter": [4.4, 3.0, 9.0], &"windup": [1.4, -1.0, 7.0], &"charge": [4.0, -1.0, 12.0], &"dazed": [2.8, 0.05, 7.0],
 	&"hurl": [2.8, 1.3, 13.0], &"bash": [2.2, 1.2, 14.0], &"smash": [3.0, 1.5, 11.0], &"sweep": [3.4, 1.9, 11.0], &"barrage": [3.4, 1.5, 11.0], &"crack": [3.2, 1.7, 11.0], &"spray": [3.1, 1.7, 9.0], &"spit": [1.9, 0.95, 9.0], &"intro": [3.6, 0.9, 6.0],
-	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"shuffle": [2.3, 1.9, 13.0], &"flourish": [1.5, 0.6, 12.0], &"deal": [2.3, 1.35, 13.0], &"pocket": [2.6, 1.4, 12.0], &"erupt": [3.4, 1.5, 11.0], &"pelt": [5.2, 1.2, 14.0], &"crush": [5.0, 1.7, 13.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
+	&"dive": [1.7, 1.4, 10.0], &"dig": [8.0, -1.0, 9.0], &"emerge": [2.5, 1.6, 14.0], &"juggle": [3.1, 1.6, 12.0], &"shuffle": [2.3, 1.9, 13.0], &"flourish": [1.5, 0.6, 12.0], &"deal": [2.3, 1.35, 13.0], &"pocket": [2.6, 1.4, 12.0], &"leap": [3.4, 2.2, 14.0], &"erupt": [3.4, 1.5, 11.0], &"pelt": [5.2, 1.2, 14.0], &"crush": [5.0, 1.7, 13.0], &"gloat": [9999.0, 1.0, 4.0], &"die": [4.6, 2.7, 6.0]}
 const PART_NAMES: Array[String] = ["Body", "Head", "ArmL", "ArmR", "LegL", "LegR", "ShinL", "ShinR", "KneeL", "KneeR", "ForeL", "ForeR", "Chest", "Heart", "RibL", "RibR", "Eyes", "Crown", "Horn", "Sacs", "Lamp"]
 ## Who carries whom. Art may ship flat; this makes the limbs follow.
 const PARENT := {"Head": "Body", "ArmL": "Body", "ArmR": "Body", "Chest": "Body", "Heart": "Chest", "RibL": "Chest", "RibR": "Chest", "Eyes": "Head", "Crown": "Head", "KneeL": "LegL", "KneeR": "LegR", "ShinL": "LegL", "ShinR": "LegR", "ForeL": "ArmL", "ForeR": "ArmR", "Horn": "Body", "Sacs": "Body", "Lamp": "Head"}
@@ -33,7 +33,7 @@ const BRACE_TIME := 25.0
 static var ENTRY_Z: float:
 	get: return Terrain.DREAD + 2.0
 const ENTRY_WALK := 10.0
-## On foot none of them is ever as fast as a Shambler (3.6), not even in the middle of a step. Painted charges are.
+## On foot none of them but The Colossus is ever as fast as a Shambler (3.6), not even in the middle of a step. Painted charges are.
 const PACE := 3.4
 
 var horde_id := 0
@@ -428,7 +428,7 @@ func take_damage(amount: float, part_name := "", _flags := 0, _src := 0, peer :=
 		if grit > 0.0:
 			var got := minf(amount, maxf(0.0, max_hp / grit - _heat))
 			_heat += got; amount = got + (amount - got) * leak
-	if opened() and not _sunlit: amount *= OPEN
+	if opened() and not _sunlit: amount *= open_mult()
 	if not struck and not final_boss and not sure: amount = _brace(amount)
 	took = amount; hp -= amount
 	dealt["sun" if _sunlit else "hands" if peer > 0 else "base"] += amount
@@ -463,6 +463,7 @@ func scorch(share: float, peer := 0) -> void:
 	_sunlit = true; take_damage(max_hp * share / maxf(hide, 0.1), "", 0, HordeManager.Src.BLAST, peer); _sunlit = false
 
 ## On its knees or seeing stars: hit it now. Every machine knows, the HUD may ask.
+func open_mult() -> float: return OPEN
 func opened() -> bool: return act in [&"kneel", &"dazed"] and busy() and not dead
 
 ## It never dies before it has done its one trick. Hurt enough on the way in, it stops strolling.
@@ -600,6 +601,9 @@ func _tick_act(dt: float) -> void:
 
 func speed() -> float: return base_speed * (1.0 - (_slow_v if _slow_t > 0.0 else 0.0)) * (HURRY if _angry_t > 0.0 and not struck else 1.0)
 func forward() -> Vector3: return -global_basis.z
+## The fastest it ever goes on foot, and how quickly it turns on the way.
+func pace() -> float: return PACE
+func nimble() -> float: return 0.9
 
 func _physics_process(dt: float) -> void:
 	_t += dt
@@ -646,12 +650,12 @@ func turn_to(to: Vector3, dt: float, rate := 1.2) -> float:
 
 ## Heavy things do not glide: they surge off each planted foot.
 func advance(to: Vector3, v: float, dt: float) -> void:
-	var off := turn_to(to, dt, 0.9)
+	var off := turn_to(to, dt, nimble())
 	if off > 1.2: return
 	var surge := 1.0 + 0.45 * sin(_cycle * TAU * 2.0 + 0.6)
 	var d := to - global_position; d.y = 0.0
 	var dir := forward() if d.length() > radius * 2.0 else d.normalized()
-	global_position += dir * minf(minf(v * surge, PACE) * dt, d.length())
+	global_position += dir * minf(minf(v * surge, pace()) * dt, d.length())
 
 func _plant(side: float) -> void:
 	var at := global_position + global_basis.x * side * radius * 0.5 + forward() * _leg * 0.4
@@ -679,7 +683,8 @@ func bump(dt: float, wall_dps: float, other_dps: float) -> bool:
 			else: amount = wall_dps * EVERY
 		if wall and Game.fx: Game.fx.impact(b.center(), Color("#c88a4e"), 6)
 		wreck(b, amount)
-		if not b.dead: _stalled = true
+		# The sun cannot be hurt while it is spared: whoever waited for it to fall stood there for the better part of a minute.
+		if not b.dead and b.data.kind != "dawn": _stalled = true
 	return _stalled
 
 # ---------------------------------------------------------------- what it is after
@@ -996,6 +1001,15 @@ func _pose(a: StringName, u: float) -> void:
 				var turn := fposmod((t - at) / (gap * 2.0) + (0.0 if s < 0.0 else 0.5), 1.0); var up := smoothstep(0.3, 0.92, turn)
 				want("ArmL" if s < 0.0 else "ArmR", Vector3((0.7 + 2.1 * up) * k, 0, s * 0.3 * k)); want("ForeL" if s < 0.0 else "ForeR", Vector3((0.2 + 0.8 * up) * k, 0, 0))
 			want("Body", Vector3(-0.12 * k, 0.22 * sin((t - at) / gap * PI) * k, 0)); want("Head", Vector3(0.1 * k, 0, 0))
+		&"leap":
+			# Down on its haunches, off the ground, and down again with both fists. The model flies, the shadow walks.
+			var u0 := Colossus.CROUCH; var at: float = ACTS[a][1]; var down := ramp(t, 0.0, u0 - 0.15) * (1.0 - ramp(t, u0 - 0.1, u0 + 0.05)); var air := clampf((t - u0) / (at - u0), 0.0, 1.0)
+			var up := ramp(t, u0 - 0.1, u0 + 0.2) * (1.0 - ramp(t, at - 0.15, at + 0.03)); var hit := ramp(t, at - 0.12, at + 0.03) * (1.0 - ramp(t, at + 0.35, act_len))
+			want("Root", Vector3.ZERO, Vector3(0, -_leg * 0.42 * down + sin(air * PI) * height * 0.75 - _leg * 0.4 * hit, 0))
+			want("Body", Vector3(-0.5 * down + 0.3 * up - 0.75 * hit, 0, 0)); want("Head", Vector3(0.35 * down - 0.2 * up + 0.3 * hit, 0, 0))
+			for s: float in [-1.0, 1.0]:
+				want("ArmL" if s < 0.0 else "ArmR", Vector3(-0.8 * down + 2.8 * up + 1.1 * hit, 0, s * 0.35 * up)); want("ForeL" if s < 0.0 else "ForeR", Vector3(0.7 * up, 0, 0))
+				if _thigh > 0.0: _foot["L" if s < 0.0 else "R"] = Vector2(_thigh * 0.45 * s * up, _leg * 0.3 * up)
 		&"erupt":
 			# It holds its belly, leans far back, and out it comes.
 			var at: float = ACTS[a][1]; var up := ramp(t, 0.0, at - 0.25); var hit := ramp(t, at - 0.12, at + 0.12); var back := ramp(t, act_len - 0.8, act_len)

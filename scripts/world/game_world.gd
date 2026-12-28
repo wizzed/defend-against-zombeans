@@ -20,6 +20,7 @@ func _ready() -> void:
 	var h: HUD = load("res://scenes/ui/hud.tscn").instantiate() if ResourceLoader.exists("res://scenes/ui/hud.tscn") else HUD.new()
 	h.name = "HUD"; add_child(h); LoadingScreen.beat("hud")
 	Game.horde.nav.poll(true); LoadingScreen.beat("paths")
+	var lg := RunLog.new(); lg.name = "RunLog"; add_child(lg)
 	GameState.set_phase(GameState.Phase.PLAYING)
 	if Game.flag("bot") and ResourceLoader.exists("res://scripts/tests/bot.gd"): add_child(load("res://scripts/tests/bot.gd").new())  # Not shipped.
 	ready_to_play.emit()
