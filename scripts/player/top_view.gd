@@ -2,7 +2,7 @@ class_name TopView extends Node
 ## Trial (branch test/top-down): the same game seen from above. V switches. Only this machine's camera, controls and aiming change;
 ## friends and the host see a bean that stands, looks and shoots like any other, so both views play together.
 ## The mouse is a pointer on the ground, the bean turns to it, and shots go where it points. No headshots from up here.
-const HIGH := 23.0; const BACK := 13.0; const TILT := -0.92; const FOV := 52.0
+const HIGH := 23.0; const BACK := 9.5; const TILT := -0.92; const FOV := 52.0
 ## A mini-boss close by lifts the view this much of the way to the one below.
 const MINI := 0.45; const MINI_NEAR := 75.0
 ## With the Colossus near: higher than he is, behind the bean as seen from him, tipped up so all of him is in the picture.
@@ -40,13 +40,19 @@ func giant() -> BigEnemy:
 	var c: Colossus = Game.bosses.colossus if Game.bosses else null
 	return c if c and is_instance_valid(c) and not c.dead and c.is_inside_tree() and c.global_position.distance_to(player.global_position) < BIG_NEAR + 25.0 * _big else null
 
-func _mini() -> bool:
-	if Game.bosses == null: return false
-	return Game.bosses.active.any(func(b: BigEnemy) -> bool: return is_instance_valid(b) and not b.dead and b.global_position.distance_to(player.global_position) < MINI_NEAR + 15.0 * _big)
+## The nearest mini-boss close enough to matter.
+func _mini() -> BigEnemy:
+	if Game.bosses == null: return null
+	var best: BigEnemy = null; var near := MINI_NEAR + 15.0 * _big
+	for b: BigEnemy in Game.bosses.active:
+		if not is_instance_valid(b) or b.dead: continue
+		var d := b.global_position.distance_to(player.global_position)
+		if d < near: near = d; best = b
+	return best
 
 ## Every rendered frame: where the camera hangs.
 func frame(at: Vector3, dt: float) -> Transform3D:
-	var c := giant(); _big = move_toward(_big, 1.0 if c else MINI if _mini() else 0.0, dt / 1.6)
+	var c := giant(); var m: BigEnemy = null if c else _mini(); _big = move_toward(_big, 1.0 if c else MINI if m else 0.0, dt / 1.6)
 	var want := _home
 	if c:
 		var d := c.global_position - at; want = atan2(-d.x, -d.z)
@@ -55,9 +61,14 @@ func frame(at: Vector3, dt: float) -> Transform3D:
 	heading += clampf(angle_difference(heading, want), -1.1 * dt, 1.1 * dt)
 	var e := smoothstep(0.0, 1.0, _big); var size := get_viewport().get_visible_rect().size
 	var off := ((player._cursor - size * 0.5) / (size.y * 0.5)).limit_length(1.4) * lerpf(3.5, 9.0, player.weapons.aim)
-	_lead = _lead.lerp(Basis(Vector3.UP, heading) * Vector3(off.x, 0, off.y) * (1.0 - e * 0.7), 1.0 - exp(-6.0 * dt))
+	var lead := Vector3(off.x, 0, off.y) * (1.0 - e * 0.7)
+	# A boss that has run past you, or off to a side, stays in the picture: the view slides his way. Ahead there is room already.
+	if m: var q := Basis(Vector3.UP, -heading) * (m.global_position - at); lead += Vector3(signf(q.x) * clampf(absf(q.x) - 18.0, 0.0, 12.0), 0, clampf(q.z + 1.0, 0.0, 14.0))
+	_lead = _lead.lerp(Basis(Vector3.UP, heading) * lead, 1.0 - exp(-6.0 * dt))
 	var pos := at + _lead + Basis(Vector3.UP, heading) * Vector3(0, lerpf(HIGH, BIG_HIGH, e), lerpf(BACK, BIG_BACK, e))
 	if Game.terrain: pos.y = maxf(pos.y, Game.terrain.height_at(pos.x, pos.z) + 5.0)
+	# Drawn larger than it is, more so from far away. What it bumps into and what hits it stay the same.
+	if body: body.scale = Vector3.ONE * lerpf(1.3, 2.0, e)
 	return Transform3D(Basis.from_euler(Vector3(lerpf(TILT, BIG_TILT, e), heading, 0)), pos)
 func fov() -> float: return lerpf(FOV, BIG_FOV, smoothstep(0.0, 1.0, _big))
 

@@ -185,6 +185,8 @@ func _draw_banner(ci: RID, c: Vector2) -> void:
 	if huge: k *= minf(1.55, (size.x - 480.0) / (w + 124.0)) * (1.0 + 0.015 * sin(t * 9.0))
 	# A wide sign on a big HUD would cover the clock and the front panel.
 	else: k *= minf(1.0, side * 2.0 / (w + 124.0))
+	# Seen from above, zombeans come from right behind it: a smaller sign, further up.
+	if not huge and Game.player and Game.player.from_top(): k *= 0.55; c.y -= 34.0
 	UI.tilt(ci, Transform2D(0.0, Vector2(k, k), 0.0, c * (1.0 - k)))
 	var r := Rect2(c.x - w * 0.5, c.y - 62, w, 124); var dark: bool = col == UI.RED or _banner.get("dark", false); var dk := UI.RED_2 if not dark else col.darkened(0.25) if col != UI.RED else UI.RED
 	# Ribbon tails

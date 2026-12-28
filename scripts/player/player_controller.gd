@@ -624,7 +624,7 @@ func _place_camera(dt: float) -> void:
 	if from_top(): want = top.fov()
 	want = lerpf(want, 55.0, _over)
 	_fov = lerpf(_fov, want, 1.0 - exp(-14.0 * dt)) if dt > 0.0 else want
-	camera.fov = clampf(_fov + _kick_fov, 5.0, 140.0)
+	camera.fov = clampf(_fov + (0.0 if from_top() else _kick_fov), 5.0, 140.0)  # From high up a push on the zoom throws the whole picture about.
 	rig.visible = _over < 0.15 and not dead and not away and not from_top()
 	rig.update(dt)
 
