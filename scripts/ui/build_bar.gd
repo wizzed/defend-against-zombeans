@@ -88,7 +88,7 @@ func click(at: Vector2) -> bool:
 	elif k >= 0 and k < _lists[cat].size(): _pick[cat] = k; _moved.y += 60.0; _apply(); Game.player.picked()
 	return true
 
-## Number row and wheel while in build mode. Returns true when the event was ours.
+## Number row and gamepad while in build mode. Returns true when the event was ours.
 func handle(e: InputEvent) -> bool:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and Game.player.picking and not Pad.active:
 		if not click(e.position): return false
@@ -108,9 +108,8 @@ func handle(e: InputEvent) -> bool:
 			if not Game.player.menu_open(): Game.player.open_menu(); if n == cat: return true
 			select_cat(n); return true
 		if e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER] and Game.player.picking and _looked: Game.player.picked(); return true
-	for a in [["next_item", 1], ["prev_item", -1]]:
-		if e.is_action_pressed(a[0]): step(a[1]); return true
-	return false
+	# The wheel does nothing while building (owner's rule): a stray turn swapped the building in hand.
+	return e.is_action_pressed("next_item") or e.is_action_pressed("prev_item")
 
 func _process(dt: float) -> void:
 	clock += dt
@@ -153,11 +152,10 @@ func _draw() -> void:
 		var fg := UI.INK if l > 0.5 else UI.CREAM
 		UI.cost(ci, Vector2(r.get_center().x, r.end.y - 23), {"usd": usd}, 21, fg, 1)
 		if not ok and not short: Glyphs.draw(ci, "lock", r.position + Vector2(r.size.x - 18, 18), 26, UI.GOLD, 3)
-	# What walks along the shelf stands left and right of the card. The wheel does without in a very large HUD, where the orders need the room.
-	var ch := 46.0 if Pad.active else 32.0
-	if Pad.active or HUD.zoom < 1.1: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev" if Pad.active else "prev_item"), ch, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next" if Pad.active else "next_item"), ch)
+	# What walks along the shelf on a gamepad stands left and right of the card.
+	if Pad.active: UI.keycap(ci, Vector2(cx - 428, y - 336), Settings.key_text("build_prev"), 46.0, 2); UI.keycap(ci, Vector2(cx + 428, y - 336), Settings.key_text("build_next"), 46.0)
 	if shown(): _card(ci, Vector2(cx, y - 246), current())
-	else: _top = y - 330.0; _strip(ci, Vector2(cx, y - 273), "Point at a building to see what it does    [fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Turn the view    ") + "[build_mode] Close")
+	else: _top = y - 330.0; _strip(ci, Vector2(cx, y - 273), "Point at a building to see what it does    [fire] Choose it    " + ("[build_mode] Close" if Pad.active or not Game.player.overhead else "[alt_fire] Close, hold it to turn the view"))
 
 ## What one more of these costs now. Coin prices climb with every copy owned.
 static func price(id: String) -> Dictionary: return Game.build.price(id) if Game.build else DB.building(id).cost
@@ -189,7 +187,7 @@ func _card(ci: RID, at: Vector2, id: String) -> void:
 		if rows[k][1].size() == 1 and String(rows[k][1][0]).length() > 6: UI.text(ci, Vector2(tx + 12, ry), rows[k][1][0], 18, UI.INK, 0, UI.black); continue
 		for l in rows[k][1].size(): UI.text(ci, Vector2(tx + 34 + l * 62, ry), rows[k][1][l], 19 if l > 0 else 21, UI.INK if l == 0 else Color(UI.INK, 0.55), 1, UI.black)
 	# The keys stand on a strip of their own above the card: the card is only about the building.
-	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Choose it    " + ("" if Pad.active or not Game.player.overhead else "Hold [alt_fire] Turn the view    ") + "[build_mode] Close"
+	var keys := _keys(d) if not (Game.player and Game.player.picking) else "[fire] Choose it    " + ("[build_mode] Close" if Pad.active or not Game.player.overhead else "[alt_fire] Close, hold it to turn the view")
 	_strip(ci, Vector2(at.x + _moved.x, r.position.y - 27.0), keys)
 
 static func _keys(d: BuildingData) -> String:
@@ -205,7 +203,7 @@ func _draw_slim(ci: RID, at: Vector2) -> void:
 	# Nothing in hand: only what one can do.
 	if Game.player and Game.player.build_id == "":
 		_top = at.y - 116.0; var c0 := Game.player.chosen()
-		_strip(ci, Vector2(at.x, at.y - 44.0), ("%s    " % c0.data.name + ("Hold and drag to move    " if BuildSystem.can_carry(c0) else "") + "[build_upgrade] Upgrade    Hold [sell] Sell    " if c0 else "Click a building to select it    ") + "Hold [alt_fire] Turn the view    [build_mode] Menu"); return
+		_strip(ci, Vector2(at.x, at.y - 44.0), ("%s    " % c0.data.name + ("Hold and drag to move    " if BuildSystem.can_carry(c0) else "") + "[build_upgrade] Upgrade    Hold [sell] Sell    " if c0 else "Click a building to select it    ") + "[alt_fire] Done, hold it to turn the view    [build_mode] Menu"); return
 	var id := Game.player.build_id if Game.player and Game.player.build_id != "" else current(); var d := DB.building(id); var c := price(id); var fs := 28
 	while fs > 18 and UI.width(d.name, fs, UI.black) > 260.0: fs -= 1
 	var w := 84.0 + UI.width(d.name, fs, UI.black) + 30.0 + UI.cost(ci, Vector2(-900, -900), c, 26, Color.TRANSPARENT) + 24.0

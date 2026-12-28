@@ -40,7 +40,7 @@
 | --- | --- |
 | `WASD` `Shift` `Space` | Move, sprint, jump |
 | Left / right mouse | Fire, aim or alternate fire |
-| `R` `1`-`4` wheel | Reload, switch slot |
+| `R` `1`-`4` wheel | Reload, switch slot (the wheel does nothing while building) |
 | `F` | Siren console, once you stand near it |
 | `B` | Build mode: hold and drag for a row of walls, `R` rotates |
 | `C` `Z` | In build mode: rebuild and repair what was lost, undo |

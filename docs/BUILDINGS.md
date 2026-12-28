@@ -11,7 +11,7 @@ The tables come from `data/buildings.json` through `python tools/docs/building_t
 - **Upgrades** cost what a level 1 costs times 1.4, then 2.6. Gold is the only currency. Every level of a gun reaches, hits or holds more, and looks different.
 - **Copies.** Each kind of tower climbs by itself: from the third one on every copy costs 14% more (12% for Artillery and Lasers, 18% for barracks, 15% for relays and ammo crates, 7% for traps). Walls, gates and flags stay flat. So a tower is never nearly free, and the next kind is always the better buy.
 - **Size.** Models stand at 70% to 85% of the size they were made in (`art` in the data), heights and footprints with them. Walls lose only height, so rows stay closed.
-- **Menu.** B always brings the menu and the pointer, on foot or from above. Picking something puts the menu away and shows the hologram; B brings it back, right click stops building.
+- **Menu.** B always brings the menu and the pointer, on foot or from above. Picking something puts the menu away and shows the hologram; B brings it back. A quick right click empties the hand, and with nothing in hand it leaves the building view; held, it turns the view.
 - **Selling:** hold T, in build mode or with the wrench in hand. It gives 80% back, less what is broken. In Relax Mode the first 15 s give everything back.
 - **Repair** costs 10% of what a building cost for a full bar. The Town Hall is free. While it is being hit, all healing together stays below what a crowd can do to it.
 - **Moving the line** (`G`, canyon): the walls go to the new front and take every gun, barracks, crate, beacon, pylon and trap within 14 m behind them along, for the difference between selling and buying. What does not fit or cannot be paid stays.

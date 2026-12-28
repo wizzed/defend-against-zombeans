@@ -266,7 +266,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead and not picking: _mouse_dirty = true
 
 ## Seen from above, the right button held turns the view around the spot in the middle, and tips it (owner's rule, December 2026).
-## The pointer waits where it was. A quick click with it empties the hand instead, see _right_button().
+## The pointer waits where it was. A quick click with it empties the hand instead, or leaves with an empty one, see _right_button().
 var _warp := Vector2.INF; var turning := false; var _tip_over := 0.0; var _right_at := Vector2.INF; var _right_t := 0.0; var _right_way := 0.0
 func _turn_view(rel: Vector2) -> void:
 	_right_way += rel.length()
@@ -274,7 +274,7 @@ func _turn_view(rel: Vector2) -> void:
 	if not turning: turning = true; _mouse_dirty = true
 	var k := 0.0032 * float(Settings.get_v("sensitivity"))
 	yaw = wrapf(yaw - rel.x * k, -PI, PI); _tip_over = clampf(_tip_over - rel.y * k * (-1.0 if Settings.get_v("invert_y") else 1.0), -0.25, 0.55)
-## True while the button belongs to the view, or when a click has just emptied the hand.
+## True while the button belongs to the view, or when a click has just emptied the hand or left.
 func _right_button(dt: float) -> bool:
 	if _pad_on() or not overhead: turning = false; _right_at = Vector2.INF; return false
 	if just("alt_fire") and _right_at == Vector2.INF: _right_at = _cursor; _right_t = 0.0; _right_way = 0.0
@@ -284,7 +284,9 @@ func _right_button(dt: float) -> bool:
 	var click := not turning and _right_t < 0.35
 	if turning: _cursor = _right_at; _warp = _right_at; _mouse_dirty = true
 	turning = false; _right_at = Vector2.INF
-	if not click or (build_id == "" and _carried == null): return false
+	if not click: return false
+	# Nothing in hand (what the open menu shows is not in hand yet): the click leaves the building view.
+	if _carried == null and (build_id == "" or picking): set_build_mode(false); return true
 	build_id = ""; _carried = null; _run_wait = true; _grip = Vector2.INF; _hide_ghost(); _say(""); Audio.play(&"build_rotate", -6.0, 0.7); return true
 
 ## Mouse look in pixels. Slower when zoomed so tracking feels the same.
@@ -1089,7 +1091,7 @@ func _build_input(dt: float) -> void:
 	if _run_from != Vector3.INF and just("alt_fire"): _run_from = Vector3.INF; _run_wait = true; _right_at = Vector2.INF; Audio.play(&"build_rotate", -6.0, 0.7); return
 	if _right_button(dt): return
 	_orders(dt)
-	# On a mouse the right button turns the view or empties the hand. Only a gamepad leaves with it.
+	# The mouse's right button was handled above, see _right_button().
 	if just("alt_fire") and _pad_on():
 		set_build_mode(false); return
 	# The pointer is on the menu, not on the ground behind it.

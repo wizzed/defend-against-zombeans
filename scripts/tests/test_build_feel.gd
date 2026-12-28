@@ -145,7 +145,11 @@ func _hands() -> void:
 	await point(Vector3(0, 0, 20)); var r := p.build_rot; await key(KEY_R); await steps(2); check(p.build_rot == r + 1, "R turns"); await key(KEY_R); await steps(2); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(walls().size() == 1 and walls()[0].rot % 4 == 2, "a single click keeps the turn"); await point(walls()[0].position); Game.siren.ev_volume(20); await key(KEY_X); await steps(4); check(walls().size() == 1 and Game.siren.volume == 0, "X in build mode stops the Siren and sells nothing"); Game.siren.ev_relaxed(true); await steps(10); check(p._prompt.begins_with("Hold T to sell Wood Wall for $"), "the prompt says how: %s" % p._prompt); await key(KEY_T); await steps(4); check(walls().size() == 1, "a tap of T sells nothing"); await key(KEY_T, 40); await steps(4); check(walls().is_empty(), "T held sells it")
 	await key(KEY_5); await key(KEY_ENTER); await steps(2); check(p.build_id == "watchtower" or DB.building(p.build_id).kind == "turret", "5 is turrets (%s)" % p.build_id); await point(Vector3(9, 0, 21)); mouse(MOUSE_BUTTON_LEFT, true); await steps(3); mouse(MOUSE_BUTTON_LEFT, false); await steps(4); check(b.of_kind("turret").size() == 1, "one click, one turret")
 	await key(KEY_E); await steps(4); check(b.of_kind("turret")[0].level == 2, "E tapped is one level"); await key(KEY_E, 40); await steps(4); check(b.of_kind("turret")[0].level == 3, "E held upgrades what is in view")
-	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(p.overhead and p.build_mode, "right click stays above"); await key(KEY_B); await key(KEY_B); await steps(3); check(not p.overhead and not p.build_mode, "B twice comes down and stops building")
+	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.overhead and not p.build_mode, "nothing in hand: a right click comes down and stops building"); await key(KEY_B); await steps(3); check(p.build_mode, "B builds again"); await key(KEY_B); await steps(3); check(not p.overhead and not p.build_mode, "B closes the menu and stops building")
+	await key(KEY_B); await key(KEY_5); await key(KEY_ENTER); await steps(3); var had := p.build_id; var slot: int = p.weapons.current
+	for w: int in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_DOWN]: mouse(w, true); await steps(1); mouse(w, false); await steps(2)
+	check(had != "" and p.build_id == had and not p.picking and p.weapons.current == slot, "the wheel changes neither the building in hand nor the gun (%s)" % p.build_id)
+	mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(p.build_mode and p.build_id == "", "a right click empties the hand"); mouse(MOUSE_BUTTON_RIGHT, true); await steps(2); mouse(MOUSE_BUTTON_RIGHT, false); await steps(3); check(not p.build_mode, "a second one leaves")
 	p.virtual_input = true
 func key(code: Key, hold := 2) -> void:
 	for d in [true, false]:
@@ -183,6 +187,10 @@ func _carry_one() -> void:
 	p.bot_hold("alt_fire", true); await steps(2); p._turn_view(Vector2(120, 0)); await steps(3); check(p.turning and absf(p.yaw - y0) > 0.1 and p._over_pos.distance_to(c) < 0.01, "the right button held turns the view, and moves nothing (%.2f)" % (p.yaw - y0))
 	p.bot_hold("alt_fire", false); await steps(3); check(not p.turning and p.build_id == "watchtower" and p.build_mode, "let go: the building is still in hand")
 	p.bot_hold("alt_fire", true); await steps(3); p.bot_hold("alt_fire", false); await steps(3); check(p.build_id == "" and p.build_mode and p.overhead and not b.ghost.visible and b.buildings.size() == n, "a quick right click lets go of it, and stays in the building view")
+	p.bot_hold("alt_fire", true); await steps(2); p._turn_view(Vector2(120, 0)); await steps(3); p.bot_hold("alt_fire", false); await steps(3); check(p.build_mode and p.overhead, "turning the view with nothing in hand does not leave")
+	p.bot_hold("alt_fire", true); await steps(3); p.bot_hold("alt_fire", false); await steps(3); check(not p.build_mode and not p.overhead and b.buildings.size() == n, "a quick right click with nothing in hand leaves the building view")
+	p.set_build_mode(true); p.open_menu(); await steps(3); p.bot_hold("alt_fire", true); await steps(3); p.bot_hold("alt_fire", false); await steps(3); check(not p.build_mode and not p.overhead, "and so it does from the open menu")
+	p.set_build_mode(true); p.picked(); p.build_id = ""; await steps(3)
 func _clicks() -> void:
 	p.virtual_input = false; Pad.use(false); if p.build_mode: p.set_build_mode(false)
 	var bar := Game.hud.build_bar; p.teleport(ground(0, 26)); p.yaw = 0.0

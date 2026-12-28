@@ -187,7 +187,7 @@ func now() -> Dictionary:
 			if Economy.bank.usd < price: return _save(price, "%d gold buys a turret." % price)
 			if d == null: return {"g": "cat5", "t": "Build a turret", "key": "build_mode", "d": "It shoots for you. You have the gold."}
 			if d.kind != "turret": return {"g": "cat5", "t": "Pick Turrets", "key": "tab_next" if Pad.active else "5", "d": "They shoot for you."}
-			if not Economy.can_afford(Game.build.price(p.build_id)): return {"g": "cat5", "t": "Pick the Watchtower", "key": "build_prev" if Pad.active else "next_item", "d": "You have the gold for that one."}
+			if not Economy.can_afford(Game.build.price(p.build_id)): return {"g": "cat5", "t": "Pick the Watchtower", "key": "build_prev", "d": "You have the gold for that one."} if Pad.active else {"g": "cat5", "t": "Pick the Watchtower", "d": "You have the gold for that one."}
 			if p.picking: return {"g": "cat5", "t": "Pick the %s" % d.name, "d": "Click it on the shelf."}
 			return {"g": "cat5", "t": "Place your turret", "key": "fire", "d": "Beside the road, where they come." if Terrain.canyon() else "On free ground, near the Town Hall.", "at": _spot + Vector3.UP * 1.2 if _spot != Vector3.INF else Vector3.INF, "far": true}
 		"gun":
