@@ -87,8 +87,8 @@ func _walls() -> void:
 	var gap := 0.0
 	for k in 3: gap = maxf(gap, absf(row[k + 1].position.x - row[k].position.x - 4.0))
 	check(gap < 0.001 and h.nav.leap[row[0].cells[0]] == 1, "no gaps, level 1 leapable")
-	var corner := put("wood_wall", Vector3(7.1, 0, 22.2), 2)
-	check(corner != null and absf(corner.position.x - corner.data.size.y * 0.5 - (row[3].position.x + 2.0)) < 0.01, "90 degree corner is flush %s" % (corner.position if corner else Vector3.ZERO))
+	var corner := put("wood_wall", Vector3(6.7, 0, 22.2), 2)
+	check(corner != null and (corner.position - BuildSystem.wall_arm(2)).distance_to(row[3].position + BuildSystem.wall_arm(0)) < 0.01, "a 90 degree corner shares its end point %s" % (corner.position if corner else Vector3.ZERO))
 	check(put("wood_wall", row[1].position) == null, "no wall inside a wall")
 	# Diagonal: hook onto the left end and run outwards, then come back to straight.
 	var d1 := put("wood_wall", row[0].position + Vector3(-3.4, 0, -1.6), 3)
@@ -104,7 +104,7 @@ func _walls() -> void:
 	# No holes: flood fill from outside must not get in through the joints.
 	var ok := true
 	for w: Building in [d1, d2]:
-		for t in 21:
+		for t in range(1, 20):
 			var q := w.position + BuildSystem.wall_arm(3) * (t / 10.0 - 1.0)
 			if h.nav.block[FlowField.cell_of(q.x, q.z)] == 0: ok = false
 	check(ok, "diagonal center line is fully blocked")

@@ -21,6 +21,8 @@ func _pickets() -> void:
 	var put := func(x: float, z: float, yaw: float) -> void:
 		# The road stays open, and a post here and there has seen better days.
 		if t == null or t.path_dist(x, z) < 4.5 or not Terrain.inside(x, z, 0.8): return
+		# Where a real one stands, this one has done its job.
+		for w in sys.in_radius(Vector3(x, 0, z), 3.4): if BuildSystem.is_wall(w.data) and w.edge_distance(Vector3(x, 0, z)) < 1.3: return
 		var worn := posmod(hash(Vector2i(roundi(x * 3.0), roundi(z * 3.0))), 100)
 		rows[1 if worn < 18 else 0].append(Transform3D(Basis(Vector3.UP, yaw + (worn % 7 - 3) * 0.012), Vector3(x, t.height_at(x, z), z)))
 	if Terrain.canyon():
@@ -37,8 +39,15 @@ func _pickets() -> void:
 		_fence[k].multimesh.instance_count = rows[k].size()
 		for i in rows[k].size(): _fence[k].multimesh.set_instance_transform(i, rows[k][i])
 
+## A wall came or went: the pickets beside it go or come back, once for a whole row.
+var _due := false
+func _wall_changed(b: Building) -> void:
+	if _due or _fence.is_empty() or not BuildSystem.is_wall(b.data) or absf(sys.border_distance(b.position)) > 5.0: return
+	_due = true; (func() -> void: _due = false; _pickets()).call_deferred()
+
 func _ready() -> void:
 	mat.shader = SHADER
+	sys.built.connect(_wall_changed); sys.removed.connect(func(b: Building, _destroyed: bool) -> void: _wall_changed(b))
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 4.0

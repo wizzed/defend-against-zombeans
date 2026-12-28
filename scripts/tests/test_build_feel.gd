@@ -90,7 +90,8 @@ func _poor() -> void:
 	await sweep(); rich(); var st1 := int(DB.building("steel_wall").cost.usd); Economy.bank.usd = st1 * 2 + 9; var was := purse(); await pull("steel_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().size() == 2 and same(spent(was), {"usd": st1 * 2}), "gold for 2 is 2 steel walls: %s" % spent(was))
 	await sweep(); Economy.bank = {"usd": 20}; await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().is_empty() and Economy.bank.usd == 20, "no money, no walls")
 	# Something is in the way half way along.
-	rich(); b.place_free("watchtower", ground(1, z)); await steps(2); was = purse(); await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); var n := walls().size(); check(n > 4 and n < 8 and same(spent(was), {"usd": 25 * n}), "a tower in the way: %d walls, %s" % [n, spent(was)])
+	rich(); b.place_free("barracks", ground(1, z)); await steps(2); was = purse(); await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); var n := walls().size(); check(n > 4 and n < 8 and same(spent(was), {"usd": 25 * n}), "a camp in the way: %d walls, %s" % [n, spent(was)])
+	await sweep(); b.place_free("watchtower", ground(1, z + 1)); await steps(2); was = purse(); await pull("wood_wall", Vector3(-14, 0, z), Vector3(15, 0, z)); check(walls().size() == 8 and b.of_kind("turret").size() == 1, "in front of a tower the row goes on (%d walls)" % walls().size())
 	# Nobody can order what the preview would refuse.
 	await sweep(); was = purse()
 	cmd(&"build", &"cmd_place_run", ["wood_wall", Vector3(0, 0, -400), 0, 0, 5]); cmd(&"build", &"cmd_place_run", ["wood_wall", Vector3(NAN, 0, 0), 0, 0, 5]); cmd(&"build", &"cmd_place_run", ["gatling", ground(0, 20), 0, 0, 5]); cmd(&"build", &"cmd_place_run", ["town_hall", ground(0, 20), 0, 0, 1]); cmd(&"build", &"cmd_place_run", ["nonsense", ground(0, 20), 0, 0, 1])
@@ -101,7 +102,7 @@ func _snap() -> void:
 	if Terrain.canyon():
 		var bad := []
 		for dz: float in [-2.5, -1.0, 0.0, 1.0, 2.5]: var m := pl.magnet(ground(5.3, z + dz), "wood_wall", 0); if m.z != z: bad.append([dz, m.z])
-		check(bad.is_empty() and z >= b.front() + 0.99 and z < b.front() + 3.1, "within 2.5 m a wall jumps onto the front line at %.0f (border %.0f) %s" % [z, b.front(), bad])
+		check(bad.is_empty() and z >= b.front() - 0.03 and z < b.front() + 2.1, "within 2.5 m a wall jumps onto the front line at %.0f (border %.0f) %s" % [z, b.front(), bad])
 		check(pl.magnet(ground(5, z + 6.0), "wood_wall", 0).z != z, "6 m behind it stays where you point")
 	var a := b.place_free("wood_wall", ground(-18, 18)); var bad2 := []
 	for off: Vector3 in [Vector3(5.6, 0, 0.9), Vector3(4.2, 0, 1.4), Vector3(2.9, 0, -0.8), Vector3(-5.6, 0, 0.5)]:

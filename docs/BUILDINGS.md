@@ -14,6 +14,7 @@ The tables come from `data/buildings.json` through `python tools/docs/building_t
 - **Menu.** B always brings the menu and the pointer, on foot or from above. Picking something puts the menu away and shows the hologram; B brings it back. A quick right click empties the hand, and with nothing in hand it leaves the building view; held, it turns the view.
 - **Selling:** hold T, in build mode or with the wrench in hand. It gives 80% back, less what is broken. In Relax Mode the first 15 s give everything back.
 - **Repair** costs 10% of what a building cost for a full bar. The Town Hall is free. While it is being hit, all healing together stays below what a crowd can do to it.
+- **Fences and walls stand on the line** between two squares, not in the middle of one, so one fits right in front of a tower, or on any side of it. Zombeans stop at the fence and have to break it before they reach what is behind. Walls from older saves stay where they were.
 - **Moving the line** (`G`, canyon): the walls go to the new front and take every gun, barracks, crate, beacon, pylon and trap within 14 m behind them along, for the difference between selling and buying. What does not fit or cannot be paid stays.
 
 ## Town and economy
@@ -39,7 +40,7 @@ The tables come from `data/buildings.json` through `python tools/docs/building_t
 | **Master Siren** | 3 x 3 m | free | none | 99,999 | Louder means more zombeans, and more coins. |
 | **Satellite Relay Siren** | 2 x 2 m | $2,740 | $3,836<br>$7,124 | 600 / 1,100 / 1,800 | Lures some of them here. Kills in its ring pay more. |
 | **Acoustic Amplifier** | 2 x 2 m | $8,950 | none | 500 | Next to a Siren: louder, and more coins. |
-| **Baffle / Hush Wall** | 4 x 2 m | $90 | $126<br>$234 | 700 / 1,300 / 2,200 | Zombeans walk around it. |
+| **Baffle / Hush Wall** | 4 x 0.8 m | $90 | $126<br>$234 | 700 / 1,300 / 2,200 | Zombeans walk around it. |
 <!-- /table -->
 
 The Master Siren:
@@ -72,10 +73,10 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 <!-- table:4 -->
 | Building | Size | Height | Cost | Upgrades | HP | What it does |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Wood Wall** | 4 x 2 m | 0.77 m / 1.68 m / 1.96 m | $25 | $35<br>$65 | 380 / 760 / 1,300 | Cheap and quick. |
-| **Reinforced Gate** | 4 x 2 m | 2.1 m | $115 | $161<br>$299 | 600 / 1,200 / 2,000 | Opens for friends, never for zombeans. |
-| **Steel Bunker Wall** | 4 x 2 m | 2.1 m | $240 | $336<br>$624 | 1,500 / 3,000 / 5,000 | Tough. Acid does nothing to it. |
-| **Titan Bastion Wall** | 4 x 2 m | 3.15 m | $1,380 | $1,932<br>$3,588 | 4,500 / 9,000 / 16,000 | The toughest wall. Low guns can't shoot over it. |
+| **Wood Wall** | 4 x 0.8 m | 0.77 m / 1.68 m / 1.96 m | $25 | $35<br>$65 | 380 / 760 / 1,300 | Cheap and quick. |
+| **Reinforced Gate** | 4 x 0.8 m | 2.1 m | $115 | $161<br>$299 | 600 / 1,200 / 2,000 | Opens for friends, never for zombeans. |
+| **Steel Bunker Wall** | 4 x 0.8 m | 2.1 m | $240 | $336<br>$624 | 1,500 / 3,000 / 5,000 | Tough. Acid does nothing to it. |
+| **Titan Bastion Wall** | 4 x 0.8 m | 3.15 m | $1,380 | $1,932<br>$3,588 | 4,500 / 9,000 / 16,000 | The toughest wall. Low guns can't shoot over it. |
 | **Lookout Platform** | 4 x 4 m | 5 m | $220 | $308<br>$572 | 900 / 1,700 / 3,000 | Walk into a ladder to climb up and shoot over your turrets. |
 | **Spike Strip** | 4 x 4 m | 0.4 m | $60 | $84<br>$156 | 350 / 600 / 900 | 16 / 22 / 30 damage a second, 16 bodies at once; up to 6 m outside the base; 1 HP gone per kill; Hurts everyone who stands on it. |
 | **Tar Pit** | 4 x 4 m | 0.2 m | $240 | $336<br>$624 | 450 / 700 / 1,000 | slows 50% / 58% / 66%; up to 6 m outside the base; 0.3 HP gone per kill; Slows them. Fire burns twice as hot here. |

@@ -234,8 +234,8 @@ func lures() -> Array[Dictionary]: return passives.lures()
 
 static func is_wall(d: BuildingData) -> bool: return d.kind == "wall" or d.kind == "gate"
 
-## 2 m grid, tuned so footprint edges land on nav cell edges. Straight walls therefore chain and
-## make flush corners by themselves. Diagonal walls span a 3x3 m step instead, and hook onto the
+## 2 m grid. Straight walls stand on the line between two squares, so one fits right in front of a tower; their ends meet on the
+## corners of the squares, so they chain and make corners by themselves. Diagonal walls span a 3x3 m step instead, and hook onto the
 ## end of a nearby wall; straight walls hook back onto a diagonal the same way.
 func snap(pos: Vector3, id: String, rot: int) -> Vector3:
 	var d := DB.building(id)
@@ -272,7 +272,19 @@ static func _grid_snap(pos: Vector3, d: BuildingData, rot: int) -> Vector3:
 	var w := int(ceilf(d.size.x * 0.5)); var l := int(ceilf(d.size.y * 0.5))
 	if rot % 4 == 2: var t := w; w = l; l = t
 	var ox := float(w & 1); var oz := float(l & 1)
+	if is_wall(d):
+		if rot % 4 == 2: ox = 0.0
+		else: oz = 0.0
 	return Vector3(roundf((pos.x - ox) * 0.5) * 2.0 + ox, 0, roundf((pos.z - oz) * 0.5) * 2.0 + oz)
+
+## Which way the village lies from a straight wall on the line between two squares. ZERO: it is diagonal or stands inside a square,
+## as every wall did before.
+static func inward(at: Vector3, rot: int) -> Vector3:
+	if rot & 1: return Vector3.ZERO
+	var v := at.z if rot % 4 == 0 else at.x
+	if absf(v - roundf(v * 0.5) * 2.0) > 0.3: return Vector3.ZERO
+	if rot % 4 == 0: return Vector3(0, 0, 1.0 if Terrain.canyon() or at.z < 0.0 else -1.0)
+	return Vector3(-1.0 if at.x > 0.0 else 1.0, 0, 0)
 
 ## Diagonal, or straight but hooked off the grid by a diagonal neighbour.
 static func _angled(at: Vector3, d: BuildingData, rot: int) -> bool:
@@ -429,7 +441,8 @@ func _overlap(d: BuildingData, pos: Vector3, rot: int, skip := {}) -> Building:
 	var wall := is_wall(d); var angled := wall and _angled(pos, d, rot)
 	for b in in_radius(pos, d.size.length() * 0.5 + REACH):
 		if skip.has(b.uid): continue
-		var slack := 0.1
+		# A wall on the line reaches a little into the squares on both sides, and two of them share the corner they meet on.
+		var slack := 0.45 if wall != is_wall(b.data) or (wall and (rot - b.rot) % 4 != 0) else 0.1
 		if wall and is_wall(b.data) and (angled or _angled(b.position, b.data, b.rot)):
 			# Walls meeting at an angle bite into each other at the joint. That is what seals it.
 			if (rot - b.rot) % 4 != 0:
@@ -808,7 +821,7 @@ func _create(uid: int, id: String, pos: Vector3, rot: int, peer: int) -> Buildin
 	b.name = "%s_%d" % [id, uid]
 	b.uid = uid; b.data = d; b.rot = rot; b.owner_peer = peer; b.placed_at = GameState.run_time
 	b.hp = b.max_hp(); b.position = pos; b.rotation.y = rot * PI * 0.25
-	b.cells = _cells_of(b, pos); _seat(b)
+	b.cells = _cells_of(b, pos); b.lip = _lip_of(b, pos); _seat(b)
 	buildings[uid] = b
 	of_kind(d.kind).append(b); _awake.erase(d.kind)
 	_counts[id] = count(id) + 1
@@ -836,8 +849,13 @@ func _forget(b: Building) -> void:
 	passives.gone(b)
 
 ## The nav cells a building stands on. A wall that ends one cell short of the cliff closes that cell too: nobody squeezes by.
-static func _cells_of(b: Building, at: Vector3) -> PackedInt32Array:
-	var out := FlowField.rect_cells(at, b.data.size, b.yaw())
+## A wall on the line closes the squares behind it, so whoever comes stops right at it. In front of it lies its lip.
+static func _cells_of(b: Building, at: Vector3) -> PackedInt32Array: return _row_of(b, at + inward(at, b.rot) if is_wall(b.data) else at)
+static func _lip_of(b: Building, at: Vector3) -> PackedInt32Array:
+	var way := inward(at, b.rot) if is_wall(b.data) else Vector3.ZERO
+	return _row_of(b, at - way) if way != Vector3.ZERO else PackedInt32Array()
+static func _row_of(b: Building, at: Vector3) -> PackedInt32Array:
+	var out := FlowField.rect_cells(at, Vector2(b.data.size.x, 2.0) if is_wall(b.data) else b.data.size, b.yaw())
 	if not Terrain.canyon() or not is_wall(b.data): return out
 	for c in out.duplicate():
 		var way := 1 if FlowField.cell_pos(c).x > 0.0 else -1
@@ -852,7 +870,7 @@ func _lift(b: Building) -> void:
 	removed.emit(b, false)
 func _land(b: Building, at: Vector3) -> void:
 	b.position = at; _seat(b)
-	b.cells = _cells_of(b, at)
+	b.cells = _cells_of(b, at); b.lip = _lip_of(b, at)
 	var g := _bc(at.z) * BN + _bc(at.x)
 	if _grid[g] == null: _grid[g] = []
 	_grid[g].append(b)
@@ -978,7 +996,7 @@ func _make_body(b: Building) -> void:
 	# A little inside the model, and never so wide that nobody fits between two that stand side by side. Walls leave no gap.
 	if not is_wall(b.data) and b.data.kind != "gate" and b.data.id != "mega_grinder": size.x = _slim(size.x, b.data.art.x); size.z = _slim(size.z, b.data.art.z)
 	if b.data.id == "mega_grinder": sides = [-b.data.size.x * 0.375, b.data.size.x * 0.375]; size.x = b.data.size.x * 0.25
-	elif is_wall(b.data): size.z = minf(size.z, 1.6)
+	elif is_wall(b.data): size.z = b.data.size.y
 	var key := "%s_%d" % [b.data.id, b.level]
 	if not _bodies.has(key):
 		var s := BoxShape3D.new(); s.size = size
@@ -1034,20 +1052,21 @@ func _nav_add(b: Building) -> void:
 		for c in b.cells:
 			var o: PackedInt32Array = _occ.get(c, PackedInt32Array())
 			o.append(b.uid); _occ[c] = o
-		_sync_cells(b.cells)
+		if not b.lip.is_empty(): _lips_change(b, true)
+		_sync_cells(b.cells + b.lip)
 
 ## Marks the cells around it, or takes the marks away and lets the neighbors have theirs back. Not the Town Hall: whoever is after
 ## a player leaves it alone, so staying on your feet and drawing them off still saves the village.
-func _beside(b: Building, on := true) -> void:
+func _beside(b: Building, on := true, refill := true) -> void:
 	if not b.blocks() or b.data.kind in ["siren", "wall", "gate", "core"]: return
 	var nav := _nav(); var n := FlowField.N; var lost := false
 	for c in b.cells: for dz in range(-1, 2): for dx in range(-1, 2):
 		var k: int = c + dz * n + dx
 		if k < 0 or k >= n * n: continue
 		if on:
-			if nav.beside[k] == 0: nav.beside[k] = b.uid
+			if nav.beside[k] == 0 and not _fenced(k, _spot_of(c)): nav.beside[k] = b.uid
 		elif nav.beside[k] == b.uid: nav.beside[k] = 0; lost = true
-	if not lost: return
+	if not lost or not refill: return
 	for uid: int in buildings:
 		var o: Building = buildings[uid]
 		if o != b and not o.dead and o.position.distance_squared_to(b.position) < 400.0: _beside(o)
@@ -1069,7 +1088,31 @@ func _nav_remove(b: Building) -> void:
 			if i >= 0: o.remove_at(i)
 			if o.is_empty(): _occ.erase(c)
 			else: _occ[c] = o
-		_sync_cells(b.cells)
+		if not b.lip.is_empty(): _lips_change(b, false)
+		_sync_cells(b.cells + b.lip)
+
+## In front of a wall: cell -> {uid: which side the wall is on}. Going through costs the time to chew it, and who stands there
+## stops at it (FlowField.lip) and cannot reach what is behind it.
+var _lips := {}
+func _lips_change(b: Building, on: bool) -> void:
+	var nav := _nav(); var way := inward(b.position, b.rot); var bit := 1 if way.z > 0.0 else 2 if way.z < 0.0 else 4 if way.x > 0.0 else 8
+	for c in b.lip:
+		var here: Dictionary = _lips.get_or_add(c, {})
+		if on: here[b.uid] = bit
+		else: here.erase(b.uid)
+		var all := 0
+		for u: int in here: all |= int(here[u])
+		nav.lip[c] = all
+		if here.is_empty(): _lips.erase(c)
+	# What stands behind it is out of reach now, or within reach again.
+	for o in in_radius(b.position, 7.0): if o != b and not o.dead and not is_wall(o.data): _beside(o, false, false); _beside(o)
+static func _spot_of(c: int) -> Vector3: var q := FlowField.cell_pos(c); return Vector3(q.x, 0, q.y)
+## Is there a wall between somebody in this cell and that spot?
+func _fenced(c: int, at: Vector3) -> bool:
+	var bits := _nav().lip[c]
+	if bits == 0: return false
+	var q := FlowField.cell_pos(c)
+	return (bits & 1 and at.z > q.y + 1.0) or (bits & 2 and at.z < q.y - 1.0) or (bits & 4 and at.x > q.x + 1.0) or (bits & 8 and at.x < q.x - 1.0)
 
 static func _slow_of(b: Building) -> float: return float(b.data.lv("slows", b.level, b.data.p("slow", 0.0)))
 
@@ -1092,7 +1135,15 @@ func _sync_cells(list: PackedInt32Array) -> void:
 		for u: int in _occ.get(c, PackedInt32Array()):
 			var b := buildings[u]
 			if b.chew() > chew: chew = b.chew(); who = u; leap = 1 if b.leapable() else 0
+		# A wall on the line in front goes first. Its own cost lies on the lip, and nobody leaps into a tower.
+		for u: int in _occ.get(c, PackedInt32Array()):
+			var b := buildings[u]
+			if b.lip.is_empty(): continue
+			who = u; leap = 1 if b.leapable() and _occ[c].size() == 1 else 0; chew = 0.0
+			for v: int in _occ[c]: if buildings[v].lip.is_empty(): chew = maxf(chew, buildings[v].chew())
+			break
 		var want: float = chew + _hush.get(c, 0.0)
+		for u: int in _lips.get(c, {}): want += buildings[u].chew()
 		# Building here removed the scenery for good, so its cost goes too.
 		if who != 0 or nav.block[c] != 0: nav.extra[c] = want
 		else: nav.extra[c] = maxf(0.0, nav.extra[c] + want - _put.get(c, 0.0))

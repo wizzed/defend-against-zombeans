@@ -43,8 +43,8 @@ func lost_rows() -> Array: return lost.map(func(l: Dictionary) -> Array: return 
 ## Runs are for things that make sense in a row.
 static func can_run(d: BuildingData) -> bool: return d != null and (d.kind == "wall" or d.kind == "gate" or (d.kind == "hazard" and d.size.x <= 4.0))
 
-## Where a straight wall stands on the canyon's front line: just inside it, on the 2 m grid.
-func line_z() -> float: return ceilf(sys.front() * 0.5 - 0.01) * 2.0 + 1.0
+## Where a straight wall stands on the canyon's front line: on the first line of the 2 m grid that is ours.
+func line_z() -> float: return ceilf(sys.front() * 0.5 - 0.01) * 2.0
 
 static func add(sum: Dictionary, cost: Dictionary, sgn := 1) -> void:
 	for k in cost: sum[k] = int(sum.get(k, 0)) + int(cost[k]) * sgn
@@ -79,7 +79,8 @@ func magnet(pos: Vector3, id: String, rot: int) -> Vector3:
 		if (b.rot - rot) % 4 == 0: spots = [o + along * 4.0, o - along * 4.0]
 		else:
 			for s: float in [-1.0, 1.0]:
-				for t: float in [-1.0, 1.0]: spots.append(o + along * 3.0 * s + side * t); spots.append(o + along * s + side * 3.0 * t)
+				for t: float in [-1.0, 1.0]: spots.append(o + along * 2.0 * s + side * 2.0 * t)
+			for t: float in [-1.0, 1.0]: spots.append(o + side * 2.0 * t)
 		for c in spots:
 			var far := c.distance_to(flat)
 			if far < bd and (not on_line or absf(c.z - at.z) < 0.1) and sys._overlap(d, sys._ground(c), rot) == null: bd = far; best = c

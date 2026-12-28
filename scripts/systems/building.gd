@@ -13,6 +13,8 @@ var paid_usd := -1
 ## GameState.run_time when placed.
 var placed_at := 0.0
 var cells := PackedInt32Array()
+## A wall on the line between two squares: the cells in front of it. Empty for everything else.
+var lip := PackedInt32Array()
 var model: Node3D
 
 var dead := false

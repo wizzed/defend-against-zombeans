@@ -31,7 +31,7 @@ func poll(nav: FlowField, at: PackedInt32Array, dt: float, blocking := false) ->
 	if _task >= 0 or at.is_empty() or (_wait > 0.0 and not blocking): return
 	if at == _was and nav.version == _was_nav and not blocking: return
 	_was = at.duplicate(); _was_nav = nav.version; _wait = EVERY
-	_task = WorkerThreadPool.add_task(_solve.bind(nav.extra.duplicate(), nav.block.duplicate(), _was))
+	_task = WorkerThreadPool.add_task(_solve.bind(nav.extra.duplicate(), nav.block.duplicate(), nav.lip.duplicate(), _was))
 	if blocking: _take()
 
 func _take() -> void:
@@ -41,7 +41,7 @@ func _take() -> void:
 func finish() -> void:
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1
 
-func _solve(cost: PackedFloat32Array, block: PackedInt32Array, src: PackedInt32Array) -> void:
+func _solve(cost: PackedFloat32Array, block: PackedInt32Array, lip: PackedByteArray, src: PackedInt32Array) -> void:
 	var t0 := Time.get_ticks_usec()
 	var edge := Land.edge; var N := FlowField.N
 	var d := PackedFloat32Array(); d.resize(N * N); d.fill(FAR)
@@ -75,7 +75,7 @@ func _solve(cost: PackedFloat32Array, block: PackedInt32Array, src: PackedInt32A
 				var v := c + o
 				if done[v] != 0: continue
 				var a := minf(d[v - 1], d[v + 1]); var b := minf(d[v - N], d[v + N])
-				var f := 1.0 + minf(cost[v] * (CHEW if block[v] > 0 else 1.0), 100.0)
+				var f := 1.0 + minf(cost[v] * (CHEW if block[v] > 0 or lip[v] > 0 else 1.0), 100.0)
 				var nd: float; var df := absf(a - b)
 				if df >= f: nd = minf(a, b) + f
 				else: nd = (a + b + sqrt(2.0 * f * f - df * df)) * 0.5

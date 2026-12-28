@@ -228,13 +228,13 @@ func _walls() -> void:
 func ring(id: String, lap: int) -> void:
 	rich(); p.teleport(ground(0, -6)); await steps(3)
 	var made := 0; var tried := 0
-	# Octagon: four straight runs of three and four diagonal runs of five.
+	# Octagon: four straight runs of three and four diagonal runs of four.
 	for side in 4:
 		var q := Basis(Vector3.UP, -side * PI * 0.5)
 		for k in 3:
-			tried += 1; if put(id, q * Vector3(-4 + k * 4, 0, -21), side * 2) : made += 1
-		for k in 5:
-			tried += 1; if put(id, q * Vector3(7.5 + k * 3, 0, -19.5 + k * 3), side * 2 + 7): made += 1
+			tried += 1; if put(id, q * Vector3(-4 + k * 4, 0, -18), side * 2) : made += 1
+		for k in 4:
+			tried += 1; if put(id, q * Vector3(7.5 + k * 3, 0, -16.5 + k * 3), side * 2 + 7): made += 1
 	h.nav.poll(true); h.nav.poll(true)
 	var leak := flood()
 	check(leak == "", "%s octagon (%d of %d pieces) is tight %s" % [id, made, tried, leak])

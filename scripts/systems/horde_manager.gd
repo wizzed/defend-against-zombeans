@@ -1019,6 +1019,8 @@ func _lay_near() -> void:
 			for x in range(maxi(cx - 2, 0), mini(cx + 3, HN)):
 				var k := z * HN + x; var mx := x * HCELL - HALF + 4.0; var mz := z * HCELL - HALF + 4.0; var d := (q.x - mx) * (q.x - mx) + (q.z - mz) * (q.z - mz)
 				if d < NEAR * NEAR and (_near_x[k] == INF or d < (_near_x[k] - mx) * (_near_x[k] - mx) + (_near_z[k] - mz) * (_near_z[k] - mz)): _near_x[k] = q.x; _near_z[k] = q.z
+	# From in front of a wall they reach the wall, not what is behind it.
+	for k: String in ["wall", "gate"]: for b: Building in Game.build.of_kind(k): if not b.dead: for c in b.lip: _claw[c] = b.uid
 
 ## Where bodies are solid, by 2 m cell: in the base, four metres around it, and around every player. Out in the open a big horde
 ## would only jam, and nobody is there to see it.
@@ -1060,7 +1062,7 @@ func _sim(j: int) -> void:
 	var HN := HordeManager.HN; @warning_ignore("shadowed_variable")
 	var HALF := HordeManager.HALF; var west := Land.west; var east := Land.east
 	var l := lists[t]; var cruise := _cruise; var beat := _beat
-	var block := nav.block; var floors := nav.floors; var beside := nav.beside; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
+	var block := nav.block; var lip := nav.lip; var floors := nav.floors; var beside := nav.beside; var dirx := nav.dirx; var dirz := nav.dirz; var hz_d := nav.haz_dps; var hz_s := nav.haz_slow; var tar := nav.tar
 	var mad := fury / (1.0 + rage); var mine := bossed; var called := drive; var even := steady
 	var hmap := nav.height; var border := nav.border; var leap := nav.leap; var dens := _dens
 	var dead := PackedInt32Array(); var atk := PackedInt32Array()
@@ -1092,7 +1094,7 @@ func _sim(j: int) -> void:
 				nx += vx[i] * DT; nz += vz[i] * DT
 				if fixing: nx += _net_ex[i] * 0.14; nz += _net_ez[i] * 0.14
 				var to_c := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
-				if block[to_c] == 0 and floors[to_c] == 0 and hz_d[to_c] == 0.0 and hz_s[to_c] == 0.0:
+				if block[to_c] == 0 and lip[to_c] == 0 and floors[to_c] == 0 and hz_d[to_c] == 0.0 and hz_s[to_c] == 0.0:
 					steer = false
 					if fixing: _net_ex[i] *= 0.86; _net_ez[i] *= 0.86
 					px[i] = nx; pz[i] = nz; cell[i] = to_c
@@ -1239,11 +1241,20 @@ func _sim(j: int) -> void:
 			if canyon: var row := int((nz + HALF) * 0.5); nx = clampf(x + mx, maxf(west[row], west[row + 1]) + 1.5, minf(east[row], east[row + 1]) - 1.5)
 			else: nx = clampf(x + mx, -wide, wide)
 			var nc := int((nz + HALF) * 0.5) * N + int((nx + HALF) * 0.5)
-			var bl := block[nc]
+			var bl := block[nc]; var into_c := nc
+			# A wall on the line: they stop where it begins, not where its middle is.
+			if bl == 0 and lip[nc] > 0:
+				var side := lip[nc]; var pad: float = minf(girth * scl[i] * 0.6 + 0.4, 0.95)
+				var kx := fposmod(nx, 2.0); var kz := fposmod(nz, 2.0)
+				if side & 1 and nz > z and kz > 2.0 - pad: into_c = nc + N
+				elif side & 2 and nz < z and kz < pad: into_c = nc - N
+				elif side & 4 and nx > x and kx > 2.0 - pad: into_c = nc + 1
+				elif side & 8 and nx < x and kx < pad: into_c = nc - 1
+				bl = block[into_c]
 			if bl > 0:
 				if nohaz:
 					if block[c] == 0: nx = x; nz = z; nc = c; ux = -ux * 0.5; uz = -uz * 0.5
-				elif variant[i] == 1 and leap[nc] == 1: hop[i] = minf(hop[i] + 0.35, 2.0)
+				elif variant[i] == 1 and leap[into_c] == 1: hop[i] = minf(hop[i] + 0.35, 2.0)
 				else:
 					# The way goes on beside this: slip along instead of chewing. Only when it leads through do they tear it down.
 					var way := c

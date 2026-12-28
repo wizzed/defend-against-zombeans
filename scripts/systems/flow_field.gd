@@ -12,6 +12,8 @@ const FAR := 1e6
 var block := PackedInt32Array()
 ## 1 where a Wall-Leaper may vault the blocker.
 var leap := PackedByteArray()
+## Right in front of a wall on the line: where it is, 1 +z, 2 -z, 4 +x, 8 -x. 0 anywhere else.
+var lip := PackedByteArray()
 var extra := PackedFloat32Array()
 ## Hazards, summed per cell: damage per second, and slow 0..0.9.
 var haz_dps := PackedFloat32Array()
@@ -40,7 +42,7 @@ func _init() -> void:
 	Land.lay_out()
 	for a in [extra, haz_dps, haz_slow, height, dirx, dirz, dist]:
 		a.resize(N * N); a.fill(0.0)
-	block.resize(N * N); leap.resize(N * N); border.resize(N * N); tar.resize(N * N); floors.resize(N * N); beside.resize(N * N)
+	block.resize(N * N); lip.resize(N * N); leap.resize(N * N); border.resize(N * N); tar.resize(N * N); floors.resize(N * N); beside.resize(N * N)
 
 static func cell_of(x: float, z: float) -> int:
 	return clampi(int((z + HALF) * 0.5), 1, N - 2) * N + clampi(int((x + HALF) * 0.5), 1, N - 2)
