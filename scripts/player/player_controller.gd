@@ -1019,8 +1019,11 @@ func _carry_input() -> bool:
 		if _carried == null: return true
 	if _carried == null:
 		if not just("fire") or _run_from != Vector3.INF: return false
+		# With a building in hand a click only ever builds (owner's rule), and the click after one was placed does not grab it.
+		# A gamepad always has one in hand, so there a press on a building still lifts it.
+		if not _pad_on() and (build_id != "" and not picking or _t_placed > 0.0): return false
 		var t := aimed_building(BUILD_REACH)
-		if t == null or not BuildSystem.can_carry(t) and (build_id != "" and not picking or _pad_on()):
+		if t == null or not BuildSystem.can_carry(t) and _pad_on():
 			if _chosen and not picking: _choose(null)
 			return false
 		if not _pad_on(): _choose(t); _grip = _cursor if BuildSystem.can_carry(t) else Vector2.INF; _grip_at = build_point(); _run_wait = true; Audio.ui(&"ui_slider"); return true
@@ -1041,9 +1044,11 @@ func _carry_input() -> bool:
 		else: Audio.play(&"build_deny", -4.0)
 	return true
 ## With a mouse one order is one building: then the hand is empty again. Shift keeps it for more.
+const AFTER := 0.45
+var _t_placed := 0.0
 func _placed() -> void:
 	if _pad_on() or virtual_input or pressed("sprint"): return
-	build_id = ""; _run_wait = true; _hide_ghost(); _say("")
+	_t_placed = AFTER; build_id = ""; _run_wait = true; _hide_ghost(); _say("")
 ## Something was chosen: the menu goes, the hologram comes.
 func picked() -> void: picking = false; _mouse_dirty = true
 func menu_open() -> bool: return build_mode and (picking or Pad.active or (virtual_input and not Game.flag("film")))
@@ -1066,7 +1071,7 @@ func set_cursor(p: Vector2) -> void: _cursor = p
 
 var _shown_id := ""
 func _build_input(dt: float) -> void:
-	_place_cd -= dt
+	_place_cd -= dt; _t_placed -= dt
 	if not can_act(): return
 	if just("build_mode"):
 		if _carried: _carried = null; _run_wait = true; _hide_ghost(); _say(""); return
