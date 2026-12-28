@@ -201,7 +201,7 @@ func boss_down() -> void:
 
 # ---------------------------------------------------------------- what every bean picks
 
-## At every level that deals no cards each bean picks two different ones of these for itself, always the same six (owner's rule,
+## At every level that deals no cards each bean picks two of these for itself, the same one twice if it likes, always the same six (owner's rule,
 ## December 2026). Nobody votes and nothing runs out: what is not picked waits. [id, name, icon, colour, what one is worth, most, words]
 const STATS: Array = [["hp", "Health", "heart", Color("#e8423a"), 0.04, 999, "%s%%"], ["speed", "Move speed", "boots", Color("#6cc3ff"), 0.015, 20, "%s%%"], ["dmg", "Gun damage", "target", Color("#ff8f4a"), 0.03, 999, "%s%%"],
 	["rate", "Attack speed", "rifle", Color("#ffc93c"), 0.02, 25, "%s%%"], ["ammo", "Max ammo", "bag", Color("#c9b0ff"), 0.1, 20, "%s%%"], ["regen", "Healing", "leaf", Color("#8fd46a"), 0.002, 25, "%s%%/s"]]
@@ -217,10 +217,10 @@ func stat_all() -> int:
 	for q in CARDS_AT.size(): if card_level(q) <= level: n -= 1
 	return n * PER_LEVEL
 func stat_left(list: Array) -> int: return maxi(0, stat_all() - list.size())
-## Why this one cannot be picked now, or nothing. The two of a level are different ones.
+## Why this one cannot be picked now, or nothing. Both picks of a level may go into the same one (owner's rule, December 2026).
 static func stat_no(list: Array, id: String) -> String:
 	var k := stat_at(id)
-	return "No such thing" if k < 0 else "At its best" if list.count(id) >= int(STATS[k][5]) else "Picked" if list.size() % PER_LEVEL == 1 and list[-1] == id else ""
+	return "No such thing" if k < 0 else "At its best" if list.count(id) >= int(STATS[k][5]) else ""
 func cmd_stat(id: String) -> void:
 	if not Net.is_host() or Game.gadgets == null or not GameState.active(): return
 	var l: Dictionary = Game.gadgets.loadout(Net.cmd_sender); var list: Array = l.get_or_add("stats", [])

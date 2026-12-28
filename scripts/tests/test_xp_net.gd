@@ -22,10 +22,10 @@ func play() -> void:
 	await meet("bounty")
 	if host: GameState.xp = Boons.need(10) + 5.0
 	check(await soon(func() -> bool: return o.level == 10, 8.0), "one level for both: %d" % o.level); check(is_equal_approx(Game.player.weapons.damage_mult(), 1.0 + 9.0 * Boons.DAMAGE), "and everybody hits harder: x%.2f" % Game.player.weapons.damage_mult())
-	# What each picks for itself: the guest damage and attack speed, the host health twice, which is not allowed in one level.
+	# What each picks for itself: the guest damage and attack speed, the host health twice and then speed.
 	await meet("picks"); var mine: Array = Game.player.stats; var before := Game.player.weapons.damage_mult()
 	for id: String in (["hp", "hp", "speed"] if host else ["dmg", "rate"]): Net.send_cmd(&"boons", &"cmd_stat", [id]); await wait(0.4)
-	check(await soon(func() -> bool: return mine == (["hp", "speed"] if host else ["dmg", "rate"]), 5.0), "picked %s" % [mine]); check(Game.player.weapons.damage_mult() > before * 1.02 if not host else is_equal_approx(Game.player.weapons.damage_mult(), before), "only for itself: x%.2f" % Game.player.weapons.damage_mult())
+	check(await soon(func() -> bool: return mine == (["hp", "hp", "speed"] if host else ["dmg", "rate"]), 5.0), "picked %s" % [mine]); check(Game.player.weapons.damage_mult() > before * 1.02 if not host else is_equal_approx(Game.player.weapons.damage_mult(), before), "only for itself: x%.2f" % Game.player.weapons.damage_mult())
 	await meet("picked")
 	if host:
 		var guest: int = Net.roster.keys().filter(func(k: int) -> bool: return k != 1)[0]; check(Game.gadgets.loadout(guest).stats == ["dmg", "rate"] and Boons.stat_against(guest, "dmg") > 1.02 and Boons.stat_against(1, "dmg") == 1.0, "the host knows the guest hits harder: x%.3f" % Boons.stat_against(guest, "dmg"))

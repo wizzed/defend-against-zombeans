@@ -290,7 +290,7 @@ Typed seeds count for your own records, which show the seed, and for badges. The
 
 ## Talents and seeds (progression)
 
-**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 2% health and 2.5% damage to every bean. Every turret hits 5% harder per level (2.45 times at level 30, `Boons.towers()`), so the village keeps up, and guns with their picks stay ahead. **Picks** (owner's rule, December 2026): at every level that deals no cards each bean also picks two different ones of six stats for itself, always the same six: health, move speed, gun damage, attack speed, max ammo, healing (`Boons.STATS`, `StatScreen`). Nobody votes, and what is not picked waits.
+**Levels** come from experience (owner's rule, December 2026) and go from 1 to 30 (`Boons.need`, fitted to full games with `tools/fit_xp.py`). The crew shares one level. Every level adds 2% health and 2.5% damage to every bean. Every turret hits 5% harder per level (2.45 times at level 30, `Boons.towers()`), so the village keeps up, and guns with their picks stay ahead. **Picks** (owner's rule, December 2026): at every level that deals no cards each bean also picks two stats (the same one twice if it likes) for itself, always the same six: health, move speed, gun damage, attack speed, max ammo, healing (`Boons.STATS`, `StatScreen`). Nobody votes, and what is not picked waits.
 - Each kind gives its own: 10, 16, 28, 45, 80. Giants give twice as much, titans four times, elites thirty times. A boss gives half a level.
 - Tougher ones give more: twice the health is 1.41 times the experience.
 - What the village kills gives 35%.

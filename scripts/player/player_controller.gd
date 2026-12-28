@@ -268,6 +268,9 @@ func _rumble_siren(k: float) -> void:
 
 ## The pointer is read before the screen's own boxes get to it, or it would stand still over the map, the chat or the build bar.
 func _input(e: InputEvent) -> void:
+	# While the card key is down the numbers belong to the cards, also with nothing (left) to pick: the gun stays (owner's rule, December 2026).
+	if e is InputEventKey and e.pressed and Input.is_action_pressed("boons"):
+		for n in range(1, 5): if e.is_action("slot_%d" % n): _eaten["slot_%d" % n] = true
 	if e is InputEventMouseMotion and not virtual_input and (overhead or picking or from_top()) and not turning: _cursor = e.position
 func _unhandled_input(e: InputEvent) -> void:
 	if virtual_input: return

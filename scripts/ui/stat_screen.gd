@@ -63,7 +63,7 @@ func _draw_card(ci: RID, r: Rect2, i: int, mine: Array) -> void:
 	UI.plate(ci, r, UI.CREAM if no == "" or _hot[i] > 0.3 else UI.CREAM_3, {"r": 16, "lip": 6.0, "ink": 5.0, "inset": s[3], "inset_gap": 4.0, "inset_w": 3.0, "wonk": 1.2, "seed": 90 + i, "shine": false, "lip_color": UI.GOLD if on else UI.dark(UI.CREAM)})
 	Glyphs.draw(ci, s[2], o + Vector2(27, 27), 31.0 * (1.0 + 0.25 * _hot[i]), s[3], 3.0)
 	UI.text(ci, o + Vector2(13, 54), s[1], HudAuto._fit(s[1], 18, CARD.x - 24.0), UI.INK, 0, UI.black)
-	var has := Boons.stat_sum(mine, s[0]); UI.text(ci, o + Vector2(13, 71), no if no != "" and no != "Picked" else "now " + Boons.stat_words(i, has) if has > 0.0 else "nothing yet", 15, UI.PLUM_3)
+	var has := Boons.stat_sum(mine, s[0]); UI.text(ci, o + Vector2(13, 71), no if no != "" else "now " + Boons.stat_words(i, has) if has > 0.0 else "nothing yet", 15, UI.PLUM_3)
 	var kw := 0.0 if Pad.active else UI.keycap(ci, o + Vector2(CARD.x - 10, 24), str(i + 1), 26.0, 2)
 	var t := Boons.stat_words(i, Boons.stat_step(i)); UI.text(ci, o + Vector2(48, 27), t, HudAuto._fit(t, 23, CARD.x - 62.0 - kw), UI.INK, 0, UI.black)
 
