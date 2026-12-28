@@ -5,6 +5,7 @@ static func begin() -> void: RunFlow.start(77, 100_000)
 func _ready() -> void: _go.call_deferred()
 func _go() -> void:
 	await get_tree().create_timer(1.5).timeout
+	GameState.goal = 100_000  # Bosses are as tough as in a short run: about two minutes for the Colossus.
 	var p := Game.player; var g := Game.gadgets; var o := Game.boons; var big := Game.arg("try") == "colossus"
 	Game.hud.guide.skip(); Economy.bank = {"usd": 5_000_000}
 	var to := 30 if big else 8; GameState.xp = float(Boons.need(to)); o.level = to
