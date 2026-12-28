@@ -21,7 +21,7 @@ func _ready() -> void:
 	Game.director.process_mode = PROCESS_MODE_DISABLED
 	await secs(1.5)
 	ok(tr.enabled(), "tracker counts in this test")
-	await _camera(); await _sound(); await _badges(); _records()
+	await _camera(); await _sound(); await _badges(); await _guns(); _records()
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails)); get_tree().quit(fails)
 
 ## Largest change of the view while running, strafing, dashing and being shaken, apart from where the body is.
@@ -45,6 +45,18 @@ func _camera() -> void:
 	p.teleport(Vector3(0, 0.5, 14)); await secs(0.5); var off := await _shaky()
 	ok(off.x < 0.01 and off.y < 0.05 and off.z < 0.002, "all three off: nothing moves it (%.4f deg, fov %.3f, %.4f m)" % [off.x, off.y, off.z])
 	for q in [["shake", 1.0], ["camera_bob", true], ["speed_fov", true]]: Settings.values[q[0]] = q[1]
+
+## One shot of each heavy gun: how far the view turns and how much it zooms. The sniper fires often, so it has to stay calm.
+func _guns() -> void:
+	for id: String in ["sniper", "marksman", "railgun", "doublebarrel"]:
+		p.weapons.give(id); p.weapons.equip(DB.weapon(id).slot, id); p.bot_look(0.0, 0.0); await secs(1.5); var base := p.camera.fov; var turn := 0.0; var zoom := 0.0
+		p.bot_fire(true)
+		for k in 30:
+			await get_tree().process_frame; if k == 2: p.bot_fire(false)
+			var e := p.camera.global_basis.get_euler(); turn = maxf(turn, maxf(absf(e.x), absf(e.y))); zoom = maxf(zoom, absf(p.camera.fov - base))
+		print("one shot of %s: turns %.2f deg, zooms %.2f deg" % [id, rad_to_deg(turn), zoom])
+		if id == "sniper": ok(turn > 0.0 and rad_to_deg(turn) < 2.0 and zoom < 2.0, "the sniper does not throw the view about")
+		p.bot_fire(false); await secs(0.6)
 
 func _sound() -> void:
 	ok(Audio._bus_of(Audio._snd[&"siren_start"], true) == &"Horn" and Audio._bus_of(Audio._snd[&"siren_explode"], true) == &"SFX", "siren blasts leave the effects bus")

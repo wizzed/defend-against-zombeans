@@ -22,7 +22,7 @@ const FEEL := {
 	"plasmasmgs": [0.032, 2.2, 0.3, 0.3, 0.02, 0.9, "c77dff"],
 	"carbine": [0.05, 2.8, 0.6, 0.3, 0.03, 1.0, "ffd27a"],
 	"marksman": [0.09, 5.0, 1.7, 0.35, 0.06, 1.2, "ffe08a"],
-	"sniper": [0.14, 10.0, 5.0, 0.7, 0.24, 2.0, "ffc65c"],
+	"sniper": [0.14, 10.0, 2.2, 0.4, 0.07, 2.0, "ffc65c"],
 	"pulsedmr": [0.07, 4.0, 1.2, 0.3, 0.05, 1.2, "6fe3ff"],
 	"flamethrower": [0.012, 0.5, 0.05, 0.1, 0.012, 0.6, "ff8a3d"],
 	"cryo": [0.010, 0.5, 0.04, 0.08, 0.010, 0.6, "9fe8ff"],
@@ -373,7 +373,7 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	player.add_punch(Vector2(randf_range(-1.0, 1.0), randf_range(0.2, 1.0)) * (0.12 + f[4] * 4.5) * ads * up * clampf(6.0 / fire_rate(w), 0.35, 1.0))
 	if heft >= 0.8 and k == 0: player.add_shake(f[4] * up)
 	# Big guns push the whole view back for a moment. Part of the screen shake option, and gentle through a scope.
-	if heft >= 0.5 and k == 0: player._kick_fov = maxf(player._kick_fov, (heft - 0.3) * 7.5 * up * float(Settings.get_v("shake")) / zoom_amount())
+	if heft >= 0.5 and k == 0: player._kick_fov = maxf(player._kick_fov, f[4] * 20.0 * up * float(Settings.get_v("shake")) / zoom_amount())
 	if k == 0: _bang(w, heft)
 	GameState.stat(player.peer, "shots")
 	var muzzle := player.rig.muzzle_pos(left)
