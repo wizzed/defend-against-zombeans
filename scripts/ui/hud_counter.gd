@@ -95,15 +95,28 @@ func _draw_road(ci: RID, w: float) -> void:
 	var col := UI.CREAM.lerp(UI.GOLD, minf(1, heat * 2.0)) if heat < 0.5 else UI.GOLD.lerp(UI.RED.lightened(0.15), heat * 2.0 - 1.0)
 	var t := "%.1f" % _kps if _kps < 10.0 else UI.commas(roundi(_kps))
 	var tw := UI.text(ci, Vector2(12, 98 + (size - 26) * 0.2), t, size, col, 0, UI.black, 6)
-	tw = 24 + tw + UI.text(ci, Vector2(20 + tw, 100 + (size - 26) * 0.4), "kills/s", 22, UI.CREAM, 0, null, 5)
-	# How long at this pace. Gold while your own shooting makes it shorter.
-	var eta := Game.hud.auto.eta; var es := 22
-	if eta == "":
-		# Early on: the next number worth a banner, so there is always one within reach.
-		UI.text(ci, Vector2(w - 12, 100), "Next: %s" % UI.commas(HudMessages.next_mile()), 22, UI.CREAM, 2, UI.black, 5)
-		return
-	while es > 18 and UI.width(UI.steady(eta), es, UI.black) > w - 30.0 - tw + UI.width(t, size, UI.black) - UI.width(UI.steady(t), size, UI.black): es -= 1
-	UI.text(ci, Vector2(w - 12, 100), eta, es, UI.GOLD if Game.hype and Game.hype.step >= 3 else UI.CREAM, 2, UI.black, 5)
+	var edge := 20.0 + tw + UI.text(ci, Vector2(20 + tw, 100 + (size - 26) * 0.4), "kills/s", 22, UI.CREAM, 0, null, 5)
+	# Measured with the widest digits, so the words do not change with every kill.
+	var room := w - 12.0 - APART - edge - UI.width(UI.steady(t), size, UI.black) + UI.width(t, size, UI.black)
+	# How long at this pace, gold while your own shooting makes it shorter. Early on there is no telling: then the next number
+	# worth a banner, so there is always one within reach.
+	var eta := Game.hud.auto.eta; var next := UI.commas(HudMessages.next_mile())
+	var row := fit(sayings(eta) if eta != "" else PackedStringArray(["Next: " + next, next]), room)
+	gap = w - 12.0 - UI.width(row[0], row[1], UI.black) - edge
+	UI.text(ci, Vector2(w - 12, 100), row[0], row[1], UI.GOLD if eta != "" and Game.hype and Game.hype.step >= 3 else UI.CREAM, 2, UI.black, 5)
+
+## Free space between the pace and the words on its right, at least and as last drawn.
+const APART := 14.0
+var gap := INF
+## The estimate in fewer and fewer words: "Five million in 58 min, 52 min if you shoot", "58 min, 52 min if you shoot", "58 min left".
+static func sayings(eta: String) -> PackedStringArray:
+	var at := eta.find(" in "); if at < 0: return [eta]
+	var time := eta.substr(at + 4); return [eta, time, time.get_slice(",", 0) + " left", time.get_slice(",", 0)]
+## The longest of them that fits, and its size. Nothing if not even the shortest does.
+static func fit(all: PackedStringArray, room: float) -> Array:
+	for t in all:
+		for z in range(22, 17, -1): if UI.width(UI.steady(t), z, UI.black) <= room: return [t, z]
+	return ["", 18]
 
 func hold() -> float: return clampf(_held.x, 0.0, 1.0)
 ## Until the boss comes by itself: "2:41".
