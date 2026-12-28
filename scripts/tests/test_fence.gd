@@ -9,7 +9,7 @@ func _ready() -> void:
 	if TestMap.canyon(): add_child(Objectives.new())
 	add_child(LootManager.new()); add_child(SirenController.new())
 	Economy.reset(); b.setup(); GameState.phase = GameState.Phase.PLAYING; rich()
-	_front(); _sealed(); _fight(); _leaper(); _old()
+	_front(); _sealed(); _fight(); _leaper(); _over(); _old()
 	await get_tree().process_frame
 	print("RESULT %s" % ("OK" if fails == 0 else "%d FAILED" % fails)); get_tree().quit(fails)
 func sweep() -> void:
@@ -91,6 +91,21 @@ func _leaper() -> void:
 		for i in h.in_radius(Vector3(0, 0, z + 5), 4.0): if h.variant[i] == 1 and h.pz[i] > z + 2.2: over = true
 		if over: break
 	check(over, "a Wall-Leaper still jumps a low fence")
+
+## Turrets shoot past every wall, even the tallest right in front of them.
+func _over() -> void:
+	var g := TurretSystem.new(); add_child(g); g.set_physics_process(false); var z := -24.0; var blind := PackedStringArray(); var tried := 0
+	for d: BuildingData in DB.buildings.values() if DB.buildings is Dictionary else DB.buildings:
+		if d.kind != "turret" or float(d.raw.turret.get("min_range", 0.0) if d.raw.turret.get("min_range", 0.0) is float else 0.0) > 0.0: continue
+		sweep(); h.relaxed = false; for k in range(-3, 4): b.place_free("titan_wall", Vector3(k * 4, 0, z), 0, 3)
+		if b.place_free(d.id, Vector3(1, 0, z + d.size.y * 0.5)) == null: continue
+		var w := h.spawn(0, 1.0, z - 9.0); if w < 0: continue
+		h.hp[w] = 1e6; h.rise[w] = 0.0; tried += 1; var hit := false
+		for k in 200:
+			step(1); h.px[w] = 1.0; h.pz[w] = z - 9.0; h.rise[w] = 0.0; for q in 2: g._physics_process(1.0 / 60.0)
+			if h.hp[w] < 1e6 - 1.0: hit = true; break
+		if not hit: blind.append(d.id)
+	check(tried >= 6 and blind.is_empty(), "every turret shoots past the tallest wall (%d kinds) %s" % [tried, blind]); g.queue_free()
 
 ## A village saved before: its walls stand in the middle of a square, and stay good walls.
 func _old() -> void:

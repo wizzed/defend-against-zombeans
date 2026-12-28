@@ -11,13 +11,6 @@ const BUCK: Array[float] = [1.0, 1.3, 1.65]
 const TOL: Array[float] = [0.14, 0.35, 0.2, 0.05, 99.0, 0.12, 0.12]
 
 var b: Building
-## Walls taller than the gun, as seen from it: squared distance to the nearest one by bearing. Empty when it sees over
-## all of them. A gun shoots over every wall no taller than itself, whatever the ground does.
-var mask := PackedFloat32Array(); var walls_v := -1
-const BINS := 96
-func hides(dx: float, dz: float, d2: float) -> bool:
-	return d2 > mask[int(fposmod(atan2(dx, dz), TAU) * (BINS / TAU)) % BINS]
-
 ## The building fell or was sold while the loop was running.
 var gone := false
 var id := ""; var level := 0
@@ -131,21 +124,6 @@ func bind_model() -> void:
 ## Barrel k places after the one that fires next.
 func muzzle_at(k: int) -> Vector3:
 	return muzzle_pos() if muzzles.is_empty() else muzzles[(barrel + k) % muzzles.size()].global_position
-
-## Notes every wall in reach that stands taller than this gun.
-func look_over(walls: Array[Building]) -> void:
-	mask.clear()
-	var tall := b.height() + 0.05
-	for w in walls:
-		if w.height() <= tall: continue
-		if mask.is_empty(): mask.resize(BINS); mask.fill(INF)
-		# From one end of the wall to the other, as an angle.
-		var arm := BuildSystem.wall_arm(w.rot); var x := w.position.x - eye.x; var z := w.position.z - eye.z
-		var a := atan2(x - arm.x, z - arm.z); var turn := wrapf(atan2(x + arm.x, z + arm.z) - a, -PI, PI); var near_d := maxf(0.5, sqrt(x * x + z * z) - 0.5)
-		var n := int(absf(turn) / (TAU / BINS)) + 1
-		for k in n + 1:
-			var i := int(fposmod(a + turn * k / n, TAU) * (BINS / TAU)) % BINS
-			mask[i] = minf(mask[i], near_d * near_d)
 
 func aim_dir() -> Vector3:
 	var a := base_yaw + yaw; var c := cos(pitch)

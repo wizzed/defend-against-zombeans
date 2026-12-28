@@ -76,7 +76,7 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 | **Wood Wall** | 4 x 0.8 m | 0.77 m / 1.68 m / 1.96 m | $25 | $35<br>$65 | 380 / 760 / 1,300 | Cheap and quick. |
 | **Reinforced Gate** | 4 x 0.8 m | 2.1 m | $115 | $161<br>$299 | 600 / 1,200 / 2,000 | Opens for friends, never for zombeans. |
 | **Steel Bunker Wall** | 4 x 0.8 m | 2.1 m | $240 | $336<br>$624 | 1,500 / 3,000 / 5,000 | Tough. Acid does nothing to it. |
-| **Titan Bastion Wall** | 4 x 0.8 m | 3.15 m | $1,380 | $1,932<br>$3,588 | 4,500 / 9,000 / 16,000 | The toughest wall. Low guns can't shoot over it. |
+| **Titan Bastion Wall** | 4 x 0.8 m | 3.15 m | $1,380 | $1,932<br>$3,588 | 4,500 / 9,000 / 16,000 | The toughest wall. |
 | **Lookout Platform** | 4 x 4 m | 5 m | $220 | $308<br>$572 | 900 / 1,700 / 3,000 | Walk into a ladder to climb up and shoot over your turrets. |
 | **Spike Strip** | 4 x 4 m | 0.4 m | $60 | $84<br>$156 | 350 / 600 / 900 | 16 / 22 / 30 damage a second, 16 bodies at once; up to 6 m outside the base; 1 HP gone per kill; Hurts everyone who stands on it. |
 | **Tar Pit** | 4 x 4 m | 0.2 m | $240 | $336<br>$624 | 450 / 700 / 1,000 | slows 50% / 58% / 66%; up to 6 m outside the base; 0.3 HP gone per kill; Slows them. Fire burns twice as hot here. |
@@ -101,7 +101,7 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 | **Laser Prism Spire** | $20,000 | $28,000<br>$52,000 | 298 / 405 / 533 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
 <!-- /table -->
 
-- **Walls in the way.** A gun shoots over every wall no taller than itself. Watchtower, Rail-Sniper, Tesla and Laser see over all of them, shells come down from above, a Gatling or Frost Turret needs a wall of 3 m or less, a Flamer 2.4 m or less, or a place in the line itself.
+- **Walls are never in the way.** Every turret shoots past every wall and gate, however tall, so the wall in front is only there to stop zombeans.
 - **Area guns have a ceiling** per shot or per bite. Guns that hit a row have none but the row.
 - **A Laser keeps its heat** from one target to the next and cools down only with nothing to burn.
 - **Frozen** (Frost Turret, tar, the bass drop) means 35% more damage from everything else. Tesla Coils look for frozen crowds by themselves.
