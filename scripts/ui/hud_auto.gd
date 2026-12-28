@@ -32,7 +32,6 @@ var _said := {}
 var _jobs: Array = []
 var _s := Vector2.ZERO
 var _open := Vector2.ZERO
-var _report: Control
 var _duck := 0.0
 var _hist := PackedInt32Array()
 var _hist_t := 0.0; var _calm_t := 0.0; var _read_t := 0.0; var _lit_t := 0.0
@@ -40,23 +39,17 @@ var _hist_t := 0.0; var _calm_t := 0.0; var _read_t := 0.0; var _lit_t := 0.0
 func _ready() -> void:
 	pivot_offset = Vector2(size.x, 0); name = "HudAuto"; add_to_group(RunSave.GROUP)
 	_link.call_deferred()
-	_report = Control.new(); _report.name = "JobsReport"; _report.mouse_filter = MOUSE_FILTER_IGNORE; _report.visible = false; _report.draw.connect(_draw_report)
-	_report.z_index = 5; Game.hud.root.add_child(_report)
-## On the pause screen: under the village report, where the settings page leaves it free.
-func _pause_list() -> void:
-	var m := Game.hud.screen as PauseMenu; var on := m != null and m._settings == null and _show() and not _jobs.is_empty()
-	_report.visible = on
-	if not on: return
-	visible = false  # The big one takes over.
-	var o := (Game.hud.root.size - Vector2(1920, 1080)) * 0.5
-	_report.position = o + Vector2(940, 846); _report.size = Vector2(940, TOP + 2.0 * ROW + 12.0); _report.queue_redraw()
-## The last messages of the pause menu stand below it then.
-func reports() -> bool: return _report != null and _report.visible
-func _draw_report() -> void:
-	var ci := _report.get_canvas_item(); var r := Rect2(Vector2.ZERO, _report.size)
-	UI.soft(ci, r, UI.PLUM, {"r": 22, "lip": 8.0, "wonk": 3.0, "seed": 72, "shine": false})
-	rows(ci, r, _jobs, 3)
-	if Game.hud.background.held: UI.text(ci, Vector2(720.0, -632), "Held here while you were away: The Colossus is next", 28, UI.GOLD, 2, UI.black, 5)
+## The pause screen shows the big list under its checklist and its players, with the last messages below. That screen draws it
+## itself, on its own board: drawn apart it did not shrink along and ran into the words (owner's report, December 2026).
+func reports() -> bool:
+	var m := Game.hud.screen as PauseMenu
+	return m != null and m._settings == null and m._page in ["list", "crew"] and _show() and not _jobs.is_empty()
+const REPORT := Rect2(940, 846, 940, TOP + 2.0 * ROW + 12.0)
+func draw_report(ci: RID) -> void:
+	# One dark board for both, or the map and the guns behind it show through the words.
+	UI.rr(ci, Rect2(REPORT.position - Vector2(16, 6), Vector2(REPORT.size.x + 16.0, 1080.0 - REPORT.position.y + 4.0)), 22, Color(UI.PLUM.darkened(0.45), 0.94))
+	rows(ci, REPORT, _jobs, 3)
+	if Game.hud.background.held: UI.text(ci, Vector2(1660, 206), "Held here while you were away: The Colossus is next", 28, UI.GOLD, 2, UI.black, 5)
 func _link() -> void:
 	if Game.auto: Game.auto.self_running.connect(_on_running)
 func save_state() -> Dictionary: return RunSave.pick(self, ["_said", "auto_t", "idle_t"])
@@ -77,8 +70,7 @@ func _process(dt: float) -> void:
 	clock += dt
 	_read_t -= dt
 	if _read_t <= 0.0: _read_t = 0.25; _read()
-	_pause_list()
-	if get_tree().paused: return
+	if get_tree().paused: visible = visible and not reports(); return
 	_estimate(dt)
 	var all := Game.auto != null and Game.auto.running()
 	if GameState.active():

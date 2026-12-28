@@ -33,7 +33,7 @@ func _ready() -> void:
 	for i in tabs.size():
 		var k: String = tabs[i]; var b := TinButton.make(PAGES[k], UI.CREAM, _turn.bind(k), "", 27); UI.place(b, _menu, Rect2(1300 + (i - tabs.size() * 0.5) * 226.0 + 6.0, 118, 214, 62)); _tabs[k] = b
 	_list_b = TinButton.make("", UI.CREAM_2, func() -> void: Settings.set_v("checklist", not Settings.get_v("checklist")); _mark(), "", 24)
-	UI.place(_list_b, _menu, Rect2(1190, 846, 220, 58)); _mark()
+	UI.place(_list_b, _menu, Rect2(1680, 766, 200, 58)); _mark()
 
 # ---------------------------------------------------------------- who is here
 
@@ -132,9 +132,10 @@ func _draw_stage() -> void:
 
 ## The last few messages, for whoever was busy when they came by. The HUD keeps them: [text, color], newest last.
 func _draw_recent(ci: RID) -> void:
+	var low := Game.hud.auto.reports(); if low: Game.hud.auto.draw_report(ci)
 	var log_: Variant = Game.hud.messages.get("recent") if Game.hud and Game.hud.messages else null
 	if not log_ is Array or log_.is_empty(): return
-	var low := Game.hud.auto.reports(); var y := 1000.0 if low else 940.0 if _page == "list" else 872.0; var gap := 29.0 if low else 36.0
+	var y := 1000.0 if low else 940.0 if _page == "list" else 872.0; var gap := 26.0 if low else 36.0
 	UI.text(ci, Vector2(940, y), "Recent", 26, UI.GOLD, 0, UI.black, 5); var last: Array = log_.slice(-3 if low else -4)
 	for i in last.size(): UI.text(ci, Vector2(1060, y + i * gap), str(last[i][0]).left(64), 23, last[i][1], 0, null, 5)
 ## Would the others find the next host? See HostMove.
