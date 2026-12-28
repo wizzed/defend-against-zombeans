@@ -10,6 +10,7 @@ func _ready() -> void:
 	else:
 		show_menu()
 		if Game.flag("continue"): RunFlow.resume()
+		if Game.flag("try") and not Game.flag("test"): TopTrial.begin.call_deferred()
 
 ## Both ways open the loading screen, block until everything stands, and leave the closing to the end of the frame: a saved
 ## run still has to be put into the new world, see RunSave.restore().

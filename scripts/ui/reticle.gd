@@ -106,6 +106,7 @@ func _draw() -> void:
 	var ci := get_canvas_item(); var c := size * 0.5; var p := Game.player
 	if p == null: return
 	var over := p.overhead
+	if p.from_top() and not over: c = p.cursor()
 	if not p.downed and not p.ui_open and not over: _cross(ci, c, p)
 	for h in _hits:
 		var f: float = h.t / 0.28; var a := 1.0 - f * f; var e := 1.0 - pow(1.0 - minf(1, f * 2.2), 3)
@@ -193,7 +194,7 @@ func _cross(ci: RID, c: Vector2, p: PlayerController) -> void:
 
 func _bearing(p: PlayerController, w: Vector3) -> float:
 	var d := w - p.global_position
-	return Vector2(d.x, d.z).rotated(p.rotation.y).angle()
+	return Vector2(d.x, d.z).rotated(p.facing()).angle()
 func _damage_arc(ci: RID, c: Vector2, a: Dictionary, p: PlayerController) -> void:
 	var al := clampf((1.3 - a.t) * 1.6, 0, 1); var ang := _bearing(p, a.from); var half: float = 0.16 + a.w * 0.26
 	var r := 176.0 + sin(minf(a.t * 10.0, PI)) * 14.0

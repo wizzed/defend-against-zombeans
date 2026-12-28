@@ -41,7 +41,7 @@ func _process(dt: float) -> void:
 static func angle_to_place(p: PlayerController, at: Vector3) -> float:
 	if p.overhead and p.camera:
 		var d := at - p.camera.global_position; var b := p.camera.global_basis; return Vector2(d.dot(b.x), -d.dot(b.y)).angle()
-	var d := at - p.global_position; return Vector2(d.x, d.z).rotated(p.rotation.y).angle()
+	var d := at - p.global_position; return Vector2(d.x, d.z).rotated(p.facing()).angle()
 func radius() -> float: return minf(size.y * 0.30, size.x * 0.24)
 
 ## One small see-through triangle per direction, all sides alike, no edge and no words: the player asked for the view back.

@@ -92,12 +92,12 @@ func _process(dt: float) -> void:
 		if _breach[k] <= 0.0: _breach.erase(k)
 	var p := Game.player
 	if p == null: return
-	_mat.set_shader_parameter("me", Vector2(p.global_position.x, p.global_position.z)); _mat.set_shader_parameter("yaw", p.rotation.y)
+	_mat.set_shader_parameter("me", Vector2(p.global_position.x, p.global_position.z)); _mat.set_shader_parameter("yaw", p.facing())
 	_edge = maxf(0.0, _edge - dt * 0.8); _mat.set_shader_parameter("edge", _edge)
 	_mat.set_shader_parameter("t", clock); _mat.set_shader_parameter("danger", _danger); _mat.set_shader_parameter("range_m", range_m)
 	_mat.set_shader_parameter("pulse", 0.0 if Game.siren == null or Game.siren.relaxed or Game.siren.dead else 0.9)
 	# The marks move with the player. Standing still, a few times a second will do.
-	var now := Vector3(p.global_position.x, p.rotation.y * 40.0, p.global_position.z); _mt -= dt
+	var now := Vector3(p.global_position.x, p.facing() * 40.0, p.global_position.z); _mt -= dt
 	if _mt <= 0.0: _mt = maxf(0.033 if now.distance_to(_seen) > 0.15 else 0.16, lazy); _seen = now; _marks.queue_redraw()
 	var f := Game.hud.front if Game.hud else null
 	if f: range_m = lerpf(range_m, clampf(60.0 + 0.6 * f.far(), 88.0, 150.0), 1.0 - exp(-dt * 2.0))
@@ -131,7 +131,7 @@ func _draw_sides(ci: RID) -> void:
 	if f == null: return
 	var out: Array[float] = []; var c := _mid()
 	for s in f.sides.size():
-		var e := f.edge(s) + (Vector3(0, 0, -24.0) if not f.ring else Vector3.ZERO); var d := Vector2(e.x - p.global_position.x, e.z - p.global_position.z).rotated(p.rotation.y); out.append(d.angle())
+		var e := f.edge(s) + (Vector3(0, 0, -24.0) if not f.ring else Vector3.ZERO); var d := Vector2(e.x - p.global_position.x, e.z - p.global_position.z).rotated(p.facing()); out.append(d.angle())
 	# Three sides of one line lie close together from far away: keep them apart.
 	if not f.ring: for s in [0, 2]:
 		var d := angle_difference(out[1], out[s])
@@ -148,7 +148,7 @@ func _draw_sides(ci: RID) -> void:
 		if n > 0: UI.text(ci, c + dir * (R - (26.0 if st == HudFront.HOLD else 44.0)), Economy.short(n) if n >= 10_000 else str(n), 20, UI.CREAM, 1, UI.black, 5)
 
 func _to_dial(w: Vector3, clamp_edge := false) -> Vector2:
-	var p := Game.player; var d := Vector2(w.x - p.global_position.x, w.z - p.global_position.z).rotated(p.rotation.y) / range_m
+	var p := Game.player; var d := Vector2(w.x - p.global_position.x, w.z - p.global_position.z).rotated(p.facing()) / range_m
 	if d.length() > 0.93: return _mid() + d.normalized() * 0.93 * R if clamp_edge else Vector2.INF
 	return _mid() + d * R
 
@@ -165,7 +165,7 @@ func _draw_marks() -> void:
 			var q := _to_dial(b.global_position)
 			if q == Vector2.INF: continue
 			var s := maxf(3.0, b.data.size.x * R / range_m); var s2 := maxf(3.0, b.data.size.y * R / range_m)
-			var m := Transform2D(p.rotation.y - b.rot * PI * 0.25, q)
+			var m := Transform2D(p.facing() - b.rot * PI * 0.25, q)
 			var c: Color = KIND_COLOR.get(b.data.kind, Color("c9b6d8"))
 			if _breach.has(b.uid) and int(clock * 8.0) % 2 == 0: c = UI.RED
 			UI.poly(ci, m * PackedVector2Array([Vector2(-s, -s2) * 0.5, Vector2(s, -s2) * 0.5, Vector2(s, s2) * 0.5, Vector2(-s, s2) * 0.5]), c)
@@ -197,7 +197,7 @@ func _draw_marks() -> void:
 	_draw_sides(ci)
 	# Which way is north. The enemy's gates in the canyon, a name for a side in the valley. The marks on the rim go first.
 	for k in 4:
-		var d := Vector2(sin(k * PI * 0.5), -cos(k * PI * 0.5)).rotated(p.rotation.y)
+		var d := Vector2(sin(k * PI * 0.5), -cos(k * PI * 0.5)).rotated(p.facing())
 		if _rim.any(func(a: float) -> bool: return absf(angle_difference(a, d.angle())) < 0.36): continue
 		UI.circle(ci, _mid() + d * (R - 13.0), 12.0, Color(UI.INK, 0.7)); UI.text(ci, _mid() + d * (R - 13.0), "NESW"[k], 20, UI.RED if k == 0 else UI.CREAM, 1, UI.black, 4)
 	if Game.units:

@@ -123,7 +123,7 @@ func zoom_amount() -> float:
 ## True while the scope picture replaces the gun.
 func scoped() -> bool:
 	var w := current_data()
-	return w != null and float(w.p("zoom", 1.0)) >= 2.5 and aim > 0.85
+	return w != null and float(w.p("zoom", 1.0)) >= 2.5 and aim > 0.85 and not player.from_top()
 ## Current cone half angle in degrees, for the crosshair.
 func spread_deg() -> float:
 	var w := current_data()
@@ -378,7 +378,7 @@ func _fire(w: WeaponData, k := 0, n := 1) -> void:
 	GameState.stat(player.peer, "shots")
 	var muzzle := player.rig.muzzle_pos(left)
 	var col := shot_color(w)
-	if Game.fx and w.mode != "spray": Game.fx.muzzle(muzzle, player.aim_dir(), minf(f[5] * 0.27, 0.6) * clampf(20.0 / fire_rate(w), 0.45, 1.0), col)  # Close to the lens: a full-size star, or thirty small ones a second, would blind you.
+	if Game.fx and w.mode != "spray": Game.fx.muzzle(muzzle, player.aim_dir(), (0.9 if player.from_top() else minf(f[5] * 0.27, 0.6)) * clampf(20.0 / fire_rate(w), 0.45, 1.0), col)  # Close to the lens: a full-size star, or thirty small ones a second, would blind you.
 	match w.mode:
 		"spray": _spray(w)
 		"lob", "rocket": _launch(w, muzzle, k, n)
@@ -447,6 +447,7 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 		var reach := from.distance_to(end)
 		var hits: Array[Dictionary] = []
 		if hd: hits = hd.raycast(from, dir, reach, 1 + pierce, bore)
+		if player.from_top(): for h in hits: if h.id >= 0: h.head = false  # From above nobody aims at heads (owner's rule).
 		for h in hits:
 			_hit(h.id, _dmg(w, h.id, h.head), h.head, h.part, h.pos, false, dir)
 			if knock > 0.0: _shove(h.id, dir, knock * lerpf(1.0, 0.45, h.dist / w.range))
@@ -602,7 +603,7 @@ func _launch(w: WeaponData, muzzle: Vector3, k: int, n: int) -> void:
 		if not z.is_empty(): far = z[0].pos
 	var v := (far - start).normalized() if far.distance_to(start) > 3.0 else dir
 	v *= float(w.p("proj_speed", 40.0))
-	if w.mode == "lob": v += Vector3.UP * 3.0
+	if w.mode == "lob": v = player.top.arc(start, float(w.p("proj_speed", 40.0)), 110.0) if player.from_top() else v + Vector3.UP * 3.0
 	GadgetSystem.cmd(&"cmd_launch", [w.id, start, v, 0.07 * k])
 
 func _arc(w: WeaponData, muzzle: Vector3) -> void:
@@ -829,6 +830,7 @@ func throw(id: String) -> bool:
 	var from := player.eye_pos() + dir * 0.5 - Vector3.UP * 0.12
 	if not player.ray(player.eye_pos(), from).is_empty(): from = player.eye_pos()
 	var v := dir * (8.0 if id == "cryomine" else 19.0) + Vector3.UP * 3.4 + Vector3(player.velocity.x, 0, player.velocity.z) * 0.5
+	if player.from_top(): v = player.top.arc(from, 19.0, 38.0)
 	GadgetSystem.cmd(&"cmd_gadget", [id, from, v])
 	player.rig.toss(id); Audio.play(&"throw")
 	return true

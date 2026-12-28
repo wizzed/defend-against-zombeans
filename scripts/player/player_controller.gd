@@ -60,6 +60,11 @@ var build_mode := false
 var build_id := ""
 var build_rot := 0
 var overhead := false
+## The whole game from above (trial), see TopView.
+var top: TopView
+## Where the top of the screen points: not the bean, seen from above.
+func facing() -> float: return top.heading if top and top.on else rotation.y
+func from_top() -> bool: return top != null and top.on
 ## The building menu is up and the mouse belongs to it. Choosing something puts it away; the build key brings it back.
 ## A controller walks along the shelf with its own buttons, so there it stays up all the time.
 var picking := false
@@ -132,6 +137,8 @@ func _ready() -> void:
 	weapons = WeaponController.new(); weapons.name = "Weapons"; weapons.player = self; add_child(weapons)
 	rig.setup(self)
 	weapons.fired.connect(_rumble_shot)
+	top = TopView.new(); top.name = "Top"; add_child(top)
+	if Game.flag("try"): add_child(TopTrial.new())
 	(func() -> void: if Game.siren: Game.siren.pulsed.connect(_rumble_siren)).call_deferred()
 	if Game.world and not is_instance_valid(Game.gadgets):
 		var g := GadgetSystem.new(); g.name = "Gadgets"; Game.world.add_child.call_deferred(g)
@@ -211,6 +218,9 @@ func _pad_look(dt: float) -> void:
 	if overhead:
 		_cursor = (_cursor + v * 1250.0 * dt).clamp(Vector2(40, 40), get_viewport().get_visible_rect().size - Vector2(40, 40))
 		return
+	if from_top():
+		if v.length() > 0.2: _cursor = camera.unproject_position(global_position) + v.limit_length(1.0) * get_viewport().get_visible_rect().size.y * 0.36
+		return
 	# Held hard over, the turn winds up, so looking behind you does not take all day.
 	_rim = move_toward(_rim, 1.0 if absf(v.x) > 0.92 else 0.0, dt * (2.5 if absf(v.x) > 0.92 else 8.0))
 	var zoom := camera.fov / base_fov(); var slow := 1.0; var pull := Vector2.ZERO
@@ -262,6 +272,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if overhead or picking:
 			if overhead and _right_at != Vector2.INF and _run_from == Vector3.INF: _turn_view(e.relative)
 			if not turning: _cursor = e.position
+		elif from_top(): _cursor = e.position
 		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not input_blocked(): look(e.relative)
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead and not picking: _mouse_dirty = true
 
@@ -299,10 +310,11 @@ func look(rel: Vector2) -> void:
 
 func _update_mouse() -> void:
 	if Game.automated() or virtual_input: return
-	var want := 0 if input_blocked() or ((overhead or picking) and not turning) or not GameState.active() or get_tree().paused else 1
+	var want := 0 if input_blocked() or ((overhead or picking) and not turning) or not GameState.active() or get_tree().paused else 2 if from_top() and not overhead else 1
 	if want == _mouse_state and not _mouse_dirty: return
 	_mouse_state = want; _mouse_dirty = false
 	if want == 1: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif want == 2: Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
 	elif overhead or picking or input_blocked(): Input.mouse_mode = Pad.free_cursor()
 	if want == 0 and _warp != Vector2.INF: Input.warp_mouse(get_viewport().get_screen_transform() * _warp)
 	_warp = Vector2.INF
@@ -325,10 +337,11 @@ func _physics_process(dt: float) -> void:
 	_digest()
 	_health(dt)
 	_update_mouse()
+	if top: top.aim()
 	_find_assist(dt)
 	var mv := _move_input() if can_act() and not (overhead and build_mode) else Vector2.ZERO
-	var wish := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y)
-	if downed and not dead and _solo() == false: wish = Basis(Vector3.UP, yaw) * Vector3(_move_input().x, 0, _move_input().y) * 0.15
+	var wish := Basis(Vector3.UP, facing()) * Vector3(mv.x, 0, mv.y); var ahead := mv.length() if from_top() else -mv.y
+	if downed and not dead and _solo() == false: wish = Basis(Vector3.UP, facing()) * Vector3(_move_input().x, 0, _move_input().y) * 0.15
 	var on_floor := is_on_floor()
 	_coyote = COYOTE if on_floor else _coyote - dt
 	_jump_buf = JUMP_BUFFER if can_act() and just("jump") and not (build_mode and (overhead or _pad_on() and _one_button("jump", "build_upgrade"))) else _jump_buf - dt
@@ -336,9 +349,9 @@ func _physics_process(dt: float) -> void:
 	if _pad_on():
 		# Holding a stick click while steering with it hurts: one click runs until you stop, shoot or aim.
 		if just("sprint") and not build_mode: _run_on = true
-		if mv.y > -0.3 or stamina <= 0.02 or weapons.busy_firing() or weapons.aim > 0.3: _run_on = false
+		if ahead < 0.3 or stamina <= 0.02 or weapons.busy_firing() or weapons.aim > 0.3: _run_on = false
 	else: _run_on = false
-	var run := (pressed("sprint") or _run_on) and mv.y < -0.3 and stamina > 0.02 and not weapons.busy_firing() and weapons.aim < 0.3 and _packed < 1.0
+	var run := (pressed("sprint") or _run_on) and ahead > 0.3 and stamina > 0.02 and not weapons.busy_firing() and weapons.aim < 0.3 and _packed < 1.0
 	if sprinting and not run: _stam_wait = 0.45
 	sprinting = run and (on_floor or sprinting)
 	if sprinting: stamina = maxf(0.0, stamina - dt * 0.13 * Boons.mult(&"stamina"))
@@ -565,7 +578,7 @@ func add_recoil(up: float, side: float) -> void:
 ## A burst of speed opens the view for a moment.
 func _zoom_kick(degrees: float) -> void: _kick_fov = degrees * Settings.amount("speed_fov")
 ## Where bullets go: look direction plus recoil, never the shake.
-func aim_basis() -> Basis: return Basis.from_euler(Vector3(clampf(pitch + _recoil.y, -1.55, 1.55), yaw + _recoil.x, 0))
+func aim_basis() -> Basis: return Basis.from_euler(Vector3(pitch, yaw, 0)) if from_top() else Basis.from_euler(Vector3(clampf(pitch + _recoil.y, -1.55, 1.55), yaw + _recoil.x, 0))
 func aim_dir() -> Vector3: return -aim_basis().z
 func eye_pos() -> Vector3: return global_position + Vector3.UP * _eye
 
@@ -594,22 +607,25 @@ func _place_camera(dt: float) -> void:
 	var bs := Basis.from_euler(rot)
 	var pos := body + Vector3.UP * (_eye + _step_off + _land * 0.55 * sway) + bs * (bob + j * 0.05)
 	var t := Transform3D(bs, pos)
+	if from_top(): t = top.frame(body, dt); t.origin += j * 0.35
 	# Overhead build camera: rises 28 m and tips over, still facing the way you looked.
 	_over = move_toward(_over, 1.0 if overhead else 0.0, dt / 0.45)
 	if _over > 0.0:
 		var e := smoothstep(0.0, 1.0, _over)
 		var top := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, yaw, 0)), _over_pos + Basis.from_euler(Vector3(_tip_over, yaw, 0)) * Vector3(0, OVERHEAD, 10))
 		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(top.basis.get_rotation_quaternion(), e)), t.origin.lerp(top.origin, e))
-	camera.global_transform = t; _show_me(_over, body)
+	camera.global_transform = t; _show_me(1.0 if from_top() else _over, body)
+	if _me and _me.visible: (_me.get_child(0) as Node3D).visible = not from_top(); _me_top.visible = not from_top()
 	var want := base_fov()
 	var zoom := weapons.zoom_amount()
 	want = rad_to_deg(2.0 * atan(tan(deg_to_rad(want) * 0.5) / zoom))
 	if sprinting: want += 5.0 * rush
 	if _launch_t > 0.0: want += 6.0 * rush
+	if from_top(): want = top.fov()
 	want = lerpf(want, 55.0, _over)
 	_fov = lerpf(_fov, want, 1.0 - exp(-14.0 * dt)) if dt > 0.0 else want
 	camera.fov = clampf(_fov + _kick_fov, 5.0, 140.0)
-	rig.visible = _over < 0.15 and not dead and not away
+	rig.visible = _over < 0.15 and not dead and not away and not from_top()
 	rig.update(dt)
 
 ## Seen from above there is a bean where the hands were, with a ring and an arrow over it: this is you.
@@ -1064,6 +1080,7 @@ func select_building(id: String) -> void:
 func _set_overhead(on: bool) -> void:
 	if on == overhead: return
 	overhead = on; _mouse_dirty = true
+	if on and from_top(): yaw = top.heading; rotation.y = yaw
 	if on:
 		_over_pos = global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0, -6); _over_pos.y = _ground(_over_pos)
 		_cursor = get_viewport().get_visible_rect().size * 0.5; _tip_over = 0.0

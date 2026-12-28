@@ -230,6 +230,7 @@ static func _spot(m: Node, n: String, fallback: Vector3) -> Vector3:
 ## Where shots should appear to start, in world space. The gun is drawn with its own field of
 ## view, so the point is moved to match what is on screen.
 func muzzle_pos(left := false) -> Vector3:
+	if player.from_top(): return player.top.muzzle(left)
 	var h := off if left and dual else gun
 	var at := h.muzzle
 	# The pod fires from whichever tube just emptied.
