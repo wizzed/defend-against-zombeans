@@ -271,6 +271,7 @@ def hush_wall(lv):
         for f in (0, 180):
             F = T(rz=f); m.tube([F @ Vector((math.cos(math.pi * i / 10) * 1.22, .56, H - 1.0 + math.sin(math.pi * i / 10) * 1.42)) for i in range(11)], .13, sides=6, color="yellow")
             for sx in (-1, 1): N = F @ T(sx * 1.22, .42, H - 1.15, rx=-90); m.cyl(.5, .36, N, seg=10, color="gun", bevel=.06); m.cyl(.38, .46, N, seg=10, color="yellow", bevel=.06); m.cyl(.16, .5, N, seg=8, color="red")
+    m.ports(.7, 1.62, .66, "wood_dark", "brass" if lv > 1 else "wood_light", "M_vcol")
     m.finish(); empty("Top", loc=(0, 0, H)); export("buildings/hush_wall_l%d" % lv)
 
 def build(want):

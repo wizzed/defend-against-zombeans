@@ -101,7 +101,7 @@ Relays work like pylons. Every machine (turrets, barracks, drones, gadgets) need
 | **Laser Prism Spire** | $20,000 | $28,000<br>$52,000 | 298 / 405 / 533 | 3 / 5 / 8 in a row | the toughest | 55 m / 60 m / 68 m | ignores 50% of armor, up to 4x when hot | 700 / 1,200 / 2,000 |
 <!-- /table -->
 
-- **Walls are never in the way.** Every turret shoots past every wall and gate, however tall, so the wall in front is only there to stop zombeans.
+- **Gun ports.** Every wall and gate from 1.7 m up has one opening per square, 0.8 to about 1.8 m above the ground; tall Wood Walls are open at the top there. Turrets fire through them, players too, and nobody fits through on foot. A turret never holds its fire because of a wall. The openings are cut by `ports()` in `tools/blender/buildings_a_kit.py`, and `port` in the data gives the same ones to the collision.
 - **Area guns have a ceiling** per shot or per bite. Guns that hit a row have none but the row.
 - **A Laser keeps its heat** from one target to the next and cools down only with nothing to burn.
 - **Frozen** (Frost Turret, tar, the bass drop) means 35% more damage from everything else. Tesla Coils look for frozen crowds by themselves.

@@ -58,6 +58,27 @@ class K(Mesh):
     def rivet(self, m, r=0.05, seg=6, **k):
         """Dome bump whose base sits on local z=0."""
         k.setdefault("color", "metal_light"); return self.lathe([(r, 0), (r * .75, r * .6), (0, r * .8)], m, seg=seg, **k)
+    def hole(self, x0, x1, z0, z1):
+        """Takes everything between these four planes out, right through the wall. Works on open slabs too."""
+        bm = self.bm; e = 1e-4
+        def near():
+            out = set()
+            for f in bm.faces:
+                xs = [v.co.x for v in f.verts]; zs = [v.co.z for v in f.verts]
+                if max(xs) > x0 + e and min(xs) < x1 - e and max(zs) > z0 + e and min(zs) < z1 - e: out.add(f); out.update(f.edges); out.update(f.verts)
+            return list(out)
+        for co, no in (((x0, 0, 0), (1, 0, 0)), ((x1, 0, 0), (1, 0, 0)), ((0, 0, z0), (0, 0, 1)), ((0, 0, z1), (0, 0, 1))): bmesh.ops.bisect_plane(bm, geom=near(), dist=1e-5, plane_co=co, plane_no=no)
+        gone = [f for f in bm.faces if x0 < f.calc_center_median().x < x1 and z0 < f.calc_center_median().z < z1]
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+    def ports(self, ay, top, d, color, lip, mat="M_metal", open_top=False, x=(.36, 1.56), h=0):
+        """A gun port per 2 m square: from 0.8 m up to top (meters in the game, ay is the height scale there). d is half the depth of
+        the frame, h the height of the wall when the port is open at the top."""
+        z0 = .8 / ay; z1 = top / ay; t = .09
+        for sx in (-1, 1):
+            a, b = sorted((sx * x[0], sx * x[1])); self.hole(a, b, z0, 99 if open_top else z1); zt = h if open_top else z1; w = b - a
+            for px in (a + t / 2, b - t / 2): self.box(t, d * 2, zt - z0, T(px, 0, z0), color=color, mat=mat)
+            self.box(w, d * 2 + .06, t * 1.5, T((a + b) / 2, 0, z0), color=lip, mat=mat)
+            if not open_top: self.box(w, d * 2 + .06, t * 1.5, T((a + b) / 2, 0, z1 - t * 1.5), color=lip, mat=mat)
     def vary(self, faces, a=0.12):
         """Random brightness per face, so big surfaces look hand painted."""
         for f in faces:

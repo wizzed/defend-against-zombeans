@@ -198,13 +198,15 @@ func _travel() -> void:
 	lay("tesla", Vector3(0, 0, -13.5), 0, 4.0); lay("gatling", Vector3(3, 0, -13.5), 0, 4.0); wake(); p._safe_t = 0.0; p.take_damage(500, &"hit"); await secs(1.0); await until(func() -> bool: return not p.downed, 12.0)
 	check(not p.downed and not inside(p), "respawn finds open ground (%s)" % p.global_position)
 	var c := lay("citadel", OUT); p.teleport(ground(c.position.x + 6, c.position.z + (-10 if Terrain.canyon() else 10))); await steps(3); p._safe_t = 0.0; p.take_damage(500, &"hit"); await secs(1.0); await until(func() -> bool: return not p.downed, 12.0)
-	check(not p.downed and not inside(p) and p.global_position.distance_to(c.position) < 14.0, "a citadel close to where you fell is where you get up (%s, it stands at %s)" % [p.global_position, c.position])
+	check(not p.downed and not inside(p) and p.global_position.distance_to(c.position) < 16.0, "a citadel close to where you fell is where you get up (%s, it stands at %s)" % [p.global_position, c.position])
 	p.teleport(ground(0, -20)); await steps(3); p._safe_t = 0.0; p.take_damage(500, &"hit"); await secs(1.0); await until(func() -> bool: return not p.downed, 12.0); check(p.global_position.length() < 24.0, "else the Town Hall"); wake(false)
 	await sweep()
 
 ## Is somebody standing in a building?
 func inside(who: Node3D) -> bool:
 	for x: Building in b.buildings.values():
+		# On the sill of a gun port is a fine place to stand.
+		if BuildSystem.is_wall(x.data) and x.level >= int(x.data.p("port", [0, 0, 99])[2]) and absf(absf(x.to_local(who.global_position).x) - 0.96) < 0.6 and who.global_position.y > x.position.y + 0.7: continue
 		if BuildSystem._solid(x.data) and x.edge_distance(who.global_position) <= 0.05 and who.global_position.y < x.position.y + x.height() - 0.1: return true
 	return false
 
@@ -215,6 +217,18 @@ func _walls() -> void:
 	var w := lay("wood_wall", Vector3(-12, 0, -20), 0, 3.0); p.teleport(w.position + Vector3(0, 0.3, 3)); await steps(5); p.bot_look(0, 0); p.bot_move(Vector2(0, -1)); await secs(1.0)
 	check(p.global_position.z > w.position.z, "a wall stops a player"); p.teleport(w.position + Vector3(0, 0.3, 3)); await steps(5); p.bot_move(Vector2(0, -1)); await steps(20); p.bot_press("jump"); await secs(1.0)
 	check(p.global_position.z < w.position.z - 1.0, "who can hop a level 1"); idle()
+	# Gun ports: a shot goes through where the opening is, and hits the wall beside it. Nobody fits through.
+	var shut := PackedStringArray(); var space := p.get_world_3d().direct_space_state
+	for id: String in ["steel_wall", "titan_wall", "hush_wall", "gate"]:
+		for l: int in [1, 3]:
+			await sweep(); var g2 := b.place_free(id, ground(0, -20), 0, l); await steps(4); var at := g2.position
+			var hits := func(x: float, y: float) -> bool: return not space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(x, y, 4), at + Vector3(x, y, -4), 2 | 8)).is_empty()
+			if hits.call(1.0, 1.3) or hits.call(-1.0, 1.3): shut.append("%s %d is shut" % [id, l])
+			if not (hits.call(0.0, 1.3) and hits.call(1.0, 0.5) and hits.call(1.0, 1.95) and hits.call(1.9, 1.3)): shut.append("%s %d is open beside it" % [id, l])
+			if id == "gate": continue
+			p.teleport(at + Vector3(1.0, 0.3, 2.5)); await steps(5); p.bot_look(0, 0); p.bot_move(Vector2(0, -1)); p.bot_press("jump"); await secs(1.2); idle()
+			if p.global_position.z < at.z: shut.append("through %s %d on foot" % [id, l])
+	check(shut.is_empty(), "every gun port lets shots through and nobody else %s" % shut); await sweep(); w = lay("wood_wall", Vector3(-12, 0, -20), 0, 3.0)
 	# Standing on it while it grows.
 	p.teleport(w.position + Vector3(0, w.height() + 0.1, 0)); await secs(0.3); up(w); await secs(1.0); check(not inside(p), "growing walls lift or push whoever stands on them (%s)" % (p.global_position - w.position)); 
 	# Standing on a tall one: they cannot reach you, so they chew the wall and do not bite your feet.

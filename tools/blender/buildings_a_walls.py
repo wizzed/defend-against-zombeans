@@ -54,6 +54,7 @@ def wood_wall(lv):
         if iron:
             for F in (T(), T(rz=180)):
                 for x in (-1, 1): m.box(.95, .14, .95, F @ T(x, .38, 1.02 + .02 * x, ry=u(-3, 3)), color="steel_dark" if x < 0 else RUST, bevel=.05); m.rod(F @ Vector((x, .42, 1.5)), F @ Vector((x, .98, 1.62)), .15, .01, seg=6, color="metal_light", mat="M_metal")
+    if lv > 1: m.ports(.7, 0, .42 if lv == 2 else .52, "wood_dark", "wood_light" if lv == 2 else "metal_dark", "M_vcol", True, h=H - .32)
     m.finish(); empty("Top", loc=(0, 0, 1)); export("buildings/wood_wall_l%d" % lv)
 
 def steel_post(m, x, h, lv=1, r=.42):
@@ -87,16 +88,17 @@ def steel_wall(lv):
     for i in range(n): m.box(3.9 / n, .7 if lv < 3 else .74, .14, T(-1.95 + 3.9 * (i + .5) / n, 0, H - .13), color="yellow" if i % 2 else "ink")
     if lv >= 2:
         for x in (-1.0, 0, 1.0): m.box(.62, .5, .34, T(x, 0, H), color="metal_dark" if lv == 2 else "crimson", taper=.85)
+    m.ports(.7, 1.8, .82, "gun", ("yellow", "brass", "crimson")[lv - 1], "M_vcol")
     m.finish(); empty("Top", loc=(0, 0, H)); export("buildings/steel_wall_l%d" % lv)
 
 def titan_wall(lv):
     reset(); seed(140 + lv); m = K("titan_wall"); H = {1: 4.0, 2: 4.25, 3: 4.5}[lv]; trim = ("metal_dark", "brass", "gold")[lv - 1]
     footing(m, 2.0, .15)
     def post(x):
-        r = .88; f = m.lathe([(r * 1.14, -.6), (r * 1.12, .5), (r, .7), (r * .9, H - .2), (r * 1.12, H + .05), (r * 1.12, H + .3), (0, H + .3)], T(x), seg=8, color="stone", smooth=False); m.vary(f, .06); m.ramp(f, 0, H, .6)
+        r = .42; f = m.lathe([(r * 1.14, -.6), (r * 1.12, .5), (r, .7), (r * .9, H - .2), (r * 1.12, H + .05), (r * 1.12, H + .3), (0, H + .3)], T(x), seg=8, color="stone", smooth=False); m.vary(f, .06); m.ramp(f, 0, H, .6)
         for z in (1.2, H - .75): m.lathe([(r * .98, z), (r * 1.1, z + .06), (r * 1.1, z + .3), (r * .97, z + .36)], T(x), seg=8, color=trim, mat="M_metal", smooth=False)
         for i in range(8):
-            if i % 2 == 0: p = polar(r * .9, 45 * i + 22.5, H + .28); m.box(.3, .62, .42, T(x + p.x, p.y, p.z, rz=45 * i + 22.5), color=mix("stone", "white", .35), taper=.88)
+            if i % 2 == 0: p = polar(r * .9, 45 * i + 22.5, H + .28); m.box(.2, .34, .42, T(x + p.x, p.y, p.z, rz=45 * i + 22.5), color=mix("stone", "white", .35), taper=.88)
         if lv == 3: m.lathe([(.3, H + .3), (.42, H + .55), (.3, H + 1.0), (0, H + 1.5)], T(x), seg=6, color="cyan", mat="M_glow", smooth=False)
         elif lv == 2: m.cone_roof(T(x, 0, H + .3), [(.42, .0), (.2, .5), (0, .9)], seg=6, color="crimson", dark="crimson_dark")
     ends(post)
@@ -105,20 +107,21 @@ def titan_wall(lv):
     def face(F):
         W = F @ T(0, .86, .1, rx=lean)
         m.stones(W, 2.7, H - .55, 4, 3, d=.17, ch=.08)
-        for x in (-.95, .95): m.pad(.34, H - .5, .34, W @ T(x), color=("metal_dark", "metal_dark", "gun")[lv - 1], ch=.08, shade=.3); [m.rivet(W @ T(x, .34, z, rx=-90), .1, seg=6, color=trim if lv > 1 else "metal_light", mat="M_metal") for z in (.55, 2.5)]
+        for x in (0,): m.pad(.5, H - .5, .34, W @ T(x), color=("metal_dark", "metal_dark", "gun")[lv - 1], ch=.08, shade=.3); [m.rivet(W @ T(x, .34, z, rx=-90), .1, seg=6, color=trim if lv > 1 else "metal_light", mat="M_metal") for z in (.55, 2.5)]
         m.pad(2.6, .32, .38, W @ T(0, 0, H - 1.0), color=trim, mat="M_metal", ch=.07)
-        if lv == 1: m.pad(1.3, 1.25, .3, W @ T(0, 0, 1.05, ry=2), color="steel_dark", ch=.12); [m.rivet(W @ T(dx, .3, z, rx=-90), .09, seg=6) for dx in (-.48, .48) for z in (1.24, 2.1)]
+        if lv == 1: m.pad(1.0, .8, .3, W @ T(0, 0, 2.95, ry=2), color="steel_dark", ch=.12); [m.rivet(W @ T(dx, .3, z, rx=-90), .09, seg=6) for dx in (-.36, .36) for z in (3.1, 3.6)]
         else:   # shield with the bean crest
-            sh = [(-.72, 1.5), (-.66, .75), (-.4, .25), (0, 0), (.4, .25), (.66, .75), (.72, 1.5), (0, 1.66)]; S = W @ T(0, .16, .85)
+            sh = [(-.72, 1.5), (-.66, .75), (-.4, .25), (0, 0), (.4, .25), (.66, .75), (.72, 1.5), (0, 1.66)]; S = W @ T(0, .16, H - 1.38) @ Matrix.Scale(.8, 4)
             m.poly([(x * 1.16, (z - .8) * 1.14 + .8) for x, z in sh], .24, S, color=trim, mat="M_metal"); m.poly(sh, .32, S, color="crimson" if lv == 2 else "blue", shade=.25)
             if lv == 2: m.poly([(a * .24, .82 + b * .42) for a, b in ((-1.05, -1), (1.05, -1), (1.3, -.4), (1.1, .3), (.7, .85), (0, 1.1), (-.7, .85), (-1.1, .3), (-1.3, -.4))], .38, S, color="gold")
             else: m.poly([(0, .3), (.32, .85), (0, 1.4), (-.32, .85)], .42, S, color="cyan", mat="M_glow")
         if lv == 3:
-            for x in (-1.0, 1.0): m.rod(W @ Vector((x, .3, .95)), W @ Vector((x, .95, 1.1)), .26, .02, seg=6, color="gold", mat="M_metal")
+            for x in (-1.0, 1.0): m.rod(W @ Vector((x, .1, .45)), W @ Vector((x, .95, .6)), .26, .02, seg=6, color="gold", mat="M_metal")
     both(face)
     m.box(3.3, 1.75, .26, T(z=H - .32), color=mix("stone", "white", .2), bevel=.05)
     for x in (-.56, .56):
         for sy in (-1, 1): m.box(.68, .42, .52, T(x, sy * .66, H - .08), color=mix("stone", "white", u(.1, .4)), taper=.9)
+    m.ports(.7, 1.9, 1.12, "metal_dark", trim)
     m.finish(); empty("Top", loc=(0, 0, H)); export("buildings/titan_wall_l%d" % lv)
 
 def gate(lv):
@@ -160,6 +163,7 @@ def gate(lv):
             for sx in (-1, 1): [d.rivet(F @ T(sx * 1.3, .22, z, rx=-90), .07, seg=5) for z in (.25, .9, 1.35, dh - .25)]
             if lv == 3: [d.rod(F @ Vector((x, .18, .62)), F @ Vector((x, .55, .66)), .15, .01, seg=6, color="metal_light", mat="M_metal") for x in (-.85, .85)]
     for i in range(5): d.rod((-1.2 + .6 * i, 0, .1), (-1.2 + .6 * i, 0, -.12), .1, .02, seg=5, color="metal", mat="M_metal")
+    d.ports(.8, 1.66, .26, "gun" if lv > 1 else "wood_dark", ("brass", "yellow", "gold")[lv - 1], "M_vcol", x=(.42, 1.36))
     d.finish(); empty("Top", loc=(0, 0, H)); export("buildings/gate_l%d" % lv)
 
 # ---------------------------------------------------------------- floor traps

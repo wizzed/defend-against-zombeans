@@ -991,12 +991,12 @@ static func _solid(d: BuildingData) -> bool: return not d.walkable or d.id == "m
 func _make_body(b: Building) -> void:
 	if not _solid(b.data): return
 	if b.data.kind == "platform": _scaffold(b); return
+	if is_wall(b.data): _loopholes(b); return
 	var sides: Array[float] = [0.0]
 	var size := Vector3(b.data.size.x, b.height() + 0.6, b.data.size.y)
 	# A little inside the model, and never so wide that nobody fits between two that stand side by side. Walls leave no gap.
-	if not is_wall(b.data) and b.data.kind != "gate" and b.data.id != "mega_grinder": size.x = _slim(size.x, b.data.art.x); size.z = _slim(size.z, b.data.art.z)
+	if b.data.id != "mega_grinder": size.x = _slim(size.x, b.data.art.x); size.z = _slim(size.z, b.data.art.z)
 	if b.data.id == "mega_grinder": sides = [-b.data.size.x * 0.375, b.data.size.x * 0.375]; size.x = b.data.size.x * 0.25
-	elif is_wall(b.data): size.z = b.data.size.y
 	var key := "%s_%d" % [b.data.id, b.level]
 	if not _bodies.has(key):
 		var s := BoxShape3D.new(); s.size = size
@@ -1011,6 +1011,24 @@ func _make_body(b: Building) -> void:
 	for i in sides.size():
 		var c: CollisionShape3D = b.body.get_child(i)
 		c.shape = _bodies[key]; c.position = Vector3(sides[i], b.height() * 0.5 - 0.3, 0)
+
+## A wall has a gun port in front of each square: turrets fire through it, and so does everybody else. "port" in the data is
+## [from, to, first level that has one] in meters; the models are cut the same way (ports() in tools/blender/buildings_a_kit.py).
+const PORT := Vector2(0.36, 1.56)
+func _loopholes(b: Building) -> void:
+	if b.body == null:
+		b.body = StaticBody3D.new(); b.body.collision_layer = LAYER_GATE if b.data.kind == "gate" else LAYER_BUILDING; b.body.collision_mask = 0; b.body.set_meta(&"uid", b.uid); b.add_child(b.body)
+	for c in b.body.get_children(): b.body.remove_child(c); c.queue_free()
+	var top := b.height(); var deep := b.data.size.y; var wide := b.data.size.x * 0.5
+	var put := func(x0: float, x1: float, y0: float, y1: float) -> void:
+		var size := Vector3(x1 - x0, y1 - y0, deep); var key := "wall_%s" % size
+		if not _bodies.has(key): var s := BoxShape3D.new(); s.size = size; _bodies[key] = s
+		var c := CollisionShape3D.new(); c.shape = _bodies[key]; c.position = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0); b.body.add_child(c)
+	var port: Array = b.data.p("port", [0.0, 0.0, 99])
+	if b.level < int(port[2]): put.call(-wide, wide, -0.6, top); return
+	put.call(-wide, wide, -0.6, float(port[0]))
+	for span: Vector2 in [Vector2(-wide, -PORT.y), Vector2(-PORT.x, PORT.x), Vector2(PORT.y, wide)]: put.call(span.x, span.y, float(port[0]), top)
+	if float(port[1]) < top - 0.05: put.call(-wide, wide, float(port[1]), top)
 
 ## A platform is a deck on four legs, with a ladder on each side: you see, shoot and walk through below. The deck fills its whole
 ## field, so a row of them is one long deck.
