@@ -474,7 +474,10 @@ func _hitscan(w: WeaponData, muzzle: Vector3, col: Color) -> void:
 		if fx:
 			if rail: fx.beam(muzzle, end, col, 0.28 * maxf(1.0, bore * 1.5), 0.35)
 			elif w.lasers(): fx.laser(muzzle, end, col, thick * 1.15, LASER)
-			else: fx.tracer(muzzle, end, col, thick)
+			else:
+				fx.tracer(muzzle, end, col, thick)
+				# The big sniper's bullet leaves a thin line hanging in the air: the row it went through.
+				if w.id == "sniper": fx.beam(muzzle, end, Color("ffe2a8"), 0.09, 0.3)
 	if w.fx.has("clap") and _both: GadgetSystem.cmd(&"cmd_clap", [w.id, player.global_position, player.aim_dir()])
 	var e := {}
 	if w.fx.has("ignite"): e.burn = [float(w.fx.ignite.dps) * w.dmg * damage_mult() * _sun(), float(w.fx.ignite.time)]

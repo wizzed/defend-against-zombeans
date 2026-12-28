@@ -62,9 +62,9 @@ Every weapon is designed to look bold and readable in the **2 simple round float
 | # | Weapon | Tier | Dmg | Fire Rate | Max ammo | Range | Special Trait | Recipe / Cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 11 | **Assault Carbine** | T2 | `34` | `8.5/s` | `260` | `72m` | Reliable at any distance. Goes through one zombean. | `$430` |
-| 12 | **Marksman Rifle** | T2 | `100` | `3/s` | `90` | `120m` | Pops Bloaters from a safe distance. | `$520` |
-| 13 | **Anti-Materiel Sniper** | T3 | `775` | `1.1/s` | `42` | `180m` | Goes through seven zombeans. One shot fells a Heavy. | `$2,780` |
-| 14 | **Hyper-Pulse DMR** | T4 | `640` | `5.2/s` | `150` | `140m` | Goes through five. Every third shot is an EMP burst. | `$24,000` |
+| 12 | **Marksman Rifle** | T2 | `150` | `3.2/s` | `90` | `120m` | Goes through four. Two shots pop a Bloater from a safe distance. | `$520` |
+| 13 | **Anti-Materiel Sniper** | T3 | `1300` | `1.6/s` | `48` | `180m` | Goes through sixteen zombeans. One shot fells a Heavy. | `$2,780` |
+| 14 | **Hyper-Pulse DMR** | T4 | `900` | `5.2/s` | `150` | `140m` | Goes through ten. Every third shot is an EMP burst. | `$24,000` |
 
 ### Category E — Elemental & Crowd Control
 
@@ -126,7 +126,7 @@ Gold bands and lit trim appear at Mk III; a muzzle crown, wings and a spinning r
 | Vector Shredder | **Sewing Machine**: The longer it fires, the straighter and deeper it shoots. | **Shredder**: Kills burst into shards. |
 | Akimbo Plasma SMGs | **Forked Arcs**: Shots arc to nine neighbors. | **Overcharge**: Every eighth shot is a ball of plasma. |
 | Assault Carbine | **Triple Tap**: Aimed, it fires fast bursts of three through half their armor. | **Sixth Sense**: Every sixth round is a grenade. |
-| Marksman Rifle | **Headhunter**: Headshots burst the crowd. Goes through one more zombie. | **Domino**: Bullets jump to four more zombies. |
+| Marksman Rifle | **Headhunter**: Headshots burst the crowd. Goes through four more zombies. | **Domino**: Bullets jump to four more zombies. |
 | Anti-Materiel Sniper | **Sonic Boom**: The bullet knocks over everything beside its path. | **Bunker Buster**: The bullet ends in a huge blast. |
 | Hyper-Pulse DMR | **Live Wire**: Every second shot is an EMP burst. | **Storm Cell**: EMP bursts throw lightning through sixteen zombies. |
 | Flamethrower | **Sticky Fire**: The ground keeps burning. | **Wildfire**: Burning kills explode and spread the fire. |
@@ -156,9 +156,9 @@ Gold bands and lit trim appear at Mk III; a muzzle crown, wings and a spinning r
 | Vector Shredder | 2 | 1 | 470 | 627 | 1,281 | 1,593 | 2,785 | 10.4 | 17.8 | 44.5 |
 | Akimbo Plasma SMGs | 4 | 1 | 6,230 | 8,862 | 22,840 | 32,475 | 130,223 | 32.9 | 89.9 | 208.7 |
 | Assault Carbine | 2 | 1 | 387 | 527 | 737 | 1,139 | 4,350 | 6.2 | 10.6 | 43.5 |
-| Marksman Rifle | 2 | 1 | 440 | 566 | 891 | 1,477 | 4,987 | 4.8 | 11.7 | 49.1 |
-| Anti-Materiel Sniper | 3 | 1 | 2,015 | 2,641 | 5,142 | 5,286 | 21,317 | 6.1 | 15.6 | 41.2 |
-| Hyper-Pulse DMR | 4 | 1 | 4,184 | 7,591 | 10,452 | 18,333 | 61,021 | 32.8 | 55.9 | 140.6 |
+| Marksman Rifle (28 Dec) | 2 | 1 | 1,406 | 2,138 | 3,602 | 5,781 | 18,669 | 15.8 | 44.1 | 165.6 |
+| Anti-Materiel Sniper (28 Dec) | 3 | 1 | 8,590 | 11,485 | 23,730 | 41,094 | 86,088 | 30.9 | 70.8 | 127.9 |
+| Hyper-Pulse DMR (28 Dec) | 4 | 1 | 18,533 | 24,626 | 45,195 | 69,768 | 306,889 | 118.3 | 157.1 | 310.4 |
 | Flamethrower | 2 | 3 | 1,030 | 1,729 | 2,880 | 4,067 | 9,835 | 17.4 | 34.0 | 76.7 |
 | Cryo Sprayer | 3 | 3 | 4,320 | 6,402 | 9,326 | 13,215 | 27,105 | 30.3 | 48.7 | 92.6 |
 | Corrosive Acid Hose | 3 | 3 | 5,197 | 6,861 | 12,207 | 18,784 | 24,168 | 26.3 | 83.5 | 130.5 |
