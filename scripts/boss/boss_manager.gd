@@ -11,7 +11,7 @@ signal dead_silence(seconds: float)
 
 const SYNC := 0.1
 ## How far out it stands up on the round map. It walks slowly.
-const ROAR_AT := 125.0
+const ROAR_AT := 190.0
 const BLAST_AFTERMATH := 0.9
 const SILENCE := 2.0
 enum Finale { NONE, OVERLOAD, SILENCE, MARCH, DONE }
@@ -374,7 +374,7 @@ func start_finale() -> void:
 	host_event(&"ev_overload", [])
 	if Game.siren: Game.siren.overload()
 
-func ev_overload() -> void: finale = Finale.OVERLOAD; _fin_t = SirenController.REDLINE_TIME + BLAST_AFTERMATH
+func ev_overload() -> void: LavaLand.start(); finale = Finale.OVERLOAD; _fin_t = SirenController.REDLINE_TIME + BLAST_AFTERMATH
 
 func ev_silence() -> void:
 	finale = Finale.SILENCE; _fin_t = SILENCE
@@ -387,13 +387,15 @@ func _unmute() -> void:
 	if _muted: AudioServer.set_bus_mute(0, false); _muted = false
 
 func ev_rise() -> void:
-	_unmute(); _rise_at = GameState.run_time
+	_unmute(); _rise_at = GameState.run_time; LavaLand.start(true)
 	GameState.set_phase(GameState.Phase.BOSS)
 
+const AREAS := 3.0
 func _raise_colossus() -> void:
 	host_event(&"ev_rise", [])
-	# One area behind the zombeans like every boss. With all the land taken it steps out of the middle gate, past the veil.
-	var pos := Vector3(0, 0, maxf(Terrain.DREAD + 4.0, Game.director.pick_site().z if Game.director else -INF))
+	# Three areas behind the zombeans (owner's rule: "he's huge"), so he is seen coming. With most land taken that is right before the middle gate.
+	var near: float = Game.director.land_z if Game.director and Game.director.on_land() else Terrain.FRONT_MAX
+	var pos := Vector3(0, 0, maxf(Terrain.DREAD - 12.0, near - AREAS * (Objectives.ZONES[0] - Objectives.ZONES[1])))
 	if not Terrain.canyon():
 		pos = Vector3(0, 0, -ROAR_AT)  # Up the north road, where every boss comes from.
 	if Game.terrain: pos.y = Game.terrain.height_at(pos.x, pos.z)

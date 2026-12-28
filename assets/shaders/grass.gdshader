@@ -28,7 +28,7 @@ void vertex() {
 	else size *= mix(0.65, 1.25, patchy) * mix(0.75, 1.25, INSTANCE_CUSTOM.w);
 	float dist = distance(w, eye.xz);
 	size *= 1.0 - smoothstep(span * 0.36, span * 0.49, dist);
-	lit = 0.0;
+	lit = 0.0; size *= 1.0 - lava_at(w) * step(0.001, lava);
 	if (omen > 0.0) {
 		// No blade stands in a crack, and those beside it catch its light.
 		float crack = textureLod(paint_tex, w / 24.0, 1.0).a; float rip = omen_at(w, big * 0.5 + md.r * 0.5);

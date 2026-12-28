@@ -222,6 +222,10 @@ func unclaim(i: int) -> void:
 	if not claimed(i): return
 	pos[i].y = (Game.terrain.height_at(pos[i].x, pos[i].z) if Game.terrain else 0.0) + 0.25
 	state[i] = REST; born[i] = _t; _write(i)
+## The ground has moved: whatever lies about lies on it again.
+func settle() -> void:
+	for i in MAX:
+		if state[i] == REST: pos[i].y = (Game.terrain.height_at(pos[i].x, pos[i].z) if Game.terrain else 0.0) + 0.25; _write(i)
 func take(i: int) -> void:
 	if not claimed(i): return
 	_bank[res[i]] += amount[i]

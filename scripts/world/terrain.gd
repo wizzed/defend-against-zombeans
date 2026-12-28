@@ -44,6 +44,10 @@ var seed_value := 1
 var nodes: Array[Dictionary] = []
 var scenery: Scenery
 var life: VillageLife
+## The land once the Siren has burst, null before. See LavaLand.
+var lava: LavaLand
+var _himg: ImageTexture
+var _ground: HeightMapShape3D
 var phases := Vector4.ZERO
 var _craters: Array[Vector4] = []
 ## Where the horde of the round valley climbs out: x, z, radius, 1 for a burrow in the meadows, 0 for a crater out by the cliffs.
@@ -244,6 +248,7 @@ func set_mood(tint: Vector3, grass: Vector3, sat: float, ember: float) -> void:
 	PropLib.set_mood(tint, sat)
 
 func _process(dt: float) -> void:
+	if lava == null and GameState.phase == GameState.Phase.BOSS: LavaLand.start(true)  # Came in the middle of the fight.
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		for m in _grass: m.set_shader_parameter("eye", cam.global_position)
@@ -320,7 +325,8 @@ func _build_ground() -> void:
 	var himg := Image.create_from_data(G, G, false, Image.FORMAT_RF, _h.to_byte_array())
 	_mask = Image.create(Land.n, Land.n, false, Image.FORMAT_R8)
 	_mask_tex = ImageTexture.create_from_image(_mask)
-	_mats.append(_material("res://assets/shaders/ground.gdshader", ImageTexture.create_from_image(himg)))
+	_himg = ImageTexture.create_from_image(himg)
+	_mats.append(_material("res://assets/shaders/ground.gdshader", _himg))
 	var nrm := PackedVector3Array(); nrm.resize(G * G)
 	for j in G:
 		for i in G:
@@ -369,9 +375,17 @@ static func _mipped(id: String) -> Texture2D:
 		_tex[id] = ImageTexture.create_from_image(img)
 	return _tex[id]
 
+## The heights have moved, see LavaLand. Everything drawn on the ground reads this one texture, the ground itself too.
+func _show_heights() -> void: _himg.update(Image.create_from_data(G, G, false, Image.FORMAT_RF, _h.to_byte_array()))
+## And what people stand on. Slow, so only once at the end.
+func _reshape() -> void:
+	var d := _h.duplicate()
+	for i in d.size(): d[i] *= 0.5
+	_ground.map_data = d
+
 func _build_collision() -> void:
 	var body := StaticBody3D.new(); body.name = "Ground"; body.collision_layer = 1; body.collision_mask = 0
-	var hs := HeightMapShape3D.new(); hs.map_width = G; hs.map_depth = G
+	var hs := HeightMapShape3D.new(); _ground = hs; hs.map_width = G; hs.map_depth = G
 	# The shape has 1 m cells. Scale uniformly and halve the data instead of stretching it.
 	var d := _h.duplicate()
 	for i in d.size(): d[i] *= 0.5

@@ -2,7 +2,7 @@ class_name HUD extends CanvasLayer
 ## In-run interface. Owns every widget and every screen, and decides who has the mouse.
 signal screen_changed(name: String)
 var root: Control
-var outside: Control; var alarm: HudAlarm; var counter: HudCounter; var status: HudStatus; var elites: HudElites; var bounty: HudBounty; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
+var outside: Control; var sight: HudSight; var alarm: HudAlarm; var counter: HudCounter; var status: HudStatus; var elites: HudElites; var bounty: HudBounty; var vitals: HudVitals; var hotbar: HudHotbar; var radar: Radar
 var reticle: Reticle; var messages: HudMessages; var team: HudTeam; var guide: Guide; var build_bar: BuildBar; var inspect: InspectCard; var scores: HudScores; var badge: HudBadge; var front: HudFront; var goal: HudGoal; var auto: HudAuto; var hype: HudHype; var orders: BuildOrders
 var tale: HudTale
 var chat: ChatBox
@@ -38,6 +38,7 @@ func _ready() -> void:
 	status.crossed.connect(func(_out: bool) -> void: radar.flash_edge())
 	front = HudFront.new().pin(1, 1, Vector2(-299, -56), HudFront.PLATE); _br.add_child(front)
 	front.breach.connect(_on_breach); front.hall_hit.connect(func() -> void: _on_breach([] as Array[int])); front.moved.connect(_on_moved)
+	sight = HudSight.new().pin(0.5, 0.5, Vector2(-320, -236), Vector2(640, 100)); sight.pivot_offset = Vector2(320, 236); _board.add_child(sight)
 	outside = HudOutside.new().pin(0.5, 1, Vector2(-260, -346), Vector2(520, 84)); outside.pivot_offset = Vector2(260, 346); _board.add_child(outside)
 	vitals = HudVitals.new().pin(0, 1, Vector2(18, -252), Vector2(490, 240)); _bl.add_child(vitals)
 	hotbar = HudHotbar.new().pin(0, 1, Vector2(-330, -246), Vector2(660, 240)); _bc.add_child(hotbar)
@@ -216,7 +217,7 @@ func _fit() -> void:
 	_size(_bl, low); _size(_br, low); _size(_bc, row); _size(_tray, tray)
 	_bc.position.x = clampf(v.x * 0.5, 26.0 + 818.0 * row, maxf(26.0 + 818.0 * row, v.x - 656.0 * row))
 	if orders.scale.x != tray: orders.scale = Vector2.ONE * tray
-	_size(outside, k)
+	_size(outside, k); _size(sight, k)
 	# Right side: clock to Siren is 178 high, with the elites' clock under it 250, with the list of jobs beside it 474. The card about a building goes between them and the map.
 	var card := minf(k, (v.y * 0.5 - 12.0 - MAP_H * low) / (lerpf(178.0, 250.0, elites.shown) - INSPECT_UP)); var top := 474.0 if auto.visible else lerpf(178.0, 250.0, elites.shown)
 	_size(_side, card); _size(_tr, lerpf(minf(k, (v.y - 10.0 - MAP_H * low) / top), minf(k, (v.y * 0.5 - INSPECT_UP * card - 12.0) / top), look))

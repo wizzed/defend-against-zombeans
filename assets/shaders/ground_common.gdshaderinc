@@ -20,6 +20,7 @@ uniform float valley = 238.0;                                 // Where the round
 uniform sampler2D edge_tex : repeat_disable, filter_linear;   // The canyon's cliffs by distance north: r west, g east
 uniform float omen = 0.0;                                     // Boss time: how far the cracks have come from the enemy's end, see BossOmen
 uniform vec3 omen_col = vec3(1.0);
+uniform float lava = 0.0;                                     // The last fight: how far south the land has turned to lava, see LavaLand
 uniform bool ring_map = false;                                // The round valley, see docs/MAPS.md
 
 float ground_h(vec2 p) { return textureLod(height_tex, ((p + land_half) * 0.5 + 0.5) / (land_half + 1.0), 0.0).r; }
@@ -54,6 +55,22 @@ float omen_at(vec2 p, float big) {
 	float top = ring_map ? valley : 200.0 + longer; float low = ring_map ? -valley : -44.0;
 	float line = mix(top + 30.0, low - 30.0, omen);
 	return smoothstep(line, line + 26.0, -p.y) * mix(0.55, 1.0, smoothstep(20.0, 120.0, -p.y)) * mix(0.22, 1.0, smoothstep(0.36, 0.56, big));
+}
+// 1 where the ground is lava. Same road from north to south as LavaLand._when().
+float lava_at(vec2 p) {
+	float top = ring_map ? valley : 200.0 + longer; float low = ring_map ? -valley : -42.0; float line = mix(top + 14.0, low - 14.0, lava);
+	return smoothstep(line, line + 12.0, -p.y);
+}
+// The mesh keeps its old shape, the height texture has the new one.
+vec3 lava_normal(vec2 p) { return normalize(vec3(ground_h(p - vec2(2.0, 0.0)) - ground_h(p + vec2(2.0, 0.0)), 4.0, ground_h(p - vec2(0.0, 2.0)) - ground_h(p + vec2(0.0, 2.0)))); }
+// Dark crust and what runs through it. Orange, never red or gold and never bright in between: red circles must stand out on it.
+void burn(vec2 p, float big, float mid, float dab, float crack, float crack2, float l, float bare, inout vec3 col, inout vec3 em) {
+	vec3 crust = mix(vec3(0.030, 0.022, 0.028), vec3(0.105, 0.070, 0.068), dab) * (0.55 + 0.45 * smoothstep(0.0, 0.25, crack2));
+	float hot = smoothstep(0.50, 0.70, big * 0.45 + mid * 0.55);
+	float vein = 1.0 - smoothstep(0.02, 0.07 + 0.16 * hot, crack); float seep = 1.0 - smoothstep(0.0, 0.40, crack); float hair = 1.0 - smoothstep(0.01, 0.07, crack2);
+	float breath = 0.80 + 0.20 * sin(TIME * 1.1 + big * 26.0 + p.y * 0.05);
+	vec3 fire = mix(vec3(0.95, 0.13, 0.01), vec3(1.0, 0.36, 0.05), vein * hot) * (vein * (0.45 + 0.65 * hot) + seep * seep * 0.16 + hair * hot * 0.22) * breath;
+	col = mix(col, crust, l); em = mix(em, fire * bare, l);
 }
 float omen_swell(vec2 p) { return 0.66 + 0.50 * pow(0.5 + 0.5 * sin(-p.y * 0.045 + TIME * 1.1), 5.0); }
 

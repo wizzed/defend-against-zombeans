@@ -177,6 +177,7 @@ func notices(q: Vector3) -> bool:
 	return GroundWarn.in_cone(Vector2(q.x, q.z), Vector2(global_position.x, global_position.z), atan2(f.z, f.x), SIGHT, sight_half())
 ## Seconds somebody still counts after leaving the cone: getting out of the way of a blow must not cost the next shots.
 const GRACE := 2.0
+const BLIND := 1.0
 var _saw := {}
 ## Host: do this player's shots hurt it?
 func feels(peer: int) -> bool:
@@ -210,8 +211,10 @@ func take_damage(amount: float, part_name := "", flags := 0, src := 0, peer := 0
 		var k := part_name.trim_prefix("Rock").to_int()
 		if not dead and k < _pelts.size() and _pelts[k].on: _tell(&"smash", [k, (_pelts[k].node as Node3D).global_position])
 		return false
-	# Shots from where it cannot see you do nothing: whoever wants to hurt it has to stand in its light.
-	if peer > 0 and src != HordeManager.Src.CHEAT and not _sunlit and not feels(peer): return false
+	# A hit from where he cannot see you does 1 damage (owner's rule): whoever wants to hurt him has to stand in his light. See HudSight.
+	if peer > 0 and src != HordeManager.Src.CHEAT and not _sunlit and not feels(peer):
+		if not dead and amount > 0.0: took = BLIND; hp = maxf(1.0, hp - BLIND); dealt.hands += BLIND
+		return false
 	return super(amount, part_name, flags, src, peer)
 
 ## One good burst on the Crown. The bigger the crew, the less each of them has to bring.

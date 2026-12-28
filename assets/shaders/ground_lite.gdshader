@@ -11,6 +11,7 @@ varying vec4 zc;   // own, upland, steep, soil
 varying vec3 green;
 
 void vertex() {
+	if (lava > 0.0) { VERTEX.y = ground_h(VERTEX.xz); NORMAL = lava_normal(VERTEX.xz); }
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vec2 p = wp.xz;
 	float big = textureLod(paint_tex, p / 163.0, 2.0).r; float mid = textureLod(paint_tex, mat2(vec2(0.819, 0.574), vec2(-0.574, 0.819)) * p / 47.0, 2.0).r;
 	Zones z = zones(p, big, mid);
@@ -60,6 +61,7 @@ void fragment() {
 		col = mix(col, vec3(0.020, 0.020, 0.045), wide * rip * 0.7 * (1.0 - plaza));
 		em = em * (1.0 - rip * 0.7) + omen_col * (1.0 - smoothstep(0.03, 0.13, crack) + wide * wide * 0.30) * rip * omen_swell(p) * mix(1.45, 0.55, plaza) * (1.0 - 0.6 * smoothstep(40.0, 150.0, length(VERTEX)));
 	}
+	if (lava > 0.0) burn(p, b.g, b.r, dab, texture(paint_tex, p / 24.0).a, 0.3, lava_at(p) * (1.0 - zc.y), (1.0 - 0.85 * zc.w) * (1.0 - 0.45 * smoothstep(50.0, 160.0, length(VERTEX))), col, em);
 	ALBEDO = grade(col); EMISSION = em; ROUGHNESS = 0.95;
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(n, 0.0)).xyz, step(0.001, plaza)));
 }

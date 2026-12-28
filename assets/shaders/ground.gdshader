@@ -5,7 +5,10 @@ uniform sampler2D cobble_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 wp;
 varying vec3 wn;
 
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+void vertex() {
+	if (lava > 0.0) { VERTEX.y = ground_h(VERTEX.xz); NORMAL = lava_normal(VERTEX.xz); }
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL;
+}
 
 vec4 paint(vec2 uv) { return texture(paint_tex, uv); }
 
@@ -113,6 +116,8 @@ void fragment() {
 	col = mix(col, dirt * (0.62 + 0.3 * fine), trodden(p) * (1.0 - so) * (1.0 - z.plaza) * (1.0 - upland) * 0.62);
 	// Trampled soil under buildings.
 	col = mix(col, dirt * 0.85, claimed(p) * (1.0 - z.plaza) * 0.75);
+
+	if (lava > 0.0) burn(p, a.r, b.r, dab, crack, crack2, lava_at(p) * (1.0 - upland), (1.0 - 0.85 * claimed(p)) * (1.0 - 0.45 * smoothstep(50.0, 160.0, length(VERTEX))), col, em);
 
 	ALBEDO = grade(col);
 	EMISSION = em;

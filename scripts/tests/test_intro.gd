@@ -45,4 +45,4 @@ func _giant() -> void:
 	await _begin(); GameState.kills = GameState.goal - 1; GameState._next_ms = 99; GameState.add_kills(1); check(await until(func() -> bool: return Game.bosses.colossus != null, 30.0), "The Colossus comes"); await steps(2)
 	check(BossIntro.now != null and get_tree().paused, "with a scene"); await until(func() -> bool: return BossIntro.now == null or BossIntro.now._t > 2.2, 6.0); var c := Game.bosses.colossus; var eye := get_viewport().get_camera_3d()
 	check(c.act == &"intro" and eye.is_position_in_frustum(c.aim_point()), "it roars in the picture (%s)" % c.act); check(await over(), "and it ends"); check(not get_tree().paused and GameState.phase == GameState.Phase.BOSS, "the fight begins")
-	var n: int = Game.director.spawned_bodies; await secs(20.0); check(Game.director.spawned_bodies == n, "the gates stay shut"); check(c.speed() < DB.tiers[0].speed, "a slow truck (%.1f m/s)" % c.speed())
+	var n: int = Game.director.spawned_bodies; await secs(20.0); check(Game.director.spawned_bodies == n, "the gates stay shut"); check(c.speed() < c.pace(), "slower than you run (%.1f m/s)" % c.speed())

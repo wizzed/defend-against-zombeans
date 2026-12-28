@@ -268,7 +268,7 @@ func _win() -> void:
 	await meet("bye")
 	if not host: await wait(0.5); Net.leave(); await wait(1.0); check(not Net.online, "client leaves for good"); return
 	check(await soon(func() -> bool: return Game.players.size() == 1, 25.0), "the host is alone again"); p.max_hp = 1e6; p.hp = 1e6
-	GameState.add_kills(GameState.goal - GameState.kills, 1); check(await soon(func() -> bool: return Game.bosses.colossus != null and GameState.phase == GameState.Phase.BOSS, 25.0), "the Colossus comes"); await wait(6.0); var c := Game.bosses.colossus
+	GameState.add_kills(GameState.goal - GameState.kills, 1); check(await soon(func() -> bool: return Game.bosses.colossus != null and GameState.phase == GameState.Phase.BOSS, 25.0), "the Colossus comes"); check(Game.terrain.lava != null and Game.terrain.lava.done, "over flat ground that burns, on this machine too"); await wait(6.0); var c := Game.bosses.colossus
 	for k in 60:
 		if c.dead: break
 		for q in c.parts: if q.weak and q.hp > 0.0: h.damage(c.horde_id, 1e6, 0, HordeManager.Src.PLAYER, 1, 0.0, q.name)

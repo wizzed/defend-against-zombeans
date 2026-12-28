@@ -63,6 +63,8 @@ func _cards() -> void:
 ## Lava Beans: the same crowd on both, in the same colours, and they come for the players.
 func _lava() -> void:
 	await wait(5.0); p.teleport(ground(6 if host else 0, -40)); await meet("lava")
+	if host: Game.bosses.host_event(&"ev_rise", [])
+	check(await soon(func() -> bool: return Game.terrain.lava != null and Game.terrain.lava.done), "the land is flat and burns on this machine"); await meet("flat")
 	if host: h.clear(); Game.bosses.host_event(&"ev_spawn", ["colossus", 900, Game.bosses._free_slot(), ground(0, -80), 1e9, 1.0, 0.0, PI])
 	check(await soon(func() -> bool: return big() is Colossus), "the Colossus is here"); var x := big() as Colossus; if host: x.hold(60.0); await wait(0.5); x._spill()
 	check(await soon(func() -> bool: return LavaSpout.count() > 150, 12.0), "%d Lava Beans on this machine" % LavaSpout.count()); await wait(1.0)

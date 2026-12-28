@@ -339,6 +339,15 @@ func clear_spot(x: float, z: float, r: float, keeps := true) -> bool:
 		if _cells.has(c): return false
 	return true
 
+## One prop goes for good, with its body and what it cost to walk there. See LavaLand.
+func drop(p: Dictionary) -> void:
+	if p.off: return
+	p.off = true; (p.mm as MultiMesh).set_instance_transform(p.i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -40, 0)))
+	for o: int in p.owners: (p.body as StaticBody3D).shape_owner_set_disabled(o, true)
+	if _nav and p.u.nav > 0.0:
+		for q in _nav_cells(p):
+			if _nav.block[q] == 0: _nav.extra[q] = 0.0
+
 func clear_cells(cells: PackedInt32Array) -> void:
 	var touched := false
 	for c in cells:

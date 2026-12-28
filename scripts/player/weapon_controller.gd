@@ -720,15 +720,12 @@ func _flush(ignore: float, effect: Dictionary) -> Array[Dictionary]:
 
 ## Where this player last hit each big one.
 var _big_at := {}
-var _dull_ms := 0
 signal big_hit(amount: float, weak: bool)
 func big_number(id: int, amount: float, weak: bool) -> void:
 	big_hit.emit(amount, weak)
-	if amount <= 0.0 and Time.get_ticks_msec() > _dull_ms and Game.horde:
+	if amount <= Colossus.BLIND * 40.0 and Game.horde and Game.hud:
 		var b := Game.horde.big(id) as Colossus
-		if b and not b.dead and not b.held() and not b.notices(player.global_position):
-			_dull_ms = Time.get_ticks_msec() + 7000; Audio.play(&"hit_armor", 2.0, 0.7)
-			if Game.hud: Game.hud.toast("No damage from out here. Step into the light in front of him", Color("#ffc93c"))
+		if b and not b.dead and not b.held() and not b.notices(player.global_position): Game.hud.sight.warn()
 	if amount > 0.0 and _big_at.has(id) and Game.fx: Game.fx.damage_number(_big_at[id], amount, weak)
 
 ## Client: zombies just hit that the host reports dead before this machine counted them out, e.g. a turret had helped.

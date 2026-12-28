@@ -107,6 +107,7 @@ func splash(g: int, power: float) -> void:
 	if o.since > 0.22: o.since = 0.0
 
 func _on_phase(p: GameState.Phase) -> void:
+	if p == GameState.Phase.BOSS: _line.hide()  # They are blind now, and the ground it lies on is gone.
 	if p == GameState.Phase.VICTORY and not fallen: _fall()
 
 ## The Colossus is dead: the portals slam shut, the towers go dark and sink into the hill.

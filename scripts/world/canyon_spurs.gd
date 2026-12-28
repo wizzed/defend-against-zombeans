@@ -9,7 +9,9 @@ const CLIMB := 0.55
 
 func build(t: Terrain, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_value * 71 + 29
-	for q in Land.rocks: _spur(t, rng, q[0], q[1])
+	for k in Land.rocks.size():
+		var was := get_child_count(); _spur(t, rng, Land.rocks[k][0], Land.rocks[k][1])
+		for i in range(was, get_child_count()): get_child(i).set_meta(&"rock", k)
 
 func _spur(t: Terrain, rng: RandomNumberGenerator, x0: float, s: Vector4) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -52,8 +54,9 @@ static func _tri(out: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Colo
 	for q: Vector3 in [a, b, c]: out.set_normal(nn); out.set_color(lin); out.add_vertex(q)
 
 ## The horde splits around the rocks. Whoever chases a player up there climbs, slowly.
+static var steep := PackedInt32Array()
 static func register_nav(nav: FlowField) -> void:
-	var steep := PackedInt32Array()
+	steep.clear()
 	for cell in FlowField.N * FlowField.N:
 		var p := FlowField.cell_pos(cell)
 		if Terrain.spur(p.x, p.y) < 0.4: continue

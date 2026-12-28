@@ -140,7 +140,7 @@ func _room(cells: PackedInt32Array, on: bool) -> void:
 			_dirty = true
 
 func _wanted(it: Dictionary) -> bool:
-	if it.blocked: return false
+	if it.blocked or (terrain.lava != null and (it.kind == Kind.BLOOM or it.kind == Kind.BLIGHT)): return false
 	match it.kind:
 		Kind.TOWN: return level >= it.need
 		Kind.FOLK: return level >= it.need and (_calm or it.brave)
