@@ -1,5 +1,5 @@
 class_name TopView extends Node
-## Trial (branch test/top-down): the same game seen from above. V switches. Only this machine's camera, controls and aiming change;
+## The same game seen from above. The "view" key switches, and the choice is remembered. Only this machine's camera, controls and aiming change;
 ## friends and the host see a bean that stands, looks and shoots like any other, so both views play together.
 ## The mouse is a pointer on the ground, the bean turns to it, and shots go where it points. No headshots from up here.
 const HIGH := 23.0; const BACK := 9.5; const TILT := -0.92; const FOV := 52.0
@@ -15,30 +15,43 @@ var player: PlayerController
 var heading := 0.0                ## where the top of the screen points
 var target := Vector3.ZERO        ## what the pointer is on
 var caught := ""                  ## the weak spot it caught, if any
-var _lead := Vector3.ZERO; var _big := 0.0; var _home := 0.0
+var _lead := Vector3.ZERO; var _big := 0.0; var _home := 0.0; var _look_t := 0.0; var _past := 1.2; var _at := Vector3.ZERO
+## Whatever stands between the camera and the bean has a hole this wide: normally, and with the Colossus near.
+const GLIDE := 0.6                ## seconds from one view to the other
+var _rise := 0.0
+const HOLE := 4.0; const BIG_HOLE := 8.0
 var body: TopBody
 
 func _ready() -> void:
 	player = get_parent(); _home = 0.0 if Terrain.canyon() else player.yaw
 	player.weapons.fired.connect(func(_id: String) -> void: if on and body: body.kick())
 	if Game.flag("top"): set_on.call_deferred(true)
+	if Game.automated(): return
+	Settings.changed.connect(func(k: String) -> void: if k == "top_view": set_on(Settings.get_v("top_view")))
+	if Settings.get_v("top_view"): set_on.call_deferred(true)
+	elif not Settings.get_v("view_told"): get_tree().create_timer(20.0, false).timeout.connect(_tell)
+func _exit_tree() -> void: ModelLib.see_through(false)
+## Once, a while into the first game: there is another way to see it.
+func _tell() -> void:
+	if on or Game.hud == null or Settings.key_text("view") == "" or player.input_blocked(): return
+	Settings.set_v("view_told", true); Game.hud.toast("Press %s to see the game from above" % Settings.key_text("view"), Color("ffc93c"))
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_V and not player.input_blocked() and not player.build_mode: set_on(not on); get_viewport().set_input_as_handled()
+	if not e.is_action_pressed("view") or player.input_blocked() or player.build_mode or Pad.active and Input.is_action_pressed("scoreboard"): return
+	Settings.set_v("top_view", not on); get_viewport().set_input_as_handled()
 
 func set_on(k: bool) -> void:
 	if k == on: return
 	on = k; player._mouse_dirty = true; player._cursor = get_viewport().get_visible_rect().size * Vector2(0.5, 0.35)
 	if on:
-		heading = _home; _lead = Vector3.ZERO
+		if _rise == 0.0: heading = _home; _lead = Vector3.ZERO; _look_t = 0.0
 		if body == null: body = TopBody.new(); body.player = player; body.peer = player.peer; body.top_level = true; player.add_child(body); body.dress_as("", int(Settings.get_v("hand_color")))
 	else: player.pitch = 0.0
-	if body: body.visible = on
-	if Game.hud: Game.hud.toast("Seen from above. V goes back" if on else "Through your own eyes. V goes up", Color("ffc93c"))
+	if Game.hud: Game.hud.toast("Seen from above. %s goes back" % Settings.key_text("view") if on else "Through your own eyes", Color("ffc93c"))
 
 func giant() -> BigEnemy:
 	var c: Colossus = Game.bosses.colossus if Game.bosses else null
-	return c if c and is_instance_valid(c) and not c.dead and c.is_inside_tree() and c.global_position.distance_to(player.global_position) < BIG_NEAR + 25.0 * _big else null
+	return c if c and is_instance_valid(c) and c.is_inside_tree() and c.global_position.distance_to(player.global_position) < BIG_NEAR + 25.0 * _big else null
 
 ## The nearest mini-boss close enough to matter.
 func _mini() -> BigEnemy:
@@ -49,6 +62,18 @@ func _mini() -> BigEnemy:
 		var d := b.global_position.distance_to(player.global_position)
 		if d < near: near = d; best = b
 	return best
+
+## Every rendered frame: how far up the camera is, 0 in your eyes and 1 above.
+func glide(dt: float) -> float:
+	var was := _rise; _rise = move_toward(_rise, 1.0 if on else 0.0, dt / GLIDE)
+	if body: body.visible = _rise > 0.0  # It hides itself while the camera is inside it.
+	if _rise == 0.0 and was > 0.0: ModelLib.see_through(false)
+	return smoothstep(0.0, 1.0, _rise)
+## Is this in the hole you look through? The shader says the same, see ModelLib.see_through().
+func _open(at: Vector3) -> bool:
+	var c := player.camera.global_position; var b := _at - c; var v := at - c; var t := v.dot(b) / b.length_squared()
+	return t > 0.0 and t < 1.0 - _past / b.length() and (v / t - b).length() < _hole() * 0.85
+func _hole() -> float: return lerpf(HOLE, BIG_HOLE, smoothstep(MINI, 1.0, _big))
 
 ## Every rendered frame: where the camera hangs.
 func frame(at: Vector3, dt: float) -> Transform3D:
@@ -65,6 +90,12 @@ func frame(at: Vector3, dt: float) -> Transform3D:
 	# A boss that has run past you, or off to a side, stays in the picture: the view slides his way. Ahead there is room already.
 	if m: var q := Basis(Vector3.UP, -heading) * (m.global_position - at); lead += Vector3(signf(q.x) * clampf(absf(q.x) - 18.0, 0.0, 12.0), 0, clampf(q.z + 1.0, 0.0, 14.0))
 	_lead = _lead.lerp(Basis(Vector3.UP, heading) * lead, 1.0 - exp(-6.0 * dt))
+	_at = at + Vector3.UP; RenderingServer.global_shader_parameter_set("peek", Vector4(_at.x, _at.y, _at.z, 0.0 if player.overhead or _rise < 0.7 else _hole()))
+	# The Colossus is so big that you can stand inside him: then the hole goes on behind you.
+	var deep := c != null and Vector2(c.global_position.x - at.x, c.global_position.z - at.z).length() < 24.0
+	_past = move_toward(_past, -9.0 if deep else 1.2, dt * 20.0); RenderingServer.global_shader_parameter_set("peek_past", _past)
+	_look_t -= dt
+	if _look_t <= 0.0: _look_t = 1.0; ModelLib.see_through(true)  # Materials made since.
 	var pos := at + _lead + Basis(Vector3.UP, heading) * Vector3(0, lerpf(HIGH, BIG_HIGH, e), lerpf(BACK, BIG_BACK, e))
 	if Game.terrain: pos.y = maxf(pos.y, Game.terrain.height_at(pos.x, pos.z) + 5.0)
 	# Drawn larger than it is, more so from far away. What it bumps into and what hits it stay the same.
@@ -74,9 +105,9 @@ func fov() -> float: return lerpf(FOV, BIG_FOV, smoothstep(0.0, 1.0, _big))
 
 ## Every tick: turn the bean to what the pointer is on.
 func aim() -> void:
-	if not on or player.overhead or player.build_mode or player.input_blocked() or not player.can_act() or Game.horde == null: return
+	if not on or _rise < 0.6 or player.overhead or player.build_mode or player.input_blocked() or not player.can_act() or Game.horde == null: return
 	var cam := player.camera; var c := player._cursor; var from := cam.project_ray_origin(c); var dir := cam.project_ray_normal(c); var hd := Game.horde
-	caught = ""; var best := CATCH * get_viewport().get_visible_rect().size.y / 720.0; var hit := false
+	caught = ""; var pad := player._pad_on(); var best := CATCH * (1.7 if pad else 1.0) * get_viewport().get_visible_rect().size.y / 720.0; var hit := false
 	for b in hd.bigs:
 		if b == null or b.dead or b.buried or b.global_position.z <= hd.veil_z: continue
 		for w in b.weak_points():
@@ -84,12 +115,13 @@ func aim() -> void:
 			var d := cam.unproject_position(w.pos).distance_to(c)
 			if d < best: best = d; target = w.pos; caught = w.name; hit = true
 	if not hit:
-		for q in hd.raycast(from, dir, 220.0, 3, 0.45):
+		for q in hd.raycast(from, dir, 220.0, 6, 0.9 if pad else 0.45):
+			if q.id < 0 and _open(q.pos): continue  # What you look through is not what you point at.
 			target = q.pos if q.id < 0 else hd.pos_of(q.id); hit = true; break
 	if not hit:
 		var g := player.ray(from, from + dir * 260.0, 1); var at: Vector3 = g.position if not g.is_empty() else from + dir * 60.0
-		target = at + Vector3.UP * 1.1; var near := 1.8
-		for i in hd.in_radius(at, near, 10):
+		target = at + Vector3.UP * 1.1; var near := 4.5 if pad else 1.8
+		for i in hd.in_radius(at, near, 16):
 			var d := hd.pos_of(i).distance_to(target)
 			if d < near: near = d; target = hd.pos_of(i)
 	var to := target - player.eye_pos(); var flat := Vector2(to.x, to.z).length()

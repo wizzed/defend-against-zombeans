@@ -84,6 +84,39 @@ func _fine(key: String, eye: bool) -> Material:
 	if key == "M_metal": m.set_shader_parameter("roughness", 0.42); m.set_shader_parameter("metallic", 0.65); m.set_shader_parameter("bump", 0.35)
 	_mats[id] = m; return m
 
+## Seen from above (TopView), whatever stands between the camera and your bean gets a hole you see through, with a grainy rim.
+## Only then: a shader that throws pixels away is slower, so the materials trade theirs and get it back.
+const PEEK := """
+global uniform vec4 peek;
+global uniform float peek_past;  // how far short of the bean the hole ends, in meters; below 0 it goes on behind
+void see(vec3 v, vec2 dot_at, mat4 view, mat4 proj) {
+	if (peek.w <= 0.0 || proj[3][3] > 0.5) return;  // the sun's shadow stays whole
+	vec3 b = (view * vec4(peek.xyz, 1.0)).xyz; float t = dot(v, b) / dot(b, b);
+	if (t > 1.0 - peek_past / length(b)) return;
+	float k = min(smoothstep(peek.w * 0.7, peek.w, length(v / max(t, 0.001) - b)), smoothstep(4.0, 9.0, length(v)));
+	if (k <= fract(52.9829189 * fract(dot(floor(dot_at), vec2(0.06711056, 0.00583715))))) discard;
+}
+void fragment() {
+	see(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, PROJECTION_MATRIX);"""
+var _holed := {}; var _whole := {}; var _more: Array[WeakRef] = []
+## Somebody's own copy of a material, to open up like the shared ones.
+func also(m: Material) -> void: if not _more.any(func(w: WeakRef) -> bool: return w.get_ref() == m): _more.append(weakref(m))
+## The shader as it is without the hole.
+func whole(s: Shader) -> Shader: return _whole.get(s, s)
+func see_through(on: bool) -> void:
+	_more = _more.filter(func(w: WeakRef) -> bool: return w.get_ref() != null)
+	for m: Material in _mats.values() + PropLib._mats.values() + _more.map(func(w: WeakRef) -> Material: return w.get_ref()):
+		var sm := m as ShaderMaterial
+		if sm == null or sm.shader == null: continue
+		if not on:
+			if _whole.has(sm.shader): sm.shader = _whole[sm.shader]
+			continue
+		if _whole.has(sm.shader) or not sm.shader.resource_path.get_file() in ["vcol.gdshader", "prop.gdshader", "boss_fine.gdshader", "slab_plain.gdshader"]: continue
+		if not _holed.has(sm.shader):
+			var s := Shader.new(); s.code = sm.shader.code.replace('#include "', '#include "res://assets/shaders/').replace("void fragment() {", PEEK); _holed[sm.shader] = s; _whole[s] = sm.shader
+		sm.shader = _holed[sm.shader]
+	if not on: RenderingServer.global_shader_parameter_set("peek", Vector4.ZERO)
+
 func _swap(n: Node) -> void:
 	for c: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		for s in c.mesh.get_surface_count():

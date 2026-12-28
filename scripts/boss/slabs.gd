@@ -29,13 +29,13 @@ func _ready() -> void:
 			var was: Material = m.get_active_material(s); var lit := was is ShaderMaterial and float(was.get_shader_parameter("emission_strength") if was.get_shader_parameter("emission_strength") != null else 0.0) > 0.0
 			if not made.has(was):
 				var own: ShaderMaterial
-				if was is ShaderMaterial and was.shader.resource_path.ends_with("boss_fine.gdshader"): own = was.duplicate()
+				if was is ShaderMaterial and ModelLib.whole(was.shader).resource_path.ends_with("boss_fine.gdshader"): own = was.duplicate()
 				else:
 					own = ShaderMaterial.new(); own.shader = preload("res://assets/shaders/slab_plain.gdshader")
 					if lit: own.set_shader_parameter("emission_strength", 2.2)
 					elif was is BaseMaterial3D: own.set_shader_parameter("deep", 1.0 if was.vertex_color_is_srgb else 0.0); own.set_shader_parameter("roughness", was.roughness); own.set_shader_parameter("metallic", was.metallic)
 				own.set_shader_parameter("gone_map", _tex); own.set_shader_parameter("counted", 1.0); made[was] = own
-			m.set_surface_override_material(s, made[was])
+			m.set_surface_override_material(s, made[was]); ModelLib.also(made[was])
 
 func want() -> int: return left.size() + off if b.dead else int((1.0 - clampf(b.hp / maxf(b.max_hp, 1.0), 0.0, 1.0)) * LOOSE * (left.size() + off))
 

@@ -174,6 +174,7 @@ Zero bloated 40-item inventory! Every pickup vacuums cleanly into the village ba
 | `Tab` (hold) | Scoreboard |
 | `Enter` | Chat |
 | `C` (hold) | Emote wheel: move the mouse to a face, let go to send, let go in the middle to cancel |
+| `V` | Switch between your own eyes and the view from above (D-pad down on a controller). Remembered; friends can each pick their own. No headshots from above |
 | `Q` / middle mouse | Ping location / warn teammates (`Defend Here!`, `Push Relay!`, `Boss!`) |
 | `G` | Quick drop Marker / Throw tactical gadget |
 

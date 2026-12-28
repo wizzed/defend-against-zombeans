@@ -14,8 +14,9 @@ func play() -> void:
 	p.teleport(ground(0, -34)); p.top.set_on(true); await secs(1.0)
 	match Game.arg("boss", ""):
 		"": await _crowd()
-		"hulk": await _hulk()
-		_: await _giant()
+		"colossus": await _giant()
+		"close": await _close()
+		_: await _mini(Game.arg("boss"))
 func _crowd() -> void:
 	wake(); give("carbine", 3)
 	for k in 70: h.spawn([0, 0, 1, 2, 3][k % 5], randf_range(-14, 14), randf_range(-60, -42))
@@ -43,8 +44,21 @@ func _fight(x: BigEnemy, t: float, every: float, tag: String) -> void:
 		if p.camera.is_position_behind(x.global_position + Vector3.UP * x.height) or not r.has_point(p.camera.unproject_position(x.global_position + Vector3.UP * x.height * 0.95)): small += 1
 		if clock > next: next += every; await snap("%s%d" % [tag, n]); print("AT %.1f act %s dist %.0f phase %d" % [clock, x.act, x.global_position.distance_to(p.global_position), x.phase]); n += 1
 	print("FIGHT %s: %.1f s, took %.1f%%, caught %s, bean off screen %.1f s, head off screen %.1f s, dealt %s" % [tag, clock, 100.0 * (hp - x.hp) / x.max_hp if is_instance_valid(x) else 100.0, caught, off, small / 60.0, x.dealt if is_instance_valid(x) else {}]); idle()
-func _hulk() -> void:
-	give("carbine", 3); wake(); Game.bosses.spawn_miniboss("hulk", ground(0, -72)); await secs(1.0); await _fight(Game.bosses.active[-1], 24.0, 4.0, "hulk")
+func _mini(id: String) -> void:
+	give("carbine", 3); wake(); Game.bosses.spawn_miniboss(id, ground(0, -72)); await secs(1.0); await _fight(Game.bosses.active[-1], float(Game.arg("t", "24")), 4.0, id)
 func _giant() -> void:
 	give("laserchain", 5); Game.bosses.start_finale(); await until(func() -> bool: return Game.bosses.colossus != null, 20.0); await secs(3.0); await snap("start")
 	var x := Game.bosses.colossus; x.global_position = ground(0, -84); await secs(1.0); await _fight(x, float(Game.arg("t", "36")), 4.0, "big")
+## Things in the way: a tower, then the Colossus standing over you, then falling.
+func _close() -> void:
+	var roof := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(16, 0.5, 16); roof.mesh = bm; roof.material_override = ModelLib.material("M_vcol"); get_tree().current_scene.add_child(roof); roof.global_position = ground(0, -34) + Vector3.UP * 8.0
+	await secs(1.2); await snap("roof"); print("ROOF at ", p.global_position, " peek ", RenderingServer.global_shader_parameter_get("peek"), " shader ", (roof.material_override as ShaderMaterial).shader.resource_path); roof.queue_free()
+	var tall := ModelLib.building("titan_wall", 3, Vector3(6, 6, 2)); get_tree().current_scene.add_child(tall); tall.global_position = ground(0, -30.5); tall.scale = Vector3.ONE * 1.6
+	p.bot_move(Vector2.ZERO); await secs(1.2); await snap("wall")
+	RenderingServer.global_shader_parameter_set("peek", Vector4.ZERO); tall.queue_free()
+	Game.bosses.start_finale(); await until(func() -> bool: return Game.bosses.colossus != null, 20.0); await secs(3.0)
+	var x := Game.bosses.colossus; x.process_mode = Node.PROCESS_MODE_DISABLED; x.global_position = ground(3, -42); await secs(2.5); await snap("over")
+	x.global_position = ground(2, -30); await secs(1.5); await snap("ontop"); x.visible = false; await secs(0.1); await snap("ontop_gone"); x.visible = true; print("AT ", p.global_position, " dead ", p.dead, " down ", p.downed, " model ", p.top.body._model.visible)
+	x.process_mode = Node.PROCESS_MODE_INHERIT; x.global_position = ground(0, -62); await secs(0.3); x.die()
+	for k in 3: await secs(1.6); await snap("fall%d" % k)
+	x.visible = false; await secs(0.1); await snap("fall_gone"); print("AT ", p.global_position, " model ", p.top.body._model.visible)

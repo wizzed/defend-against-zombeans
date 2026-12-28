@@ -3,7 +3,7 @@ extends Node
 signal changed(key: String)
 const PATH := "user://settings.cfg"
 var values := {
-	"sensitivity": 1.0, "invert_y": false, "fov": 90.0, "shake": 1.0, "toggle_aim": false,
+	"sensitivity": 1.0, "invert_y": false, "top_view": false, "view_told": false, "fov": 90.0, "shake": 1.0, "toggle_aim": false,
 	# Comfort. flash scales bright light effects, hud_scale the size of the HUD, camera_bob the sway of walking, strafing and
 	# landing, speed_fov every change of the view angle that comes from moving. With shake at 0 and both off, only you move the camera.
 	"flash": 1.0, "hud_scale": 1.0, "camera_bob": true, "speed_fov": true,
@@ -38,7 +38,7 @@ const BINDS := {
 	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
 	"build_mode": [KEY_B], "watch": [KEY_L], "ping": [KEY_Q, -3], "gadget": [KEY_G],
 	"rotate_build": [KEY_R], "sell": [KEY_T], "build_upgrade": [KEY_E], "build_fix": [KEY_C], "build_move": [KEY_G], "build_undo": [KEY_Z], "next_item": [-5], "prev_item": [-4], "emote": [KEY_C], "chat": [KEY_ENTER, KEY_KP_ENTER],
-	"pause": [KEY_ESCAPE], "scoreboard": [KEY_TAB], "recall": [KEY_N], "boons": [KEY_ALT],
+	"pause": [KEY_ESCAPE], "scoreboard": [KEY_TAB], "recall": [KEY_N], "boons": [KEY_ALT], "view": [KEY_V],
 }
 ## Controller side of the same actions. Kept apart from BINDS so saved keys and saved buttons never disturb
 ## each other. Codes: pad_button(b) and pad_axis(axis, sign), both below the mouse range.
@@ -48,13 +48,13 @@ const PAD_BINDS := {
 	"alt_fire": [-209], "fire": [-211],
 	"jump": [-100], "dash": [-101], "reload": [-102], "interact": [-102], "next_item": [-103], "rotate_build": [-103], "sell": [-102],
 	"scoreboard": [-104], "pause": [-106], "sprint": [-107], "ping": [-108], "gadget": [-109], "siren_console": [-110],
-	"build_mode": [-111], "prev_item": [-113], "slot_4": [-114], "build_prev": [-113], "build_next": [-114],
+	"build_mode": [-111], "view": [-112], "prev_item": [-113], "slot_4": [-114], "build_prev": [-113], "build_next": [-114],
 	"build_undo": [-102], "build_move": [-103], "build_fix": [-107], "build_upgrade": [-100],  # Tap and hold pairs, see PlayerController._orders().
 	"tab_prev": [-109], "tab_next": [-110], "slot_1": [], "slot_2": [], "slot_3": [], "emote": [], "recall": [], "siren_cut": [],  # Hold the Siren button, or LB in the console.
 }
 ## Buttons that only mean something while building, and those that only do outside it. The two sets may share.
 const PAD_BUILD: Array[String] = ["rotate_build", "sell", "build_prev", "build_next", "tab_prev", "tab_next", "build_undo", "build_move", "build_fix", "build_upgrade"]
-const PAD_FIGHT: Array[String] = ["jump", "sprint", "dash", "reload", "interact", "next_item", "prev_item", "slot_1", "slot_2", "slot_3", "slot_4", "gadget", "siren_console", "ping", "emote"]  # Not siren_cut: it works while building too, so it shares a button with nothing.
+const PAD_FIGHT: Array[String] = ["jump", "sprint", "dash", "reload", "interact", "next_item", "prev_item", "slot_1", "slot_2", "slot_3", "slot_4", "gadget", "siren_console", "ping", "emote", "view"]  # Not siren_cut: it works while building too, so it shares a button with nothing.
 const PAD_NAMES: Array[String] = ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB", "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Share", "P1", "P2", "P3", "P4", "Touchpad"]
 const PAD_AXES := {-200: "LS", -201: "LS", -202: "LS", -203: "LS", -204: "RS", -205: "RS", -206: "RS", -207: "RS", -209: "LT", -211: "RT"}
 var custom_binds := {}

@@ -181,6 +181,9 @@ func _animate(dt: float) -> void:
 	# Teammates may share a spot. Do not fill the screen with the inside of a bean.
 	var eye := get_viewport().get_camera_3d()
 	var clear := eye == null or Vector2(eye.global_position.x - global_position.x, eye.global_position.z - global_position.z).length() > 0.8 or absf(eye.global_position.y - global_position.y - 1.0) > 1.5
+	# Lying down they reach far behind their feet, and lying next to them your eyes are down there too.
+	if _lie > 0.3 and eye and clear:
+		var e := to_local(eye.global_position); clear = e.y > 1.9 or Vector2(e.x, e.z - clampf(e.z, 0.0, 2.0)).length() > 1.0
 	_model.visible = clear
 	var flat := Vector2(velocity.x, velocity.z).length()
 	_amt = lerpf(_amt, clampf(flat / 5.0, 0.0, 1.35) if not _airborne() else 0.0, 1.0 - exp(-10.0 * dt))

@@ -60,7 +60,7 @@ var build_mode := false
 var build_id := ""
 var build_rot := 0
 var overhead := false
-## The whole game from above (trial), see TopView.
+## The whole game from above, see TopView.
 var top: TopView
 ## Where the top of the screen points: not the bean, seen from above.
 func facing() -> float: return top.heading if top and top.on else rotation.y
@@ -138,7 +138,6 @@ func _ready() -> void:
 	rig.setup(self)
 	weapons.fired.connect(_rumble_shot)
 	top = TopView.new(); top.name = "Top"; add_child(top)
-	if Game.flag("try"): add_child(TopTrial.new())
 	(func() -> void: if Game.siren: Game.siren.pulsed.connect(_rumble_siren)).call_deferred()
 	if Game.world and not is_instance_valid(Game.gadgets):
 		var g := GadgetSystem.new(); g.name = "Gadgets"; Game.world.add_child.call_deferred(g)
@@ -260,7 +259,8 @@ func _find_assist(dt: float) -> void:
 
 func _rumble_shot(id: String) -> void:
 	var f: Array = WeaponController.FEEL.get(id, WeaponController.FEEL.pistol)
-	Pad.rumble(0.16 + f[4] * 2.0, f[4] * 3.6, 0.07 + f[4] * 0.7)
+	var heft: float = 0.24 if id == "sniper" else f[4]  # Its view is calm, the hand still feels it.
+	Pad.rumble(0.16 + heft * 2.0, heft * 3.6, 0.07 + heft * 0.7)
 func _rumble_siren(k: float) -> void:
 	var s: Building = Game.build.of_kind("siren")[0] if Game.build and not Game.build.of_kind("siren").is_empty() else null
 	var near := clampf(1.2 - global_position.distance_to(s.global_position) / 50.0, 0.0, 1.0) if s else 0.0
@@ -607,13 +607,17 @@ func _place_camera(dt: float) -> void:
 	var bs := Basis.from_euler(rot)
 	var pos := body + Vector3.UP * (_eye + _step_off + _land * 0.55 * sway) + bs * (bob + j * 0.05)
 	var t := Transform3D(bs, pos)
-	if from_top(): t = top.frame(body, dt); t.origin += j * 0.35
+	# From your eyes to the view from above and back the camera glides, it never jumps (owner's rule, December 2026).
+	var up := top.glide(dt) if top else 0.0
+	if up > 0.0:
+		var seen := top.frame(body, dt); seen.origin += j * 0.35
+		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(seen.basis.get_rotation_quaternion(), up)), t.origin.lerp(seen.origin, up))
 	# Overhead build camera: rises 28 m and tips over, still facing the way you looked.
 	_over = move_toward(_over, 1.0 if overhead else 0.0, dt / 0.45)
 	if _over > 0.0:
 		var e := smoothstep(0.0, 1.0, _over)
-		var top := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, yaw, 0)), _over_pos + Basis.from_euler(Vector3(_tip_over, yaw, 0)) * Vector3(0, OVERHEAD, 10))
-		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(top.basis.get_rotation_quaternion(), e)), t.origin.lerp(top.origin, e))
+		var high := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, yaw, 0)), _over_pos + Basis.from_euler(Vector3(_tip_over, yaw, 0)) * Vector3(0, OVERHEAD, 10))
+		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(high.basis.get_rotation_quaternion(), e)), t.origin.lerp(high.origin, e))
 	camera.global_transform = t; _show_me(1.0 if from_top() else _over, body)
 	if _me and _me.visible: (_me.get_child(0) as Node3D).visible = not from_top(); _me_top.visible = not from_top()
 	var want := base_fov()
@@ -621,11 +625,11 @@ func _place_camera(dt: float) -> void:
 	want = rad_to_deg(2.0 * atan(tan(deg_to_rad(want) * 0.5) / zoom))
 	if sprinting: want += 5.0 * rush
 	if _launch_t > 0.0: want += 6.0 * rush
-	if from_top(): want = top.fov()
+	want = lerpf(want, top.fov(), up) if up > 0.0 else want
 	want = lerpf(want, 55.0, _over)
 	_fov = lerpf(_fov, want, 1.0 - exp(-14.0 * dt)) if dt > 0.0 else want
 	camera.fov = clampf(_fov + (0.0 if from_top() else _kick_fov), 5.0, 140.0)  # From high up a push on the zoom throws the whole picture about.
-	rig.visible = _over < 0.15 and not dead and not away and not from_top()
+	rig.visible = _over < 0.15 and not dead and not away and up < 0.1
 	rig.update(dt)
 
 ## Seen from above there is a bean where the hands were, with a ring and an arrow over it: this is you.
