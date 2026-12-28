@@ -2,11 +2,14 @@ class_name TopView extends Node
 ## The same game seen from above. The "view" key switches, and the choice is remembered. Only this machine's camera, controls and aiming change;
 ## friends and the host see a bean that stands, looks and shoots like any other, so both views play together.
 ## The mouse is a pointer on the ground, the bean turns to it, and shots go where it points. No headshots from up here.
-const HIGH := 23.0; const BACK := 9.5; const TILT := -0.92; const FOV := 52.0
+const HIGH := 25.0; const BACK := 13.5; const TILT := -0.92; const FOV := 52.0
 ## A mini-boss close by lifts the view this much of the way to the one below.
 const MINI := 0.45; const MINI_NEAR := 75.0
 ## With the Colossus near: higher than he is, behind the bean as seen from him, tipped up so all of him is in the picture.
 const BIG_HIGH := 32.0; const BIG_BACK := 26.0; const BIG_TILT := -0.50; const BIG_FOV := 66.0; const BIG_NEAR := 125.0
+## Behind you (owner's rule, December 2026): zombeans at your back lift and draw back the view by this much, by itself,
+## and the pointer near the bottom of the screen slides it this many meters further.
+const BEHIND_HIGH := 5.0; const BEHIND_BACK := 8.0; const LOOK_BACK := 11.0; const MANY := 5
 ## The pointer catches a glowing weak spot from this far off, in pixels at 720 lines.
 const CATCH := 46.0
 
@@ -19,6 +22,7 @@ var _lead := Vector3.ZERO; var _big := 0.0; var _home := 0.0; var _look_t := 0.0
 ## Whatever stands between the camera and the bean has a hole this wide: normally, and with the Colossus near.
 const GLIDE := 0.6                ## seconds from one view to the other
 var _rise := 0.0
+var _behind := 0.0; var _chased := false; var _behind_t := 0.0; var _calm_t := 0.0
 const HOLE := 4.0; const BIG_HOLE := 8.0
 var body: TopBody
 
@@ -75,6 +79,15 @@ func _open(at: Vector3) -> bool:
 	return t > 0.0 and t < 1.0 - _past / b.length() and (v / t - b).length() < _hole() * 0.85
 func _hole() -> float: return lerpf(HOLE, BIG_HOLE, smoothstep(MINI, 1.0, _big))
 
+## Are there zombeans at your back? Looked up a few times a second. It stays a while after the last one, so the view does not pump.
+func _watch(at: Vector3, dt: float) -> void:
+	_behind_t -= dt; _calm_t -= dt
+	if _behind_t <= 0.0 and Game.horde:
+		_behind_t = 0.2; var n := Game.horde.in_radius(at + Basis(Vector3.UP, heading) * Vector3(0, 0, 15.0), 12.0, MANY).size()
+		if n >= MANY: _calm_t = 2.5
+		_chased = _calm_t > 0.0
+	_behind = move_toward(_behind, 1.0 if _chased else 0.0, dt / (0.8 if _chased else 1.6))
+
 ## Every rendered frame: where the camera hangs.
 func frame(at: Vector3, dt: float) -> Transform3D:
 	var c := giant(); var m: BigEnemy = null if c else _mini(); _big = move_toward(_big, 1.0 if c else MINI if m else 0.0, dt / 1.6)
@@ -87,8 +100,10 @@ func frame(at: Vector3, dt: float) -> Transform3D:
 	var e := smoothstep(0.0, 1.0, _big); var size := get_viewport().get_visible_rect().size
 	var off := ((player._cursor - size * 0.5) / (size.y * 0.5)).limit_length(1.4) * lerpf(3.5, 9.0, player.weapons.aim)
 	var lead := Vector3(off.x, 0, off.y) * (1.0 - e * 0.7)
+	_watch(at, dt); lead.z += LOOK_BACK * smoothstep(0.3, 0.9, (player._cursor.y - size.y * 0.5) / (size.y * 0.5))
 	# A boss that has run past you, or off to a side, stays in the picture: the view slides his way. Ahead there is room already.
 	if m: var q := Basis(Vector3.UP, -heading) * (m.global_position - at); lead += Vector3(signf(q.x) * clampf(absf(q.x) - 18.0, 0.0, 12.0), 0, clampf(q.z + 1.0, 0.0, 14.0))
+	lead.z = minf(lead.z, 20.0)  # The bean itself stays well inside the picture.
 	_lead = _lead.lerp(Basis(Vector3.UP, heading) * lead, 1.0 - exp(-6.0 * dt))
 	_at = at + Vector3.UP; RenderingServer.global_shader_parameter_set("peek", Vector4(_at.x, _at.y, _at.z, 0.0 if player.overhead or _rise < 0.7 else _hole()))
 	# The Colossus is so big that you can stand inside him: then the hole goes on behind you.
@@ -96,7 +111,7 @@ func frame(at: Vector3, dt: float) -> Transform3D:
 	_past = move_toward(_past, -9.0 if deep else 1.2, dt * 20.0); RenderingServer.global_shader_parameter_set("peek_past", _past)
 	_look_t -= dt
 	if _look_t <= 0.0: _look_t = 1.0; ModelLib.see_through(true)  # Materials made since.
-	var pos := at + _lead + Basis(Vector3.UP, heading) * Vector3(0, lerpf(HIGH, BIG_HIGH, e), lerpf(BACK, BIG_BACK, e))
+	var bk := smoothstep(0.0, 1.0, _behind); var pos := at + _lead + Basis(Vector3.UP, heading) * Vector3(0, lerpf(HIGH, BIG_HIGH, e) + BEHIND_HIGH * bk, lerpf(BACK, BIG_BACK, e) + BEHIND_BACK * bk)
 	if Game.terrain: pos.y = maxf(pos.y, Game.terrain.height_at(pos.x, pos.z) + 5.0)
 	# Drawn larger than it is, more so from far away. What it bumps into and what hits it stay the same.
 	if body: body.scale = Vector3.ONE * lerpf(1.3, 2.0, e)

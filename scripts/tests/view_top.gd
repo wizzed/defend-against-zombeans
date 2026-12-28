@@ -16,7 +16,23 @@ func play() -> void:
 		"": await _crowd()
 		"colossus": await _giant()
 		"close": await _close()
+		"behind": await _behind()
 		_: await _mini(Game.arg("boss"))
+## Zombeans all around: how far you see behind you with the pointer ahead, behind, and with the Colossus there.
+func seen(tag: String) -> void:
+	var r := get_viewport().get_visible_rect().size; var g := p.global_position; var o := p.camera.global_position; var out := []
+	for y: float in [0.0, r.y]:
+		var d := p.camera.project_ray_normal(Vector2(r.x * 0.5, y)); var t := (g.y - o.y) / d.y; out.append((Basis(Vector3.UP, -p.top.heading) * (o + d * t - g)).z if d.y < 0.0 else -INF)
+	print("SEEN %s: %.0f m ahead, %.0f m behind" % [tag, -out[0], out[1]]); await snap(tag)
+func _behind() -> void:
+	var mid := get_viewport().get_visible_rect().size; h.clear(); p.set_cursor(mid * Vector2(0.5, 0.35)); await secs(2.0); await seen("calm")
+	p.set_cursor(mid * Vector2(0.5, 0.94)); await secs(1.5); await seen("calm_back"); wake()
+	for tag: String in ["round", "round_back"]:
+		h.clear(); p.set_cursor(mid * Vector2(0.5, 0.94 if tag == "round_back" else 0.35))
+		for n in 4:
+			for k in 40: var a := TAU * k / 40.0; var c := p.global_position; h.spawn(k % 5, c.x + sin(a) * 19.0, c.z + cos(a) * 19.0)
+			await secs(0.5)
+		await seen(tag)
 func _crowd() -> void:
 	wake(); give("carbine", 3)
 	for k in 70: h.spawn([0, 0, 1, 2, 3][k % 5], randf_range(-14, 14), randf_range(-60, -42))

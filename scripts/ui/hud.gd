@@ -155,6 +155,8 @@ func _closed() -> void:
 	_mouse(); screen_changed.emit("")
 
 func _mouse() -> void:
+	# The player knows best, and is asked right here because a paused world does not run it (owner's report, December 2026: a stuck pointer).
+	if Game.player and GameState.active(): Game.player.update_mouse(); return
 	if Game.automated(): return
 	var free := any_open() or not GameState.active() or (Game.player != null and (Game.player.overhead or Game.player.picking) and not Game.player.turning)
 	Input.mouse_mode = Pad.free_cursor() if free else Input.MOUSE_MODE_CAPTURED

@@ -18,6 +18,33 @@ func play() -> void:
 	check(ModelLib.material("M_vcol").shader == ModelLib.VCOL, "the materials have their quick shader back"); check(p.rig.visible, "and the hands are back")
 	p.set_build_mode(true); await secs(0.3); await tap_view(); check(not p.top.on, "not while building"); p.set_build_mode(false); await secs(0.6)
 	p.top.set_on(true); await secs(1.0); check(ModelLib.material("M_vcol").shader != ModelLib.VCOL, "from above things in the way open up")
+	# Who has the mouse, through every screen, also those that stop the world.
+	p.virtual_input = false; await secs(0.2)
+	for n: String in ["pause", "armory", "siren", "build", "pause"]:
+		match n:
+			"pause": Game.hud.open_pause()
+			"armory": Game.hud.open_armory()
+			"siren": Game.hud.open_siren()
+			"build": p.set_build_mode(true)
+		for k in 6: await get_tree().process_frame
+		check(Pad.mouse() == Input.MOUSE_MODE_VISIBLE, "%s: the arrow is there" % n)
+		if n == "build": p.set_build_mode(false)
+		else: Game.hud.close_all()
+		await secs(0.1); check(Pad.mouse() == Input.MOUSE_MODE_CONFINED_HIDDEN, "%s closed: the pointer moves again" % n)
+	Pad.set_mouse(Input.MOUSE_MODE_CAPTURED); await secs(0.1); check(Pad.mouse() == Input.MOUSE_MODE_CONFINED_HIDDEN, "whoever takes the mouse, it comes back")
+	var over := Panel.new(); over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); Game.hud.root.add_child(over)
+	var mo := InputEventMouseMotion.new(); mo.position = Vector2(300, 200); mo.global_position = mo.position; get_viewport().push_input(mo, true); await get_tree().process_frame
+	check(p.cursor().distance_to(Vector2(300, 200)) < 1.0, "a box on the screen does not hold the pointer: %s" % p.cursor()); over.queue_free(); p.virtual_input = true
+	var size := get_viewport().get_visible_rect().size
+	var back := func() -> float:  # meters of ground in the picture behind the bean
+		var d := p.camera.project_ray_normal(size * Vector2(0.5, 1.0)); var o := p.camera.global_position; return (Basis(Vector3.UP, -p.top.heading) * (o + d * ((p.global_position.y - o.y) / d.y) - p.global_position)).z
+	h.clear(); p.set_cursor(size * Vector2(0.5, 0.35)); await secs(4.5); var calm: float = back.call()
+	p.set_cursor(size * Vector2(0.5, 0.94)); await secs(1.2); var look: float = back.call(); p.set_cursor(size * Vector2(0.5, 0.35)); await secs(1.2)
+	check(p._me_feet.visible and not p._me_big[0].visible, "a small ring at the feet, no big circle")
+	for k in 12: h.spawn(0, p.global_position.x + k - 6.0, p.global_position.z + 15.0)
+	await secs(1.3); var chased: float = back.call()
+	check(calm > 7.0 and look > 17.0 and chased > 13.0, "you see behind you: %.0f m, %.0f m with the pointer there, %.0f m with zombeans there" % [calm, look, chased])
+	h.clear(); await secs(4.5); check(absf(back.call() - calm) < 1.0, "and the view settles again")
 	var c := p.camera.global_position; var b := p.global_position + Vector3.UP
 	check(p.top._open(c.lerp(b, 0.5)) and not p.top._open(b) and not p.top._open(c.lerp(b, 0.5) + p.camera.global_basis.x * 9.0), "the hole is around the bean, not beside or behind it")
 	p.top.set_on(false); await secs(0.8)

@@ -156,6 +156,11 @@ func _cross(ci: RID, c: Vector2, p: PlayerController) -> void:
 	if p.weapons == null: return
 	var col := UI.CREAM; var w := p.weapons.current_data()
 	if p.picking: return
+	if p.from_top():
+		# From above one pointer for everything (owner's rule, December 2026): it says where, not what is in your hand.
+		var r := 13.0 + minf(_kick, 1.0) * 3.0
+		UI.ring(ci, c, r, UI.INK, 7.5); UI.ring(ci, c, r, col, 3.0); UI.circle(ci, c, 4.6, UI.INK); UI.circle(ci, c, 2.6, UI.GOLD)
+		return
 	if p.build_mode: _tick(ci, c - Vector2(12, 0), c + Vector2(12, 0), 3, UI.GOLD); _tick(ci, c - Vector2(0, 12), c + Vector2(0, 12), 3, UI.GOLD); return
 	if w == null:
 		UI.circle(ci, c, 6, UI.INK); UI.circle(ci, c, 4, col); UI.ring(ci, c, 17, UI.INK, 6); UI.ring(ci, c, 17, Color(col, 0.9), 2.5)

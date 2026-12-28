@@ -60,6 +60,13 @@ func use(pad: bool) -> void:
 ## The mouse mode for "nobody holds the mouse": no arrow on screen while a pad is in use.
 func free_cursor() -> Input.MouseMode: return Input.MOUSE_MODE_HIDDEN if active else Input.MOUSE_MODE_VISIBLE
 
+## Who has the mouse. A scripted run only writes it down: it must not take the mouse of whoever sits at this computer.
+var _noted := Input.MOUSE_MODE_VISIBLE
+func mouse() -> Input.MouseMode: return _noted if Game.automated() else Input.mouse_mode
+func set_mouse(m: Input.MouseMode) -> void:
+	if Game.automated(): _noted = m
+	else: Input.mouse_mode = m
+
 func _on_plug(id: int, on: bool) -> void:
 	if on and _lost:
 		_lost = false

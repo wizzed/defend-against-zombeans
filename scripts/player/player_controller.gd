@@ -266,14 +266,15 @@ func _rumble_siren(k: float) -> void:
 	var near := clampf(1.2 - global_position.distance_to(s.global_position) / 50.0, 0.0, 1.0) if s else 0.0
 	if near > 0.0: Pad.rumble(0.08 * near, (0.12 + 0.35 * k) * near, 0.16 + 0.1 * k)
 
+## The pointer is read before the screen's own boxes get to it, or it would stand still over the map, the chat or the build bar.
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and not virtual_input and (overhead or picking or from_top()) and not turning: _cursor = e.position
 func _unhandled_input(e: InputEvent) -> void:
 	if virtual_input: return
 	if e is InputEventMouseMotion:
 		if overhead or picking:
 			if overhead and _right_at != Vector2.INF and _run_from == Vector3.INF: _turn_view(e.relative)
-			if not turning: _cursor = e.position
-		elif from_top(): _cursor = e.position
-		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not input_blocked(): look(e.relative)
+		elif not from_top() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not input_blocked(): look(e.relative)
 	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and not overhead and not picking: _mouse_dirty = true
 
 ## Seen from above, the right button held turns the view around the spot in the middle, and tips it (owner's rule, December 2026).
@@ -308,15 +309,19 @@ func look(rel: Vector2) -> void:
 	rotation.y = yaw
 	rig.add_sway(rel)
 
-func _update_mouse() -> void:
-	if Game.automated() or virtual_input: return
+func update_mouse() -> void:
+	if virtual_input: return
 	var want := 0 if input_blocked() or ((overhead or picking) and not turning) or not GameState.active() or get_tree().paused else 2 if from_top() and not overhead else 1
-	if want == _mouse_state and not _mouse_dirty: return
+	# Compared with how the mouse really is, not with what was last asked for: others change it too.
+	var now := Pad.mouse(); var loose := now in [Input.MOUSE_MODE_VISIBLE, Input.MOUSE_MODE_HIDDEN]
+	if want == _mouse_state and not _mouse_dirty and (loose if want == 0 else now == (Input.MOUSE_MODE_CAPTURED if want == 1 else Input.MOUSE_MODE_CONFINED_HIDDEN)): return
 	_mouse_state = want; _mouse_dirty = false
-	if want == 1: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif want == 2: Input.mouse_mode = Input.MOUSE_MODE_CONFINED_HIDDEN
-	elif overhead or picking or input_blocked(): Input.mouse_mode = Pad.free_cursor()
-	if want == 0 and _warp != Vector2.INF: Input.warp_mouse(get_viewport().get_screen_transform() * _warp)
+	if want == 1: Pad.set_mouse(Input.MOUSE_MODE_CAPTURED)
+	elif want == 2:
+		Pad.set_mouse(Input.MOUSE_MODE_CONFINED_HIDDEN)
+		if not Game.automated() and not _pad_on(): _cursor = get_viewport().get_mouse_position()
+	elif overhead or picking or input_blocked(): Pad.set_mouse(Pad.free_cursor())
+	if want == 0 and _warp != Vector2.INF and not Game.automated(): Input.warp_mouse(get_viewport().get_screen_transform() * _warp)
 	_warp = Vector2.INF
 
 # ---------------------------------------------------------------- movement
@@ -336,7 +341,7 @@ func _physics_process(dt: float) -> void:
 	_v_just = _v_queue; _v_queue = {}
 	_digest()
 	_health(dt)
-	_update_mouse()
+	update_mouse()
 	if top: top.aim()
 	_find_assist(dt)
 	var mv := _move_input() if can_act() and not (overhead and build_mode) else Vector2.ZERO
@@ -620,6 +625,10 @@ func _place_camera(dt: float) -> void:
 		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(high.basis.get_rotation_quaternion(), e)), t.origin.lerp(high.origin, e))
 	camera.global_transform = t; _show_me(1.0 if from_top() else _over, body)
 	if _me and _me.visible: (_me.get_child(0) as Node3D).visible = not from_top(); _me_top.visible = not from_top()
+	if _me and _me.visible:
+		var plain := from_top() and not overhead  # Playing from above: only a small ring at your feet, as wide as you are drawn.
+		for r in _me_big: r.visible = not plain
+		_me_feet.visible = plain; _me_feet.scale = Vector3(1, 0.05, 1) * (top.body.scale.x / 1.3 if top and top.body else 1.0)
 	var want := base_fov()
 	var zoom := weapons.zoom_amount()
 	want = rad_to_deg(2.0 * atan(tan(deg_to_rad(want) * 0.5) / zoom))
@@ -633,7 +642,7 @@ func _place_camera(dt: float) -> void:
 	rig.update(dt)
 
 ## Seen from above there is a bean where the hands were, with a ring and an arrow over it: this is you.
-var _me: Node3D; var _me_top: Node3D; var _me_t := 0.0
+var _me: Node3D; var _me_top: Node3D; var _me_big: Array[MeshInstance3D] = []; var _me_feet: MeshInstance3D; var _me_t := 0.0
 func _show_me(k: float, at: Vector3) -> void:
 	if k < 0.3 or dead:
 		if _me: _me.visible = false
@@ -651,7 +660,9 @@ func _show_me(k: float, at: Vector3) -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; mi.position.y = y; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
 		for q: Array in [[1.02, 1.42, Color("241b22"), 4], [1.1, 1.34, Color("ffc93c"), 5]]:
 			var ring := TorusMesh.new(); ring.inner_radius = q[0]; ring.outer_radius = q[1]; ring.rings = 32; ring.ring_segments = 6
-			var mi: MeshInstance3D = glow.call(ring, 0.08, q[2], q[3]); mi.scale.y = 0.05; _me.add_child(mi)
+			var mi: MeshInstance3D = glow.call(ring, 0.08, q[2], q[3]); mi.scale.y = 0.05; _me.add_child(mi); _me_big.append(mi)
+		var foot := TorusMesh.new(); foot.inner_radius = 0.62; foot.outer_radius = 0.74; foot.rings = 32; foot.ring_segments = 6
+		_me_feet = glow.call(foot, 0.1, Color(1.0, 0.79, 0.24, 0.75), 1); (_me_feet.material_override as StandardMaterial3D).no_depth_test = false; _me.add_child(_me_feet)
 		var l := Label3D.new(); l.text = "You"; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.fixed_size = true; l.pixel_size = 0.00072; l.font_size = 60; l.outline_size = 18; l.outline_modulate = Color("241b22")
 		l.modulate = Color("ffc93c"); l.render_priority = 12; l.outline_render_priority = 11; l.offset = Vector2(0, 165)
 		if ResourceLoader.exists("res://assets/ui/fonts/tinbean_black.ttf"): l.font = load("res://assets/ui/fonts/tinbean_black.ttf")
