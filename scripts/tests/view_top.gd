@@ -27,6 +27,8 @@ func seen(tag: String) -> void:
 func _behind() -> void:
 	var mid := get_viewport().get_visible_rect().size; h.clear(); p.set_cursor(mid * Vector2(0.5, 0.35)); await secs(2.0); await seen("calm")
 	p.set_cursor(mid * Vector2(0.5, 0.94)); await secs(1.5); await seen("calm_back"); wake()
+	p.set_build_mode(true); await secs(1.2); await snap("build"); p.set_build_mode(false); await secs(0.8)
+	p.teleport(ground(0, 6)); p.set_cursor(mid * Vector2(0.45, 0.5)); await secs(1.0); await snap("town"); p.teleport(ground(0, -34)); await secs(0.6)
 	for tag: String in ["round", "round_back"]:
 		h.clear(); p.set_cursor(mid * Vector2(0.5, 0.94 if tag == "round_back" else 0.35))
 		for n in 4:

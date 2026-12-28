@@ -99,7 +99,7 @@ var _punch := Vector2.ZERO; var _punch_v := Vector2.ZERO  ## Knocks on the view 
 var _recoil := Vector2.ZERO; var _recoil_v := Vector2.ZERO
 var _land := 0.0; var _land_v := 0.0
 var _bob := 0.0; var _bob_amt := 0.0; var _tilt := 0.0; var _eye := EYE; var _fov := 74.0; var _kick_fov := 0.0
-var _over := 0.0; var _over_pos := Vector3.ZERO; var _cursor := Vector2.ZERO
+var _over := 0.0; var _over_pos := Vector3.ZERO; var _over_yaw := 0.0; var _over_off := Vector3.ZERO; var _over_turn := 0.0; var _cursor := Vector2.ZERO
 var _place_cd := 0.0; var _last_place := Vector3.INF
 var _hold_what := ""; var _hold_t := 0.0; var _prompt := "\u0001"; var _scan := 0.0
 var _target := {}
@@ -621,28 +621,41 @@ func _place_camera(dt: float) -> void:
 	_over = move_toward(_over, 1.0 if overhead else 0.0, dt / 0.45)
 	if _over > 0.0:
 		var e := smoothstep(0.0, 1.0, _over)
-		var high := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, yaw, 0)), _over_pos + Basis.from_euler(Vector3(_tip_over, yaw, 0)) * Vector3(0, OVERHEAD, 10))
+		# On the way down it keeps the heading it had: the bean already turns to the pointer. What a second press moved, it catches up with softly.
+		if overhead: _over_yaw = yaw
+		_over_off *= exp(-9.0 * dt); _over_turn *= exp(-9.0 * dt); var way := _over_yaw + _over_turn
+		var high := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, way, 0)), _over_pos + _over_off + Basis.from_euler(Vector3(_tip_over, way, 0)) * Vector3(0, OVERHEAD, 10))
 		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(high.basis.get_rotation_quaternion(), e)), t.origin.lerp(high.origin, e))
 	camera.global_transform = t; _show_me(1.0 if from_top() else _over, body)
-	if _me and _me.visible: (_me.get_child(0) as Node3D).visible = not from_top(); _me_top.visible = not from_top()
+	if _me and _me.visible: (_me.get_child(0) as Node3D).visible = not from_top(); _me_top.visible = overhead or not from_top()
 	if _me and _me.visible:
-		var plain := from_top() and not overhead  # Playing from above: only a small ring at your feet, as wide as you are drawn.
-		for r in _me_big: r.visible = not plain
-		_me_feet.visible = plain; _me_feet.scale = Vector3(1, 0.05, 1) * (top.body.scale.x / 1.3 if top and top.body else 1.0)
+		# Wide enough to find yourself while building, as wide as you are drawn while playing.
+		var r := 1.35 if overhead else 0.8 * (top.body.scale.x / 1.3 if top and top.body else 1.0); var up_ := Vector3.UP
+		if Game.terrain and absf(Game.terrain.height_at(body.x, body.z) - body.y) < 0.6:
+			var t_ := Game.terrain; up_ = Vector3(t_.height_at(body.x - 1.0, body.z) - t_.height_at(body.x + 1.0, body.z), 2.0, t_.height_at(body.x, body.z - 1.0) - t_.height_at(body.x, body.z + 1.0)).normalized()
+		_me_glow.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, up_)).scaled_local(Vector3.ONE * r), body + up_ * 0.1)
 	var want := base_fov()
 	var zoom := weapons.zoom_amount()
 	want = rad_to_deg(2.0 * atan(tan(deg_to_rad(want) * 0.5) / zoom))
 	if sprinting: want += 5.0 * rush
 	if _launch_t > 0.0: want += 6.0 * rush
-	want = lerpf(want, top.fov(), up) if up > 0.0 else want
-	want = lerpf(want, 55.0, _over)
 	_fov = lerpf(_fov, want, 1.0 - exp(-14.0 * dt)) if dt > 0.0 else want
-	camera.fov = clampf(_fov + (0.0 if from_top() else _kick_fov), 5.0, 140.0)  # From high up a push on the zoom throws the whole picture about.
+	# The zoom goes hand in hand with the camera's way, or it would lurch before the camera has left.
+	var lens := lerpf(lerpf(_fov, top.fov() if top else _fov, up), 55.0, smoothstep(0.0, 1.0, _over))
+	camera.fov = clampf(lens + (0.0 if from_top() else _kick_fov), 5.0, 140.0)  # From high up a push on the zoom throws the whole picture about.
 	rig.visible = _over < 0.15 and not dead and not away and up < 0.1
 	rig.update(dt)
 
-## Seen from above there is a bean where the hands were, with a ring and an arrow over it: this is you.
-var _me: Node3D; var _me_top: Node3D; var _me_big: Array[MeshInstance3D] = []; var _me_feet: MeshInstance3D; var _me_t := 0.0
+## Seen from above there is a bean where the hands were, in a pale light on the ground: this is you.
+## The light has no outline and lies under the bean (owner's rule, December 2026: circles have no borders).
+const GLOW := "shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+void fragment() {
+	float r = length(UV * 2.0 - 1.0);
+	ALBEDO = vec3(1.0, 0.86, 0.42);
+	ALPHA = (0.16 + 0.42 * smoothstep(0.45, 0.8, r)) * (1.0 - smoothstep(0.78, 1.0, r));
+}"
+var _me: Node3D; var _me_top: Node3D; var _me_glow: MeshInstance3D; var _me_t := 0.0
 func _show_me(k: float, at: Vector3) -> void:
 	if k < 0.3 or dead:
 		if _me: _me.visible = false
@@ -655,14 +668,8 @@ func _show_me(k: float, at: Vector3) -> void:
 		var scarf := m.find_child("Scarf", true, false) as MeshInstance3D
 		if scarf: var s := StandardMaterial3D.new(); s.albedo_color = col; s.roughness = 0.85; scarf.material_override = s
 		_me_top = Node3D.new(); _me.add_child(_me_top)
-		var glow := func(mesh: Mesh, y: float, c: Color, order: int) -> MeshInstance3D:
-			var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = c; mat.no_depth_test = true; mat.render_priority = order; mat.disable_fog = true
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; mi.position.y = y; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
-		for q: Array in [[1.02, 1.42, Color("241b22"), 4], [1.1, 1.34, Color("ffc93c"), 5]]:
-			var ring := TorusMesh.new(); ring.inner_radius = q[0]; ring.outer_radius = q[1]; ring.rings = 32; ring.ring_segments = 6
-			var mi: MeshInstance3D = glow.call(ring, 0.08, q[2], q[3]); mi.scale.y = 0.05; _me.add_child(mi); _me_big.append(mi)
-		var foot := TorusMesh.new(); foot.inner_radius = 0.62; foot.outer_radius = 0.74; foot.rings = 32; foot.ring_segments = 6
-		_me_feet = glow.call(foot, 0.1, Color(1.0, 0.79, 0.24, 0.75), 1); (_me_feet.material_override as StandardMaterial3D).no_depth_test = false; _me.add_child(_me_feet)
+		_me_glow = MeshInstance3D.new(); var flat := PlaneMesh.new(); flat.size = Vector2(2, 2); _me_glow.mesh = flat; _me_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _me_glow.top_level = true
+		var gm := ShaderMaterial.new(); gm.shader = Shader.new(); gm.shader.code = GLOW; gm.render_priority = 1; _me_glow.material_override = gm; _me.add_child(_me_glow)
 		var l := Label3D.new(); l.text = "You"; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.fixed_size = true; l.pixel_size = 0.00072; l.font_size = 60; l.outline_size = 18; l.outline_modulate = Color("241b22")
 		l.modulate = Color("ffc93c"); l.render_priority = 12; l.outline_render_priority = 11; l.offset = Vector2(0, 165)
 		if ResourceLoader.exists("res://assets/ui/fonts/tinbean_black.ttf"): l.font = load("res://assets/ui/fonts/tinbean_black.ttf")
@@ -1097,8 +1104,11 @@ func _set_overhead(on: bool) -> void:
 	overhead = on; _mouse_dirty = true
 	if on and from_top(): yaw = top.heading; rotation.y = yaw
 	if on:
+		var was := _over_pos + _over_off; var turned := _over_yaw + _over_turn
 		_over_pos = global_position + Basis(Vector3.UP, yaw) * Vector3(0, 0, -6); _over_pos.y = _ground(_over_pos)
-		_cursor = get_viewport().get_visible_rect().size * 0.5; _tip_over = 0.0
+		_over_yaw = yaw; _over_off = was - _over_pos if _over > 0.0 else Vector3.ZERO; _over_turn = angle_difference(yaw, turned) if _over > 0.0 else 0.0
+		if not from_top() or _pad_on(): _cursor = get_viewport().get_visible_rect().size * 0.5
+		if _over == 0.0: _tip_over = 0.0
 	turning = false; _right_at = Vector2.INF
 
 func set_cursor(p: Vector2) -> void: _cursor = p

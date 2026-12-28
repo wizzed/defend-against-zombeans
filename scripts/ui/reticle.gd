@@ -139,9 +139,9 @@ func _draw() -> void:
 		for b in _breach: _breach_mark(ci, b, p)
 	if over and Pad.active:
 		# The pad's own pointer: the system one is hidden.
-		var q := p.cursor(); UI.ring(ci, q, 17, UI.INK, 10); UI.ring(ci, q, 17, UI.GOLD, 5); UI.circle(ci, q, 5, UI.INK); UI.circle(ci, q, 3, UI.CREAM)
+		var q := p.cursor(); UI.ring(ci, q, 17, UI.GOLD, 4); UI.circle(ci, q, 3, UI.CREAM)
 	if p.hold_progress > 0.0:
-		UI.ring(ci, c, 40, Color(UI.INK, 0.75), 13); UI.band(ci, c, 40, 8, -PI / 2, -PI / 2 + TAU * p.hold_progress, UI.GOLD)
+		UI.ring(ci, c, 40, Color(UI.INK, 0.3), 8); UI.band(ci, c, 40, 8, -PI / 2, -PI / 2 + TAU * p.hold_progress, UI.GOLD)
 	# Prompt
 	if _prompt_s.x > 0.02 and _shown_prompt != "":
 		var deny := p.build_mode and not p.note_ok; var s := clampf(_prompt_s.x, 0, 1.2); var fs := roundi(28.0 * minf(HUD.zoom, 1.3)); var y := c.y + (minf(62.0, Game.hud.build_bar.card_top() - c.y - fs - 14.0) if p.build_mode else minf(232.0, size.y * 0.5 - 330.0 * minf(HUD.zoom, 1.27))) + (1.0 - s) * 24.0  # The build card starts right below.
@@ -159,11 +159,11 @@ func _cross(ci: RID, c: Vector2, p: PlayerController) -> void:
 	if p.from_top():
 		# From above one pointer for everything (owner's rule, December 2026): it says where, not what is in your hand.
 		var r := 13.0 + minf(_kick, 1.0) * 3.0
-		UI.ring(ci, c, r, UI.INK, 7.5); UI.ring(ci, c, r, col, 3.0); UI.circle(ci, c, 4.6, UI.INK); UI.circle(ci, c, 2.6, UI.GOLD)
+		UI.ring(ci, c, r, Color(col, 0.95), 3.2); UI.circle(ci, c, 3.2, col)
 		return
 	if p.build_mode: _tick(ci, c - Vector2(12, 0), c + Vector2(12, 0), 3, UI.GOLD); _tick(ci, c - Vector2(0, 12), c + Vector2(0, 12), 3, UI.GOLD); return
 	if w == null:
-		UI.circle(ci, c, 6, UI.INK); UI.circle(ci, c, 4, col); UI.ring(ci, c, 17, UI.INK, 6); UI.ring(ci, c, 17, Color(col, 0.9), 2.5)
+		UI.circle(ci, c, 4, col); UI.ring(ci, c, 17, Color(col, 0.9), 2.5)
 		return
 	if p.weapons.scoped(): return
 	var s := _spread + _kick * 7.0
