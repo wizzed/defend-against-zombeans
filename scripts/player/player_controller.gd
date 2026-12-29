@@ -629,6 +629,7 @@ func _place_camera(dt: float) -> void:
 		_over_off *= exp(-9.0 * dt); _over_turn *= exp(-9.0 * dt); var way := _over_yaw + _over_turn
 		var high := Transform3D(Basis.from_euler(Vector3(-1.22 + _tip_over, way, 0)), _over_pos + _over_off + Basis.from_euler(Vector3(_tip_over, way, 0)) * Vector3(0, OVERHEAD, 10))
 		t = Transform3D(Basis(t.basis.get_rotation_quaternion().slerp(high.basis.get_rotation_quaternion(), e)), t.origin.lerp(high.origin, e))
+	if up > 0.0: RenderingServer.global_shader_parameter_set("peek_eye", t.origin)
 	camera.global_transform = t; _show_me(1.0 if from_top() else _over, body)
 	if _me and _me.visible: (_me.get_child(0) as Node3D).visible = not from_top(); _me_top.visible = overhead or not from_top()
 	if _me and _me.visible:

@@ -292,7 +292,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.is_action("ping"): _pad_ping(e.pressed)
 	elif e.is_action_pressed("ping"): ping_from_view()
 	elif e.is_action_pressed("emote") and not Game.player.build_mode and not (Game.player.aims_sale() and e.is_action("sell")): open_faces("emote")  # Somebody may have put both on one key.
-	elif e.is_action_pressed("chat") and Net.player_count() > 1: get_viewport().set_input_as_handled(); open_chat()
+	elif e.is_action_pressed("chat") and Net.online: get_viewport().set_input_as_handled(); open_chat()
 
 ## One pad button for both: a tap pings, a hold emotes.
 var _ping_n := 0; var _ping_down := false
@@ -340,18 +340,18 @@ func show_ping(peer: int, kind: String, pos: Vector3) -> void:
 	Audio.play_at(&"ping", pos)
 	Net.pinged.emit(peer, kind, pos)
 
-## The wheel of faces, up for as long as this key is held. Alone there is nobody to talk to.
+## The wheel of faces, up for as long as this key is held. In co-op also while nobody else is there yet (the owner, December 2026).
 func open_faces(key: String) -> void:
-	if Net.player_count() > 1 and Game.hud and not Game.hud.any_open() and Game.player and not Game.player.dead and not Game.player.build_mode: EmoteWheel.open(key)
+	if Net.online and Game.hud and not Game.hud.any_open() and Game.player and not Game.player.dead and not Game.player.build_mode: EmoteWheel.open(key)
 func open_write() -> void:
-	if Net.player_count() > 1 and Game.hud and not Game.hud.any_open(): Game.hud._open(CrewTalk.new(), "talk")
+	if Net.online and Game.hud and not Game.hud.any_open(): Game.hud._open(CrewTalk.new(), "talk")
 ## The line at the foot of the chat box.
 func open_chat() -> void:
-	if Net.player_count() > 1 and Game.hud and not Game.hud.any_open(): Game.hud._open(ChatLine.new(), "chat")
+	if Net.online and Game.hud and not Game.hud.any_open(): Game.hud._open(ChatLine.new(), "chat")
 func on_emote(peer: int, n: int) -> void:
 	if n >= 0 and n < EMOTES.size(): Net.broadcast(&"net", &"ev_emote", [peer, n])
 func show_emote(peer: int, n: int) -> void:
 	if n < 0 or n >= EMOTES.size(): return
 	var r := Game.players.get(peer) as RemotePlayer
 	if r: r.emote(EMOTES[n])
-	elif peer == Net.my_id() and Game.hud and Net.player_count() > 1: Game.hud.toast("You: %s" % EMOTES[n])
+	elif peer == Net.my_id() and Game.hud and Net.online: Game.hud.toast("You: %s" % EMOTES[n])

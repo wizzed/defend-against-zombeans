@@ -75,3 +75,7 @@ peek_past={
 "type": "float",
 "value": 1.2
 }
+peek_eye={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}

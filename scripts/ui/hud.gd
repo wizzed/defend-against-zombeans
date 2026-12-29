@@ -225,7 +225,7 @@ func _fit() -> void:
 	_size(_side, card); _size(_tr, lerpf(minf(k, (v.y - 10.0 - MAP_H * low) / top), minf(k, (v.y * 0.5 - INSPECT_UP * card - 12.0) / top), look))
 	# Left side: down to the last card or friend, and never into the emergency stop hint beside the Siren pill.
 	var end := (562.0 + 84.0 * (1.0 - b)) if team.visible else 380.0 - 80.0 * b
-	var talk := CHAT_MIN * low + 14.0 if Net.player_count() > 1 else 0.0
+	var talk := CHAT_MIN * low + 14.0 if Net.online else 0.0
 	_size(_tl, minf(k, minf((v.y - 8.0 - talk - lerpf(194.0 * low, 478.0 * tray, b)) / (end + guide.push()), (v.x - 690.0 * _tr.scale.x) / 660.0)))
 	_fit_chat(v, low, tray, k, b)
 	_size(_mid, minf(k, minf(v.x / 1100.0, v.y / 640.0)))
@@ -242,13 +242,13 @@ const CHAT_MIN := 150.0
 const CHAT_MAX := 330.0
 var _chat_up := -1.0
 func _fit_chat(v: Vector2, low: float, tray: float, k: float, b: float) -> void:
-	if Net.player_count() < 2: _chat_up = -1.0; return
+	if not Net.online: _chat_up = -1.0; return
 	var up := 204.0 * low
 	if orders.visible and orders._rows.size() > 0: up = maxf(up, 280.0 * tray + orders._rows.size() * 52.0 * tray)
 	if b > 0.5: up = maxf(up, 486.0 * tray)
 	if Game.objectives and not Game.objectives.load_of(Net.my_id()).is_empty(): up = maxf(up, 392.0 * k)
 	_chat_up = up if _chat_up < 0.0 else lerpf(_chat_up, up, 0.25)
-	var top := (team.position.y + 74.0 * (Net.roster.size() - 1) + lerpf(44.0, 6.0, b)) * _tl.scale.x + 6.0
+	var top := (team.position.y + 74.0 * maxi(0, Net.roster.size() - 1) + lerpf(44.0, 6.0, b)) * _tl.scale.x + 6.0
 	var h := clampf((v.y - _chat_up - top) / low, CHAT_MIN * 0.7, CHAT_MAX)
 	_size(chat, low); chat.position = Vector2(24.0 * low, v.y - _chat_up - h * low)
 	if absf(chat.size.y - h) > 0.5 or chat.size.x != ChatBox.W: chat.size = Vector2(ChatBox.W, h)

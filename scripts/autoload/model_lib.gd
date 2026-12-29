@@ -89,15 +89,16 @@ func _fine(key: String, eye: bool) -> Material:
 const PEEK := """
 global uniform vec4 peek;
 global uniform float peek_past;  // how far short of the bean the hole ends, in meters; below 0 it goes on behind
-void see(vec3 v, vec2 dot_at, mat4 view, mat4 proj) {
-	if (peek.w <= 0.0 || proj[3][3] > 0.5) return;  // the sun's shadow stays whole
+global uniform vec3 peek_eye;   // where the game's own camera is: a gun on the Armory's turntable has another one and stays whole
+void see(vec3 v, vec2 dot_at, mat4 view, mat4 proj, vec3 eye) {
+	if (peek.w <= 0.0 || proj[3][3] > 0.5 || distance(eye, peek_eye) > 2.0) return;  // the sun's shadow stays whole
 	vec3 b = (view * vec4(peek.xyz, 1.0)).xyz; float t = dot(v, b) / dot(b, b);
 	if (t > 1.0 - peek_past / length(b)) return;
 	float k = min(smoothstep(peek.w * 0.7, peek.w, length(v / max(t, 0.001) - b)), smoothstep(4.0, 9.0, length(v)));
 	if (k <= fract(52.9829189 * fract(dot(floor(dot_at), vec2(0.06711056, 0.00583715))))) discard;
 }
 void fragment() {
-	see(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, PROJECTION_MATRIX);"""
+	see(VERTEX, FRAGCOORD.xy, VIEW_MATRIX, PROJECTION_MATRIX, INV_VIEW_MATRIX[3].xyz);"""
 var _holed := {}; var _whole := {}; var _more: Array[WeakRef] = []
 ## Somebody's own copy of a material, to open up like the shared ones.
 func also(m: Material) -> void: if not _more.any(func(w: WeakRef) -> bool: return w.get_ref() == m): _more.append(weakref(m))

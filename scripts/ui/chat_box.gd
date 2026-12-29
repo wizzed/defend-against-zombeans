@@ -26,7 +26,7 @@ func _place() -> void:
 	line.position = Vector2(8, size.y - DESK + 4.0); line.size = Vector2(size.x - 16.0 - (110.0 if lobby else 0.0), DESK - 12.0)
 func _process(dt: float) -> void:
 	clock += dt; fresh = maxf(0.0, fresh - dt / 5.0)
-	if not lobby: visible = Net.player_count() > 1
+	if not lobby: visible = Net.online
 	if visible: paint(dt, 15.0)
 
 func writing() -> bool: return line.visible and not lobby
