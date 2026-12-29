@@ -12,8 +12,10 @@ var lobby := false
 var line: LineEdit
 ## Rows scrolled back from the newest.
 var scroll := 0
-## 1 when somebody just spoke, fading: the box is easier to see then.
-var fresh := 0.0
+## 1 when somebody just spoke, down to 0 in FRESH seconds. The dark back leaves in the last GO of them; the words stay.
+const FRESH := 6.0
+const GO := 1.5
+var fresh := 1.0
 var _rows: Array[Dictionary] = []
 var _for := Vector2(-1, -1)
 
@@ -25,13 +27,15 @@ func _ready() -> void:
 func _place() -> void:
 	line.position = Vector2(8, size.y - DESK + 4.0); line.size = Vector2(size.x - 16.0 - (110.0 if lobby else 0.0), DESK - 12.0)
 func _process(dt: float) -> void:
-	clock += dt; fresh = maxf(0.0, fresh - dt / 5.0)
+	clock += dt; fresh = maxf(0.0, fresh - dt / FRESH)
 	if not lobby: visible = Net.online
 	if visible: paint(dt, 15.0)
 
+## How much of the dark back there is, 0 to 1.
+func back() -> float: return 1.0 if lobby or writing() else smoothstep(0.0, 1.0, minf(1.0, fresh * FRESH / GO))
 func writing() -> bool: return line.visible and not lobby
 func write(on: bool) -> void:
-	line.visible = on; line.clear(); scroll = 0; queue_redraw()
+	line.visible = on; line.clear(); scroll = 0; fresh = 1.0; queue_redraw()
 	if on: line.edit.call_deferred()
 	elif line.has_focus(): line.release_focus()
 func _send(t: String) -> void:
@@ -44,7 +48,7 @@ func _heard(peer: int, _t: String) -> void:
 	if peer != 0 and peer != Net.my_id(): Audio.play(&"emote", -8.0, 1.2)
 
 ## Older with a positive number.
-func turn(by: int) -> void: _wrap(); scroll = clampi(scroll + by, 0, maxi(0, _rows.size() - _room())); queue_redraw()
+func turn(by: int) -> void: fresh = 1.0; _wrap(); scroll = clampi(scroll + by, 0, maxi(0, _rows.size() - _room())); queue_redraw()
 func foot() -> float: return DESK if lobby or writing() else FOOT
 func _room() -> int: return maxi(1, int((size.y - foot() - PAD) / ROW))
 func _gui_input(e: InputEvent) -> void:
@@ -76,17 +80,19 @@ func _wrap() -> void:
 
 func _draw() -> void:
 	_wrap(); var ci := get_canvas_item(); var on := lobby or writing()
-	UI.rr(ci, Rect2(Vector2.ZERO, size), 18, Color(UI.INK, 0.94 if on else lerpf(0.5, 0.82, minf(1.0, fresh * 2.0))))
-	UI.rr(ci, Rect2(Vector2(4, 4), size - Vector2(8, 8)), 15, Color(UI.PLUM, 0.9 if on else 0.35))
+	# Without the back the words carry a thicker dark edge, to be read on sand and sky.
+	var dark := back(); var edge := roundi(lerpf(6.0, 3.0, dark))
+	UI.rr(ci, Rect2(Vector2.ZERO, size), 18, Color(UI.INK, 0.94 if on else 0.78 * dark))
+	UI.rr(ci, Rect2(Vector2(4, 4), size - Vector2(8, 8)), 15, Color(UI.PLUM, 0.9 if on else 0.35 * dark))
 	var room := _room(); scroll = clampi(scroll, 0, maxi(0, _rows.size() - room)); var last := _rows.size() - scroll; var y := size.y - foot() - ROW * 0.5 - 4.0
 	for k in range(last - 1, maxi(-1, last - 1 - room), -1):
 		var r := _rows[k]
-		if r.time != "": UI.text(ci, Vector2(PAD, y), r.time, 18, UI.MUTE, 0, null, 3)
-		if r.name != "": UI.text(ci, Vector2(r.nx, y), r.name + ":", FS, r.col, 0, UI.black, 3)
-		UI.text(ci, Vector2(r.x, y), r.t, FS, UI.GOLD if r.get("sys", false) else UI.CREAM, 0, null, 3); y -= ROW
-	if _rows.is_empty(): UI.text(ci, Vector2(PAD, y), "Nobody has said anything yet", FS, UI.MUTE, 0, null, 3)
+		if r.time != "": UI.text(ci, Vector2(PAD, y), r.time, 18, UI.MUTE.lerp(UI.CREAM, 0.5 * (1.0 - dark)), 0, null, edge)
+		if r.name != "": UI.text(ci, Vector2(r.nx, y), r.name + ":", FS, r.col, 0, UI.black, edge)
+		UI.text(ci, Vector2(r.x, y), r.t, FS, UI.GOLD if r.get("sys", false) else UI.CREAM, 0, null, edge); y -= ROW
+	if _rows.is_empty(): UI.text(ci, Vector2(PAD, y), "Nobody has said anything yet", FS, Color(UI.MUTE, dark), 0, null, 3)
 	if scroll > 0: UI.text(ci, Vector2(size.x - PAD, size.y - foot() - ROW * 0.5 - 4.0), "Newer below", 18, UI.GOLD, 2, UI.black, 5)
 	if on: return
 	var c := Vector2(PAD, size.y - FOOT * 0.5 - 3.0)
 	if Pad.active: UI.rich(ci, c, "Hold [ping], then [Y]  Chat", 20, UI.CREAM, 0, 3)
-	else: UI.text(ci, c + Vector2(UI.keycap(ci, c, Settings.key_text("chat"), 29.0) + 9.0, 0), "Chat", 20, UI.CREAM, 0, null, 3)
+	else: UI.text(ci, c + Vector2(UI.keycap(ci, c, Settings.key_text("chat"), 29.0) + 9.0, 0), "Chat", 20, UI.CREAM, 0, null, edge)
